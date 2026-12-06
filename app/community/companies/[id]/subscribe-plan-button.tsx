@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import {
   Drawer,
@@ -23,21 +23,10 @@ import {
 import { toast } from "sonner"
 import { formatPriceHt } from "@/lib/format"
 import { useRouter } from "next/navigation"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
 const selectClassName =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-
-/** Opens the date picker explicitly, since the drawer swallows the click that would. */
-function openNativePicker(event: React.MouseEvent<HTMLInputElement>) {
-  const input = event.currentTarget
-  if (typeof input.showPicker !== "function") return
-
-  try {
-    input.showPicker()
-  } catch {
-    // Thrown when the call is not tied to a user gesture; typing still works.
-  }
-}
 
 export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string }>) {
   const router = useRouter()
@@ -46,6 +35,14 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
   const [members, setMembers] = useState<MemberDto[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  // The calendar picker is controlled; a fresh open starts blank.
+  const [startsAt, setStartsAt] = useState("")
+  /** Empty = the company holds the membership itself (#92). */
+  const [memberId, setMemberId] = useState("")
+
+  useEffect(() => {
+    if (isOpen) setStartsAt("")
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -87,11 +84,6 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
 
   const hasMembers = members.length > 0
 
-  const getMemberPlaceholder = () => {
-    if (isLoading) return "Loading members..."
-    return hasMembers ? "Select a member" : "No members in this company"
-  }
-
   return (
     <>
       <Button onClick={() => setIsOpen(true)}>
@@ -114,8 +106,8 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
             <DrawerHeader className="px-6 pb-4">
               <DrawerTitle>Subscribe to Plan</DrawerTitle>
               <DrawerDescription>
-                Creates a membership for one member of this company. Plan terms are frozen at
-                creation time.
+                Creates a membership held by this company, or a seat for one of its
+                members. Plan terms are frozen at creation time.
               </DrawerDescription>
             </DrawerHeader>
 
@@ -128,10 +120,19 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
                       id="memberId"
                       name="memberId"
                       className={selectClassName}
-                      required
-                      disabled={isLoading || !hasMembers}
+                      value={memberId}
+                      onChange={(event) => setMemberId(event.target.value)}
+                      disabled={isLoading}
                     >
-                      <option value="">{getMemberPlaceholder()}</option>
+                      {/* Empty means the COMPANY holds the membership, whose
+                          credits pool across every employee (#92 / C-02) —
+                          the API tells the two apart by whether memberId is
+                          sent, so this option must send nothing. */}
+                      <option value="">
+                        {isLoading
+                          ? "Loading members..."
+                          : "The company itself (pooled credits)"}
+                      </option>
                       {members.map((member) => (
                         <option key={member.id} value={member.id}>
                           {member.fullName}
@@ -139,12 +140,34 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
                         </option>
                       ))}
                     </select>
-                    {!isLoading && !hasMembers && (
-                      <p className="text-xs text-muted-foreground">
-                        Attach a member on the Members tab before subscribing to a plan.
-                      </p>
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {memberId
+                        ? "A seat for this employee, on the company's account."
+                        : "Held by the company: its credits pool across every employee."}
+                      {!isLoading && !hasMembers
+                        ? " Attach a member on the Members tab to subscribe one individually."
+                        : ""}
+                    </p>
                   </div>
+
+                  {memberId && (
+                    <div className="grid gap-2">
+                      <Label htmlFor="billTo">Bill to</Label>
+                      <select
+                        id="billTo"
+                        name="billTo"
+                        className={selectClassName}
+                        defaultValue="company"
+                        disabled={isLoading}
+                      >
+                        <option value="company">The company</option>
+                        <option value="member">The member</option>
+                      </select>
+                      <p className="text-xs text-muted-foreground">
+                        Who receives the plan fee and deposit charges (C-03).
+                      </p>
+                    </div>
+                  )}
 
                   <div className="grid gap-2">
                     <Label htmlFor="planId">Plan</Label>
@@ -166,19 +189,18 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
 
                   <div className="grid gap-2">
                     <Label htmlFor="startsAt">Starts at</Label>
-                    <Input
+                    {/* In place, not portalled: inside the vaul drawer a portalled
+                        calendar renders but eats every click. */}
+                    <DateField
                       id="startsAt"
                       name="startsAt"
-                      type="date"
+                      value={startsAt}
+                      onChange={setStartsAt}
                       required
-                      // vaul treats every pointerdown in a left/right drawer as a
-                      // potential drag and captures the pointer, so the browser
-                      // never opens the native calendar on its own.
-                      data-vaul-no-drag
-                      onClick={openNativePicker}
+                      portalled={false}
                     />
                     <p className="text-xs text-muted-foreground">
-                      First day of the membership, in Africa/Tunis business dates.
+                      First day of the membership, in {DEFAULT_TIMEZONE} business dates.
                     </p>
                   </div>
 
@@ -197,7 +219,7 @@ export function SubscribePlanButton({ companyId }: Readonly<{ companyId: string 
 
               <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
                 <div className="flex gap-3">
-                  <Button type="submit" disabled={isSaving || !hasMembers} className="flex-1">
+                  <Button type="submit" disabled={isSaving} className="flex-1">
                     {isSaving ? "Subscribing..." : "Subscribe"}
                   </Button>
                   <DrawerClose asChild>

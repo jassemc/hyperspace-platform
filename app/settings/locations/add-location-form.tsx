@@ -4,6 +4,7 @@ import { useEffect, useActionState, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import {
   Drawer,
@@ -19,6 +20,7 @@ import type { ClosedDayDto, LocationDto } from "@/lib/service/HsService"
 import { createLocationAction, updateLocationAction } from "./actions"
 import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "./location-meta"
 import { toast } from "sonner"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
 interface AddLocationFormProps {
   isOpen: boolean
@@ -140,10 +142,12 @@ export function AddLocationForm({ isOpen, onClose, editingLocation }: Readonly<A
                   <Input
                     id="timezone"
                     name="timezone"
-                    placeholder="Africa/Tunis"
-                    defaultValue={editingLocation?.timezone || "Africa/Tunis"}
+                    placeholder={DEFAULT_TIMEZONE}
+                    defaultValue={editingLocation?.timezone || DEFAULT_TIMEZONE}
                   />
-                  <p className="text-xs text-muted-foreground">IANA name. Defaults to Africa/Tunis.</p>
+                  <p className="text-xs text-muted-foreground">
+                    IANA name. Defaults to {DEFAULT_TIMEZONE}.
+                  </p>
                 </div>
 
                 <div className="grid gap-2">
@@ -213,19 +217,24 @@ export function AddLocationForm({ isOpen, onClose, editingLocation }: Readonly<A
                   {closures.map((row, index) => (
                     <div key={index} className="grid gap-2 rounded-md border border-input p-3">
                       <div className="grid grid-cols-2 gap-2">
-                        <Input
+                        {/* In place, not portalled: inside the vaul drawer a
+                            portalled calendar renders but eats every click. */}
+                        <DateField
                           name="closedFrom"
-                          type="date"
                           value={row.from}
-                          onChange={(e) => updateClosure(index, { from: e.target.value })}
+                          onChange={(from) => updateClosure(index, { from })}
+                          placeholder="Closed from"
                           aria-label="Closed from"
+                          portalled={false}
                         />
-                        <Input
+                        <DateField
                           name="closedTo"
-                          type="date"
                           value={row.to}
-                          onChange={(e) => updateClosure(index, { to: e.target.value })}
+                          onChange={(to) => updateClosure(index, { to })}
+                          min={row.from}
+                          placeholder="Closed until"
                           aria-label="Closed until"
+                          portalled={false}
                         />
                       </div>
                       <Input

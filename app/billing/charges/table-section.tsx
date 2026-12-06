@@ -1,3 +1,4 @@
+import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListCharges, getListMembers, getListCompanies } from "@/lib/service"
 import type { ChargeDto, ChargeKind, CompanyDto, MemberDto } from "@/lib/service/HsService"
 import {
@@ -29,9 +30,12 @@ export async function ChargeTableSection({
       kind: asEnum<ChargeKind>(firstParam(params.kind), CHARGE_KINDS),
       // `?uninvoiced=true` narrows to what can still be put on an invoice.
       uninvoiced: firstParam(params.uninvoiced) === "true" ? true : undefined,
+      // `?code=LAUNCH20` — every row a campaign produced or reduced (#55).
+      discountCode: firstParam(params.code) || undefined,
     })
     ;({ results, total } = pageResult<ChargeDto>(response))
   } catch (error) {
+    escalateAuthError(error)
     console.warn("Failed to load charges", error)
   }
 
@@ -50,6 +54,7 @@ export async function ChargeTableSection({
       companyNames[company.id] = company.name
     }
   } catch (error) {
+    escalateAuthError(error)
     console.warn("Failed to load charge lookups", error)
   }
 

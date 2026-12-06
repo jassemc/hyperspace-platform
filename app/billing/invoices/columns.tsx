@@ -134,7 +134,7 @@ export const createColumns = ({
             invoiceId={invoice.id}
             invoiceNumber={invoice.number}
             outstanding={outstanding}
-            canPay={invoice.status !== "void" && outstanding > 0}
+            canPay={invoice.status === "sent" && outstanding > 0}
             canVoid={invoice.status !== "void" && invoice.status !== "paid"}
           />
         </div>

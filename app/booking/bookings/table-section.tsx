@@ -1,3 +1,4 @@
+import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListBookings } from "@/lib/service"
 import type {
   BookingDto,
@@ -29,6 +30,9 @@ export async function BookingTableSection({
   const resourceId = firstParam(params.resourceId)
   const from = firstParam(params.from)
   const to = firstParam(params.to)
+  // #87 (O-01): when the request came in, not when the room is used.
+  const createdFrom = firstParam(params.createdFrom)
+  const createdTo = firstParam(params.createdTo)
 
   let results: BookingDto[] = []
   let total = 0
@@ -46,7 +50,10 @@ export async function BookingTableSection({
       resourceId,
       from,
       to,
+      createdFrom,
+      createdTo,
     }).catch((error) => {
+      escalateAuthError(error)
       console.warn("Failed to load bookings", error)
       return null
     }),
@@ -83,6 +90,7 @@ export async function BookingTableSection({
     // its envelope instead.
     timeZone = zone
   } catch (error) {
+    escalateAuthError(error)
     console.warn("Failed to load booking lookups", error)
   }
 
@@ -100,6 +108,8 @@ export async function BookingTableSection({
       activeResourceId={resourceId}
       activeFrom={from}
       activeTo={to}
+      activeCreatedFrom={createdFrom}
+      activeCreatedTo={createdTo}
     />
   )
 }

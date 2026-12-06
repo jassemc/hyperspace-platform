@@ -1,9 +1,12 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { createOpportunity, onboardLead, updateOpportunity } from "@/lib/service"
+import { problem } from "@/lib/action-state"
+import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import type {
   CreateOpportunityDto,
+  MembershipQuoteDto,
+  OnboardingQuoteDto,
   OnboardingResultDto,
   OpportunityInterest,
   OpportunityStage,
@@ -92,6 +95,7 @@ function opportunityFields(formData: FormData) {
       "requestedDiscountCode",
       text(formData, "requestedDiscountCode")
     ),
+    requestedDate: clearable(formData, "requestedDate", text(formData, "requestedDate")),
   }
 }
 
@@ -115,6 +119,7 @@ export async function createOpportunityAction(
       requestedResourceId: fields.requestedResourceId ?? undefined,
       requestedPlanPriceHt: fields.requestedPlanPriceHt ?? undefined,
       requestedDiscountCode: fields.requestedDiscountCode ?? undefined,
+      requestedDate: fields.requestedDate ?? undefined,
       memberId: fields.memberId,
       interest: fields.interest,
       // Required by the schema; an opportunity always carries a list.
@@ -173,12 +178,34 @@ export async function onboardLeadAction(
     if (!opportunityId) return { success: false, error: "Opportunity is required" }
     if (!startsAt) return { success: false, error: "Start date is required" }
 
-    // keep = the requested code, verbatim; replace = what staff typed;
-    // drop = explicitly null, clearing it rather than leaving it unset.
+    // keep = the visitor's requested code, verbatim; offer = the public
+    // offer live when the website quoted the lead (backend #51 — both
+    // travel in the hidden discountCode field); replace = what staff
+    // typed; drop = explicitly null, clearing it rather than leaving it
+    // unset.
     let discountCode: string | null | undefined
-    if (codeMode === "keep") discountCode = text(formData, "discountCode")
+    if (codeMode === "keep" || codeMode === "offer")
+      discountCode = text(formData, "discountCode")
     else if (codeMode === "replace") discountCode = text(formData, "discountCodeInput")
     else if (codeMode === "drop") discountCode = null
+
+    // #91 (R-09): the dialog's own copy promised the space was held,
+    // but nothing assigned it — staff had to open the membership row
+    // afterwards, and meanwhile the office read as free on the public
+    // catalogue and could be requested by someone else.
+    //
+    // POST /onboarding assigns from day one when the OPPORTUNITY names a
+    // space; it takes no resource of its own ("to change what is sold,
+    // PATCH the opportunity first"). So the drawer's picker writes the
+    // choice onto the opportunity first, and the conversion then holds
+    // it in its own transaction — which is what the copy always claimed.
+    const requestedResourceId = text(formData, "requestedResourceId")
+    const previousResourceId = text(formData, "previousResourceId")
+    if ((requestedResourceId ?? "") !== (previousResourceId ?? "")) {
+      await updateOpportunity(opportunityId, {
+        requestedResourceId: requestedResourceId ?? null,
+      })
+    }
 
     const result = (await onboardLead({
       opportunityId,
@@ -205,5 +232,24 @@ export async function onboardLeadAction(
       success: false,
       error: error instanceof Error ? error.message : "Failed to convert this lead",
     }
+  }
+}
+
+/**
+ * The convert drawer's live preview (backend #56): what converting this
+ * lead would charge, with the code as the drawer currently has it. A
+ * refusal (unknown or ineligible code, closed lead) comes back as text,
+ * not a thrown error — a thrown server-action error reaches the browser
+ * stripped of its message in production, and the reason is the point.
+ */
+export async function quoteOnboardingAction(
+  input: OnboardingQuoteDto
+): Promise<{ quote?: MembershipQuoteDto; error?: string }> {
+  try {
+    return { quote: (await quoteOnboarding(input)) as MembershipQuoteDto }
+  } catch (error) {
+    // The bare RFC 9457 detail ("Discount code "X" does not exist"), not
+    // the client's "Status Code 422: …" message.
+    return { error: problem(error, "Could not price this conversion").error }
   }
 }

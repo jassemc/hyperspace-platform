@@ -5,9 +5,15 @@ import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { BookingDto, BookingStatus } from "@/lib/service/HsService"
 import { ArrowUpDown } from "lucide-react"
-import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
+import {
+  formatDateTime,
+  formatEnumLabel,
+  formatPriceHt,
+  formatRelativeTime,
+} from "@/lib/format"
 import { BOOKING_STATUS_CLASSES, BOOKING_STATUS_LABELS } from "./booking-status"
 import { BookingRowActions } from "./booking-row-actions"
+import { bookingValue, valueBreakdown } from "./booking-value"
 import { FREE_REASON_LABELS } from "./free-reason"
 
 interface ColumnsProps {
@@ -69,6 +75,31 @@ export const createColumns = ({
     },
   },
   {
+    // #87 (O-01): when the request CAME IN, which is the Monday-morning
+    // question ("what arrived over the weekend?"). It used to be visible
+    // only inside each row's Details dialog, so answering it meant
+    // opening every pending row. Sortable, because that is how the
+    // question is actually asked.
+    accessorKey: "createdAt",
+    header: ({ column }) => (
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Requested
+        <ArrowUpDown className="ml-2 h-4 w-4" />
+      </Button>
+    ),
+    cell: ({ row }) => {
+      const booking = row.original
+      return (
+        <div className="flex flex-col">
+          <span>{formatRelativeTime(booking.createdAt)}</span>
+          <span className="text-xs text-muted-foreground">
+            {formatDateTime(booking.createdAt, timeZone)}
+          </span>
+        </div>
+      )
+    },
+  },
+  {
     accessorKey: "priceHt",
     header: "Price (HT)",
     cell: ({ row }) => {
@@ -81,14 +112,31 @@ export const createColumns = ({
           </Badge>
         )
       }
-      // NULL price means the booking is fully covered by credits.
-      const value = row.getValue<number | null>("priceHt")
-      return value === null || value === undefined ? (
-        <Badge variant="outline" className="font-normal">
-          Credit covered
-        </Badge>
-      ) : (
-        <span>{formatPriceHt(value)}</span>
+      // Shared with the details dialog, so the two cannot disagree.
+      const value = bookingValue(booking)
+      // NULL price means credits cover the room; only extras, if any, are charged.
+      if (value.creditCovered && value.extras.length === 0) {
+        return (
+          <Badge variant="outline" className="font-normal">
+            Credit covered
+          </Badge>
+        )
+      }
+      const breakdown = valueBreakdown(value)
+      return (
+        <div className="flex flex-col">
+          <span>
+            {formatPriceHt(value.totalHt)}
+            {value.discountPending && (
+              <span className="ml-1 text-xs text-muted-foreground" title="Discount applied at confirmation">
+                est.
+              </span>
+            )}
+          </span>
+          {breakdown && (
+            <span className="text-xs text-muted-foreground">{breakdown}</span>
+          )}
+        </div>
       )
     },
   },

@@ -9,6 +9,8 @@ import type { CreateInvoiceDto, CreatePaymentDto, PaymentMethod } from "@/lib/se
 export type ActionState = {
   success?: boolean
   error?: string
+  /** RFC 9457 `type`, e.g. "invoice_not_issued". */
+  problemType?: string
 }
 
 function text(formData: FormData, field: string): string | undefined {
@@ -95,6 +97,7 @@ export async function recordPaymentAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to record payment",
+      problemType: (error as { error?: { type?: string } })?.error?.type,
     }
   }
 }

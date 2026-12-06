@@ -1,3 +1,4 @@
+import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto, ChargeKind, MemberDetailsDto } from "@/lib/service/HsService"
 import {
@@ -30,9 +31,11 @@ export async function ChargesTab({
       memberId: member.id,
       kind: asEnum<ChargeKind>(firstParam(params.kind), CHARGE_KINDS),
       uninvoiced: firstParam(params.uninvoiced) === "true" ? true : undefined,
+      discountCode: firstParam(params.code) || undefined,
     })
     ;({ results, total } = pageResult<ChargeDto>(response))
   } catch (error) {
+    escalateAuthError(error)
     console.warn("Failed to load member charges", error)
   }
 

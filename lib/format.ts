@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 /**
  * Money and rate formatting for the API's current units.
  *
@@ -41,10 +42,32 @@ export function formatDate(value: string | null | undefined): string {
     return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString()
 }
 
-/** The business date in Tunis, not the browser's, since the API works in it. */
-export function todayInTunis(): string {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date())
+/**
+ * A plain YYYY-MM-DD calendar date (a requested day, a validity bound) —
+ * read as a local date, never as UTC midnight, so it cannot slip to the day
+ * before in a browser west of Greenwich. `-` when missing or unparseable.
+ */
+export function formatCalendarDate(value: string | null | undefined): string {
+    if (!value) return "-"
+    const [year, month, day] = value.slice(0, 10).split("-").map(Number)
+    if (!year || !month || !day) return "-"
+    return new Date(year, month - 1, day).toLocaleDateString()
 }
+
+/**
+ * Today as a business date, not the browser's, since the API works in
+ * business dates.
+ *
+ * The zone is a parameter with a deployment default (#74): a caller that
+ * knows which location it is talking about should pass that location's
+ * own zone, rather than every date default assuming one region.
+ */
+export function businessToday(timeZone: string = DEFAULT_TIMEZONE): string {
+    return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
+}
+
+/** @deprecated Named for one region; use businessToday(). */
+export const todayInTunis = businessToday
 
 /**
  * Date and time in a given zone. `timeZone` is required, not defaulted:
@@ -109,4 +132,40 @@ export function formatTimeOfDay(
         minute: "2-digit",
         hourCycle: "h23",
     }).format(date)
+}
+
+/**
+ * "2 h ago", "yesterday", "3 d ago" — the coarse reading the desk wants
+ * beside an absolute timestamp (#87 / O-01). Deliberately blunt: this
+ * answers "did this come in over the weekend?", not "exactly when".
+ *
+ * `now` is injectable so the behaviour can be tested without freezing
+ * the clock.
+ */
+export function formatRelativeTime(
+  value: string | null | undefined,
+  now: Date = new Date()
+): string {
+  if (!value) return "-"
+  const then = new Date(value)
+  if (Number.isNaN(then.getTime())) return "-"
+
+  const seconds = Math.round((now.getTime() - then.getTime()) / 1000)
+  if (seconds < 0) return "just now"
+  if (seconds < 60) return "just now"
+
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min ago`
+
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+
+  const days = Math.floor(hours / 24)
+  if (days === 1) return "yesterday"
+  if (days < 30) return `${days} d ago`
+
+  const months = Math.floor(days / 30)
+  if (months < 12) return `${months} mo ago`
+
+  return `${Math.floor(months / 12)} y ago`
 }

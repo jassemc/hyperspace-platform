@@ -6,6 +6,7 @@ import type {
   AnalyticsMembershipsParams,
   AnalyticsOccupancyParams,
   AnalyticsRevenueParams,
+  BookingQuoteRequestDto,
   CompanyStatsParams,
   ConfirmBookingDto,
   CreateAmenityDto,
@@ -50,17 +51,18 @@ import type {
   ListExtrasParams,
   ListInvoicesParams,
   ListLocationsParams,
-  ListMembershipsParams,
   ListMembersParams,
+  ListMembershipsParams,
   ListOpportunitiesParams,
   ListPlanCategoriesParams,
   ListPlansParams,
   ListResourceRatesParams,
-  ListResourcesParams,
   ListResourceTypesParams,
-  MembershipStatsParams,
+  ListResourcesParams,
   MemberStatsParams,
+  MembershipStatsParams,
   OnboardLeadDto,
+  OnboardingQuoteDto,
   OpportunityStatsParams,
   PublicListPlansParams,
   PublicListResourcesParams,
@@ -76,8 +78,8 @@ import type {
   UpdateLocationDto,
   UpdateMemberCompanyDto,
   UpdateMemberDto,
-  UpdateMembershipDto,
   UpdateMemberStatusDto,
+  UpdateMembershipDto,
   UpdateOpportunityDto,
   UpdatePlanCategoryDto,
   UpdatePlanDto,
@@ -490,6 +492,10 @@ export async function onboardLead(data: OnboardLeadDto, params?: RequestParams) 
   return hsService.api.onboardLead(data, params);
 }
 
+export async function quoteOnboarding(data: OnboardingQuoteDto, params?: RequestParams) {
+  return hsService.api.quoteOnboarding(data, params);
+}
+
 export async function getAnalyticsOccupancy(query: AnalyticsOccupancyParams, params?: RequestParams) {
   return hsService.api.analyticsOccupancy(query, params);
 }
@@ -523,6 +529,10 @@ export async function getPublicListResources(query: PublicListResourcesParams, p
 
 export async function getPublicListResourceTypes(params?: RequestParams) {
   return hsService.api.publicListResourceTypes(params);
+}
+
+export async function publicQuoteBookingRequest(data: BookingQuoteRequestDto, params?: RequestParams) {
+  return hsService.api.publicQuoteBookingRequest(data, params);
 }
 
 export async function publicCreateBookingRequest(data: CreateBookingRequestDto, params?: RequestParams) {

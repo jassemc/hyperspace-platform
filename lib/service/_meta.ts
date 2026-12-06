@@ -1319,6 +1319,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "POST",
+      usage: "quoteOnboarding",
+      path: "/api/v1/onboarding/quote",
+      functionName: "quoteOnboarding",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "OnboardingQuoteDto" },
+      responseType: "(MembershipQuoteDto)",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "analyticsOccupancy",
       path: "/api/v1/analytics/occupancy",
@@ -1421,6 +1434,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(PublicResourceTypeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "publicQuoteBookingRequest",
+      path: "/api/v1/public/booking-requests/quote",
+      functionName: "publicQuoteBookingRequest",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "BookingQuoteRequestDto" },
+      responseType: "(PublicBookingQuoteDto)",
     },
 
     {

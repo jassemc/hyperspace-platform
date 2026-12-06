@@ -1582,6 +1582,20 @@ export interface UpdateDiscountDto {
   validUntil?: string | null;
 }
 
+export interface ChargeMemberDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Dali May" */
+  fullName: string;
+}
+
+export interface ChargeCompanyDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Lumina Dev Studio SARL" */
+  name: string;
+}
+
 export type ChargeKind = "plan_fee" | "booking" | "store" | "one_off" | "deposit" | "setup_fee" | "discount";
 
 export interface ChargeDto {
@@ -1595,6 +1609,14 @@ export interface ChargeDto {
   memberId?: string | null;
   /** @format uuid */
   companyId?: string | null;
+  /**
+   * The customer's name, resolved server-side (#85 / O-02). Without it
+   * the billing tables had to build a lookup from a capped members page
+   * and rendered anyone outside it as unknown. Blank rather than absent
+   * when the relation was not joined — the id says whether there IS one.
+   */
+  member?: ChargeMemberDto | null;
+  company?: ChargeCompanyDto | null;
   /** @format uuid */
   membershipId?: string | null;
   /** @format uuid */
@@ -1620,6 +1642,13 @@ export interface ChargeDto {
    */
   vat: number;
   accountingCode?: string | null;
+  /**
+   * The discount code behind a `discount` line, also set on the fee line
+   * it reduced; null on every other row. Filter with `discountCode` on
+   * GET /charges to total a campaign.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
   /** @format uuid */
   invoiceId?: string | null;
   /**
@@ -2303,6 +2332,15 @@ export type CheckinMethod = "qr" | "manual";
 
 export type EntitlementUsed = "access_24_7" | "access_business_hours" | "half_day_credit" | "visitor" | "trial";
 
+export interface CheckinMemberDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Dali May" */
+  fullName: string;
+  /** @example "dali@example.tn" */
+  email?: string | null;
+}
+
 export interface CheckinDto {
   /**
    * Unique identifier
@@ -2320,6 +2358,16 @@ export interface CheckinDto {
   checkedOutAt?: string | null;
   method: CheckinMethod;
   entitlementUsed: EntitlementUsed;
+  /**
+   * Who is on site, resolved server-side (#85 / O-02).
+   *
+   * Without it the staff platform had to build a name lookup from
+   * `GET /members?limit=100`, so anyone outside the first 100 rows —
+   * which is every recently created member once the base passes 100 —
+   * rendered as "Unknown member" on the very list the front desk reads
+   * to see who is in the building. Mirrors BookingDto.member.
+   */
+  member?: CheckinMemberDto | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -2467,6 +2515,14 @@ export interface BookingDto {
   /** @format uuid */
   companyId?: string | null;
   company?: BookingCompanyDto | null;
+  /**
+   * Who the booking was BILLED to, when that differs from who it was
+   * made for (#86 / O-10): an employee's own booking that drained the
+   * company's pooled credits carries the company here while `companyId`
+   * stays null. The company Bookings tab matches either.
+   * @format uuid
+   */
+  billedCompanyId?: string | null;
   /** @format date-time */
   startsAt: string;
   /** @format date-time */
@@ -2477,6 +2533,14 @@ export interface BookingDto {
    * @example null
    */
   priceHt?: number | null;
+  /**
+   * The room at list price, before the discount `priceHt` is net of.
+   * Equals `priceHt` when no discount applies; on a PENDING booking the
+   * discount is only applied at confirm, so both are list. NULL when
+   * free or fully credit-covered.
+   * @example 40
+   */
+  roomListHt?: number | null;
   source: BookingSource;
   title?: string | null;
   notes?: string | null;
@@ -2508,6 +2572,8 @@ export interface BookingDto {
    */
   updatedAt: string;
 }
+
+export type BookingSortBy = "startsAt" | "createdAt";
 
 export interface BookingStatusCountDto {
   status: BookingStatus;
@@ -2869,6 +2935,12 @@ export interface BusyIntervalDto {
   startsAt: string;
   /** @format date-time */
   endsAt: string;
+  /**
+   * PENDING (a website request awaiting staff) or CONFIRMED — both hold
+   * the slot (#34); clients draw a pending hold in its own colour so
+   * staff and visitors can tell "taken" from "asked for".
+   */
+  status: BookingStatus;
 }
 
 export interface AvailabilityDto {
@@ -3084,7 +3156,13 @@ export interface OpportunityMemberDto {
   email?: string | null;
 }
 
-export type OpportunityInterest = "coworking" | "domiciliation" | "private_office" | "meeting_room" | "other";
+export type OpportunityInterest =
+  | "coworking"
+  | "domiciliation"
+  | "private_office"
+  | "meeting_room"
+  | "free_day"
+  | "other";
 
 export type OpportunityStage = "new" | "contacted" | "tour" | "quote" | "won" | "lost";
 
@@ -3172,6 +3250,22 @@ export interface OpportunityDto {
    * @example "SUMMER26"
    */
   requestedDiscountCode?: string | null;
+  /**
+   * The day the visitor asked for (free trial day, meeting, move-in), as
+   * a YYYY-MM-DD business date. A wish to confirm, not a booking. Null
+   * when the request carried none.
+   * @format date
+   * @example "2026-09-15"
+   */
+  requestedDate?: string | null;
+  /**
+   * The public plan offer live when the website quoted this request
+   * (#51 / #52) — the code to apply at conversion so the visitor gets the
+   * price they were shown. Distinct from `requestedDiscountCode`, the
+   * visitor's own code. Null when no offer applied.
+   * @example "DOCSHOT25"
+   */
+  publicOfferCode?: string | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -3289,6 +3383,17 @@ export interface CreateOpportunityDto {
    * @example "SUMMER26"
    */
   requestedDiscountCode?: string;
+  /**
+   * The day the visitor asked for, as a YYYY-MM-DD business date.
+   * @format date
+   * @example "2026-09-15"
+   */
+  requestedDate?: string;
+  /**
+   * The public plan offer live when the website quoted the request (#52).
+   * @example "DOCSHOT25"
+   */
+  publicOfferCode?: string;
 }
 
 export interface UpdateOpportunityDto {
@@ -3315,6 +3420,12 @@ export interface UpdateOpportunityDto {
    * @example "SUMMER26"
    */
   requestedDiscountCode?: string | null;
+  /**
+   * A date the lead no longer wants is cleared with null.
+   * @format date
+   * @example "2026-09-15"
+   */
+  requestedDate?: string | null;
 }
 
 export interface OnboardingResultDto {
@@ -3355,6 +3466,71 @@ export interface OnboardLeadDto {
   discountCode?: string | null;
 }
 
+export interface MembershipQuoteLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+}
+
+export interface MembershipQuoteDto {
+  /** @example "Private Office" */
+  planName: string;
+  /** The plan discount that will be snapshotted onto the membership, or null. */
+  discount?: MembershipDiscountDto | null;
+  lines: Array<MembershipQuoteLineDto>;
+  /**
+   * Plan fee + extras at list price, first cycle.
+   * @example 940
+   */
+  cycleListHt: number;
+  /**
+   * Sum of the discount lines (≤ 0).
+   * @example -188
+   */
+  cycleDiscountHt: number;
+  /**
+   * What the first cycle actually costs: cycleListHt + cycleDiscountHt.
+   * @example 752
+   */
+  cycleNetHt: number;
+  /**
+   * Plan and extras deposits together — list price, never discounted.
+   * @example 900
+   */
+  depositHt: number;
+  /** @example 0 */
+  setupFeeHt: number;
+  /**
+   * Everything charged at creation: cycleNetHt + depositHt + setupFeeHt.
+   * @example 1652
+   */
+  dueAtCreationHt: number;
+}
+
+export interface OnboardingQuoteDto {
+  /** @format uuid */
+  opportunityId: string;
+  /**
+   * First day of the membership; defaults to today (Africa/Tunis).
+   * @example "2026-09-01"
+   */
+  startsAt?: string;
+  /** @example "SUMMER26" */
+  discountCode?: string | null;
+}
+
 export interface RevenueBucketDto {
   /**
    * Month ('2026-07') or plan name ('Part time') / charge-kind bucket.
@@ -3385,8 +3561,18 @@ export interface ExpiringMembershipDto {
   planName: string;
   /** @format uuid */
   memberId?: string | null;
+  /**
+   * Resolved server-side (#85 / O-02) — the staff Overview used to match
+   * `memberId` against a `members?limit=100` page and printed "Company"
+   * for anyone outside it, on the one list that exists to tell staff
+   * which renewals to chase.
+   * @example "Dali May"
+   */
+  memberName?: string | null;
   /** @format uuid */
   companyId?: string | null;
+  /** @example "Lumina Dev Studio SARL" */
+  companyName?: string | null;
   /** @example "2026-08-01" */
   endsAt: string;
 }
@@ -3688,6 +3874,26 @@ export interface PublicResourceTypeDto {
   canBook: boolean;
 }
 
+export interface PublicBookingQuoteDto {
+  /** @example 90 */
+  priceHt?: number | null;
+  extras: Array<QuoteExtraDto>;
+  /** @example 90 */
+  grandTotalHt: number;
+  /** @example 107.1 */
+  grandTotalTtc: number;
+}
+
+export interface BookingQuoteRequestDto {
+  /** @format uuid */
+  resourceId: string;
+  /** @example "2026-07-20T09:00:00Z" */
+  startsAt: string;
+  /** @example "2026-07-20T11:00:00Z" */
+  endsAt: string;
+  extraIds?: Array<string>;
+}
+
 export interface BookingRequestResultDto {
   /** @format uuid */
   bookingId: string;
@@ -3759,22 +3965,39 @@ export interface PlanRequestResultDto {
   opportunityId: string;
   /** @format uuid */
   planId: string;
-  /** @example 200 */
+  /**
+   * The plan fee actually quoted: the list price, or the public offer's
+   * discounted price when one is live on the plan (#52) — the same figure
+   * every public surface showed the visitor before they submitted.
+   * @example 150
+   */
   priceHt: number;
+  /**
+   * The plan's undiscounted list fee; equals priceHt when no offer applies.
+   * @example 200
+   */
+  listPriceHt: number;
+  /**
+   * The public offer that priced this quote, or null. Recorded on the
+   * opportunity as `publicOfferCode` for staff to apply at conversion,
+   * and kept apart from `discountCode` — the visitor's own code (#51).
+   */
+  publicOffer?: PublicOfferDto | null;
   extras: Array<QuoteExtraDto>;
   /**
    * priceHt + the sum of the selected extras' priceHt.
-   * @example 230
+   * @example 180
    */
   totalHt: number;
   /**
-   * planTtc + the sum of the selected extras' totalTtc.
-   * @example 273.7
+   * the plan fee TTC + the sum of the selected extras' totalTtc.
+   * @example 214.2
    */
   totalTtc: number;
   /**
    * The code as typed (normalised), echoed back — not applied to any
-   * price on this path. Staff keep or drop it at onboarding.
+   * price on this path. Staff keep or drop it at onboarding. Never
+   * replaced by the public offer's code (#51).
    * @example "SUMMER26"
    */
   discountCode?: string | null;
@@ -3855,8 +4078,9 @@ export interface CreateContactRequestDto {
    */
   freeDay?: boolean;
   /**
-   * Preferred visit date (Africa/Tunis business day) — recorded on the
-   * opportunity for staff, mainly with `freeDay`.
+   * Preferred visit date (Africa/Tunis business day) — stored as the
+   * opportunity's `requestedDate`, whatever the interest (a trial day,
+   * a meeting, a move-in).
    * @format date
    * @example "2026-09-01"
    */
@@ -4169,6 +4393,11 @@ export interface ListChargesParams {
   sort: Sort;
   /** @format uuid */
   memberId?: string;
+  /**
+   * Only the rows a discount code produced or reduced (case-insensitive).
+   * @example "LAUNCH20"
+   */
+  discountCode?: string;
   /** @format uuid */
   companyId?: string;
   kind?: ChargeKind;
@@ -4414,6 +4643,22 @@ export interface ListBookingsParams {
   from?: string;
   /** @example "2026-07-31T23:59:59Z" */
   to?: string;
+  /**
+   * When the booking was REQUESTED, not when it happens (#87 / O-01).
+   * `from`/`to` above filter the booking's own window; these filter its
+   * creation time, which is how the desk answers "what came in over the
+   * weekend" without opening every row.
+   * @example "2026-09-11T17:00:00Z"
+   */
+  createdFrom?: string;
+  /** @example "2026-09-14T09:00:00Z" */
+  createdTo?: string;
+  /**
+   * Which column `sort` orders by. `startsAt` (the default) is the
+   * calendar view; `createdAt` is the Monday-morning triage view —
+   * newest requests first (#87).
+   */
+  sortBy?: BookingSortBy;
   status?: BookingStatus;
   source?: BookingSource;
   /**
@@ -6212,7 +6457,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6229,7 +6474,7 @@ export namespace Api {
   }
 
   /**
-   * @description Stops new assignments; existing snapshots and charges keep their values.
+   * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited.
    * @tags Billing — Discounts
    * @name ArchiveDiscount
    * @summary Archive a discount
@@ -6239,6 +6484,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6292,6 +6538,11 @@ export namespace Api {
       sort: Sort;
       /** @format uuid */
       memberId?: string;
+      /**
+       * Only the rows a discount code produced or reduced (case-insensitive).
+       * @example "LAUNCH20"
+       */
+      discountCode?: string;
       /** @format uuid */
       companyId?: string;
       kind?: ChargeKind;
@@ -7241,7 +7492,7 @@ export namespace Api {
   }
 
   /**
-   * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial`. Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
+   * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial` and set `checkedInAt`/`checkedOutAt` to record a past visit (authorization is evaluated at `checkedInAt`). Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
    * @tags Attendance
    * @name CheckIn
    * @summary Check a member in (§6.2 authorization)
@@ -7377,7 +7628,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name.
+ * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view.
  * @tags Bookings
  * @name ListBookings
  * @summary List bookings
@@ -7418,6 +7669,22 @@ export namespace Api {
       from?: string;
       /** @example "2026-07-31T23:59:59Z" */
       to?: string;
+      /**
+       * When the booking was REQUESTED, not when it happens (#87 / O-01).
+       * `from`/`to` above filter the booking's own window; these filter its
+       * creation time, which is how the desk answers "what came in over the
+       * weekend" without opening every row.
+       * @example "2026-09-11T17:00:00Z"
+       */
+      createdFrom?: string;
+      /** @example "2026-09-14T09:00:00Z" */
+      createdTo?: string;
+      /**
+       * Which column `sort` orders by. `startsAt` (the default) is the
+       * calendar view; `createdAt` is the Monday-morning triage view —
+       * newest requests first (#87).
+       */
+      sortBy?: BookingSortBy;
       status?: BookingStatus;
       source?: BookingSource;
       /**
@@ -7444,7 +7711,7 @@ export namespace Api {
   }
 
   /**
-   * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from membership snapshots, drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+   * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
    * @tags Bookings
    * @name CreateBooking
    * @summary Create a booking (§6.3 credit-first pricing)
@@ -7912,6 +8179,31 @@ export namespace Api {
   }
 
   /**
+   * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
+   * @tags Onboarding
+   * @name QuoteOnboarding
+   * @summary Quote a lead conversion (dry-run, nothing persisted)
+   * @request POST:/api/v1/onboarding/quote
+   * @secure
+   * @response `200` `(MembershipQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MembershipQuoteDto`
+   */
+  export namespace QuoteOnboarding {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = OnboardingQuoteDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipQuoteDto;
+  }
+
+  /**
    * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
    * @tags Analytics
    * @name AnalyticsOccupancy
@@ -8154,6 +8446,29 @@ export namespace Api {
   }
 
   /**
+   * @description The §6.3 price the visitor would be charged for this resource, slot and extras — the same pricing path POST /public/booking-requests uses, quoted anonymously so the figure never depends on a resolved member. Nothing is created and no slot is held; call it on every duration, slot or extras change to keep the order summary honest (#64).
+   * @tags Public (website)
+   * @name PublicQuoteBookingRequest
+   * @summary Dry-run price for a website booking slot
+   * @request POST:/api/v1/public/booking-requests/quote
+   * @response `200` `(PublicBookingQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   */
+  export namespace PublicQuoteBookingRequest {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = BookingQuoteRequestDto;
+    export type RequestHeaders = {
+      /** Pre-provisioned service key (see SERVICE_API_KEYS). No user identity is attached to this group. */
+      "X-Api-Key": string;
+    };
+    export type ResponseBody = PublicBookingQuoteDto;
+  }
+
+  /**
    * @description Creates member (visitor) + PENDING booking + opportunity in one transaction; staff confirms (and prices) later. Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the booking for staff to review — it is never validated or priced on this path.
    * @tags Public (website)
    * @name PublicCreateBookingRequest
@@ -8200,7 +8515,7 @@ export namespace Api {
   }
 
   /**
-   * @description Creates member (visitor) + opportunity for a lightweight lead: the visitor asks about a service category (categorySlug, see GET /public/plan-categories; bare interest slugs like meeting_room are accepted too) OR wants a free trial day (freeDay) — exactly one of the two. No plan and no quote; the priced funnels stay /plan-requests and /booking-requests. Identity comes only from the body — no user account involved.
+   * @description Creates member (visitor) + opportunity for a lightweight lead: the visitor asks about a service category (categorySlug, see GET /public/plan-categories; bare interest slugs like meeting_room are accepted too) OR wants a free trial day (freeDay, stored as the free_day interest) — exactly one of the two. preferredDate becomes the opportunity requestedDate and notes are kept verbatim, for every interest. No plan and no quote; the priced funnels stay /plan-requests and /booking-requests. Identity comes only from the body — no user account involved.
    * @tags Public (website)
    * @name PublicCreateContactRequest
    * @summary Landing-page contact request
@@ -10169,7 +10484,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10187,7 +10502,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Stops new assignments; existing snapshots and charges keep their values.
+     * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited.
      *
      * @tags Billing — Discounts
      * @name ArchiveDiscount
@@ -10198,6 +10513,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11075,7 +11391,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial`. Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
+     * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial` and set `checkedInAt`/`checkedOutAt` to record a past visit (authorization is evaluated at `checkedInAt`). Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
      *
      * @tags Attendance
      * @name CheckIn
@@ -11192,7 +11508,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name.
+ * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view.
  *
  * @tags Bookings
  * @name ListBookings
@@ -11228,7 +11544,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from membership snapshots, drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+     * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
      *
      * @tags Bookings
      * @name CreateBooking
@@ -11620,6 +11936,35 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
+     *
+     * @tags Onboarding
+     * @name QuoteOnboarding
+     * @summary Quote a lead conversion (dry-run, nothing persisted)
+     * @request POST:/api/v1/onboarding/quote
+     * @secure
+     * @response `200` `(MembershipQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MembershipQuoteDto`
+     */
+    quoteOnboarding: (data: OnboardingQuoteDto, params: RequestParams = {}) =>
+      this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
+        path: `/api/v1/onboarding/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
      *
      * @tags Analytics
@@ -11806,6 +12151,29 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description The §6.3 price the visitor would be charged for this resource, slot and extras — the same pricing path POST /public/booking-requests uses, quoted anonymously so the figure never depends on a resolved member. Nothing is created and no slot is held; call it on every duration, slot or extras change to keep the order summary honest (#64).
+     *
+     * @tags Public (website)
+     * @name PublicQuoteBookingRequest
+     * @summary Dry-run price for a website booking slot
+     * @request POST:/api/v1/public/booking-requests/quote
+     * @response `200` `(PublicBookingQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     */
+    publicQuoteBookingRequest: (data: BookingQuoteRequestDto, params: RequestParams = {}) =>
+      this.http.request<PublicBookingQuoteDto, ResponseErrorDto>({
+        path: `/api/v1/public/booking-requests/quote`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Creates member (visitor) + PENDING booking + opportunity in one transaction; staff confirms (and prices) later. Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the booking for staff to review — it is never validated or priced on this path.
      *
      * @tags Public (website)
@@ -11852,7 +12220,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Creates member (visitor) + opportunity for a lightweight lead: the visitor asks about a service category (categorySlug, see GET /public/plan-categories; bare interest slugs like meeting_room are accepted too) OR wants a free trial day (freeDay) — exactly one of the two. No plan and no quote; the priced funnels stay /plan-requests and /booking-requests. Identity comes only from the body — no user account involved.
+     * @description Creates member (visitor) + opportunity for a lightweight lead: the visitor asks about a service category (categorySlug, see GET /public/plan-categories; bare interest slugs like meeting_room are accepted too) OR wants a free trial day (freeDay, stored as the free_day interest) — exactly one of the two. preferredDate becomes the opportunity requestedDate and notes are kept verbatim, for every interest. No plan and no quote; the priced funnels stay /plan-requests and /booking-requests. Identity comes only from the body — no user account involved.
      *
      * @tags Public (website)
      * @name PublicCreateContactRequest

@@ -36,6 +36,13 @@ interface InvoiceActionButtonsProps {
   canVoid: boolean
 }
 
+/** The API's refusals for a payment, in the UI's words. */
+const PAYMENT_PROBLEMS: Record<string, string> = {
+  invoice_not_issued: "Issue this invoice before recording a payment on it.",
+  invoice_void: "This invoice was voided; it can no longer take a payment.",
+  invoice_already_paid: "This invoice is already fully paid.",
+}
+
 export function InvoiceActionButtons({
   invoiceId,
   invoiceNumber,
@@ -44,6 +51,7 @@ export function InvoiceActionButtons({
   canVoid,
 }: Readonly<InvoiceActionButtonsProps>) {
   const label = invoiceNumber ?? "this draft invoice"
+
   const router = useRouter()
   const [pending, setPending] = useState<"pay" | "void" | null>(null)
   const [amount, setAmount] = useState(String(outstanding))
@@ -64,7 +72,7 @@ export function InvoiceActionButtons({
         toast.success(`Payment recorded on ${label}`)
         router.refresh()
       } else {
-        toast.error(result.error ?? "Failed to record payment")
+        toast.error(PAYMENT_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "Failed to record payment")
       }
     } finally {
       setPending(null)
