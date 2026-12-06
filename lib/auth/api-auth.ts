@@ -34,6 +34,17 @@ export class NoRoleError extends Error {
   }
 }
 
+/**
+ * Signed in with Supabase, but the email was never confirmed, so the API
+ * answers 401 to everything. Signing in again cannot fix it.
+ */
+export class EmailNotVerifiedError extends Error {
+  constructor() {
+    super("This account's email address has not been verified")
+    this.name = "EmailNotVerifiedError"
+  }
+}
+
 /** Signed in with a role, but this action needs a permission it lacks. */
 export class ForbiddenError extends Error {
   constructor(detail?: string) {
@@ -42,12 +53,17 @@ export class ForbiddenError extends Error {
   }
 }
 
-export type AuthError = SessionExpiredError | NoRoleError | ForbiddenError
+export type AuthError =
+  | SessionExpiredError
+  | NoRoleError
+  | EmailNotVerifiedError
+  | ForbiddenError
 
 export function isAuthError(error: unknown): error is AuthError {
   return (
     error instanceof SessionExpiredError ||
     error instanceof NoRoleError ||
+    error instanceof EmailNotVerifiedError ||
     error instanceof ForbiddenError
   )
 }
@@ -79,6 +95,9 @@ export function escalateAuthError(error: unknown): void {
   if (error instanceof NoRoleError) {
     redirect("/auth/no-role")
   }
+  if (error instanceof EmailNotVerifiedError) {
+    redirect("/auth/email-not-verified")
+  }
   if (error instanceof ForbiddenError) {
     throw error
   }
@@ -96,6 +115,17 @@ export function escalateAuthError(error: unknown): void {
  * which is no better than the empty tables this ticket is about.
  */
 const NOT_PROVISIONED = new Set(["user_profile_not_found", "no_role_assigned"])
+
+/**
+ * The API documents `email_not_verified`; its passport strategy can also
+ * surface only the detail text, so both are recognised.
+ */
+function isEmailNotVerified(problem: { type?: string; detail?: string }): boolean {
+  return (
+    problem.type === "email_not_verified" ||
+    /not (been )?verified/i.test(problem.detail ?? "")
+  )
+}
 
 /** The problem body the API returns, as far as this module cares. */
 async function readProblem(
@@ -116,10 +146,10 @@ async function readProblem(
  */
 export async function assertApiAuthOk(response: Response): Promise<Response> {
   if (response.status === 401) {
-    const { type } = await readProblem(response)
-    throw type && NOT_PROVISIONED.has(type)
-      ? new NoRoleError()
-      : new SessionExpiredError()
+    const problem = await readProblem(response)
+    if (problem.type && NOT_PROVISIONED.has(problem.type)) throw new NoRoleError()
+    if (isEmailNotVerified(problem)) throw new EmailNotVerifiedError()
+    throw new SessionExpiredError()
   }
   if (response.status === 403) {
     const { type, detail } = await readProblem(response)

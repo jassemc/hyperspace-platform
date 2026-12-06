@@ -27,6 +27,7 @@ import {
   type ActionState,
 } from "./actions"
 import { BOOKING_STATUS_LABELS } from "./booking-status"
+import { noShowBlocker } from "./use-booking-mutations"
 import { BookingCustomerFields } from "./booking-customer-fields"
 import { BookingSlotPicker, type SlotValue } from "./booking-slot-picker"
 import { FREE_REASON_LABELS } from "./free-reason"
@@ -98,6 +99,9 @@ function seedSlot(
 function messageFor(state: ActionState, fallback: string): string {
   if (state.problemType === "booking_conflict") {
     return "That slot was just taken. Pick another time or another room."
+  }
+  if (state.problemType === "booking_already_cancelled") {
+    return "This booking was cancelled in the meantime. Reload to see its current state."
   }
   if (state.problemType === "booking_not_reschedulable") {
     // Reachable when a move is combined with a no-show mark, or when the
@@ -476,8 +480,7 @@ export function BookingFormDialog({
               {/* The patch endpoint accepts only `no_show`; confirming
                   and cancelling have their own endpoints, driven by the
                   buttons in the table row. */}
-              {editingBooking.status !== "no_show" &&
-                new Date(editingBooking.startsAt) <= new Date() && (
+              {noShowBlocker(editingBooking) === null && (
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="markNoShow" className="h-4 w-4 rounded border-input" />
                     Mark as a no-show

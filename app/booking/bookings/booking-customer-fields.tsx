@@ -7,6 +7,7 @@ import { getListResources, getListMembers, getListCompanies, getListDiscounts } 
 import type { BookingDiscountDto, CompanyDto, DiscountDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
+import { liveFirstByCode } from "./discount-lookup"
 
 type CustomerKind = "member" | "company"
 
@@ -185,9 +186,7 @@ export function BookingCustomerFields({
     getListDiscounts({ q: requestedDiscountCode, limit: 5, offset: 0, sort: "ASC" })
       .then((page) => {
         if (cancelled) return
-        const match = ((page.results ?? []) as DiscountDto[]).find(
-          (discount) => discount.code === requestedDiscountCode
-        )
+        const match = liveFirstByCode((page.results ?? []) as DiscountDto[], requestedDiscountCode)
         setRequestedDiscountDetails(match ?? "not_found")
       })
       .catch((error) => console.error("Failed to resolve the requested discount code", error))

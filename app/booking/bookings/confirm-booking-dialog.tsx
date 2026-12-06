@@ -12,6 +12,7 @@ import { getListDiscounts, getResource } from "@/lib/service"
 import type { BookingDto, BookingFreeReason, DiscountDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
 import { FREE_REASON_LABELS } from "./free-reason"
+import { liveFirstByCode } from "./discount-lookup"
 
 /**
  * Confirming a website request prices it and writes the charge, so the
@@ -98,7 +99,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
     getListDiscounts({ q: code, limit: 5, offset: 0, sort: "ASC" })
       .then((page) => {
         if (cancelled) return
-        const match = ((page.results ?? []) as DiscountDto[]).find((discount) => discount.code === code)
+        const match = liveFirstByCode((page.results ?? []) as DiscountDto[], code)
         setRequestedDiscountDetails(match ?? "not_found")
       })
       .catch((error) => console.error("Failed to resolve the requested discount code", error))

@@ -21,6 +21,15 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
   return null
 }
 
+const BOOKING_PROBLEMS: Record<string, string> = {
+  booking_conflict: "That slot was just taken, or someone changed this booking at the same moment. Reload and try again.",
+  booking_not_pending: "This booking is no longer pending. Reload to see its current state.",
+  booking_already_cancelled: "This booking is already cancelled.",
+  discount_code_invalid:
+    "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
+  discount_not_found: "The discount kept on this booking no longer exists. Pick another discount or \"No discount\".",
+}
+
 /**
  * The API's problem types for this flow, in the UI's words. Anything
  * else falls through to the server's own message.
@@ -32,7 +41,7 @@ function messageFor(result: { error?: string; problemType?: string }, fallback: 
   if (result.problemType === "no_show_before_start") {
     return "A booking can only be flagged as a no-show after its start time."
   }
-  return result.error ?? fallback
+  return BOOKING_PROBLEMS[result.problemType ?? ""] ?? result.error ?? fallback
 }
 
 /**
