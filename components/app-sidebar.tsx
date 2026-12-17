@@ -142,9 +142,18 @@ export function AppSidebar({ resourceTypeItems = [], ...props }: AppSidebarProps
       onMouseLeave={handleMouseLeave}
       aria-label="Main navigation"
     >
+      {/*
+        z-45: the sidebar container is `fixed`, so it is its own stacking
+        context and caps the hover panel's z-50 at the container's level.
+        At the primitive's default z-10 the panel lost to page content that
+        is layered too — the data table's sticky header (z-10, later in the
+        DOM), its loading overlay (z-20), the calendar's sticky rows (up to
+        z-40). 45 sits above all of those and below dialogs, sheets and
+        popovers (z-50).
+      */}
       <Sidebar
         collapsible="icon"
-        className="overflow-hidden *:data-[sidebar=sidebar]:flex-row"
+        className="z-45 overflow-hidden *:data-[sidebar=sidebar]:flex-row"
         {...props}
       >
         {/* First sidebar - Main navigation */}
