@@ -152,6 +152,38 @@ export async function updateMemberCompany(id: string, data: UpdateMemberCompanyD
   return hsService.api.updateMemberCompany(id, data, params);
 }
 
+export async function getListPlans(query: ListPlansParams, params?: RequestParams) {
+  return hsService.api.listPlans(query, params);
+}
+
+export async function createPlan(data: CreatePlanDto, params?: RequestParams) {
+  return hsService.api.createPlan(data, params);
+}
+
+export async function getPlan(id: string, params?: RequestParams) {
+  return hsService.api.getPlan(id, params);
+}
+
+export async function updatePlan(id: string, data: UpdatePlanDto, params?: RequestParams) {
+  return hsService.api.updatePlan(id, data, params);
+}
+
+export async function getListPlanCategories(query: ListPlanCategoriesParams, params?: RequestParams) {
+  return hsService.api.listPlanCategories(query, params);
+}
+
+export async function createPlanCategory(data: CreatePlanCategoryDto, params?: RequestParams) {
+  return hsService.api.createPlanCategory(data, params);
+}
+
+export async function getPlanCategory(id: string, params?: RequestParams) {
+  return hsService.api.getPlanCategory(id, params);
+}
+
+export async function updatePlanCategory(id: string, data: UpdatePlanCategoryDto, params?: RequestParams) {
+  return hsService.api.updatePlanCategory(id, data, params);
+}
+
 export async function getListResourceTypes(query: ListResourceTypesParams, params?: RequestParams) {
   return hsService.api.listResourceTypes(query, params);
 }
@@ -210,38 +242,6 @@ export async function getResourceRate(id: string, params?: RequestParams) {
 
 export async function updateResourceRate(id: string, data: UpdateResourceRateDto, params?: RequestParams) {
   return hsService.api.updateResourceRate(id, data, params);
-}
-
-export async function getListPlans(query: ListPlansParams, params?: RequestParams) {
-  return hsService.api.listPlans(query, params);
-}
-
-export async function createPlan(data: CreatePlanDto, params?: RequestParams) {
-  return hsService.api.createPlan(data, params);
-}
-
-export async function getPlan(id: string, params?: RequestParams) {
-  return hsService.api.getPlan(id, params);
-}
-
-export async function updatePlan(id: string, data: UpdatePlanDto, params?: RequestParams) {
-  return hsService.api.updatePlan(id, data, params);
-}
-
-export async function getListPlanCategories(query: ListPlanCategoriesParams, params?: RequestParams) {
-  return hsService.api.listPlanCategories(query, params);
-}
-
-export async function createPlanCategory(data: CreatePlanCategoryDto, params?: RequestParams) {
-  return hsService.api.createPlanCategory(data, params);
-}
-
-export async function getPlanCategory(id: string, params?: RequestParams) {
-  return hsService.api.getPlanCategory(id, params);
-}
-
-export async function updatePlanCategory(id: string, data: UpdatePlanCategoryDto, params?: RequestParams) {
-  return hsService.api.updatePlanCategory(id, data, params);
 }
 
 export async function getListAmenities(query: ListAmenitiesParams, params?: RequestParams) {

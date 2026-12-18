@@ -14,17 +14,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { CompanyDto, MemberDto, MemberKindHint, MemberSegment } from "@/lib/service/HsService"
+import type { CompanyDto, MemberDto, MemberSegment } from "@/lib/service/HsService"
 import { getListCompanies } from "@/lib/service"
 import { createMemberAction, updateMemberAction } from "./actions"
 import type { ActionState } from "@/lib/action-state"
 import { toast } from "sonner"
-
-const KIND_HINT_OPTIONS: { value: MemberKindHint; label: string }[] = [
-  { value: "lead", label: "Lead" },
-  { value: "visitor", label: "Visitor" },
-  { value: "member", label: "Member" },
-]
 
 const SEGMENT_OPTIONS: { value: MemberSegment; label: string }[] = [
   { value: "student", label: "Student" },
@@ -192,21 +186,6 @@ export function MemberFormDialog({
                   placeholder="+21622123456"
                   defaultValue={editingMember?.phone || ""}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="kindHint">Kind</Label>
-                <select
-                  id="kindHint"
-                  name="kindHint"
-                  className={selectClassName}
-                  defaultValue={editingMember?.kindHint || "lead"}
-                >
-                  {KIND_HINT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="companyId">Employer</Label>

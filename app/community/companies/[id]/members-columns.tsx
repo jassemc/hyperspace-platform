@@ -53,13 +53,6 @@ export const createMemberColumns = ({
     cell: ({ row }) => <span>{row.getValue<string | null>("phone") || "-"}</span>,
   },
   {
-    accessorKey: "kindHint",
-    header: "Kind",
-    cell: ({ row }) => (
-      <span className="capitalize">{formatEnumLabel(row.getValue<string>("kindHint") || "-")}</span>
-    ),
-  },
-  {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => {
