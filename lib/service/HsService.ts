@@ -20,7 +20,7 @@ export interface ResponseErrorDto {
   title: string;
   /**
    * The request path where this error occurred.
-   * @example "/api/v1/auth/verify-email-otp"
+   * @example "/api/v1/bookings"
    */
   instance: string;
   /**
@@ -280,11 +280,7 @@ export interface CompanyStatsDto {
    * @example 80
    */
   withMembers: number;
-  /**
-   * The last eight weeks, oldest first, always all eight — a week nothing
-   * happened in reads as zero rather than going missing and bending the
-   * shape of a chart drawn from it.
-   */
+  /** The last eight weeks, oldest first, always all eight; an empty week reads 0. */
   byWeek: Array<CompanyWeekStatsDto>;
 }
 
@@ -352,10 +348,8 @@ export interface UpdateCompanyDto {
   tags?: Array<string>;
   metadata?: Record<string, any>;
   /**
-   * First business day of the relationship. `null` clears the date — and
-   * with it the membership start-date floor — so a date set by mistake is
-   * not permanent. (`@IsOptional` skips validation for null as well as
-   * undefined, so null passes without a `@ValidateIf`.)
+   * First business day of the relationship. `null` clears the date, and with
+   * it the membership start-date floor.
    * @example "2026-08-01"
    */
   startDate?: string | null;
@@ -377,13 +371,9 @@ export type MemberSegment =
   | "visiting_professional"
   | "other";
 
-export type MemberKindHint = "lead" | "visitor" | "member";
-
 /**
- * DERIVED status (OfficeRnD vocabulary) — computed on read, never stored.
- * A manual `statusOverride` pin (`former`/`contact`) wins when set;
- * otherwise it derives from memberships, then one-off charges, then open
- * opportunities, then kindHint.
+ * DERIVED, never stored: a `statusOverride` pin (`former`/`contact`) wins, then
+ * memberships, one-off charges and open opportunities; with none of them, `lead`.
  */
 export type MemberStatus = "lead" | "drop-in" | "pending" | "active" | "former" | "contact";
 
@@ -409,12 +399,9 @@ export interface MemberDto {
   /** True if this member is their company's contact person. */
   isContactPerson: boolean;
   segment?: MemberSegment | null;
-  kindHint: MemberKindHint;
   /**
-   * DERIVED status (OfficeRnD vocabulary) — computed on read, never stored.
-   * A manual `statusOverride` pin (`former`/`contact`) wins when set;
-   * otherwise it derives from memberships, then one-off charges, then open
-   * opportunities, then kindHint.
+   * DERIVED, never stored: a `statusOverride` pin (`former`/`contact`) wins, then
+   * memberships, one-off charges and open opportunities; with none of them, `lead`.
    */
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
@@ -442,12 +429,6 @@ export interface MemberStatusCountDto {
   count: number;
 }
 
-export interface MemberKindHintCountDto {
-  kindHint: MemberKindHint;
-  /** @example 4 */
-  count: number;
-}
-
 export interface MemberWeekStatsDto {
   /**
    * Monday of the week, as a business date in Africa/Tunis.
@@ -460,10 +441,8 @@ export interface MemberWeekStatsDto {
    */
   created: number;
   /**
-   * Members whose FIRST membership of their own starts that week, by
-   * starts_at — the week they stopped being a lead or a walk-in. A
-   * membership billed through the employer company is not theirs, so a
-   * member covered only by a company plan never counts here.
+   * Members whose FIRST own membership starts that week (by starts_at). A
+   * company-billed membership is not theirs, so company-only cover never counts.
    * @example 2
    */
   joined: number;
@@ -477,17 +456,12 @@ export interface MemberStatsDto {
    * Resolved, not grouped: status is derived, not a column.
    */
   byStatus: Array<MemberStatusCountDto>;
-  byKindHint: Array<MemberKindHintCountDto>;
   /**
    * Members attached to a company.
    * @example 80
    */
   withCompany: number;
-  /**
-   * The last eight weeks, oldest first, always all eight — a week nothing
-   * happened in reads as zero rather than going missing and bending the
-   * shape of a chart drawn from it.
-   */
+  /** The last eight weeks, oldest first, always all eight; an empty week reads 0. */
   byWeek: Array<MemberWeekStatsDto>;
 }
 
@@ -514,11 +488,6 @@ export interface CreateMemberDto {
    */
   isContactPerson?: boolean;
   segment?: MemberSegment;
-  /**
-   * Defaults to `lead` — the CRM entry point.
-   * @default "lead"
-   */
-  kindHint?: MemberKindHint;
   notes?: string;
   tags?: Array<string>;
   metadata?: Record<string, any>;
@@ -542,11 +511,6 @@ export interface UpdateMemberDto {
    */
   isContactPerson?: boolean;
   segment?: MemberSegment;
-  /**
-   * Defaults to `lead` — the CRM entry point.
-   * @default "lead"
-   */
-  kindHint?: MemberKindHint;
   notes?: string;
   tags?: Array<string>;
   metadata?: Record<string, any>;
@@ -566,6 +530,430 @@ export interface UpdateMemberCompanyDto {
    * @format uuid
    */
   companyId: string | null;
+}
+
+export type PlanKind = "recurring" | "one_off";
+
+export interface PlanCategoryDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "domiciliation" */
+  slug: string;
+  /** @example "Domiciliation" */
+  name: string;
+  /** @example "Registered business address services." */
+  description?: string | null;
+  /** @example 3 */
+  sortOrder: number;
+  /**
+   * True only for the migration-shipped defaults; never API-writable.
+   * @example true
+   */
+  isDefault: boolean;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export type PlanStatus = "active" | "archived";
+
+export type BenefitKind = "credit" | "entitlement" | "amenity";
+
+export type BenefitRenewal = "per_cycle" | "once";
+
+export interface PlanBenefitDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  benefitKind: BenefitKind;
+  /** @example "half_day" */
+  benefitType: string;
+  /** @example 20 */
+  amount?: number | null;
+  renewal?: BenefitRenewal | null;
+  /** @example 60 */
+  expiresAfterDays?: number | null;
+  /** @format uuid */
+  resourceTypeId?: string | null;
+  /**
+   * The type's name, so a caller can render "5 × room hour — Meeting Room"
+   * without fetching the resource types just for this label.
+   * @example "Meeting Room"
+   */
+  resourceTypeName?: string | null;
+  /**
+   * Links an amenity-kind benefit to the structured amenities table.
+   * @format uuid
+   */
+  amenityId?: string | null;
+  /** @example "Locker" */
+  amenityName?: string | null;
+  /** @example "locker" */
+  amenityIcon?: string | null;
+  config: Record<string, any>;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface ExtraDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Locker" */
+  name: string;
+  description?: string | null;
+  /**
+   * Price excluding VAT, in dinars (30 = 30 TND).
+   * @example 30
+   */
+  priceHt: number;
+  /**
+   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
+   * @example 19
+   */
+  vatRate: number;
+  /** @example 0 */
+  deposit: number;
+  /**
+   * Links this extra to the shared amenity vocabulary (name + icon).
+   * @format uuid
+   */
+  amenityId?: string | null;
+  /** @example "Screen" */
+  amenityName?: string | null;
+  /** @example "screen" */
+  amenityIcon?: string | null;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export type DiscountKind = "plan" | "resource_rate";
+
+export type DiscountStatus = "active" | "archived";
+
+export interface DiscountDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Loyalty 10 %" */
+  name: string;
+  /** @example "10LOYALTY" */
+  code: string;
+  kind: DiscountKind;
+  /** @example 10 */
+  percentOff?: number | null;
+  /** @example null */
+  amountOffHt?: number | null;
+  /** @example "2026-09-01" */
+  validFrom?: string | null;
+  /** @example "2026-12-31" */
+  validUntil?: string | null;
+  status: DiscountStatus;
+  planIds: Array<string>;
+  resourceRateIds: Array<string>;
+  /**
+   * Targets every plan (kind=plan) or every rate (kind=resource_rate).
+   * @example false
+   */
+  appliesToAll: boolean;
+  /**
+   * "Show on the website" — only kind = plan may be true.
+   * @example false
+   */
+  isPublic: boolean;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface PlanDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Full time +" */
+  name: string;
+  /** @example "FT_PLUS" */
+  code?: string | null;
+  kind: PlanKind;
+  /**
+   * Sales grouping (website sections); null = uncategorized.
+   * @format uuid
+   */
+  categoryId?: string | null;
+  category?: PlanCategoryDto | null;
+  /** @example 1 */
+  cycleMonths?: number | null;
+  /** @example 240 */
+  priceHt: number;
+  /**
+   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
+   * @example 19
+   */
+  vatRate: number;
+  /** @example 0 */
+  deposit: number;
+  /**
+   * One-time joining fee, charged once at membership creation.
+   * @example 0
+   */
+  setupFee: number;
+  /** @example 0 */
+  cancellationDays: number;
+  status: PlanStatus;
+  hidden: boolean;
+  description?: string | null;
+  terms: Record<string, any>;
+  benefits: Array<PlanBenefitDto>;
+  extras: Array<ExtraDto>;
+  /**
+   * Resource-rate discounts every membership on this plan receives at booking
+   * (spec §5.3). Not contractual: editing them never triggers archive+clone.
+   */
+  rateDiscounts: Array<DiscountDto>;
+  /**
+   * OfficeRnD "Active" column: memberships on this plan with no end date or
+   * ending today or later. 0 for a freshly created or cloned plan.
+   * @example 4
+   */
+  activeMemberships: number;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CreatePlanBenefitDto {
+  benefitKind: BenefitKind;
+  /**
+   * credit: half_day | room_hour | coin; entitlement: access_business_hours |
+   * access_24_7 | domiciliation | dedicated_desk; amenity: free-form.
+   * @example "half_day"
+   */
+  benefitType: string;
+  /**
+   * Required for credits, forbidden otherwise.
+   * @example 20
+   */
+  amount?: number;
+  /** Required for credits, forbidden otherwise. */
+  renewal?: BenefitRenewal;
+  /** @example 60 */
+  expiresAfterDays?: number;
+  /**
+   * Only allowed on room_hour credits.
+   * @format uuid
+   */
+  resourceTypeId?: string;
+  /**
+   * Only allowed on amenity benefits; must reference an existing amenity.
+   * @format uuid
+   */
+  amenityId?: string;
+  config?: Record<string, any>;
+}
+
+export interface CreatePlanDto {
+  /** @example "Full time +" */
+  name: string;
+  /** @example "FT_PLUS" */
+  code?: string;
+  kind: PlanKind;
+  /**
+   * Sales grouping (website sections). Cosmetic — changing it never
+   * triggers archive+clone. Send null on PATCH to clear.
+   * @format uuid
+   */
+  categoryId?: string | null;
+  /**
+   * Required for recurring plans, forbidden for one-off plans.
+   * @example 1
+   */
+  cycleMonths?: number;
+  /**
+   * Price excluding VAT, in dinars (240 = 240 TND).
+   * @example 240
+   */
+  priceHt: number;
+  /**
+   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
+   * @default 19
+   */
+  vatRate?: number;
+  /** @default 0 */
+  deposit?: number;
+  /**
+   * One-time joining fee, charged once at membership creation.
+   * Contractual: changing it on a plan in use archives+clones.
+   * @default 0
+   */
+  setupFee?: number;
+  /** @default 0 */
+  cancellationDays?: number;
+  /** @default false */
+  hidden?: boolean;
+  description?: string;
+  terms?: Record<string, any>;
+  benefits?: Array<CreatePlanBenefitDto>;
+  /**
+   * Extras (add-ons) offered with this plan. Full-replace semantics on
+   * update, like benefits.
+   */
+  extraIds?: Array<string>;
+  /**
+   * Rate discounts for every membership on this plan; full replace, not contractual.
+   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one.
+   */
+  rateDiscountIds?: Array<string>;
+}
+
+export interface UpdatePlanDto {
+  /** @example "Full time +" */
+  name?: string;
+  /** @example "FT_PLUS" */
+  code?: string;
+  kind?: PlanKind;
+  /**
+   * Sales grouping (website sections). Cosmetic — changing it never
+   * triggers archive+clone. Send null on PATCH to clear.
+   * @format uuid
+   */
+  categoryId?: string | null;
+  /**
+   * Required for recurring plans, forbidden for one-off plans.
+   * @example 1
+   */
+  cycleMonths?: number;
+  /**
+   * Price excluding VAT, in dinars (240 = 240 TND).
+   * @example 240
+   */
+  priceHt?: number;
+  /**
+   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
+   * @default 19
+   */
+  vatRate?: number;
+  /** @default 0 */
+  deposit?: number;
+  /**
+   * One-time joining fee, charged once at membership creation.
+   * Contractual: changing it on a plan in use archives+clones.
+   * @default 0
+   */
+  setupFee?: number;
+  /** @default 0 */
+  cancellationDays?: number;
+  /** @default false */
+  hidden?: boolean;
+  description?: string;
+  terms?: Record<string, any>;
+  benefits?: Array<CreatePlanBenefitDto>;
+  /**
+   * Extras (add-ons) offered with this plan. Full-replace semantics on
+   * update, like benefits.
+   */
+  extraIds?: Array<string>;
+  /**
+   * Rate discounts for every membership on this plan; full replace, not contractual.
+   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one.
+   */
+  rateDiscountIds?: Array<string>;
+}
+
+export interface CreatePlanCategoryDto {
+  /**
+   * Stable machine identifier (snake_case).
+   * @example "domiciliation"
+   */
+  slug: string;
+  /** @example "Domiciliation" */
+  name: string;
+  /** @example "Registered business address services." */
+  description?: string;
+  /**
+   * Ascending display order for the website sections.
+   * @default 0
+   */
+  sortOrder?: number;
+}
+
+export interface UpdatePlanCategoryDto {
+  /**
+   * Stable machine identifier (snake_case).
+   * @example "domiciliation"
+   */
+  slug?: string;
+  /** @example "Domiciliation" */
+  name?: string;
+  /** @example "Registered business address services." */
+  description?: string;
+  /**
+   * Ascending display order for the website sections.
+   * @default 0
+   */
+  sortOrder?: number;
 }
 
 export type BookingMode = "hourly" | "daily" | "none";
@@ -687,51 +1075,6 @@ export interface AmenityDto {
 }
 
 export type RateIntervalType = "once" | "hour" | "half_day" | "day" | "week" | "month";
-
-export interface ExtraDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "Locker" */
-  name: string;
-  description?: string | null;
-  /**
-   * Price excluding VAT, in dinars (30 = 30 TND).
-   * @example 30
-   */
-  priceHt: number;
-  /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @example 19
-   */
-  vatRate: number;
-  /** @example 0 */
-  deposit: number;
-  /**
-   * Links this extra to the shared amenity vocabulary (name + icon).
-   * @format uuid
-   */
-  amenityId?: string | null;
-  /** @example "Screen" */
-  amenityName?: string | null;
-  /** @example "screen" */
-  amenityIcon?: string | null;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
 
 export interface ResourceRateDto {
   /**
@@ -874,17 +1217,13 @@ export interface CreateResourceDto {
    */
   parentId?: string;
   /**
-   * Plans this resource is sold under — ACTIVE (non-archived) plans of
-   * any kind; the same desk can back a dedicated-desk plan and hot-desk
-   * plans. Link only — nothing is auto-assigned; the public catalog and
-   * per-plan availability counts derive from it. Full-replace semantics
-   * on update, like amenityIds.
+   * Plans this resource is sold under, any kind; full replace. Unknown: 404
+   * reference_not_found, archived: 422 target_plan_invalid. Drives the public catalog.
    */
   targetPlanIds?: Array<string>;
   /**
-   * Rates to attach (shareable price options of this resource's exact
-   * type, at most one per (interval, weekend) slot). Full-replace
-   * semantics on update, like amenityIds.
+   * Rates of this resource's exact type, at most one per (interval, weekend) slot;
+   * full replace. Unknown: 404 reference_not_found, misfit: 422 rate_attachment_invalid.
    */
   rateIds?: Array<string>;
   /** @example "Meeting Room" */
@@ -904,9 +1243,8 @@ export interface CreateResourceDto {
    */
   cancellationHours?: number;
   /**
-   * Availability periods (non-overlapping); outside every period the
-   * status derives as `unavailable`. Omit or send `[]` for always
-   * available. Full-replace semantics on update.
+   * Periods that never overlap and end after they start (422 availability_periods_invalid);
+   * outside them `unavailable`. `[]` (or none on create) = always available; full replace.
    */
   availability?: Array<AvailabilityPeriodDto>;
   /** @default false */
@@ -928,17 +1266,13 @@ export interface UpdateResourceDto {
    */
   parentId?: string;
   /**
-   * Plans this resource is sold under — ACTIVE (non-archived) plans of
-   * any kind; the same desk can back a dedicated-desk plan and hot-desk
-   * plans. Link only — nothing is auto-assigned; the public catalog and
-   * per-plan availability counts derive from it. Full-replace semantics
-   * on update, like amenityIds.
+   * Plans this resource is sold under, any kind; full replace. Unknown: 404
+   * reference_not_found, archived: 422 target_plan_invalid. Drives the public catalog.
    */
   targetPlanIds?: Array<string>;
   /**
-   * Rates to attach (shareable price options of this resource's exact
-   * type, at most one per (interval, weekend) slot). Full-replace
-   * semantics on update, like amenityIds.
+   * Rates of this resource's exact type, at most one per (interval, weekend) slot;
+   * full replace. Unknown: 404 reference_not_found, misfit: 422 rate_attachment_invalid.
    */
   rateIds?: Array<string>;
   /** @example "Meeting Room" */
@@ -958,9 +1292,8 @@ export interface UpdateResourceDto {
    */
   cancellationHours?: number;
   /**
-   * Availability periods (non-overlapping); outside every period the
-   * status derives as `unavailable`. Omit or send `[]` for always
-   * available. Full-replace semantics on update.
+   * Periods that never overlap and end after they start (422 availability_periods_invalid);
+   * outside them `unavailable`. `[]` (or none on create) = always available; full replace.
    */
   availability?: Array<AvailabilityPeriodDto>;
   /** @default false */
@@ -1044,390 +1377,6 @@ export interface UpdateResourceRateDto {
   extraIds?: Array<string>;
 }
 
-export type PlanKind = "recurring" | "one_off";
-
-export interface PlanCategoryDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "domiciliation" */
-  slug: string;
-  /** @example "Domiciliation" */
-  name: string;
-  /** @example "Registered business address services." */
-  description?: string | null;
-  /** @example 3 */
-  sortOrder: number;
-  /**
-   * True only for the migration-shipped defaults; never API-writable.
-   * @example true
-   */
-  isDefault: boolean;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
-export type PlanStatus = "active" | "archived";
-
-export type BenefitKind = "credit" | "entitlement" | "amenity";
-
-export type BenefitRenewal = "per_cycle" | "once";
-
-export interface PlanBenefitDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  benefitKind: BenefitKind;
-  /** @example "half_day" */
-  benefitType: string;
-  /** @example 20 */
-  amount?: number | null;
-  renewal?: BenefitRenewal | null;
-  /** @example 60 */
-  expiresAfterDays?: number | null;
-  /** @format uuid */
-  resourceTypeId?: string | null;
-  /**
-   * The type's name, so a caller can render "5 × room hour — Meeting Room"
-   * without fetching the resource types just for this label.
-   * @example "Meeting Room"
-   */
-  resourceTypeName?: string | null;
-  /**
-   * Links an amenity-kind benefit to the structured amenities table.
-   * @format uuid
-   */
-  amenityId?: string | null;
-  /** @example "Locker" */
-  amenityName?: string | null;
-  /** @example "locker" */
-  amenityIcon?: string | null;
-  config: Record<string, any>;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
-export type DiscountKind = "plan" | "resource_rate";
-
-export type DiscountStatus = "active" | "archived";
-
-export interface DiscountDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "Loyalty 10 %" */
-  name: string;
-  /** @example "10LOYALTY" */
-  code: string;
-  kind: DiscountKind;
-  /** @example 10 */
-  percentOff?: number | null;
-  /** @example null */
-  amountOffHt?: number | null;
-  /** @example "2026-09-01" */
-  validFrom?: string | null;
-  /** @example "2026-12-31" */
-  validUntil?: string | null;
-  status: DiscountStatus;
-  planIds: Array<string>;
-  resourceRateIds: Array<string>;
-  /**
-   * Targets every plan (kind=plan) or every rate (kind=resource_rate).
-   * @example false
-   */
-  appliesToAll: boolean;
-  /**
-   * "Show on the website" — only kind = plan may be true.
-   * @example false
-   */
-  isPublic: boolean;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
-export interface PlanDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "Full time +" */
-  name: string;
-  /** @example "FT_PLUS" */
-  code?: string | null;
-  kind: PlanKind;
-  /**
-   * Sales grouping (website sections); null = uncategorized.
-   * @format uuid
-   */
-  categoryId?: string | null;
-  category?: PlanCategoryDto | null;
-  /** @example 1 */
-  cycleMonths?: number | null;
-  /** @example 240 */
-  priceHt: number;
-  /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @example 19
-   */
-  vatRate: number;
-  /** @example 0 */
-  deposit: number;
-  /**
-   * One-time joining fee, charged once at membership creation.
-   * @example 0
-   */
-  setupFee: number;
-  /** @example 0 */
-  cancellationDays: number;
-  status: PlanStatus;
-  hidden: boolean;
-  description?: string | null;
-  terms: Record<string, any>;
-  benefits: Array<PlanBenefitDto>;
-  extras: Array<ExtraDto>;
-  /**
-   * Resource-rate discounts every membership on this plan receives at
-   * booking (spec §5.3). Not contractual — edited in place, never
-   * triggers archive+clone.
-   */
-  rateDiscounts: Array<DiscountDto>;
-  /**
-   * OfficeRnD "Active" column: memberships on this plan that are not yet
-   * ended (currently active + pending). 0 for a plan nothing points at
-   * yet (freshly created or cloned).
-   * @example 4
-   */
-  activeMemberships: number;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
-export interface CreatePlanBenefitDto {
-  benefitKind: BenefitKind;
-  /**
-   * credit: half_day | room_hour | coin; entitlement:
-   * access_business_hours | access_24_7 | domiciliation | dedicated_desk;
-   * amenity: free-form.
-   * @example "half_day"
-   */
-  benefitType: string;
-  /**
-   * Required for credits, forbidden otherwise.
-   * @example 20
-   */
-  amount?: number;
-  /** Required for credits, forbidden otherwise. */
-  renewal?: BenefitRenewal;
-  /** @example 60 */
-  expiresAfterDays?: number;
-  /**
-   * Only allowed on room_hour credits.
-   * @format uuid
-   */
-  resourceTypeId?: string;
-  /**
-   * Only allowed on amenity benefits; must reference an existing amenity.
-   * @format uuid
-   */
-  amenityId?: string;
-  config?: Record<string, any>;
-}
-
-export interface CreatePlanDto {
-  /** @example "Full time +" */
-  name: string;
-  /** @example "FT_PLUS" */
-  code?: string;
-  kind: PlanKind;
-  /**
-   * Sales grouping (website sections). Cosmetic — changing it never
-   * triggers archive+clone. Send null on PATCH to clear.
-   * @format uuid
-   */
-  categoryId?: string | null;
-  /**
-   * Required for recurring plans, forbidden for one-off plans.
-   * @example 1
-   */
-  cycleMonths?: number;
-  /**
-   * Price excluding VAT, in dinars (240 = 240 TND).
-   * @example 240
-   */
-  priceHt: number;
-  /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
-   */
-  vatRate?: number;
-  /** @default 0 */
-  deposit?: number;
-  /**
-   * One-time joining fee, charged once at membership creation.
-   * Contractual: changing it on a plan in use archives+clones.
-   * @default 0
-   */
-  setupFee?: number;
-  /** @default 0 */
-  cancellationDays?: number;
-  /** @default false */
-  hidden?: boolean;
-  description?: string;
-  terms?: Record<string, any>;
-  benefits?: Array<CreatePlanBenefitDto>;
-  /**
-   * Extras (add-ons) offered with this plan. Full-replace semantics on
-   * update, like benefits.
-   */
-  extraIds?: Array<string>;
-  /**
-   * Resource-rate discounts granted to every membership on this plan.
-   * Full replace on update; not contractual (no archive+clone) — each
-   * id must be an active `resource_rate` discount.
-   */
-  rateDiscountIds?: Array<string>;
-}
-
-export interface UpdatePlanDto {
-  /** @example "Full time +" */
-  name?: string;
-  /** @example "FT_PLUS" */
-  code?: string;
-  kind?: PlanKind;
-  /**
-   * Sales grouping (website sections). Cosmetic — changing it never
-   * triggers archive+clone. Send null on PATCH to clear.
-   * @format uuid
-   */
-  categoryId?: string | null;
-  /**
-   * Required for recurring plans, forbidden for one-off plans.
-   * @example 1
-   */
-  cycleMonths?: number;
-  /**
-   * Price excluding VAT, in dinars (240 = 240 TND).
-   * @example 240
-   */
-  priceHt?: number;
-  /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
-   */
-  vatRate?: number;
-  /** @default 0 */
-  deposit?: number;
-  /**
-   * One-time joining fee, charged once at membership creation.
-   * Contractual: changing it on a plan in use archives+clones.
-   * @default 0
-   */
-  setupFee?: number;
-  /** @default 0 */
-  cancellationDays?: number;
-  /** @default false */
-  hidden?: boolean;
-  description?: string;
-  terms?: Record<string, any>;
-  benefits?: Array<CreatePlanBenefitDto>;
-  /**
-   * Extras (add-ons) offered with this plan. Full-replace semantics on
-   * update, like benefits.
-   */
-  extraIds?: Array<string>;
-  /**
-   * Resource-rate discounts granted to every membership on this plan.
-   * Full replace on update; not contractual (no archive+clone) — each
-   * id must be an active `resource_rate` discount.
-   */
-  rateDiscountIds?: Array<string>;
-}
-
-export interface CreatePlanCategoryDto {
-  /**
-   * Stable machine identifier (snake_case).
-   * @example "domiciliation"
-   */
-  slug: string;
-  /** @example "Domiciliation" */
-  name: string;
-  /** @example "Registered business address services." */
-  description?: string;
-  /**
-   * Ascending display order for the website sections.
-   * @default 0
-   */
-  sortOrder?: number;
-}
-
-export interface UpdatePlanCategoryDto {
-  /**
-   * Stable machine identifier (snake_case).
-   * @example "domiciliation"
-   */
-  slug?: string;
-  /** @example "Domiciliation" */
-  name?: string;
-  /** @example "Registered business address services." */
-  description?: string;
-  /**
-   * Ascending display order for the website sections.
-   * @default 0
-   */
-  sortOrder?: number;
-}
-
 export interface CreateAmenityDto {
   /**
    * Stable machine identifier (snake_case).
@@ -1469,9 +1418,8 @@ export interface CreateExtraDto {
   /** @default 0 */
   deposit?: number;
   /**
-   * Optional link to the shared amenity vocabulary (name + icon). On
-   * update: omit to leave the existing link untouched, or send `null`
-   * to clear it.
+   * Optional link to the shared amenity vocabulary (name + icon). On update,
+   * omit it to keep the existing link or send `null` to clear it.
    * @format uuid
    */
   amenityId?: string | null;
@@ -1494,9 +1442,8 @@ export interface UpdateExtraDto {
   /** @default 0 */
   deposit?: number;
   /**
-   * Optional link to the shared amenity vocabulary (name + icon). On
-   * update: omit to leave the existing link untouched, or send `null`
-   * to clear it.
+   * Optional link to the shared amenity vocabulary (name + icon). On update,
+   * omit it to keep the existing link or send `null` to clear it.
    * @format uuid
    */
   amenityId?: string | null;
@@ -1506,7 +1453,7 @@ export interface CreateDiscountDto {
   /** @example "Loyalty 10 %" */
   name: string;
   /**
-   * Unique, case-insensitive. Shown on invoices and typed by visitors as a discount code.
+   * Unique among non-archived discounts, case-insensitive. Shown on invoices and typed by visitors as a discount code.
    * @example "10LOYALTY"
    */
   code: string;
@@ -1516,7 +1463,7 @@ export interface CreateDiscountDto {
   /** @example 15 */
   amountOffHt?: number;
   /**
-   * Any kind may be time-boxed (amendment 2026-08-29).
+   * Any kind may be time-boxed.
    * @example "2026-09-01"
    */
   validFrom?: string;
@@ -1525,19 +1472,14 @@ export interface CreateDiscountDto {
   planIds?: Array<string>;
   resourceRateIds?: Array<string>;
   /**
-   * Targets every plan (kind=plan) or every resource rate
-   * (kind=resource_rate) without maintaining a list — the replacement for
-   * the dropped `promo` kind's implicit "applies to everything". A kind
-   * needs either its own target list OR this flag (422
-   * discount_targets_invalid otherwise).
+   * Targets every plan (kind=plan) or every resource rate (kind=resource_rate)
+   * without a list; a kind needs its own list or this flag (422 discount_targets_invalid).
    * @example false
    */
   appliesToAll?: boolean;
   /**
-   * "Show on the website" (amendment 2026-08-29) — a marketing offer for
-   * the landing/pricing pages and the public booking page. Only kind =
-   * plan may be public (422 discount_targets_invalid otherwise).
-   * Defaults false.
+   * "Show on the website": a marketing offer on the landing/pricing pages and the
+   * public booking page. Only kind = plan may be public (422 discount_targets_invalid).
    * @default false
    * @example false
    */
@@ -1548,26 +1490,21 @@ export interface UpdateDiscountDto {
   /** @example "Loyalty 10 %" */
   name?: string;
   /**
-   * Unique, case-insensitive. Shown on invoices and typed by visitors as a discount code.
+   * Unique among non-archived discounts, case-insensitive. Shown on invoices and typed by visitors as a discount code.
    * @example "10LOYALTY"
    */
   code?: string;
   planIds?: Array<string>;
   resourceRateIds?: Array<string>;
   /**
-   * Targets every plan (kind=plan) or every resource rate
-   * (kind=resource_rate) without maintaining a list — the replacement for
-   * the dropped `promo` kind's implicit "applies to everything". A kind
-   * needs either its own target list OR this flag (422
-   * discount_targets_invalid otherwise).
+   * Targets every plan (kind=plan) or every resource rate (kind=resource_rate)
+   * without a list; a kind needs its own list or this flag (422 discount_targets_invalid).
    * @example false
    */
   appliesToAll?: boolean;
   /**
-   * "Show on the website" (amendment 2026-08-29) — a marketing offer for
-   * the landing/pricing pages and the public booking page. Only kind =
-   * plan may be public (422 discount_targets_invalid otherwise).
-   * Defaults false.
+   * "Show on the website": a marketing offer on the landing/pricing pages and the
+   * public booking page. Only kind = plan may be public (422 discount_targets_invalid).
    * @default false
    * @example false
    */
@@ -1610,10 +1547,8 @@ export interface ChargeDto {
   /** @format uuid */
   companyId?: string | null;
   /**
-   * The customer's name, resolved server-side (#85 / O-02). Without it
-   * the billing tables had to build a lookup from a capped members page
-   * and rendered anyone outside it as unknown. Blank rather than absent
-   * when the relation was not joined — the id says whether there IS one.
+   * The member, name resolved server-side (#85); null on a company's charge.
+   * `fullName` is blank rather than absent when the relation was not joined.
    */
   member?: ChargeMemberDto | null;
   company?: ChargeCompanyDto | null;
@@ -1643,9 +1578,8 @@ export interface ChargeDto {
   vat: number;
   accountingCode?: string | null;
   /**
-   * The discount code behind a `discount` line, also set on the fee line
-   * it reduced; null on every other row. Filter with `discountCode` on
-   * GET /charges to total a campaign.
+   * The discount code behind a `discount` line, also set on the fee line it reduced; null on
+   * every other row. GET /charges?discountCode= returns the rows of every discount that held it.
    * @example "LAUNCH20"
    */
   discountCode?: string | null;
@@ -1677,23 +1611,21 @@ export interface CreateChargeDto {
   planId?: string;
   kind: "one_off" | "store";
   /**
-   * Required unless `planId` is given (defaults to the plan's name) — but
-   * an explicitly supplied value is always validated, even alongside a
-   * `planId`, so callers cannot smuggle in an empty string.
+   * Required unless `planId` is given (then the plan's name); a value that is sent
+   * is validated even alongside `planId`, so an empty string is refused.
    * @example "Printing — 50 pages"
    */
   description?: string;
   /**
-   * HT dinars (TND); negative allowed (credit-note line). Never zero.
-   * Required unless `planId` is given (defaults to the plan's priceHt) —
-   * but an explicitly supplied value is always validated, even alongside
-   * a `planId`, so callers cannot smuggle in 0 or a non-numeric value.
+   * HT dinars (TND), never zero, negative for a credit-note line. Required unless
+   * `planId` is given (then the plan's priceHt); a sent value is always validated.
    * @example 25
    */
   amountHt?: number;
   /**
-   * VAT rate as a percentage. Defaults to 19 (19%).
-   * @default 19
+   * VAT rate as a percentage. When omitted: the plan's `vatRate` if `planId` is given,
+   * otherwise 19 (19%). A sent value always wins, with or without `planId`.
+   * @example 19
    */
   vatRate?: number;
   /** @example "707" */
@@ -1766,9 +1698,8 @@ export interface CreateInvoiceDto {
    */
   dueAt?: string;
   /**
-   * Assemble the invoice for review instead of issuing it: no number is
-   * drawn and the totals stay recomputable until `POST /invoices/:id/issue`.
-   * The charges are still claimed, so nothing else can invoice them.
+   * Assemble the invoice for review: no number is drawn until `POST /invoices/:id/issue`,
+   * which recomputes the totals; the charges are still claimed, so nothing else invoices them.
    * @default false
    */
   draft?: boolean;
@@ -2095,9 +2026,8 @@ export interface MembershipStatsDto {
   /** @example 120 */
   total: number;
   /**
-   * All four statuses, always — a zero reads as empty, a gap reads as
-   * broken. Derived in SQL from the same dates and pauses
-   * `MembershipMapper.deriveStatus` reads.
+   * All four statuses, always (a zero reads as empty, a gap as broken), derived from
+   * the same dates and pauses as each membership's `status`.
    */
   byStatus: Array<MembershipStatusCountDto>;
   /** Both bill-to values, always. */
@@ -2105,20 +2035,16 @@ export interface MembershipStatsDto {
   /** Plans with at least one matching membership, busiest first. */
   byPlan: Array<MembershipPlanCountDto>;
   /**
-   * The last eight weeks, oldest first, always all eight — a week nothing
-   * happened in reads as zero rather than going missing and bending the
-   * shape of a chart drawn from it.
+   * The last eight weeks, oldest first, always all eight: a quiet week reads as zero
+   * rather than going missing.
    */
   byWeek: Array<MembershipWeekStatsDto>;
 }
 
 export interface CreateMembershipDto {
   /**
-   * The customer. At least one of memberId / companyId is required.
-   * BOTH together is an employee's seat paid by their employer: the
-   * entitlements belong to that member alone (colleagues do not share
-   * them, unlike a company-held membership) while `billTo` decides who
-   * is charged.
+   * The customer; memberId and/or companyId is required. Both = an employee's
+   * seat: entitlements are that member's alone and `billTo` decides who pays.
    * @format uuid
    */
   memberId?: string;
@@ -2137,8 +2063,8 @@ export interface CreateMembershipDto {
    */
   startsAt: string;
   /**
-   * Optional fixed term: the LAST active day (inclusive — same semantics
-   * as the derived lifecycle). Omitted = open-ended until cancelled.
+   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
+   * until cancelled.
    * @example "2027-01-31"
    */
   endsAt?: string;
@@ -2146,8 +2072,7 @@ export interface CreateMembershipDto {
   /** Plan extras selected at creation (must be attached to the plan). */
   extraIds?: Array<string>;
   /**
-   * Overrides the plan's price for THIS membership only (the quoted
-   * figure when converting a website request). Null/omitted = plan price.
+   * Overrides the plan price for this membership only; null/omitted = plan price.
    * VAT, deposit and extras are unaffected.
    * @example 180
    */
@@ -2158,14 +2083,14 @@ export interface CreateMembershipDto {
    */
   name?: string;
   /**
-   * Overrides the plan's deposit for THIS membership only (0 = waived).
-   * Written into the snapshot; extras' deposits are unaffected.
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
    * @example 100
    */
   deposit?: number;
   /**
-   * Overrides the plan's one-time setup fee for THIS membership only
-   * (0 = waived). Written into the snapshot; charged once at creation.
+   * Overrides the plan's one-time setup fee for THIS membership only (0 = waived);
+   * charged once at creation.
    * @example 0
    */
   setupFee?: number;
@@ -2189,11 +2114,8 @@ export interface UpdateMembershipDto {
    */
   discountId?: string | null;
   /**
-   * Move the INCLUSIVE last active day, or `null` to make the membership
-   * open-ended again. Unlike cancel, no notice period applies — today (or
-   * a past date) ends it at once. Open assignments are capped at
-   * endsAt + 1 in the same transaction; a later end never re-extends
-   * assignments that were capped earlier.
+   * INCLUSIVE last active day, or `null` for open-ended; no notice, so a past date ends it
+   * now. Open assignments are capped at endsAt + 1; a later end never re-extends them.
    * @example "2027-01-31"
    */
   endsAt?: string | null;
@@ -2309,7 +2231,7 @@ export interface CreateAssignmentDto {
 
 export interface EndAssignmentDto {
   /**
-   * Last day (exclusive — half-open range like memberships).
+   * First free day (exclusive end); capped at the membership's last active day + 1.
    * @example "2026-09-01"
    */
   endsAt: string;
@@ -2359,13 +2281,8 @@ export interface CheckinDto {
   method: CheckinMethod;
   entitlementUsed: EntitlementUsed;
   /**
-   * Who is on site, resolved server-side (#85 / O-02).
-   *
-   * Without it the staff platform had to build a name lookup from
-   * `GET /members?limit=100`, so anyone outside the first 100 rows —
-   * which is every recently created member once the base passes 100 —
-   * rendered as "Unknown member" on the very list the front desk reads
-   * to see who is in the building. Mirrors BookingDto.member.
+   * Who is on site, resolved server-side so no separate member lookup is
+   * needed (#85). Mirrors BookingDto.member.
    */
   member?: CheckinMemberDto | null;
   /**
@@ -2516,10 +2433,8 @@ export interface BookingDto {
   companyId?: string | null;
   company?: BookingCompanyDto | null;
   /**
-   * Who the booking was BILLED to, when that differs from who it was
-   * made for (#86 / O-10): an employee's own booking that drained the
-   * company's pooled credits carries the company here while `companyId`
-   * stays null. The company Bookings tab matches either.
+   * Who paid, when not who it was for (#86): an employee's booking drawn on the
+   * company's pooled credits. `companyId` stays null; `?companyId` matches either.
    * @format uuid
    */
   billedCompanyId?: string | null;
@@ -2534,17 +2449,15 @@ export interface BookingDto {
    */
   priceHt?: number | null;
   /**
-   * The room at list price, before the discount `priceHt` is net of.
-   * Equals `priceHt` when no discount applies; on a PENDING booking the
-   * discount is only applied at confirm, so both are list. NULL when
-   * free or fully credit-covered.
+   * The room at list price, before the discount. Equals `priceHt` with no
+   * discount or while PENDING; null when free or fully credit-covered.
    * @example 40
    */
   roomListHt?: number | null;
   source: BookingSource;
   title?: string | null;
   notes?: string | null;
-  /** Snapshot of the extras priced at booking time (§6.3 Task 6). */
+  /** Snapshot of the extras priced at booking time (§6.3). */
   extras?: Array<QuoteExtraDto>;
   /**
    * Discount code typed on the website, verbatim (a hint for staff — spec §5.4).
@@ -2638,9 +2551,8 @@ export interface BookingStatsDto {
   bookedValueHt: number;
   byResource: Array<BookingResourceCountDto>;
   /**
-   * The last eight weeks, oldest first, always all eight — a week nothing
-   * happened in reads as zero rather than going missing and bending the shape
-   * of a chart drawn from it.
+   * The last eight weeks, oldest first, always all eight: a quiet week reads as
+   * zero rather than going missing.
    */
   byWeek: Array<BookingWeekStatsDto>;
 }
@@ -2736,7 +2648,7 @@ export interface CreateBookingDto {
   /** @example "Sprint planning" */
   title?: string;
   notes?: string;
-  /** Extras offered by the booked resource's rates (§6.3 Task 6). */
+  /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
   /**
    * Staff/admin only: waive the room AND the extras, consume no
@@ -2746,12 +2658,8 @@ export interface CreateBookingDto {
   isFree?: boolean;
   freeReason?: BookingFreeReason;
   /**
-   * Staff-picked discount (docs/superpowers/plans/2026-08-29-booking-
-   * discount-select.md): must resolve to an active, in-window,
-   * kind=resource_rate discount, else 404 discount_not_found (unknown id)
-   * or 422 discount_not_eligible (wrong kind/archived/out of window, or
-   * one that does not target this booking's winning rate). Also accepted
-   * by POST /bookings/validate (same DTO).
+   * Staff-picked discount: an active, in-window resource_rate discount, else
+   * 404 discount_not_found or 422 discount_not_eligible.
    * @format uuid
    */
   discountId?: string;
@@ -2825,18 +2733,12 @@ export interface BookingQuoteDto {
   /** The one discount applied to the room line, or null. priceHt/totalTtc are already net. */
   discount?: QuoteDiscountDto | null;
   /**
-   * Whether the discount CODE passed to `quote()` (the 8th, `codeDiscount`
-   * param) targets the winning rate, independent of whether it actually
-   * won `discount` above — a plan rate discount can legitimately out-win
-   * an applicable code. Null when no code was given, or nothing was
-   * priced (fully credit-covered, no winning rate to check against).
-   * `BookingService.confirm` refuses (422) a code that resolves but
-   * targets a DIFFERENT rate — this is `false` in exactly that case
-   * (spec §5.4 amendment 2026-08-29).
+   * Whether the discount code targets the winning rate, win or lose. False
+   * makes confirm refuse with 422; null when no code was given or nothing priced.
    * @example null
    */
   codeDiscountApplies?: boolean | null;
-  /** Flat per-booking add-ons (§6.3 Task 6) — never credit-covered. */
+  /** Flat per-booking add-ons (§6.3) — never credit-covered. */
   extras: Array<QuoteExtraDto>;
   /**
    * priceHt + the sum of extras' priceHt (0 when fully free).
@@ -2854,36 +2756,18 @@ export interface UpdateBookingDto {
   /** @example "Sprint planning" */
   title?: string;
   notes?: string;
-  /** Extras offered by the booked resource's rates (§6.3 Task 6). */
+  /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
   status?: "no_show";
   /**
-   * Change the booking's discount (docs/superpowers/plans/2026-08-29-
-   * booking-discount-select.md). Omitted = unchanged; `null` = remove the
-   * discount; an id resolves the same way as create's `discountId` (404
-   * `discount_not_found` for an unknown id, 422 `discount_not_eligible`
-   * for one that is not an active, in-window, kind=resource_rate discount
-   * or does not apply to this booking's rate). A CONFIRMED booking's
-   * money is reversed and re-applied with the new discount, exactly like
-   * an `extraIds` change; a PENDING booking has no money yet, so only its
-   * stored snapshot is replaced — confirm() prices and re-validates it
-   * then. Precedence at confirm (fix round 1, review of f443da4):
-   * `ConfirmBookingDto.discountId`/`discountCode`, when SENT, always
-   * override whatever was set here; confirm called with an EMPTY body
-   * (the common case — a website confirm never sends either field) falls
-   * back to this PATCHed snapshot instead of dropping it.
+   * Omitted = unchanged, null = remove; else 404 discount_not_found or 422
+   * discount_not_eligible. CONFIRMED: money re-run; PENDING: stored for confirm.
    * @format uuid
    */
   discountId?: string | null;
   /**
-   * Reschedule. Both times or neither — one alone is refused with
-   * `reschedule_requires_both`, because "move the end" alone is far
-   * more often a dropped field than an intent.
-   *
-   * The resource deliberately cannot move: it would change the rate,
-   * invalidate the extras (they hang off the old resource's rates) and
-   * rescope the credits, which are scoped to a resource TYPE. Changing
-   * rooms stays cancel-and-rebook.
+   * Reschedule: both times or neither (`reschedule_requires_both`). The
+   * resource never moves (rate, extras and credits depend on it).
    * @example "2026-08-26T09:00:00Z"
    */
   startsAt?: string;
@@ -2900,31 +2784,14 @@ export interface ConfirmBookingDto {
   isFree?: boolean;
   freeReason?: BookingFreeReason;
   /**
-   * Staff-picked discount (docs/superpowers/plans/2026-08-29-booking-
-   * discount-select.md): resolves the same 404/422 way as create's
-   * discountId. Precedence at confirm (fix round 1, review of f443da4):
-   * an explicit id here always wins over `discountCode`; explicit `null`
-   * drops any discount outright; OMITTING both fields falls back to
-   * whatever was already set on the booking via
-   * `PATCH /bookings/:id { discountId }` while it was still PENDING
-   * (docs/superpowers/plans/2026-08-29-booking-discount-select.md's
-   * PATCH extension) — a website confirm with an empty body is the
-   * common case, and that PATCHed discount must not silently vanish. The
-   * fallback is re-validated here exactly like an explicit id (422
-   * discount_not_eligible if the live rate no longer matches or the
-   * booking is now fully credit-covered), never re-resolved from the
-   * database — the snapshot IS the discount.
+   * Staff-picked discount; wins over `discountCode`, null drops any. Omitting both keeps the one set while
+   * PENDING, re-checked only for rate scope and full credit cover (422 discount_not_eligible), not status or window.
    * @format uuid
    */
   discountId?: string | null;
   /**
-   * Discount code to apply (spec §5.4): send the requested code to KEEP it,
-   * another code to replace it, null/omit to DROP it. Only an active,
-   * in-window resource_rate discount code is accepted → 422
-   * discount_code_invalid. Ignored when `discountId` is also sent —
-   * `discountId` (a staff pick, docs/superpowers/plans/2026-08-29-booking-
-   * discount-select.md) takes precedence over `discountCode` (a
-   * visitor-typed code kept/replaced/dropped by staff).
+   * Code to apply: the requested one keeps it, another replaces it; null or omitted applies none, though omitting
+   * both keeps the stored discount. Not an active, in-window resource-rate code for this resource → 422 discount_code_invalid.
    * @example "ROOM10"
    */
   discountCode?: string | null;
@@ -2936,9 +2803,8 @@ export interface BusyIntervalDto {
   /** @format date-time */
   endsAt: string;
   /**
-   * PENDING (a website request awaiting staff) or CONFIRMED — both hold
-   * the slot (#34); clients draw a pending hold in its own colour so
-   * staff and visitors can tell "taken" from "asked for".
+   * PENDING (a website request awaiting staff) or CONFIRMED; both hold the slot,
+   * so draw a pending hold apart to tell "taken" from "asked for".
    */
   status: BookingStatus;
 }
@@ -2947,10 +2813,8 @@ export interface AvailabilityDto {
   /** @format uuid */
   resourceId: string;
   /**
-   * IANA zone of the resource's location. Windows in `days[]` are
-   * wall-clock strings ("08:00") that only mean anything in this zone —
-   * a client rendering them against its own zone shows the wrong hours
-   * to anyone booking across a border.
+   * IANA zone of the resource's location; the wall-clock windows in `days[]`
+   * only mean anything in this zone.
    * @example "Europe/Lisbon"
    */
   timezone: string;
@@ -3052,12 +2916,9 @@ export interface MemberDetailsDto {
   /** True if this member is their company's contact person. */
   isContactPerson: boolean;
   segment?: MemberSegment | null;
-  kindHint: MemberKindHint;
   /**
-   * DERIVED status (OfficeRnD vocabulary) — computed on read, never stored.
-   * A manual `statusOverride` pin (`former`/`contact`) wins when set;
-   * otherwise it derives from memberships, then one-off charges, then open
-   * opportunities, then kindHint.
+   * DERIVED, never stored: a `statusOverride` pin (`former`/`contact`) wins, then
+   * memberships, one-off charges and open opportunities; with none of them, `lead`.
    */
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
@@ -3222,7 +3083,7 @@ export interface OpportunityDto {
   /** @format date-time */
   closedAt?: string | null;
   /**
-   * The plan a website visitor requested (Task 6). NULL otherwise.
+   * The plan a website visitor requested. NULL otherwise.
    * @format uuid
    */
   requestedPlanId?: string | null;
@@ -3236,33 +3097,27 @@ export interface OpportunityDto {
   /** Paid add-ons selected with the requested plan. */
   requestedExtras: Array<RequestedExtraDto>;
   /**
-   * The PLAN FEE ONLY portion of the requested-plan quote — NOT
-   * `expectedValue` (which also sums the requested extras). This is the
-   * figure to paste into `CreateMembershipDto.priceHt` when converting.
-   * Null for opportunities not sourced from a plan request.
+   * The PLAN FEE ONLY part of the requested-plan quote (`expectedValue` adds the extras),
+   * the figure for `CreateMembershipDto.priceHt` at conversion. Null when not from a plan request.
    * @example 200
    */
   requestedPlanPriceHt?: number | null;
   /**
-   * What the website visitor typed, verbatim — a hint staff keep or
-   * drop at onboarding (spec §5.4). Never read for pricing. Null for
-   * opportunities not sourced from a plan request, or with no code.
+   * The code the visitor typed, trimmed and upper-cased but never validated or priced;
+   * staff keep or drop it at onboarding. Null when no code was given.
    * @example "SUMMER26"
    */
   requestedDiscountCode?: string | null;
   /**
-   * The day the visitor asked for (free trial day, meeting, move-in), as
-   * a YYYY-MM-DD business date. A wish to confirm, not a booking. Null
-   * when the request carried none.
+   * The day the visitor asked for (trial day, meeting, move-in), a YYYY-MM-DD
+   * business date: a wish to confirm, not a booking. Null when none was given.
    * @format date
    * @example "2026-09-15"
    */
   requestedDate?: string | null;
   /**
-   * The public plan offer live when the website quoted this request
-   * (#51 / #52) — the code to apply at conversion so the visitor gets the
-   * price they were shown. Distinct from `requestedDiscountCode`, the
-   * visitor's own code. Null when no offer applied.
+   * The public plan offer live when the website quoted this request (#51, #52), to apply at
+   * conversion; not the visitor's own `requestedDiscountCode`. Null when none applied.
    * @example "DOCSHOT25"
    */
   publicOfferCode?: string | null;
@@ -3283,15 +3138,13 @@ export interface OpportunityDto {
 export interface OpportunityStageStatsDto {
   stage: OpportunityStage;
   /**
-   * Leads sitting in this stage. Present for every stage, zero included, so
-   * a caller can render the whole pipeline without filling in the gaps.
+   * Leads sitting in this stage; every stage is present, zero included.
    * @example 3
    */
   count: number;
   /**
-   * Their expected value summed, excluding VAT, in dinars. Which stages
-   * count as pipeline is the caller's call — won is money made, lost is
-   * money gone.
+   * Their expected value summed, excluding VAT, in dinars. Which stages count
+   * as pipeline is the caller's call (won is money made, lost is money gone).
    * @example 450
    */
   expectedValue: number;
@@ -3299,8 +3152,7 @@ export interface OpportunityStageStatsDto {
 
 export interface OpportunitySourceStatsDto {
   /**
-   * Where the lead came from. Free text, so this is what the data actually
-   * holds rather than a list someone decided in advance.
+   * Where the lead came from: free text, as stored on the leads.
    * @example "website"
    */
   source: string;
@@ -3336,16 +3188,11 @@ export interface OpportunityWeekStatsDto {
 export interface OpportunityStatsDto {
   byStage: Array<OpportunityStageStatsDto>;
   /**
-   * Every source present in the data, busiest first — the options a source
-   * filter can offer. Leads without one are left out: an option nothing can
-   * be filtered by is worse than no option.
+   * Every source present in the data, busiest first: the options a source filter
+   * can offer. Leads without a source are left out.
    */
   bySource: Array<OpportunitySourceStatsDto>;
-  /**
-   * The last eight weeks, oldest first, always all eight — a week nothing
-   * happened in reads as zero rather than going missing and bending the shape
-   * of a chart drawn from it.
-   */
+  /** The last eight weeks, oldest first, always all eight; an empty week reads 0. */
   byWeek: Array<OpportunityWeekStatsDto>;
 }
 
@@ -3361,7 +3208,7 @@ export interface CreateOpportunityDto {
   source?: string;
   notes?: string;
   /**
-   * The plan a website visitor requested (Task 6).
+   * The plan a website visitor requested.
    * @format uuid
    */
   requestedPlanId?: string;
@@ -3373,13 +3220,14 @@ export interface CreateOpportunityDto {
   /** Paid add-ons selected with the requested plan. */
   requestedExtras?: Array<RequestedExtraDto>;
   /**
-   * The PLAN FEE ONLY portion of the requested-plan quote (Task 6 —
-   * distinct from `expectedValue`, which also includes extras).
+   * The PLAN FEE ONLY portion of the requested-plan quote (distinct from
+   * `expectedValue`, which also includes extras).
    * @example 200
    */
   requestedPlanPriceHt?: number;
   /**
-   * Discount code typed on the website, stored verbatim (spec §5.4).
+   * Discount code typed on the website (spec §5.4): stored trimmed and
+   * upper-cased, never validated or priced.
    * @example "SUMMER26"
    */
   requestedDiscountCode?: string;
@@ -3451,16 +3299,13 @@ export interface OnboardLeadDto {
    */
   startsAt: string;
   /**
-   * Optional fixed term: the LAST active day (inclusive), same
-   * semantics as CreateMembershipDto.endsAt.
+   * Optional fixed term: the LAST active day (inclusive), as CreateMembershipDto.endsAt.
    * @example "2027-02-28"
    */
   endsAt?: string;
   /**
-   * Discount code to apply to the new membership (spec §5.4):
-   * send the opportunity's requested code to KEEP it, another code to
-   * replace it, null/omit to DROP it. Resolved and checked for eligibility
-   * → 422 discount_code_invalid / discount_not_eligible.
+   * Discount code for the new membership: resend the opportunity's code to keep it, another
+   * to replace it, null/omit to drop it. 422 discount_code_invalid / discount_not_eligible.
    * @example "SUMMER26"
    */
   discountCode?: string | null;
@@ -3562,10 +3407,7 @@ export interface ExpiringMembershipDto {
   /** @format uuid */
   memberId?: string | null;
   /**
-   * Resolved server-side (#85 / O-02) — the staff Overview used to match
-   * `memberId` against a `members?limit=100` page and printed "Company"
-   * for anyone outside it, on the one list that exists to tell staff
-   * which renewals to chase.
+   * The member's name, resolved server-side (#85).
    * @example "Dali May"
    */
   memberName?: string | null;
@@ -3699,11 +3541,8 @@ export interface PublicPlanDto {
   /** The website service section this plan belongs to; null = none. */
   category?: PublicPlanCategoryDto | null;
   /**
-   * How many active, visible unit resources sold under this plan (via
-   * their target plans, e.g. dedicated desks or private offices) are
-   * currently available. 0 = unit-backed but sold out; null = the plan
-   * is not unit-backed (no linked units, or pool-level links only —
-   * seat counts for pools live on the catalog card), so show no badge.
+   * Visible unit resources sold under this plan and available now: 0 = sold out,
+   * null = not unit-backed (no badge; pool seats are counted on the catalog card).
    * @example 3
    */
   availableResourcesCount: number | null;
@@ -3944,7 +3783,7 @@ export interface CreateBookingRequestDto {
   endsAt: string;
   /** @example "Team workshop, 6 people" */
   notes?: string;
-  /** Extras offered by the booked resource's rates (§6.3 Task 6). */
+  /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
   /**
    * Discount code typed on the website. Stored verbatim for staff; not
@@ -3966,9 +3805,7 @@ export interface PlanRequestResultDto {
   /** @format uuid */
   planId: string;
   /**
-   * The plan fee actually quoted: the list price, or the public offer's
-   * discounted price when one is live on the plan (#52) — the same figure
-   * every public surface showed the visitor before they submitted.
+   * The plan fee quoted: list price, or the live public offer's price (#52).
    * @example 150
    */
   priceHt: number;
@@ -3978,9 +3815,8 @@ export interface PlanRequestResultDto {
    */
   listPriceHt: number;
   /**
-   * The public offer that priced this quote, or null. Recorded on the
-   * opportunity as `publicOfferCode` for staff to apply at conversion,
-   * and kept apart from `discountCode` — the visitor's own code (#51).
+   * The public offer that priced this quote, or null; stored as `publicOfferCode`
+   * for staff to apply at conversion, apart from the visitor's `discountCode`.
    */
   publicOffer?: PublicOfferDto | null;
   extras: Array<QuoteExtraDto>;
@@ -3995,9 +3831,8 @@ export interface PlanRequestResultDto {
    */
   totalTtc: number;
   /**
-   * The code as typed (normalised), echoed back — not applied to any
-   * price on this path. Staff keep or drop it at onboarding. Never
-   * replaced by the public offer's code (#51).
+   * The code as typed (normalised), echoed back and not applied to any price;
+   * staff keep or drop it at onboarding. Never replaced by the offer's code.
    * @example "SUMMER26"
    */
   discountCode?: string | null;
@@ -4013,17 +3848,14 @@ export interface CreatePlanRequestDto {
   /** @example "Acme SARL" */
   companyName?: string;
   /**
-   * Plan to request. Optional when `resourceId` is sent and the space
-   * is sold under exactly one plan; REQUIRED (one of the space's
-   * plans) when it is sold under several.
+   * Plan to request; optional when `resourceId` names a space sold under exactly
+   * one plan, REQUIRED (one of its plans) when it is sold under several.
    * @format uuid
    */
   planId?: string;
   /**
-   * Space card the visitor clicked (catalog `GET /public/resources`);
-   * the plan resolves through the space's target plans and the space is
-   * recorded on the opportunity. At least one of planId/resourceId is
-   * required.
+   * Space card the visitor clicked, recorded on the opportunity; the plan
+   * resolves through its target plans. planId and/or resourceId is required.
    * @format uuid
    */
   resourceId?: string;
@@ -4065,10 +3897,8 @@ export interface CreateContactRequestDto {
   /** @example "Acme SARL" */
   companyName?: string;
   /**
-   * Service section the visitor asks about
-   * (`GET /public/plan-categories`), or a bare interest slug such as
-   * `meeting_room` — accepted without a category row, since bookable
-   * services have no plan category. Mutually exclusive with `freeDay`.
+   * A slug from `GET /public/plan-categories` or a bare interest slug (e.g.
+   * `meeting_room`); exclusive with `freeDay`, unknown → 422 unknown_category.
    * @example "coworking"
    */
   categorySlug?: string;
@@ -4078,9 +3908,7 @@ export interface CreateContactRequestDto {
    */
   freeDay?: boolean;
   /**
-   * Preferred visit date (Africa/Tunis business day) — stored as the
-   * opportunity's `requestedDate`, whatever the interest (a trial day,
-   * a meeting, a move-in).
+   * Preferred date (Africa/Tunis), stored as the opportunity's `requestedDate`.
    * @format date
    * @example "2026-09-01"
    */
@@ -4136,6 +3964,8 @@ export interface ListCompaniesParams {
 }
 
 export interface CompanyStatsParams {
+  /** Exact-match name filter, as on the list; takes precedence over `q`. */
+  name?: string;
   /** Matches name or email. */
   q?: string;
 }
@@ -4155,10 +3985,12 @@ export interface ListMembersParams {
   limit: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
   sort: Sort;
-  kindHint?: MemberKindHint;
   /** @format uuid */
   companyId?: string;
-  /** Exact-match email filter (OfficeRnD-style); use `q` for fuzzy search. */
+  /**
+   * Exact-match email filter (OfficeRnD-style), trimmed and case-insensitive; use
+   * `q` for fuzzy search.
+   */
   email?: string;
   /**
    * Derived lifecycle status. Not a column: the list resolves every
@@ -4166,9 +3998,8 @@ export interface ListMembersParams {
    */
   status?: MemberStatus;
   /**
-   * Instants, not dates — same rule as opportunities: the server has no
-   * timezone in which to decide what "a day" is for a member, so the
-   * client turns the day it means into a pair of instants.
+   * Inclusive lower bound, an instant (not a date): the client turns the day it
+   * means into instants, as for opportunities.
    * @example "2026-08-01T00:00:00Z"
    */
   createdFrom?: string;
@@ -4182,15 +4013,20 @@ export interface ListMembersParams {
 }
 
 export interface MemberStatsParams {
-  kindHint?: MemberKindHint;
   /** @format uuid */
   companyId?: string;
+  /** Exact-match email filter, trimmed and case-insensitive, as on the list. */
+  email?: string;
+  /**
+   * Derived lifecycle status, as on the list: the counts cover only the members
+   * resolved to it.
+   */
+  status?: MemberStatus;
   /** Matches fullName, email or phone. */
   q?: string;
   /**
-   * Instants, not dates — same rule as opportunities: the server has no
-   * timezone in which to decide what "a day" is for a member, so the
-   * client turns the day it means into a pair of instants.
+   * Inclusive lower bound, an instant (not a date): the client turns the day it
+   * means into instants, as for opportunities.
    * @example "2026-08-01T00:00:00Z"
    */
   createdFrom?: string;
@@ -4199,6 +4035,47 @@ export interface MemberStatsParams {
    * @example "2026-08-08T00:00:00Z"
    */
   createdTo?: string;
+}
+
+export interface ListPlansParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort: Sort;
+  /** Admin-only filter; ignored for other roles. */
+  status?: PlanStatus;
+  kind?: PlanKind;
+  /** The search term to filter results. */
+  q?: string;
+}
+
+export interface ListPlanCategoriesParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort: Sort;
+  /** The search term to filter results. */
+  q?: string;
 }
 
 export interface ListResourceTypesParams {
@@ -4242,9 +4119,7 @@ export interface ListResourcesParams {
   /** Keep only resources whose derived status matches. */
   status?: ResourceStatus;
   /**
-   * Keep only resources whose type allows booking. A resource on a
-   * `canBook: false` type cannot be booked at all, so offering it in a
-   * booking form is a trap.
+   * When true, keep only resources whose type allows booking (`canBook`).
    * @example true
    */
   canBook?: boolean;
@@ -4269,47 +4144,6 @@ export interface ListResourceRatesParams {
   sort: Sort;
   /** @format uuid */
   resourceTypeId?: string;
-  /** The search term to filter results. */
-  q?: string;
-}
-
-export interface ListPlansParams {
-  /**
-   * The number of items to skip before starting to collect the result set, starting from 0.
-   * @default 0
-   * @example 0
-   */
-  offset: number;
-  /**
-   * The number of items to retrieve per page.
-   * @default 10
-   * @example 10
-   */
-  limit: number;
-  /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
-  /** Admin-only filter; ignored for other roles. */
-  status?: PlanStatus;
-  kind?: PlanKind;
-  /** The search term to filter results. */
-  q?: string;
-}
-
-export interface ListPlanCategoriesParams {
-  /**
-   * The number of items to skip before starting to collect the result set, starting from 0.
-   * @default 0
-   * @example 0
-   */
-  offset: number;
-  /**
-   * The number of items to retrieve per page.
-   * @default 10
-   * @example 10
-   */
-  limit: number;
-  /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -4540,6 +4374,13 @@ export interface ListMembershipsParams {
 }
 
 export interface MembershipStatsParams {
+  /** Counts only memberships with this derived status, as the list filters them. */
+  status?: MembershipStatus;
+  /**
+   * Counts only memberships whose ends_at falls on or before this date.
+   * @example "2026-09-01"
+   */
+  expiringBefore?: string;
   /** @format uuid */
   planId?: string;
   /**
@@ -4644,19 +4485,15 @@ export interface ListBookingsParams {
   /** @example "2026-07-31T23:59:59Z" */
   to?: string;
   /**
-   * When the booking was REQUESTED, not when it happens (#87 / O-01).
-   * `from`/`to` above filter the booking's own window; these filter its
-   * creation time, which is how the desk answers "what came in over the
-   * weekend" without opening every row.
+   * Filters on when the booking was requested, not when it happens (#87).
    * @example "2026-09-11T17:00:00Z"
    */
   createdFrom?: string;
   /** @example "2026-09-14T09:00:00Z" */
   createdTo?: string;
   /**
-   * Which column `sort` orders by. `startsAt` (the default) is the
-   * calendar view; `createdAt` is the Monday-morning triage view —
-   * newest requests first (#87).
+   * Which column `sort` orders by: `startsAt` (default, the calendar view) or
+   * `createdAt` (the triage view, newest requests first).
    */
   sortBy?: BookingSortBy;
   status?: BookingStatus;
@@ -4726,16 +4563,14 @@ export interface GetResourceAvailabilityParams {
    */
   from: string;
   /**
-   * EXCLUSIVE end instant — the same half-open convention the busy
-   * query (`starts_at < :to`) and the calendar already use. To cover
-   * 13–19 July, pass the 20th at 00:00, not the 19th at 23:59:59.
+   * EXCLUSIVE end instant, as in the calendar: to cover 13–19 July, pass the
+   * 20th at 00:00, not the 19th at 23:59:59.
    * @example "2026-07-20T00:00:00Z"
    */
   to: string;
   /**
-   * The booking currently being rescheduled. Its own busy interval is
-   * dropped from the response, so the slot it already holds reads as
-   * free — which is where "make it half an hour longer" starts.
+   * The booking being rescheduled: its own busy interval is left out, so the
+   * slot it already holds reads as free.
    * @format uuid
    */
   excludeBookingId?: string;
@@ -4767,10 +4602,8 @@ export interface ListOpportunitiesParams {
   /** @format uuid */
   memberId?: string;
   /**
-   * Instants, not dates. An opportunity has no location, so the server
-   * has no timezone in which to decide what "a day" is — and picking one
-   * would bake a region into a region-neutral entity. The client turns
-   * the day it means into a pair of instants.
+   * An instant, not a date: an opportunity has no location, so the server has
+   * no timezone to decide what "a day" is. The client sends the instants.
    * @example "2026-08-01T00:00:00Z"
    */
   createdFrom?: string;
@@ -4784,14 +4617,24 @@ export interface ListOpportunitiesParams {
 }
 
 export interface OpportunityStatsParams {
-  /** Same search as the list: the member's name or the source. */
+  /** Same search as the list: the member's full name. */
   q?: string;
+  /**
+   * Exact match on the free-text source, as on the list.
+   * @example "website"
+   */
+  source?: string;
+  /** Only the leads in this stage, as on the list. */
+  stage?: OpportunityStage;
   interest?: OpportunityInterest;
   /**
-   * Instants, not dates. An opportunity has no location, so the server
-   * has no timezone in which to decide what "a day" is — and picking one
-   * would bake a region into a region-neutral entity. The client turns
-   * the day it means into a pair of instants.
+   * Only this member's leads, as on the list.
+   * @format uuid
+   */
+  memberId?: string;
+  /**
+   * An instant, not a date: an opportunity has no location, so the server has
+   * no timezone to decide what "a day" is. The client sends the instants.
    * @example "2026-08-01T00:00:00Z"
    */
   createdFrom?: string;
@@ -4846,9 +4689,8 @@ export interface PublicResourceAvailabilityParams {
    */
   from: string;
   /**
-   * EXCLUSIVE end instant — the same half-open convention the busy
-   * query (`starts_at < :to`) and the calendar already use. To cover
-   * 13–19 July, pass the 20th at 00:00, not the 19th at 23:59:59.
+   * EXCLUSIVE end instant, as in the calendar: to cover 13–19 July, pass the
+   * 20th at 00:00, not the 19th at 23:59:59.
    * @example "2026-07-20T00:00:00Z"
    */
   to: string;
@@ -4862,10 +4704,8 @@ export interface PublicListResourcesParams {
    */
   resourceType?: string;
   /**
-   * Plan code, as returned by GET /public/plans — keeps spaces whose
-   * target plans include it. Code, not id: the code survives
-   * archive+clone, so a stored link never goes stale. Unknown code =
-   * empty list (filter semantics, like an unmatched resourceType).
+   * Plan code from GET /public/plans (codes survive archive+clone). Unknown
+   * code = empty list.
    * @example "DAY_PASS"
    */
   planCode?: string;
@@ -5067,7 +4907,7 @@ export namespace Api {
   }
 
   /**
-   * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters minus `name` and pagination.
+   * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`) without pagination.
    * @tags Companies
    * @name CompanyStats
    * @summary Company statistics
@@ -5084,6 +4924,8 @@ export namespace Api {
   export namespace CompanyStats {
     export type RequestParams = {};
     export type RequestQuery = {
+      /** Exact-match name filter, as on the list; takes precedence over `q`. */
+      name?: string;
       /** Matches name or email. */
       q?: string;
     };
@@ -5145,7 +4987,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `kindHint`, `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities, then `kindHint`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities, otherwise `lead`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  * @tags Members
  * @name ListMembers
  * @summary List members
@@ -5180,10 +5022,12 @@ export namespace Api {
       limit: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
       sort: Sort;
-      kindHint?: MemberKindHint;
       /** @format uuid */
       companyId?: string;
-      /** Exact-match email filter (OfficeRnD-style); use `q` for fuzzy search. */
+      /**
+       * Exact-match email filter (OfficeRnD-style), trimmed and case-insensitive; use
+       * `q` for fuzzy search.
+       */
       email?: string;
       /**
        * Derived lifecycle status. Not a column: the list resolves every
@@ -5191,9 +5035,8 @@ export namespace Api {
        */
       status?: MemberStatus;
       /**
-       * Instants, not dates — same rule as opportunities: the server has no
-       * timezone in which to decide what "a day" is for a member, so the
-       * client turns the day it means into a pair of instants.
+       * Inclusive lower bound, an instant (not a date): the client turns the day it
+       * means into instants, as for opportunities.
        * @example "2026-08-01T00:00:00Z"
        */
       createdFrom?: string;
@@ -5214,7 +5057,7 @@ export namespace Api {
   }
 
   /**
-   * @description kindHint defaults to `lead` — the CRM entry point.
+   * No description
    * @tags Members
    * @name CreateMember
    * @summary Create a member
@@ -5238,7 +5081,7 @@ export namespace Api {
   }
 
   /**
-   * @description Counts by derived status, kind hint and employer, plus an eight-week creation trend. Accepts the list filters minus `status`, `email` and pagination, including `createdFrom`/`createdTo` (ISO instants, upper bound exclusive) so the cards match the rows on screen.
+   * @description Counts by derived status and employer, plus an eight-week creation trend. Accepts the list filters without pagination (`companyId`, `email`, `status`, `q`, and `createdFrom`/`createdTo` as ISO instants, upper bound exclusive) so the cards match the rows on screen.
    * @tags Members
    * @name MemberStats
    * @summary Member statistics
@@ -5255,15 +5098,20 @@ export namespace Api {
   export namespace MemberStats {
     export type RequestParams = {};
     export type RequestQuery = {
-      kindHint?: MemberKindHint;
       /** @format uuid */
       companyId?: string;
+      /** Exact-match email filter, trimmed and case-insensitive, as on the list. */
+      email?: string;
+      /**
+       * Derived lifecycle status, as on the list: the counts cover only the members
+       * resolved to it.
+       */
+      status?: MemberStatus;
       /** Matches fullName, email or phone. */
       q?: string;
       /**
-       * Instants, not dates — same rule as opportunities: the server has no
-       * timezone in which to decide what "a day" is for a member, so the
-       * client turns the day it means into a pair of instants.
+       * Inclusive lower bound, an instant (not a date): the client turns the day it
+       * means into instants, as for opportunities.
        * @example "2026-08-01T00:00:00Z"
        */
       createdFrom?: string;
@@ -5383,474 +5231,8 @@ export namespace Api {
   }
 
   /**
- * No description
- * @tags Catalog — Resource Types
- * @name ListResourceTypes
- * @summary List resource types
- * @request GET:/api/v1/resource-types
- * @secure
- * @response `200` `{
-    results: Array<ResourceTypeDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
-*/
-  export namespace ListResourceTypes {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /**
-       * The number of items to skip before starting to collect the result set, starting from 0.
-       * @default 0
-       * @example 0
-       */
-      offset: number;
-      /**
-       * The number of items to retrieve per page.
-       * @default 10
-       * @example 10
-       */
-      limit: number;
-      /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
-      /** The search term to filter results. */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = {
-      results: Array<ResourceTypeDto>;
-      meta: PageMetaDto;
-    };
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resource Types
-   * @name CreateResourceType
-   * @summary Create a resource type
-   * @request POST:/api/v1/resource-types
-   * @secure
-   * @response `201` `(ResourceTypeDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceTypeDto`
-   */
-  export namespace CreateResourceType {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateResourceTypeDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceTypeDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resource Types
-   * @name GetResourceType
-   * @summary Get a resource type
-   * @request GET:/api/v1/resource-types/{id}
-   * @secure
-   * @response `200` `(ResourceTypeDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceTypeDto`
-   */
-  export namespace GetResourceType {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceTypeDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resource Types
-   * @name UpdateResourceType
-   * @summary Update a resource type
-   * @request PATCH:/api/v1/resource-types/{id}
-   * @secure
-   * @response `200` `(ResourceTypeDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceTypeDto`
-   */
-  export namespace UpdateResourceType {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateResourceTypeDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceTypeDto;
-  }
-
-  /**
- * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
- * @tags Catalog — Resources
- * @name ListResources
- * @summary List resources
- * @request GET:/api/v1/resources
- * @secure
- * @response `200` `{
-    results: Array<ResourceDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
-*/
-  export namespace ListResources {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /**
-       * The number of items to skip before starting to collect the result set, starting from 0.
-       * @default 0
-       * @example 0
-       */
-      offset: number;
-      /**
-       * The number of items to retrieve per page.
-       * @default 10
-       * @example 10
-       */
-      limit: number;
-      /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
-      /** @format uuid */
-      locationId?: string;
-      /** @format uuid */
-      resourceTypeId?: string;
-      /** Keep only resources whose derived status matches. */
-      status?: ResourceStatus;
-      /**
-       * Keep only resources whose type allows booking. A resource on a
-       * `canBook: false` type cannot be booked at all, so offering it in a
-       * booking form is a trap.
-       * @example true
-       */
-      canBook?: boolean;
-      /** The search term to filter results. */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = {
-      results: Array<ResourceDto>;
-      meta: PageMetaDto;
-    };
-  }
-
-  /**
-   * @description Capacity, booking windows, durations and cancellation policy are runtime configuration, editable at any time via PATCH.
-   * @tags Catalog — Resources
-   * @name CreateResource
-   * @summary Create a resource
-   * @request POST:/api/v1/resources
-   * @secure
-   * @response `201` `(ResourceDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceDto`
-   */
-  export namespace CreateResource {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateResourceDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resources
-   * @name GetResource
-   * @summary Get a resource
-   * @request GET:/api/v1/resources/{id}
-   * @secure
-   * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceDto`
-   */
-  export namespace GetResource {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resources
-   * @name UpdateResource
-   * @summary Update a resource
-   * @request PATCH:/api/v1/resources/{id}
-   * @secure
-   * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceDto`
-   */
-  export namespace UpdateResource {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateResourceDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceDto;
-  }
-
-  /**
-   * @description OfficeRnD-style derived occupancy. `status` reflects the parent chain and, for parents, the children; `ownStatus` derives from the resource's own availability window and assignments only.
-   * @tags Catalog — Resources
-   * @name GetResourceStatus
-   * @summary Get a resource status
-   * @request GET:/api/v1/resources/{id}/status
-   * @secure
-   * @response `200` `(ResourceStatusDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceStatusDto`
-   */
-  export namespace GetResourceStatus {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceStatusDto;
-  }
-
-  /**
-   * @description Stores the image in the public resource-images bucket and sets imageUrl; a previous image is replaced. jpg/jpeg/png only. @FileUpload documents the 413/415 responses.
-   * @tags Catalog — Resources
-   * @name UploadResourceImage
-   * @summary Upload a resource's catalog photo
-   * @request PUT:/api/v1/resources/{id}/image
-   * @secure
-   * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `413` `(ResponseErrorDto)` Payload Too Large
-   * @response `415` `(ResponseErrorDto)` Unsupported Media Type
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceDto`
-   */
-  export namespace UploadResourceImage {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = FileDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resources
-   * @name DeleteResourceImage
-   * @summary Remove a resource's catalog photo
-   * @request DELETE:/api/v1/resources/{id}/image
-   * @secure
-   * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceDto`
-   */
-  export namespace DeleteResourceImage {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceDto;
-  }
-
-  /**
- * @description Rates are standalone, shareable, single-price objects typed by resource type; resources attach a set of them via `rateIds` (one per interval/weekend slot). Prices are dinars (TND) HT; VAT as a percentage rate. Filter by resourceTypeId; `q` matches the name.
- * @tags Catalog — Resource Rates
- * @name ListResourceRates
- * @summary List resource rates
- * @request GET:/api/v1/resource-rates
- * @secure
- * @response `200` `{
-    results: Array<ResourceRateDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
-*/
-  export namespace ListResourceRates {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /**
-       * The number of items to skip before starting to collect the result set, starting from 0.
-       * @default 0
-       * @example 0
-       */
-      offset: number;
-      /**
-       * The number of items to retrieve per page.
-       * @default 10
-       * @example 10
-       */
-      limit: number;
-      /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
-      /** @format uuid */
-      resourceTypeId?: string;
-      /** The search term to filter results. */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = {
-      results: Array<ResourceRateDto>;
-      meta: PageMetaDto;
-    };
-  }
-
-  /**
-   * @description Creates a standalone single-price rate for one resource type; attach it to resources via their `rateIds`. Intervals must fit the type's booking mode (hourly → once/hour/half_day/day, daily → once/day/week/month); weekend variants exist only for hour/half_day/day.
-   * @tags Catalog — Resource Rates
-   * @name CreateResourceRate
-   * @summary Create a resource rate
-   * @request POST:/api/v1/resource-rates
-   * @secure
-   * @response `201` `(ResourceRateDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceRateDto`
-   */
-  export namespace CreateResourceRate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateResourceRateDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceRateDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resource Rates
-   * @name GetResourceRate
-   * @summary Get a resource rate
-   * @request GET:/api/v1/resource-rates/{id}
-   * @secure
-   * @response `200` `(ResourceRateDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceRateDto`
-   */
-  export namespace GetResourceRate {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceRateDto;
-  }
-
-  /**
-   * No description
-   * @tags Catalog — Resource Rates
-   * @name UpdateResourceRate
-   * @summary Update a resource rate (type/interval/weekend are immutable)
-   * @request PATCH:/api/v1/resource-rates/{id}
-   * @secure
-   * @response `200` `(ResourceRateDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
-   * @response `500` `(ResponseErrorDto)` Internal Server Error
-   * @response `default` `ResourceRateDto`
-   */
-  export namespace UpdateResourceRate {
-    export type RequestParams = {
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateResourceRateDto;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResourceRateDto;
-  }
-
-  /**
  * @description Staff and members see active, non-hidden plans only; admins see everything and may filter by `status`; any caller may filter by `kind`. Benefits are embedded, and each plan reports its current `activeMemberships` count (active + pending). Prices are dinars (TND) HT; VAT as a percentage rate.
- * @tags Catalog — Plans
+ * @tags Plans
  * @name ListPlans
  * @summary List plans
  * @request GET:/api/v1/plans
@@ -5900,7 +5282,7 @@ export namespace Api {
 
   /**
    * @description Plan and benefits are persisted in a single transaction. Credit benefits require amount + renewal; entitlements/amenities must not define them; resourceTypeId only scopes room_hour credits.
-   * @tags Catalog — Plans
+   * @tags Plans
    * @name CreatePlan
    * @summary Create a plan with nested benefits
    * @request POST:/api/v1/plans
@@ -5923,7 +5305,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Plans
+   * @tags Plans
    * @name GetPlan
    * @summary Get a plan
    * @request GET:/api/v1/plans/{id}
@@ -5949,7 +5331,7 @@ export namespace Api {
 
   /**
    * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
-   * @tags Catalog — Plans
+   * @tags Plans
    * @name UpdatePlan
    * @summary Update a plan (archive+clone when in use)
    * @request PATCH:/api/v1/plans/{id}
@@ -5976,7 +5358,7 @@ export namespace Api {
 
   /**
  * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes.
- * @tags Catalog — Plan Categories
+ * @tags Plan Categories
  * @name ListPlanCategories
  * @summary List plan categories
  * @request GET:/api/v1/plan-categories
@@ -6023,7 +5405,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Plan Categories
+   * @tags Plan Categories
    * @name CreatePlanCategory
    * @summary Create a plan category
    * @request POST:/api/v1/plan-categories
@@ -6047,7 +5429,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Plan Categories
+   * @tags Plan Categories
    * @name GetPlanCategory
    * @summary Get a plan category
    * @request GET:/api/v1/plan-categories/{id}
@@ -6073,7 +5455,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Plan Categories
+   * @tags Plan Categories
    * @name UpdatePlanCategory
    * @summary Update a plan category
    * @request PATCH:/api/v1/plan-categories/{id}
@@ -6100,7 +5482,471 @@ export namespace Api {
 
   /**
  * No description
- * @tags Catalog — Amenities
+ * @tags Resource Types
+ * @name ListResourceTypes
+ * @summary List resource types
+ * @request GET:/api/v1/resource-types
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceTypeDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+*/
+  export namespace ListResourceTypes {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = {
+      results: Array<ResourceTypeDto>;
+      meta: PageMetaDto;
+    };
+  }
+
+  /**
+   * No description
+   * @tags Resource Types
+   * @name CreateResourceType
+   * @summary Create a resource type
+   * @request POST:/api/v1/resource-types
+   * @secure
+   * @response `201` `(ResourceTypeDto)` 201
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceTypeDto`
+   */
+  export namespace CreateResourceType {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateResourceTypeDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceTypeDto;
+  }
+
+  /**
+   * No description
+   * @tags Resource Types
+   * @name GetResourceType
+   * @summary Get a resource type
+   * @request GET:/api/v1/resource-types/{id}
+   * @secure
+   * @response `200` `(ResourceTypeDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceTypeDto`
+   */
+  export namespace GetResourceType {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceTypeDto;
+  }
+
+  /**
+   * No description
+   * @tags Resource Types
+   * @name UpdateResourceType
+   * @summary Update a resource type
+   * @request PATCH:/api/v1/resource-types/{id}
+   * @secure
+   * @response `200` `(ResourceTypeDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceTypeDto`
+   */
+  export namespace UpdateResourceType {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateResourceTypeDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceTypeDto;
+  }
+
+  /**
+ * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
+ * @tags Resources
+ * @name ListResources
+ * @summary List resources
+ * @request GET:/api/v1/resources
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+*/
+  export namespace ListResources {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /** @format uuid */
+      locationId?: string;
+      /** @format uuid */
+      resourceTypeId?: string;
+      /** Keep only resources whose derived status matches. */
+      status?: ResourceStatus;
+      /**
+       * When true, keep only resources whose type allows booking (`canBook`).
+       * @example true
+       */
+      canBook?: boolean;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = {
+      results: Array<ResourceDto>;
+      meta: PageMetaDto;
+    };
+  }
+
+  /**
+   * @description Capacity, booking windows, durations and cancellation policy are runtime configuration, editable at any time via PATCH.
+   * @tags Resources
+   * @name CreateResource
+   * @summary Create a resource
+   * @request POST:/api/v1/resources
+   * @secure
+   * @response `201` `(ResourceDto)` 201
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `((ResponseErrorDto))` 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceDto`
+   */
+  export namespace CreateResource {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateResourceDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceDto;
+  }
+
+  /**
+   * No description
+   * @tags Resources
+   * @name GetResource
+   * @summary Get a resource
+   * @request GET:/api/v1/resources/{id}
+   * @secure
+   * @response `200` `(ResourceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceDto`
+   */
+  export namespace GetResource {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceDto;
+  }
+
+  /**
+   * No description
+   * @tags Resources
+   * @name UpdateResource
+   * @summary Update a resource
+   * @request PATCH:/api/v1/resources/{id}
+   * @secure
+   * @response `200` `(ResourceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `((ResponseErrorDto))` 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceDto`
+   */
+  export namespace UpdateResource {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateResourceDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceDto;
+  }
+
+  /**
+   * @description OfficeRnD-style derived occupancy. `status` reflects the parent chain and, for parents, the children; `ownStatus` derives from the resource's own availability window and assignments only.
+   * @tags Resources
+   * @name GetResourceStatus
+   * @summary Get a resource status
+   * @request GET:/api/v1/resources/{id}/status
+   * @secure
+   * @response `200` `(ResourceStatusDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceStatusDto`
+   */
+  export namespace GetResourceStatus {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceStatusDto;
+  }
+
+  /**
+   * @description Stores the image in the public resource-images bucket and sets imageUrl; a previous image is replaced. jpg/jpeg/png only. @FileUpload documents the 413/415 responses.
+   * @tags Resources
+   * @name UploadResourceImage
+   * @summary Upload a resource's catalog photo
+   * @request PUT:/api/v1/resources/{id}/image
+   * @secure
+   * @response `200` `(ResourceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `413` `(ResponseErrorDto)` Payload Too Large
+   * @response `415` `(ResponseErrorDto)` Unsupported Media Type
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceDto`
+   */
+  export namespace UploadResourceImage {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = FileDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceDto;
+  }
+
+  /**
+   * No description
+   * @tags Resources
+   * @name DeleteResourceImage
+   * @summary Remove a resource's catalog photo
+   * @request DELETE:/api/v1/resources/{id}/image
+   * @secure
+   * @response `200` `(ResourceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceDto`
+   */
+  export namespace DeleteResourceImage {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceDto;
+  }
+
+  /**
+ * @description Rates are standalone, shareable, single-price objects typed by resource type; resources attach a set of them via `rateIds` (one per interval/weekend slot). Prices are dinars (TND) HT; VAT as a percentage rate. Filter by resourceTypeId; `q` matches the name.
+ * @tags Resource Rates
+ * @name ListResourceRates
+ * @summary List resource rates
+ * @request GET:/api/v1/resource-rates
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceRateDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+*/
+  export namespace ListResourceRates {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /** @format uuid */
+      resourceTypeId?: string;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = {
+      results: Array<ResourceRateDto>;
+      meta: PageMetaDto;
+    };
+  }
+
+  /**
+   * @description Creates a standalone single-price rate for one resource type; attach it to resources via their `rateIds`. Intervals must fit the type's booking mode (hourly → once/hour/half_day/day, daily → once/day/week/month); weekend variants exist only for hour/half_day/day.
+   * @tags Resource Rates
+   * @name CreateResourceRate
+   * @summary Create a resource rate
+   * @request POST:/api/v1/resource-rates
+   * @secure
+   * @response `201` `(ResourceRateDto)` 201
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceRateDto`
+   */
+  export namespace CreateResourceRate {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateResourceRateDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceRateDto;
+  }
+
+  /**
+   * No description
+   * @tags Resource Rates
+   * @name GetResourceRate
+   * @summary Get a resource rate
+   * @request GET:/api/v1/resource-rates/{id}
+   * @secure
+   * @response `200` `(ResourceRateDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceRateDto`
+   */
+  export namespace GetResourceRate {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceRateDto;
+  }
+
+  /**
+   * No description
+   * @tags Resource Rates
+   * @name UpdateResourceRate
+   * @summary Update a resource rate (type/interval/weekend are immutable)
+   * @request PATCH:/api/v1/resource-rates/{id}
+   * @secure
+   * @response `200` `(ResourceRateDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceRateDto`
+   */
+  export namespace UpdateResourceRate {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateResourceRateDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceRateDto;
+  }
+
+  /**
+ * No description
+ * @tags Amenities
  * @name ListAmenities
  * @summary List amenities
  * @request GET:/api/v1/amenities
@@ -6147,7 +5993,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Amenities
+   * @tags Amenities
    * @name CreateAmenity
    * @summary Create an amenity
    * @request POST:/api/v1/amenities
@@ -6171,7 +6017,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Amenities
+   * @tags Amenities
    * @name GetAmenity
    * @summary Get an amenity
    * @request GET:/api/v1/amenities/{id}
@@ -6197,7 +6043,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Amenities
+   * @tags Amenities
    * @name UpdateAmenity
    * @summary Update an amenity
    * @request PATCH:/api/v1/amenities/{id}
@@ -6223,7 +6069,7 @@ export namespace Api {
 
   /**
  * @description Priced add-ons (lockers, parking, catering) attached to plans (per cycle) or resource rates (per booking). Prices are dinars (TND) HT; VAT as a percentage rate.
- * @tags Catalog — Extras
+ * @tags Extras
  * @name ListExtras
  * @summary List extras
  * @request GET:/api/v1/extras
@@ -6270,7 +6116,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Extras
+   * @tags Extras
    * @name CreateExtra
    * @summary Create an extra
    * @request POST:/api/v1/extras
@@ -6293,7 +6139,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Extras
+   * @tags Extras
    * @name GetExtra
    * @summary Get an extra
    * @request GET:/api/v1/extras/{id}
@@ -6319,7 +6165,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Catalog — Extras
+   * @tags Extras
    * @name UpdateExtra
    * @summary Update an extra
    * @request PATCH:/api/v1/extras/{id}
@@ -6345,7 +6191,7 @@ export namespace Api {
 
   /**
  * @description Plan discounts (per membership) and resource-rate discounts (granted by plans and/or claimed by code at booking confirm). Either kind may target every plan/rate via appliesToAll and carry a validity window. Filter by kind, status or code fragment.
- * @tags Billing — Discounts
+ * @tags Discounts
  * @name ListDiscounts
  * @summary List discounts
  * @request GET:/api/v1/discounts
@@ -6397,7 +6243,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Billing — Discounts
+   * @tags Discounts
    * @name CreateDiscount
    * @summary Create a discount
    * @request POST:/api/v1/discounts
@@ -6422,7 +6268,7 @@ export namespace Api {
 
   /**
    * No description
-   * @tags Billing — Discounts
+   * @tags Discounts
    * @name GetDiscount
    * @summary Get a discount
    * @request GET:/api/v1/discounts/{id}
@@ -6448,7 +6294,7 @@ export namespace Api {
 
   /**
    * @description kind is immutable. Changes never touch existing membership snapshots or charge rows.
-   * @tags Billing — Discounts
+   * @tags Discounts
    * @name UpdateDiscount
    * @summary Update a discount
    * @request PATCH:/api/v1/discounts/{id}
@@ -6474,8 +6320,8 @@ export namespace Api {
   }
 
   /**
-   * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited.
-   * @tags Billing — Discounts
+   * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited, and its code is free for a new discount.
+   * @tags Discounts
    * @name ArchiveDiscount
    * @summary Archive a discount
    * @request POST:/api/v1/discounts/{id}/archive
@@ -6792,7 +6638,7 @@ export namespace Api {
   }
 
   /**
-   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle). recorded_by is the calling staff user, resolved server-side.
+   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
    * @tags Billing
    * @name RecordPayment
    * @summary Record a payment against an invoice
@@ -7132,7 +6978,7 @@ export namespace Api {
   }
 
   /**
-   * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters minus `status`, `expiringBefore` and pagination.
+   * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore` included, minus pagination.
    * @tags Memberships
    * @name MembershipStats
    * @summary Membership statistics
@@ -7149,6 +6995,13 @@ export namespace Api {
   export namespace MembershipStats {
     export type RequestParams = {};
     export type RequestQuery = {
+      /** Counts only memberships with this derived status, as the list filters them. */
+      status?: MembershipStatus;
+      /**
+       * Counts only memberships whose ends_at falls on or before this date.
+       * @example "2026-09-01"
+       */
+      expiringBefore?: string;
       /** @format uuid */
       planId?: string;
       /**
@@ -7670,19 +7523,15 @@ export namespace Api {
       /** @example "2026-07-31T23:59:59Z" */
       to?: string;
       /**
-       * When the booking was REQUESTED, not when it happens (#87 / O-01).
-       * `from`/`to` above filter the booking's own window; these filter its
-       * creation time, which is how the desk answers "what came in over the
-       * weekend" without opening every row.
+       * Filters on when the booking was requested, not when it happens (#87).
        * @example "2026-09-11T17:00:00Z"
        */
       createdFrom?: string;
       /** @example "2026-09-14T09:00:00Z" */
       createdTo?: string;
       /**
-       * Which column `sort` orders by. `startsAt` (the default) is the
-       * calendar view; `createdAt` is the Monday-morning triage view —
-       * newest requests first (#87).
+       * Which column `sort` orders by: `startsAt` (default, the calendar view) or
+       * `createdAt` (the triage view, newest requests first).
        */
       sortBy?: BookingSortBy;
       status?: BookingStatus;
@@ -7847,7 +7696,7 @@ export namespace Api {
   }
 
   /**
-   * @description Title and notes anytime; staff may flag no_show after the start time. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+   * @description Title and notes anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
    * @tags Bookings
    * @name UpdateBooking
    * @summary Update a booking (metadata, no_show, reschedule, extras)
@@ -7927,14 +7776,14 @@ export namespace Api {
    * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. Optional body { isFree, freeReason } confirms a partner request as complimentary.
    * @tags Bookings
    * @name ConfirmBooking
-   * @summary Staff confirmation of website booking requests (Phase 6).
+   * @summary Staff confirmation of website booking requests.
    * @request POST:/api/v1/bookings/{id}/confirm
    * @secure
    * @response `200` `(BookingDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7976,16 +7825,14 @@ export namespace Api {
        */
       from: string;
       /**
-       * EXCLUSIVE end instant — the same half-open convention the busy
-       * query (`starts_at < :to`) and the calendar already use. To cover
-       * 13–19 July, pass the 20th at 00:00, not the 19th at 23:59:59.
+       * EXCLUSIVE end instant, as in the calendar: to cover 13–19 July, pass the
+       * 20th at 00:00, not the 19th at 23:59:59.
        * @example "2026-07-20T00:00:00Z"
        */
       to: string;
       /**
-       * The booking currently being rescheduled. Its own busy interval is
-       * dropped from the response, so the slot it already holds reads as
-       * free — which is where "make it half an hour longer" starts.
+       * The booking being rescheduled: its own busy interval is left out, so the
+       * slot it already holds reads as free.
        * @format uuid
        */
       excludeBookingId?: string;
@@ -8041,10 +7888,8 @@ export namespace Api {
       /** @format uuid */
       memberId?: string;
       /**
-       * Instants, not dates. An opportunity has no location, so the server
-       * has no timezone in which to decide what "a day" is — and picking one
-       * would bake a region into a region-neutral entity. The client turns
-       * the day it means into a pair of instants.
+       * An instant, not a date: an opportunity has no location, so the server has
+       * no timezone to decide what "a day" is. The client sends the instants.
        * @example "2026-08-01T00:00:00Z"
        */
       createdFrom?: string;
@@ -8065,7 +7910,7 @@ export namespace Api {
   }
 
   /**
-   * @description Always attached to a member record (leads are members with kind_hint=lead). The website booking-request flow also creates opportunities automatically.
+   * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
    * @tags CRM
    * @name CreateOpportunity
    * @summary Create an opportunity
@@ -8088,7 +7933,7 @@ export namespace Api {
   }
 
   /**
-   * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same q and interest filters as the list, so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+   * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
    * @tags CRM
    * @name OpportunityStats
    * @summary Pipeline totals
@@ -8105,14 +7950,24 @@ export namespace Api {
   export namespace OpportunityStats {
     export type RequestParams = {};
     export type RequestQuery = {
-      /** Same search as the list: the member's name or the source. */
+      /** Same search as the list: the member's full name. */
       q?: string;
+      /**
+       * Exact match on the free-text source, as on the list.
+       * @example "website"
+       */
+      source?: string;
+      /** Only the leads in this stage, as on the list. */
+      stage?: OpportunityStage;
       interest?: OpportunityInterest;
       /**
-       * Instants, not dates. An opportunity has no location, so the server
-       * has no timezone in which to decide what "a day" is — and picking one
-       * would bake a region into a region-neutral entity. The client turns
-       * the day it means into a pair of instants.
+       * Only this member's leads, as on the list.
+       * @format uuid
+       */
+      memberId?: string;
+      /**
+       * An instant, not a date: an opportunity has no location, so the server has
+       * no timezone to decide what "a day" is. The client sends the instants.
        * @example "2026-08-01T00:00:00Z"
        */
       createdFrom?: string;
@@ -8370,9 +8225,8 @@ export namespace Api {
        */
       from: string;
       /**
-       * EXCLUSIVE end instant — the same half-open convention the busy
-       * query (`starts_at < :to`) and the calendar already use. To cover
-       * 13–19 July, pass the 20th at 00:00, not the 19th at 23:59:59.
+       * EXCLUSIVE end instant, as in the calendar: to cover 13–19 July, pass the
+       * 20th at 00:00, not the 19th at 23:59:59.
        * @example "2026-07-20T00:00:00Z"
        */
       to: string;
@@ -8406,10 +8260,8 @@ export namespace Api {
        */
       resourceType?: string;
       /**
-       * Plan code, as returned by GET /public/plans — keeps spaces whose
-       * target plans include it. Code, not id: the code survives
-       * archive+clone, so a stored link never goes stale. Unknown code =
-       * empty list (filter semantics, like an unmatched resourceType).
+       * Plan code from GET /public/plans (codes survive archive+clone). Unknown
+       * code = empty list.
        * @example "DAY_PASS"
        */
       planCode?: string;
@@ -9192,7 +9044,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters minus `name` and pagination.
+     * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`) without pagination.
      *
      * @tags Companies
      * @name CompanyStats
@@ -9272,7 +9124,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `kindHint`, `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities, then `kindHint`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities, otherwise `lead`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  *
  * @tags Members
  * @name ListMembers
@@ -9308,7 +9160,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description kindHint defaults to `lead` — the CRM entry point.
+     * No description
      *
      * @tags Members
      * @name CreateMember
@@ -9336,7 +9188,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Counts by derived status, kind hint and employer, plus an eight-week creation trend. Accepts the list filters minus `status`, `email` and pagination, including `createdFrom`/`createdTo` (ISO instants, upper bound exclusive) so the cards match the rows on screen.
+     * @description Counts by derived status and employer, plus an eight-week creation trend. Accepts the list filters without pagination (`companyId`, `email`, `status`, `q`, and `createdFrom`/`createdTo` as ISO instants, upper bound exclusive) so the cards match the rows on screen.
      *
      * @tags Members
      * @name MemberStats
@@ -9472,447 +9324,9 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * No description
- *
- * @tags Catalog — Resource Types
- * @name ListResourceTypes
- * @summary List resource types
- * @request GET:/api/v1/resource-types
- * @secure
- * @response `200` `{
-    results: Array<ResourceTypeDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
- */
-    listResourceTypes: (query: ListResourceTypesParams, params: RequestParams = {}) =>
-      this.http.request<
-        {
-          results: Array<ResourceTypeDto>;
-          meta: PageMetaDto;
-        },
-        ResponseErrorDto | void
-      >({
-        path: `/api/v1/resource-types`,
-        method: "GET",
-        query: query,
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resource Types
-     * @name CreateResourceType
-     * @summary Create a resource type
-     * @request POST:/api/v1/resource-types
-     * @secure
-     * @response `201` `(ResourceTypeDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceTypeDto`
-     */
-    createResourceType: (data: CreateResourceTypeDto, params: RequestParams = {}) =>
-      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
-        path: `/api/v1/resource-types`,
-        method: "POST",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resource Types
-     * @name GetResourceType
-     * @summary Get a resource type
-     * @request GET:/api/v1/resource-types/{id}
-     * @secure
-     * @response `200` `(ResourceTypeDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceTypeDto`
-     */
-    getResourceType: (id: string, params: RequestParams = {}) =>
-      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
-        path: `/api/v1/resource-types/${id}`,
-        method: "GET",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resource Types
-     * @name UpdateResourceType
-     * @summary Update a resource type
-     * @request PATCH:/api/v1/resource-types/{id}
-     * @secure
-     * @response `200` `(ResourceTypeDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceTypeDto`
-     */
-    updateResourceType: (id: string, data: UpdateResourceTypeDto, params: RequestParams = {}) =>
-      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
-        path: `/api/v1/resource-types/${id}`,
-        method: "PATCH",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
- * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
- *
- * @tags Catalog — Resources
- * @name ListResources
- * @summary List resources
- * @request GET:/api/v1/resources
- * @secure
- * @response `200` `{
-    results: Array<ResourceDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
- */
-    listResources: (query: ListResourcesParams, params: RequestParams = {}) =>
-      this.http.request<
-        {
-          results: Array<ResourceDto>;
-          meta: PageMetaDto;
-        },
-        ResponseErrorDto | void
-      >({
-        path: `/api/v1/resources`,
-        method: "GET",
-        query: query,
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Capacity, booking windows, durations and cancellation policy are runtime configuration, editable at any time via PATCH.
-     *
-     * @tags Catalog — Resources
-     * @name CreateResource
-     * @summary Create a resource
-     * @request POST:/api/v1/resources
-     * @secure
-     * @response `201` `(ResourceDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceDto`
-     */
-    createResource: (data: CreateResourceDto, params: RequestParams = {}) =>
-      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
-        path: `/api/v1/resources`,
-        method: "POST",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resources
-     * @name GetResource
-     * @summary Get a resource
-     * @request GET:/api/v1/resources/{id}
-     * @secure
-     * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceDto`
-     */
-    getResource: (id: string, params: RequestParams = {}) =>
-      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
-        path: `/api/v1/resources/${id}`,
-        method: "GET",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resources
-     * @name UpdateResource
-     * @summary Update a resource
-     * @request PATCH:/api/v1/resources/{id}
-     * @secure
-     * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceDto`
-     */
-    updateResource: (id: string, data: UpdateResourceDto, params: RequestParams = {}) =>
-      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
-        path: `/api/v1/resources/${id}`,
-        method: "PATCH",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description OfficeRnD-style derived occupancy. `status` reflects the parent chain and, for parents, the children; `ownStatus` derives from the resource's own availability window and assignments only.
-     *
-     * @tags Catalog — Resources
-     * @name GetResourceStatus
-     * @summary Get a resource status
-     * @request GET:/api/v1/resources/{id}/status
-     * @secure
-     * @response `200` `(ResourceStatusDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceStatusDto`
-     */
-    getResourceStatus: (id: string, params: RequestParams = {}) =>
-      this.http.request<ResourceStatusDto, ResponseErrorDto | ResourceStatusDto>({
-        path: `/api/v1/resources/${id}/status`,
-        method: "GET",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Stores the image in the public resource-images bucket and sets imageUrl; a previous image is replaced. jpg/jpeg/png only. @FileUpload documents the 413/415 responses.
-     *
-     * @tags Catalog — Resources
-     * @name UploadResourceImage
-     * @summary Upload a resource's catalog photo
-     * @request PUT:/api/v1/resources/{id}/image
-     * @secure
-     * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `413` `(ResponseErrorDto)` Payload Too Large
-     * @response `415` `(ResponseErrorDto)` Unsupported Media Type
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceDto`
-     */
-    uploadResourceImage: (id: string, data: FileDto, params: RequestParams = {}) =>
-      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
-        path: `/api/v1/resources/${id}/image`,
-        method: "PUT",
-        body: data,
-        secure: true,
-        type: ContentType.FormData,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resources
-     * @name DeleteResourceImage
-     * @summary Remove a resource's catalog photo
-     * @request DELETE:/api/v1/resources/{id}/image
-     * @secure
-     * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceDto`
-     */
-    deleteResourceImage: (id: string, params: RequestParams = {}) =>
-      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
-        path: `/api/v1/resources/${id}/image`,
-        method: "DELETE",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
- * @description Rates are standalone, shareable, single-price objects typed by resource type; resources attach a set of them via `rateIds` (one per interval/weekend slot). Prices are dinars (TND) HT; VAT as a percentage rate. Filter by resourceTypeId; `q` matches the name.
- *
- * @tags Catalog — Resource Rates
- * @name ListResourceRates
- * @summary List resource rates
- * @request GET:/api/v1/resource-rates
- * @secure
- * @response `200` `{
-    results: Array<ResourceRateDto>,
-    meta: PageMetaDto,
-
-}` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
- * @response `429` `(ResponseErrorDto)` Too Many Requests
- * @response `500` `(ResponseErrorDto)` Internal Server Error
- * @response `default` `void`
- */
-    listResourceRates: (query: ListResourceRatesParams, params: RequestParams = {}) =>
-      this.http.request<
-        {
-          results: Array<ResourceRateDto>;
-          meta: PageMetaDto;
-        },
-        ResponseErrorDto | void
-      >({
-        path: `/api/v1/resource-rates`,
-        method: "GET",
-        query: query,
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Creates a standalone single-price rate for one resource type; attach it to resources via their `rateIds`. Intervals must fit the type's booking mode (hourly → once/hour/half_day/day, daily → once/day/week/month); weekend variants exist only for hour/half_day/day.
-     *
-     * @tags Catalog — Resource Rates
-     * @name CreateResourceRate
-     * @summary Create a resource rate
-     * @request POST:/api/v1/resource-rates
-     * @secure
-     * @response `201` `(ResourceRateDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceRateDto`
-     */
-    createResourceRate: (data: CreateResourceRateDto, params: RequestParams = {}) =>
-      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
-        path: `/api/v1/resource-rates`,
-        method: "POST",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resource Rates
-     * @name GetResourceRate
-     * @summary Get a resource rate
-     * @request GET:/api/v1/resource-rates/{id}
-     * @secure
-     * @response `200` `(ResourceRateDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceRateDto`
-     */
-    getResourceRate: (id: string, params: RequestParams = {}) =>
-      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
-        path: `/api/v1/resource-rates/${id}`,
-        method: "GET",
-        secure: true,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Catalog — Resource Rates
-     * @name UpdateResourceRate
-     * @summary Update a resource rate (type/interval/weekend are immutable)
-     * @request PATCH:/api/v1/resource-rates/{id}
-     * @secure
-     * @response `200` `(ResourceRateDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
-     * @response `500` `(ResponseErrorDto)` Internal Server Error
-     * @response `default` `ResourceRateDto`
-     */
-    updateResourceRate: (id: string, data: UpdateResourceRateDto, params: RequestParams = {}) =>
-      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
-        path: `/api/v1/resource-rates/${id}`,
-        method: "PATCH",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
  * @description Staff and members see active, non-hidden plans only; admins see everything and may filter by `status`; any caller may filter by `kind`. Benefits are embedded, and each plan reports its current `activeMemberships` count (active + pending). Prices are dinars (TND) HT; VAT as a percentage rate.
  *
- * @tags Catalog — Plans
+ * @tags Plans
  * @name ListPlans
  * @summary List plans
  * @request GET:/api/v1/plans
@@ -9948,7 +9362,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * @description Plan and benefits are persisted in a single transaction. Credit benefits require amount + renewal; entitlements/amenities must not define them; resourceTypeId only scopes room_hour credits.
      *
-     * @tags Catalog — Plans
+     * @tags Plans
      * @name CreatePlan
      * @summary Create a plan with nested benefits
      * @request POST:/api/v1/plans
@@ -9975,7 +9389,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Plans
+     * @tags Plans
      * @name GetPlan
      * @summary Get a plan
      * @request GET:/api/v1/plans/{id}
@@ -10001,7 +9415,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
      *
-     * @tags Catalog — Plans
+     * @tags Plans
      * @name UpdatePlan
      * @summary Update a plan (archive+clone when in use)
      * @request PATCH:/api/v1/plans/{id}
@@ -10030,7 +9444,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
  * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes.
  *
- * @tags Catalog — Plan Categories
+ * @tags Plan Categories
  * @name ListPlanCategories
  * @summary List plan categories
  * @request GET:/api/v1/plan-categories
@@ -10066,7 +9480,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Plan Categories
+     * @tags Plan Categories
      * @name CreatePlanCategory
      * @summary Create a plan category
      * @request POST:/api/v1/plan-categories
@@ -10094,7 +9508,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Plan Categories
+     * @tags Plan Categories
      * @name GetPlanCategory
      * @summary Get a plan category
      * @request GET:/api/v1/plan-categories/{id}
@@ -10120,7 +9534,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Plan Categories
+     * @tags Plan Categories
      * @name UpdatePlanCategory
      * @summary Update a plan category
      * @request PATCH:/api/v1/plan-categories/{id}
@@ -10149,7 +9563,445 @@ export class HsService<SecurityDataType extends unknown> {
     /**
  * No description
  *
- * @tags Catalog — Amenities
+ * @tags Resource Types
+ * @name ListResourceTypes
+ * @summary List resource types
+ * @request GET:/api/v1/resource-types
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceTypeDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+ */
+    listResourceTypes: (query: ListResourceTypesParams, params: RequestParams = {}) =>
+      this.http.request<
+        {
+          results: Array<ResourceTypeDto>;
+          meta: PageMetaDto;
+        },
+        ResponseErrorDto | void
+      >({
+        path: `/api/v1/resource-types`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource Types
+     * @name CreateResourceType
+     * @summary Create a resource type
+     * @request POST:/api/v1/resource-types
+     * @secure
+     * @response `201` `(ResourceTypeDto)` 201
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceTypeDto`
+     */
+    createResourceType: (data: CreateResourceTypeDto, params: RequestParams = {}) =>
+      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
+        path: `/api/v1/resource-types`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource Types
+     * @name GetResourceType
+     * @summary Get a resource type
+     * @request GET:/api/v1/resource-types/{id}
+     * @secure
+     * @response `200` `(ResourceTypeDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceTypeDto`
+     */
+    getResourceType: (id: string, params: RequestParams = {}) =>
+      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
+        path: `/api/v1/resource-types/${id}`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource Types
+     * @name UpdateResourceType
+     * @summary Update a resource type
+     * @request PATCH:/api/v1/resource-types/{id}
+     * @secure
+     * @response `200` `(ResourceTypeDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceTypeDto`
+     */
+    updateResourceType: (id: string, data: UpdateResourceTypeDto, params: RequestParams = {}) =>
+      this.http.request<ResourceTypeDto, ResponseErrorDto | ResourceTypeDto>({
+        path: `/api/v1/resource-types/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+ * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
+ *
+ * @tags Resources
+ * @name ListResources
+ * @summary List resources
+ * @request GET:/api/v1/resources
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+ */
+    listResources: (query: ListResourcesParams, params: RequestParams = {}) =>
+      this.http.request<
+        {
+          results: Array<ResourceDto>;
+          meta: PageMetaDto;
+        },
+        ResponseErrorDto | void
+      >({
+        path: `/api/v1/resources`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Capacity, booking windows, durations and cancellation policy are runtime configuration, editable at any time via PATCH.
+     *
+     * @tags Resources
+     * @name CreateResource
+     * @summary Create a resource
+     * @request POST:/api/v1/resources
+     * @secure
+     * @response `201` `(ResourceDto)` 201
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `((ResponseErrorDto))` 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceDto`
+     */
+    createResource: (data: CreateResourceDto, params: RequestParams = {}) =>
+      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
+        path: `/api/v1/resources`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resources
+     * @name GetResource
+     * @summary Get a resource
+     * @request GET:/api/v1/resources/{id}
+     * @secure
+     * @response `200` `(ResourceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceDto`
+     */
+    getResource: (id: string, params: RequestParams = {}) =>
+      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
+        path: `/api/v1/resources/${id}`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resources
+     * @name UpdateResource
+     * @summary Update a resource
+     * @request PATCH:/api/v1/resources/{id}
+     * @secure
+     * @response `200` `(ResourceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `((ResponseErrorDto))` 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceDto`
+     */
+    updateResource: (id: string, data: UpdateResourceDto, params: RequestParams = {}) =>
+      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
+        path: `/api/v1/resources/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description OfficeRnD-style derived occupancy. `status` reflects the parent chain and, for parents, the children; `ownStatus` derives from the resource's own availability window and assignments only.
+     *
+     * @tags Resources
+     * @name GetResourceStatus
+     * @summary Get a resource status
+     * @request GET:/api/v1/resources/{id}/status
+     * @secure
+     * @response `200` `(ResourceStatusDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceStatusDto`
+     */
+    getResourceStatus: (id: string, params: RequestParams = {}) =>
+      this.http.request<ResourceStatusDto, ResponseErrorDto | ResourceStatusDto>({
+        path: `/api/v1/resources/${id}/status`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Stores the image in the public resource-images bucket and sets imageUrl; a previous image is replaced. jpg/jpeg/png only. @FileUpload documents the 413/415 responses.
+     *
+     * @tags Resources
+     * @name UploadResourceImage
+     * @summary Upload a resource's catalog photo
+     * @request PUT:/api/v1/resources/{id}/image
+     * @secure
+     * @response `200` `(ResourceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `413` `(ResponseErrorDto)` Payload Too Large
+     * @response `415` `(ResponseErrorDto)` Unsupported Media Type
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceDto`
+     */
+    uploadResourceImage: (id: string, data: FileDto, params: RequestParams = {}) =>
+      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
+        path: `/api/v1/resources/${id}/image`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.FormData,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resources
+     * @name DeleteResourceImage
+     * @summary Remove a resource's catalog photo
+     * @request DELETE:/api/v1/resources/{id}/image
+     * @secure
+     * @response `200` `(ResourceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceDto`
+     */
+    deleteResourceImage: (id: string, params: RequestParams = {}) =>
+      this.http.request<ResourceDto, ResponseErrorDto | ResourceDto>({
+        path: `/api/v1/resources/${id}/image`,
+        method: "DELETE",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+ * @description Rates are standalone, shareable, single-price objects typed by resource type; resources attach a set of them via `rateIds` (one per interval/weekend slot). Prices are dinars (TND) HT; VAT as a percentage rate. Filter by resourceTypeId; `q` matches the name.
+ *
+ * @tags Resource Rates
+ * @name ListResourceRates
+ * @summary List resource rates
+ * @request GET:/api/v1/resource-rates
+ * @secure
+ * @response `200` `{
+    results: Array<ResourceRateDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+ */
+    listResourceRates: (query: ListResourceRatesParams, params: RequestParams = {}) =>
+      this.http.request<
+        {
+          results: Array<ResourceRateDto>;
+          meta: PageMetaDto;
+        },
+        ResponseErrorDto | void
+      >({
+        path: `/api/v1/resource-rates`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Creates a standalone single-price rate for one resource type; attach it to resources via their `rateIds`. Intervals must fit the type's booking mode (hourly → once/hour/half_day/day, daily → once/day/week/month); weekend variants exist only for hour/half_day/day.
+     *
+     * @tags Resource Rates
+     * @name CreateResourceRate
+     * @summary Create a resource rate
+     * @request POST:/api/v1/resource-rates
+     * @secure
+     * @response `201` `(ResourceRateDto)` 201
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceRateDto`
+     */
+    createResourceRate: (data: CreateResourceRateDto, params: RequestParams = {}) =>
+      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
+        path: `/api/v1/resource-rates`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource Rates
+     * @name GetResourceRate
+     * @summary Get a resource rate
+     * @request GET:/api/v1/resource-rates/{id}
+     * @secure
+     * @response `200` `(ResourceRateDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceRateDto`
+     */
+    getResourceRate: (id: string, params: RequestParams = {}) =>
+      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
+        path: `/api/v1/resource-rates/${id}`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource Rates
+     * @name UpdateResourceRate
+     * @summary Update a resource rate (type/interval/weekend are immutable)
+     * @request PATCH:/api/v1/resource-rates/{id}
+     * @secure
+     * @response `200` `(ResourceRateDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceRateDto`
+     */
+    updateResourceRate: (id: string, data: UpdateResourceRateDto, params: RequestParams = {}) =>
+      this.http.request<ResourceRateDto, ResponseErrorDto | ResourceRateDto>({
+        path: `/api/v1/resource-rates/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+ * No description
+ *
+ * @tags Amenities
  * @name ListAmenities
  * @summary List amenities
  * @request GET:/api/v1/amenities
@@ -10185,7 +10037,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Amenities
+     * @tags Amenities
      * @name CreateAmenity
      * @summary Create an amenity
      * @request POST:/api/v1/amenities
@@ -10213,7 +10065,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Amenities
+     * @tags Amenities
      * @name GetAmenity
      * @summary Get an amenity
      * @request GET:/api/v1/amenities/{id}
@@ -10239,7 +10091,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Amenities
+     * @tags Amenities
      * @name UpdateAmenity
      * @summary Update an amenity
      * @request PATCH:/api/v1/amenities/{id}
@@ -10267,7 +10119,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
  * @description Priced add-ons (lockers, parking, catering) attached to plans (per cycle) or resource rates (per booking). Prices are dinars (TND) HT; VAT as a percentage rate.
  *
- * @tags Catalog — Extras
+ * @tags Extras
  * @name ListExtras
  * @summary List extras
  * @request GET:/api/v1/extras
@@ -10303,7 +10155,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Extras
+     * @tags Extras
      * @name CreateExtra
      * @summary Create an extra
      * @request POST:/api/v1/extras
@@ -10330,7 +10182,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Extras
+     * @tags Extras
      * @name GetExtra
      * @summary Get an extra
      * @request GET:/api/v1/extras/{id}
@@ -10356,7 +10208,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Catalog — Extras
+     * @tags Extras
      * @name UpdateExtra
      * @summary Update an extra
      * @request PATCH:/api/v1/extras/{id}
@@ -10384,7 +10236,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
  * @description Plan discounts (per membership) and resource-rate discounts (granted by plans and/or claimed by code at booking confirm). Either kind may target every plan/rate via appliesToAll and carry a validity window. Filter by kind, status or code fragment.
  *
- * @tags Billing — Discounts
+ * @tags Discounts
  * @name ListDiscounts
  * @summary List discounts
  * @request GET:/api/v1/discounts
@@ -10420,7 +10272,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Billing — Discounts
+     * @tags Discounts
      * @name CreateDiscount
      * @summary Create a discount
      * @request POST:/api/v1/discounts
@@ -10449,7 +10301,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * No description
      *
-     * @tags Billing — Discounts
+     * @tags Discounts
      * @name GetDiscount
      * @summary Get a discount
      * @request GET:/api/v1/discounts/{id}
@@ -10475,7 +10327,7 @@ export class HsService<SecurityDataType extends unknown> {
     /**
      * @description kind is immutable. Changes never touch existing membership snapshots or charge rows.
      *
-     * @tags Billing — Discounts
+     * @tags Discounts
      * @name UpdateDiscount
      * @summary Update a discount
      * @request PATCH:/api/v1/discounts/{id}
@@ -10502,9 +10354,9 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited.
+     * @description Stops new assignments; existing snapshots and charges keep their values. Archiving is one-way: an archived discount can neither be archived again nor edited, and its code is free for a new discount.
      *
-     * @tags Billing — Discounts
+     * @tags Discounts
      * @name ArchiveDiscount
      * @summary Archive a discount
      * @request POST:/api/v1/discounts/{id}/archive
@@ -10787,7 +10639,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle). recorded_by is the calling staff user, resolved server-side.
+     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
      *
      * @tags Billing
      * @name RecordPayment
@@ -11051,7 +10903,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters minus `status`, `expiringBefore` and pagination.
+     * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore` included, minus pagination.
      *
      * @tags Memberships
      * @name MembershipStats
@@ -11652,7 +11504,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Title and notes anytime; staff may flag no_show after the start time. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+     * @description Title and notes anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
      *
      * @tags Bookings
      * @name UpdateBooking
@@ -11739,14 +11591,14 @@ export class HsService<SecurityDataType extends unknown> {
      *
      * @tags Bookings
      * @name ConfirmBooking
-     * @summary Staff confirmation of website booking requests (Phase 6).
+     * @summary Staff confirmation of website booking requests.
      * @request POST:/api/v1/bookings/{id}/confirm
      * @secure
      * @response `200` `(BookingDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11826,7 +11678,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Always attached to a member record (leads are members with kind_hint=lead). The website booking-request flow also creates opportunities automatically.
+     * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
      *
      * @tags CRM
      * @name CreateOpportunity
@@ -11853,7 +11705,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same q and interest filters as the list, so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+     * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
      *
      * @tags CRM
      * @name OpportunityStats

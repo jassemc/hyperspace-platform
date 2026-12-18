@@ -3,9 +3,9 @@
 import { useState } from "react"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { MemberFormDialog } from "./member-form-dialog"
-import type { MemberDto, MemberKindHint, MemberStatsDto, MemberStatus } from "@/lib/service/HsService"
+import type { MemberDto, MemberStatsDto, MemberStatus } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
-import { MEMBER_KIND_TABS, MEMBER_STATUS_TABS } from "./member-status"
+import { MEMBER_STATUS_TABS } from "./member-status"
 import { memberTotals } from "./totals"
 
 interface MemberTableProps {
@@ -13,7 +13,6 @@ interface MemberTableProps {
   totalCount?: number
   stats?: MemberStatsDto | null
   activeStatus?: MemberStatus
-  activeKindHint?: MemberKindHint
   /** ISO instants owned by the Created range filter. */
   activeCreatedFrom?: string
   activeCreatedTo?: string
@@ -24,7 +23,6 @@ export function MemberTable({
   totalCount,
   stats,
   activeStatus,
-  activeKindHint,
   activeCreatedFrom,
   activeCreatedTo,
 }: Readonly<MemberTableProps>) {
@@ -48,15 +46,6 @@ export function MemberTable({
 
   const filters: TableFilter[] = [
     {
-      key: "kindHint",
-      label: "Kind",
-      value: activeKindHint,
-      options: MEMBER_KIND_TABS.map((tab) => ({
-        ...tab,
-        count: totals.kindCount(tab.value),
-      })),
-    },
-    {
       kind: "dateRange",
       label: "Created",
       fromKey: "createdFrom",
@@ -75,7 +64,7 @@ export function MemberTable({
     <>
       {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStatus ?? "all"}-${activeKindHint ?? "any"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
+        key={`${activeStatus ?? "all"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={typeof totalCount === "number" ? totalCount : undefined}
