@@ -9,7 +9,6 @@ import {
 } from "@/lib/service"
 import type {
   CreateMemberDto,
-  MemberKindHint,
   MemberSegment,
   MemberStatusUpdate,
   UpdateMemberDto,
@@ -44,7 +43,6 @@ function parseMemberPayload(formData: FormData): UpdateMemberDto {
     email: text(formData, "email"),
     phone: clearableText(formData, "phone"),
     notes: clearableText(formData, "notes"),
-    kindHint: (text(formData, "kindHint") as MemberKindHint) || undefined,
     segment: (text(formData, "segment") as MemberSegment) || undefined,
     // Both roles are company-scoped and rejected without an employer.
     isBillingPerson: formData.get("isBillingPerson") === "on",

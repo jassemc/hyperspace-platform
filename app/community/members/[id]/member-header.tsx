@@ -56,13 +56,12 @@ export function MemberHeader({ member }: Readonly<{ member: MemberDto }>) {
               {member.statusOverride && <Badge variant="outline">Pinned</Badge>}
             </div>
             <p className="text-sm text-muted-foreground">
-              {[
-                formatEnumLabel(member.kindHint),
-                member.segment && formatEnumLabel(member.segment),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              <span className="mx-2">·</span>
+              {member.segment && (
+                <>
+                  {formatEnumLabel(member.segment)}
+                  <span className="mx-2">·</span>
+                </>
+              )}
               Member since {formatDate(member.createdAt)}
             </p>
           </div>
