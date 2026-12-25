@@ -82,7 +82,7 @@ export function GlobalSearch({ sky = false }: Readonly<{ sky?: boolean }>) {
           setOpen(true)
         }}
         className={cn(
-          "h-11 w-full rounded-lg border bg-background px-3.5 text-foreground placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2",
+          "h-11 w-full text-ellipsis rounded-lg border bg-background px-3.5 text-foreground placeholder:text-muted-foreground focus-visible:outline-3 focus-visible:outline-offset-2",
           sky ? "border-white focus-visible:outline-white" : "border-input focus-visible:outline-foreground",
         )}
       />

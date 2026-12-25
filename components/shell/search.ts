@@ -31,3 +31,9 @@ export async function runSearch(q: string, sources: SearchSource[]): Promise<Sea
     })),
   )
 }
+
+/** The API ignores the search text for invoices, so their numbers are matched here. */
+export function matchingInvoices<T extends { number: string | null }>(invoices: T[], term: string): T[] {
+  const text = term.toLowerCase()
+  return invoices.filter((invoice) => invoice.number?.toLowerCase().includes(text)).slice(0, 5)
+}

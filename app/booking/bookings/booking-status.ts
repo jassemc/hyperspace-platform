@@ -39,10 +39,8 @@ export const BOOKING_SOURCE_VALUES = Object.keys(
  * used to hardcode; nothing in globals.css ever issued that green.
  *
  * Pending keeps a DASHED border, and that is not decoration: a pending
- * request does not hold the slot (the exclusion constraint is scoped to
- * confirmed rows), which is why several may legitimately overlap and why
- * the grids lane them side by side. Encoding that in hue alone would
- * lose it for anyone who cannot separate the two.
+ * request holds the slot but still needs an answer. Encoding that in hue
+ * alone would lose it for anyone who cannot separate the two.
  */
 export const BOOKING_BLOCK_STYLES: Record<BookingStatus, string> = {
     confirmed: "border-primary/30 bg-primary/10 text-foreground",

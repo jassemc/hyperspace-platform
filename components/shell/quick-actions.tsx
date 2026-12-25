@@ -4,7 +4,6 @@ import { useState } from "react"
 import dynamic from "next/dynamic"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { bookingFormAction } from "./actions"
 
 const AddCheckinForm = dynamic(() =>
@@ -16,12 +15,10 @@ const BookingFormDialog = dynamic(() =>
 
 /** The two things the desk starts most often, from any page. */
 export function QuickActions({
-  sky = false,
-  stacked = false,
+  tone = "plain",
 }: Readonly<{
-  /** On the blue band. */
-  sky?: boolean
-  stacked?: boolean
+  /** "sky" sits on the blue band; "phone" fills the width and leads with checking in. */
+  tone?: "plain" | "sky" | "phone"
 }>) {
   const [checkingIn, setCheckingIn] = useState(false)
   const [form, setForm] = useState<Awaited<ReturnType<typeof bookingFormAction>> | null>(null)
@@ -38,13 +35,14 @@ export function QuickActions({
     }
   }
 
-  const variant = sky ? "sky" : "outline"
+  const variant = tone === "sky" ? "sky" : "outline"
+  const grow = tone === "phone" ? "flex-1" : undefined
   return (
-    <div className={cn("flex gap-2.5", stacked && "flex-col")}>
-      <Button variant={variant} size="touch" onClick={() => setCheckingIn(true)}>
+    <div className="flex flex-wrap gap-2.5">
+      <Button variant={tone === "phone" ? "default" : variant} size="touch" className={grow} onClick={() => setCheckingIn(true)}>
         Check someone in
       </Button>
-      <Button variant={variant} size="touch" disabled={loading} onClick={newBooking}>
+      <Button variant={variant} size="touch" className={grow} disabled={loading} onClick={newBooking}>
         {loading ? "Opening..." : "New booking"}
       </Button>
       {checkingIn && <AddCheckinForm isOpen onClose={() => setCheckingIn(false)} />}

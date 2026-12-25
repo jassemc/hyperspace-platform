@@ -126,8 +126,8 @@ export function PhoneNav(props: Readonly<MainNavProps>) {
         <SheetContent side="left" className="overflow-y-auto md:hidden">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Every page, and your account</SheetDescription>
-          <div className="px-5.5 pt-14">
-            <QuickActions stacked />
+          <div className="px-4 pt-14">
+            <QuickActions tone="phone" />
           </div>
           <MainNav {...props} />
         </SheetContent>

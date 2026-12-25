@@ -13,7 +13,7 @@ export function TopBar() {
     <header className={cn("flex h-20 shrink-0 items-center gap-2.5 px-4 md:px-8", sky && "bg-primary")}>
       <GlobalSearch sky={sky} />
       <div className="hidden md:block">
-        <QuickActions sky={sky} />
+        <QuickActions tone={sky ? "sky" : "plain"} />
       </div>
     </header>
   )

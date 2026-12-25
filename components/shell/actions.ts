@@ -13,7 +13,7 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
-import { runSearch, type SearchGroup } from "./search"
+import { matchingInvoices, runSearch, type SearchGroup } from "./search"
 
 export async function searchAction(q: string): Promise<SearchGroup[]> {
   const page = { limit: 5, offset: 0 }
@@ -59,14 +59,15 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
     {
       label: "Invoices",
       load: async (term) =>
-        pageResult<InvoiceDto>(await getListInvoices({ ...page, sort: "DESC", q: term })).results.map(
-          (invoice) => ({
-            id: invoice.id,
-            title: invoice.number ?? "Draft invoice",
-            detail: `${formatPriceHt(invoice.totalTtc)}, ${formatEnumLabel(invoice.status)}`,
-            href: `/billing/invoices/${invoice.id}`,
-          }),
-        ),
+        matchingInvoices(
+          pageResult<InvoiceDto>(await getListInvoices({ limit: 100, offset: 0, sort: "DESC" })).results,
+          term,
+        ).map((invoice) => ({
+          id: invoice.id,
+          title: invoice.number ?? "Draft invoice",
+          detail: `${formatPriceHt(invoice.totalTtc)}, ${formatEnumLabel(invoice.status)}`,
+          href: `/billing/invoices/${invoice.id}`,
+        })),
     },
   ])
 }

@@ -1,12 +1,13 @@
 import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { dayKey, formatDayLabel, formatTimeOfDay } from "@/lib/format"
+import { dayKey, formatTimeOfDay } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import { getListCheckins } from "@/lib/service"
 import type { CheckinDto, EntitlementUsed } from "@/lib/service/HsService"
 import { LOAD_FAILED, SectionTitle } from "./section"
+import { dayMonth } from "./waiting"
 
 const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
   access_24_7: "24/7 access",
@@ -45,7 +46,7 @@ export async function InTheSpace() {
   const since = (at: string) =>
     dayKey(at, timeZone) === today
       ? formatTimeOfDay(at, timeZone)
-      : `${formatDayLabel(at, timeZone)}, ${formatTimeOfDay(at, timeZone)}`
+      : `${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
 
   return (
     <section>

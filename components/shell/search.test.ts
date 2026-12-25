@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { runSearch } from "./search"
+import { matchingInvoices, runSearch } from "./search"
 
 const hit = { id: "1", title: "Ines Mabrouk", detail: "ines@example.tn" }
 
@@ -38,5 +38,21 @@ describe("runSearch", () => {
       { label: "Members", hits: [hit] },
       { label: "Invoices", hits: null },
     ])
+  })
+})
+
+describe("matchingInvoices", () => {
+  const invoices = [{ number: "HS-2026-0001" }, { number: "HS-2026-0012" }, { number: null }]
+
+  it("keeps only the invoices whose number contains the text", () => {
+    expect(matchingInvoices(invoices, "hs-2026-0012")).toEqual([{ number: "HS-2026-0012" }])
+  })
+
+  it("finds nothing for a customer's name rather than listing the latest invoices", () => {
+    expect(matchingInvoices(invoices, "medina")).toEqual([])
+  })
+
+  it("shows at most five", () => {
+    expect(matchingInvoices(Array.from({ length: 9 }, (_, i) => ({ number: `HS-${i}` })), "hs")).toHaveLength(5)
   })
 })

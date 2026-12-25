@@ -410,9 +410,8 @@ function RoomRow({
         ))}
 
         {/* Bookings, laid out in stacked lanes. Pending is drawn
-            differently because it does NOT hold the slot — several may
-            legitimately overlap, and lanes are what let staff see them
-            competing instead of one silently hiding the rest. */}
+            differently because it still needs an answer. Lanes keep
+            bookings that share a time from hiding one another. */}
         {laneItems.map((item) =>
           isOverflowItem(item) ? (
             <OverflowChip
@@ -482,8 +481,8 @@ function BlockChip({
   // time range, bold title, customer as the subtitle. Split lanes are
   // ~40px each: one truncating line, the title attribute carries the
   // rest. Confirmed cards are borderless soft fills per the reference;
-  // pending keeps its dashed border, which is load-bearing (it does not
-  // hold the slot).
+  // pending keeps its dashed border, which is load-bearing (it still
+  // needs an answer).
   const roomy = lanes === 1
   return (
     <button
