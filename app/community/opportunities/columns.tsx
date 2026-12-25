@@ -16,6 +16,7 @@ import {
 } from "./opportunity-meta"
 import { formatRequestedDates } from "./requested-dates"
 import { differentContact } from "./request-contact"
+import { BOOKING_STATUS_LABELS } from "@/app/booking/bookings/booking-status"
 
 interface ColumnsProps {
   onDetails: (opportunity: OpportunityDto) => void
@@ -70,6 +71,8 @@ export const createColumns = ({
       )
       // A booking request already holds a space and a time: show those.
       if (booking) {
+        // A cancelled or missed booking must not read like a live one.
+        const live = booking.status === "pending" || booking.status === "confirmed"
         return (
           <div className="flex flex-col">
             {requestedPlan && <span>{requestedPlan.name}</span>}
@@ -78,6 +81,11 @@ export const createColumns = ({
               {formatDateTime(booking.startsAt, booking.timezone)} –{" "}
               {formatDateTime(booking.endsAt, booking.timezone)}
             </span>
+            {!live && (
+              <span className="text-xs text-destructive">
+                {BOOKING_STATUS_LABELS[booking.status]}
+              </span>
+            )}
           </div>
         )
       }

@@ -14,7 +14,12 @@ const render = (columnId: "member" | "requested", opportunity: Partial<Opportuni
   return renderToStaticMarkup(<>{cell({ row: { original: opportunity as OpportunityDto } })}</>)
 }
 
-const member = { id: "m1", fullName: "Sami Ben Ali", email: "sami@example.tn" }
+const member = {
+  id: "m1",
+  fullName: "Sami Ben Ali",
+  email: "sami@example.tn",
+  phone: null,
+}
 
 // Far from any office or CI machine, so a browser-zone formatter would show.
 const timezone = "Pacific/Kiritimati"
@@ -37,6 +42,20 @@ describe("Requested cell", () => {
     expect(html).toContain(formatDateTime(booking.startsAt, timezone))
     expect(html).not.toContain("No plan")
     expect(html).not.toContain(">-<")
+  })
+
+  it.each([
+    ["cancelled", "Cancelled"],
+    ["no_show", "No show"],
+  ] as const)("marks a %s booking", (status, label) => {
+    expect(render("requested", { booking: { ...booking, status } })).toContain(label)
+  })
+
+  it.each(["pending", "confirmed"] as const)("adds no status to a %s booking", (status) => {
+    const html = render("requested", { booking: { ...booking, status } })
+
+    expect(html).not.toContain("Pending")
+    expect(html).not.toContain("Confirmed")
   })
 
   it("keeps the plan beside a booking staff added a plan to", () => {

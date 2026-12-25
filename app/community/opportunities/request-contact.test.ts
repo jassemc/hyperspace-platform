@@ -15,13 +15,20 @@ describe("differentContact", () => {
     expect(differentContact(lead({ contactName }, fullName)).name).toBe(expected)
   })
 
-  // The member summary carries no phone, so a typed one cannot be compared.
   it.each([
-    ["+216 22 222 222", "+216 22 222 222"],
-    ["   ", null],
-    [null, null],
-    [undefined, null],
-  ])("phone %j -> %j", (contactPhone, expected) => {
-    expect(differentContact(lead({ contactPhone })).phone).toBe(expected)
+    ["+216 20 123 456", "20123456", null],
+    ["0021620123456", "20123456", null],
+    ["20123456", "+216 20 123 456", null],
+    ["20 123 456", "0021620123456", null],
+    ["+216 22 222 222", "20123456", "+216 22 222 222"],
+    ["+33 6 12 34 56 78", "20123456", "+33 6 12 34 56 78"],
+    ["+216 22 222 222", null, "+216 22 222 222"],
+    ["   ", "20123456", null],
+    [null, "20123456", null],
+    [undefined, null, null],
+  ])("phone %j for member %j -> %j", (contactPhone, phone, expected) => {
+    const opportunity = lead({ contactPhone })
+    opportunity.member.phone = phone
+    expect(differentContact(opportunity).phone).toBe(expected)
   })
 })
