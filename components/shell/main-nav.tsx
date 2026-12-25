@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { ChevronDown } from "lucide-react"
 import { LogoutButton } from "@/components/logout-button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import type { AppUser } from "@/lib/auth/user"
@@ -47,6 +48,7 @@ function Group({ group, active, badges }: Readonly<{ group: NavGroup; active?: s
       {group.collapsed ? (
         <button type="button" className={row} aria-expanded={open} onClick={() => setToggled(!open)}>
           {group.title}
+          <ChevronDown aria-hidden="true" className={cn("size-4.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
       ) : (
         group.title && <div className="px-2.5 pb-0.5 text-sm text-muted-foreground">{group.title}</div>
@@ -80,8 +82,8 @@ export function MainNav({ user, badges }: Readonly<MainNavProps>) {
         ))}
       </nav>
       <div className="mt-auto border-t pt-3">
-        <div className="truncate px-2.5 text-sm font-bold">{user.name}</div>
-        <div className="truncate px-2.5 text-sm text-muted-foreground" title={user.email}>
+        <div className="px-2.5 text-sm font-bold wrap-anywhere">{user.name}</div>
+        <div className="px-2.5 text-sm text-muted-foreground wrap-anywhere">
           {user.email}
         </div>
         <LogoutButton className={cn(row, "mt-1")} />

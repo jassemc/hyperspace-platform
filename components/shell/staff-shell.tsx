@@ -33,7 +33,7 @@ export async function StaffShell({
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-49 shrink-0 overflow-y-auto md:block">
+      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
         <MainNav {...nav} />
       </aside>
       {/* min-w-0: without it a wide child, such as the booking calendar's
