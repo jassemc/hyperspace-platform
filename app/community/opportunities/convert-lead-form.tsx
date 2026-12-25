@@ -86,7 +86,10 @@ export function ConvertLeadForm({
   // change them, and the opportunity keeps what was asked.
   const requestedStart = apiString(opportunity.requestedDate)
   const requestedEnd = apiString(opportunity.requestedEndDate)
-  const initialDates = onboardingDates(requestedStart, requestedEnd, todayInTunis())
+  // Once on mount, so it stays in step with the fields past midnight.
+  const [initialDates] = useState(() =>
+    onboardingDates(requestedStart, requestedEnd, todayInTunis())
+  )
   const [startsAt, setStartsAt] = useState(initialDates.startsAt)
   const [endsAt, setEndsAt] = useState(initialDates.endsAt)
   // The visitor's own code and the public offer live when the website
@@ -508,8 +511,9 @@ export function ConvertLeadForm({
                   />
                   {initialDates.adjusted && (
                     <p className="text-xs text-muted-foreground">
-                      Requested: {formatRequestedDates(requestedStart, requestedEnd)}. The
-                      start has passed, so this begins today.
+                      Requested: {formatRequestedDates(requestedStart, requestedEnd)}.
+                      {startsAt === initialDates.startsAt &&
+                        " The start has passed, so this begins today."}
                     </p>
                   )}
                 </div>
