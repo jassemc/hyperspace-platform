@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useRef, useState } from "react"
+import { useActionState, useEffect, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,7 +35,7 @@ import {
   OPPORTUNITY_INTEREST_LABELS,
 } from "./opportunity-meta"
 import type { ConvertContext } from "./use-opportunity-options"
-import { toast } from "sonner"
+import { useActionToast } from "./use-action-toast"
 
 interface ConvertLeadFormProps {
   isOpen: boolean
@@ -57,6 +57,17 @@ function SubmitButton({ disabled }: Readonly<{ disabled: boolean }>) {
       {pending ? "Converting..." : "Convert to membership"}
     </Button>
   )
+}
+
+/**
+ * React resets a form once its action returns, refused or not, which moves the
+ * controlled select and radios off their state and changes what a retry
+ * submits. A native listener: React ignores its own onReset during a commit.
+ */
+function keepValuesOnReset(form: HTMLFormElement | null) {
+  const cancel = (event: Event) => event.preventDefault()
+  form?.addEventListener("reset", cancel)
+  return () => form?.removeEventListener("reset", cancel)
 }
 
 function Row({
@@ -102,18 +113,7 @@ export function ConvertLeadForm({
     visitorCode ? "keep" : offerCode ? "offer" : "replace"
   )
   const [typedCode, setTypedCode] = useState("")
-  const notifiedRef = useRef(false)
-
-  useEffect(() => {
-    if (state.success && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.success(state.message ?? "Lead converted")
-      onClose()
-    } else if (state.error && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.error(state.error)
-    }
-  }, [state.success, state.error, state.message, onClose])
+  useActionToast(state, state.message ?? "Lead converted", onClose)
 
   // Named by the row itself; only the plan's benefits needed fetching.
   const plan = context.plan
@@ -258,11 +258,14 @@ export function ConvertLeadForm({
             </DrawerDescription>
           </DrawerHeader>
 
-          <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+          <form ref={keepValuesOnReset} action={formAction} className="flex min-h-0 flex-1 flex-col">
             <input type="hidden" name="opportunityId" value={opportunity.id} />
             {/* What the opportunity already names, so the action patches
                 only when the choice actually changed (#91). */}
             <input type="hidden" name="previousResourceId" value={resource?.id ?? ""} />
+            {/* Posted from state, not from the select: the select is disabled
+                while spaces load, and absent when the list cannot be read. */}
+            <input type="hidden" name="requestedResourceId" value={spaceId} />
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
               <div className="space-y-6">
@@ -288,7 +291,6 @@ export function ConvertLeadForm({
                     ) : (
                       <select
                         aria-label="Space"
-                        name="requestedResourceId"
                         className="h-8 rounded-md border border-input bg-background px-2 text-sm"
                         value={spaceId}
                         onChange={(event) => setSpaceId(event.target.value)}

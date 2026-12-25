@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useActionState, useRef, useState } from "react"
+import { useActionState, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
@@ -28,7 +28,6 @@ import { formatPriceHt } from "@/lib/format"
 import {
   createOpportunityAction,
   updateOpportunityAction,
-  type ActionState,
 } from "./actions"
 import { benefitLabel } from "@/lib/benefits"
 import { endAfterStartChange } from "./requested-dates"
@@ -38,7 +37,7 @@ import {
   OPPORTUNITY_STAGE_EDITABLE_VALUES,
   OPPORTUNITY_STAGE_LABELS,
 } from "./opportunity-meta"
-import { toast } from "sonner"
+import { useActionToast } from "./use-action-toast"
 
 interface AddOpportunityFormProps {
   isOpen: boolean
@@ -64,25 +63,6 @@ function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: Op
       {getButtonText()}
     </Button>
   )
-}
-
-/**
- * Reports each action result once. useActionState returns a new object per
- * submit, so a save that succeeds after a refused one is still handled.
- */
-function useActionToast(state: ActionState, successMessage: string, onClose: () => void) {
-  const handled = useRef(state)
-
-  useEffect(() => {
-    if (handled.current === state) return
-    handled.current = state
-    if (state.success) {
-      toast.success(successMessage)
-      onClose()
-    } else if (state.error) {
-      toast.error(state.error)
-    }
-  }, [state, successMessage, onClose])
 }
 
 export function AddOpportunityForm({
@@ -406,7 +386,7 @@ export function AddOpportunityForm({
                   />
                   <p className="text-xs text-muted-foreground">
                     {requestedDate
-                      ? "The last day of the stay, included. Leave empty for a single day."
+                      ? "The last day of the stay, included. Leave empty if there is no end date yet. For a single day, choose the same day."
                       : "Choose a start date first."}
                   </p>
                 </div>
