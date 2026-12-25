@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getResourceAvailability } from "@/lib/service"
-import type { AvailabilityDayDto, AvailabilityDto } from "@/lib/service/HsService"
+import { toAvailability, type Availability } from "@/lib/availability"
+import type { AvailabilityDayDto } from "@/lib/service/HsService"
 import {
   durationChoices,
   freeRangesForDay,
@@ -154,7 +155,7 @@ function DayTimeline({
   timeZone,
   nowMs,
 }: Readonly<{
-  availability: AvailabilityDto
+  availability: Availability
   date: string
   selected: Slot | null
   timeZone: string
@@ -178,14 +179,14 @@ function DayTimeline({
   // A pending website request holds its slot like a confirmed booking
   // (backend #34) but is hatched in amber, so "asked for" reads apart
   // from "taken" while staff decide.
-  const busy = availability.busy
+  const booked = availability.bookings
     .map((b) => ({
       start: Date.parse(b.startsAt),
       end: Date.parse(b.endsAt),
       pending: b.status === "pending",
     }))
     .filter((b) => b.end > dayStart && b.start < dayEnd)
-  const hasPending = busy.some((b) => b.pending)
+  const hasPending = booked.some((b) => b.pending)
 
   const ticks: number[] = []
   for (let t = dayStart; t <= dayEnd; t += 2 * 3_600_000) ticks.push(t)
@@ -213,9 +214,9 @@ function DayTimeline({
             style={{ width: pct(Math.min(nowMs, dayEnd)) }}
           />
         )}
-        {busy.map((b) => (
+        {booked.map((b) => (
           <div
-            // A multi-capacity resource can hold two busy intervals with
+            // A multi-capacity resource can hold two booked slots with
             // the same start, so the start alone isn't a unique key.
             key={`${b.start}-${b.end}`}
             className={cn("absolute inset-y-0", b.pending ? PENDING_HATCH : BUSY_HATCH)}
@@ -283,7 +284,7 @@ export function BookingSlotPicker({
   const [date, setDate] = useState<string | null>(
     value ? value.startsAt.slice(0, 10) : null
   )
-  const [availability, setAvailability] = useState<AvailabilityDto | null>(null)
+  const [availability, setAvailability] = useState<Availability | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [durationMin, setDurationMin] = useState<number | null>(null)
@@ -315,7 +316,7 @@ export function BookingSlotPicker({
     getResourceAvailability({ id: resourceId, from, to, excludeBookingId })
       .then((data) => {
         if (cancelled) return
-        setAvailability(data)
+        setAvailability(toAvailability(data))
       })
       .catch((error) => {
         if (cancelled) return
@@ -396,7 +397,7 @@ export function BookingSlotPicker({
       const dayWindows = availability.days.find((entry) => entry.date === day)
       if (!dayWindows) return []
       return startOptionsForDuration(
-        freeRangesForDay(dayWindows, availability.busy, nowMs, timeZone),
+        freeRangesForDay(dayWindows, availability.bookings, nowMs, timeZone),
         activeDuration
       ).filter(
         // Both edges, not just the start: a slot whose start lands
