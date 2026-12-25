@@ -51,11 +51,3 @@ export function membershipSnapshot(membership: MembershipDto): MembershipSnapsho
         snapshotAt: typeof raw.snapshotAt === "string" ? raw.snapshotAt : null,
     }
 }
-
-/** "Monthly", "Every 3 months", or nothing when the plan is not recurring. */
-export function billingCycleLabel(plan: SnapshotPlan | null): string | null {
-    const months = plan?.cycleMonths
-    if (months === null || months === undefined) return null
-    if (months === 1) return "Monthly"
-    return `Every ${months} months`
-}

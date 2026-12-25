@@ -2,16 +2,23 @@ import Link from "next/link"
 import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
 import { membershipValue } from "@/app/community/memberships/membership-value"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
-import type { MembershipDto } from "@/lib/service/HsService"
 import { formatPriceHt } from "@/lib/format"
-import { cycleWords, termLine } from "./account"
+import { cycleWords, termLine, type PlanNow } from "./account"
 import { BandItem } from "./account-band"
 
 /** The plan a customer is on: its name, what it costs, and how long it runs. */
 export function PlanItem({
+  loaded,
   plan,
   today,
-}: Readonly<{ plan: { membership: MembershipDto; more: number } | null; today: string }>) {
+}: Readonly<{ loaded: boolean; plan: PlanNow | null; today: string }>) {
+  if (!loaded) {
+    return (
+      <BandItem label="Plan" value="Unknown">
+        Could not load the plan. Reload to try again.
+      </BandItem>
+    )
+  }
   if (!plan) {
     return (
       <BandItem label="Plan" value="None">

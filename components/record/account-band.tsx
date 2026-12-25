@@ -46,7 +46,7 @@ export function CreditItems({
       </BandItem>
     )
   }
-  return credits.slice(0, 2).map(({ type, left, of, nextExpiry }) => {
+  return credits.map(({ type, left, of, nextExpiry }) => {
     const shown = of ?? (left <= MAX_HEXAGONS ? left : 0)
     return (
       <BandItem
@@ -84,22 +84,37 @@ export function ToPayItem({
   )
 }
 
+/** `waiting` counts the requests nobody has answered; null when that could not be loaded. */
 export function NextBookingItem({
   booking,
+  waiting,
   today,
   timeZone,
-}: Readonly<{ booking?: BookingDto; today: string; timeZone: string }>) {
+}: Readonly<{ booking?: BookingDto; waiting: number | null; today: string; timeZone: string }>) {
+  const requests =
+    waiting === null
+      ? "Could not load the requests waiting for an answer."
+      : waiting > 0
+        ? `${waiting} ${waiting === 1 ? "request is" : "requests are"} waiting for an answer.`
+        : null
   if (!booking) {
     return (
-      <BandItem label="Next booking" value="None">
-        Nothing is booked ahead.
+      <BandItem label="Next booking" value={requests ? "None confirmed" : "None"}>
+        {requests ?? "Nothing is booked ahead."}
       </BandItem>
     )
   }
-  const { time, day } = whenParts(booking.startsAt, today, timeZone)
+  // The API lists a booking until it ends, so the first one may have begun.
+  const running = Date.parse(booking.startsAt) <= Date.now()
+  const { time, day } = whenParts(running ? booking.endsAt : booking.startsAt, today, timeZone)
   return (
-    <BandItem label="Next booking" value={time} light={day}>
-      {booking.resource.name}
+    <BandItem
+      label={running ? "Booked now" : "Next booking"}
+      value={running ? `Until ${time}` : time}
+      light={running && day === "today" ? undefined : day}
+    >
+      <p>{booking.resource.name}</p>
+      {requests && <p>{requests}</p>}
     </BandItem>
   )
 }

@@ -1,3 +1,4 @@
+import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
 import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto } from "@/lib/service/HsService"
 import { dayKey, formatEnumLabel, formatTimeOfDay } from "@/lib/format"
 
@@ -14,33 +15,48 @@ export interface CreditsLeft {
   type: string
   left: number
   /**
-   * What they are left of. Null unless it is true and readable: the API counts
-   * every credit ever granted, so after a renewal it is no longer an allowance.
+   * What the plans give, to read `left` against. Null unless it is true and
+   * readable. The API's `granted` cannot serve: it counts every credit ever
+   * given, so it doubles with the first renewal.
    */
   of: number | null
   nextExpiry: string | null
 }
 
 /** Credits by kind across memberships, the kinds that can still be used first. */
-export function creditsLeft(blocks: MembershipCreditBalancesDto[]): CreditsLeft[] {
-  const kinds = new Map<string, { left: number; granted: number; expired: number; nextExpiry: string | null }>()
-  for (const { creditType, available, granted, expired, nextExpiry } of blocks.flatMap((block) => block.balances)) {
-    const kind = kinds.get(creditType) ?? { left: 0, granted: 0, expired: 0, nextExpiry: null }
-    kind.left += available
-    kind.granted += granted
-    kind.expired += expired
-    if (nextExpiry && (!kind.nextExpiry || nextExpiry < kind.nextExpiry)) kind.nextExpiry = nextExpiry
-    kinds.set(creditType, kind)
+export function creditsLeft(blocks: MembershipCreditBalancesDto[], memberships: MembershipDto[]): CreditsLeft[] {
+  const known = new Map(memberships.map((membership) => [membership.id, membership]))
+  const kinds = new Map<string, { left: number; given: number; allowance: number | null; nextExpiry: string | null }>()
+  for (const { membershipId, balances } of blocks) {
+    const membership = known.get(membershipId)
+    for (const { creditType, available, granted, nextExpiry } of balances) {
+      const kind = kinds.get(creditType) ?? { left: 0, given: 0, allowance: 0, nextExpiry: null }
+      kind.left += available
+      kind.given += granted
+      if (granted > 0 && membership?.status !== "ended") {
+        const allowance = membership ? planCredits(membership, creditType) : null
+        kind.allowance = kind.allowance === null || allowance === null ? null : kind.allowance + allowance
+      }
+      if (nextExpiry && (!kind.nextExpiry || nextExpiry < kind.nextExpiry)) kind.nextExpiry = nextExpiry
+      kinds.set(creditType, kind)
+    }
   }
   return [...kinds]
-    .filter(([, kind]) => kind.granted > 0 || kind.left > 0)
-    .map(([type, { left, granted, expired, nextExpiry }]) => ({
+    .filter(([, kind]) => kind.given > 0 || kind.left > 0)
+    .map(([type, { left, allowance, nextExpiry }]) => ({
       type,
       left,
-      of: expired === 0 && granted <= MAX_HEXAGONS && granted >= left ? granted : null,
+      of: allowance && allowance >= left && allowance <= MAX_HEXAGONS ? allowance : null,
       nextExpiry,
     }))
     .sort((a, b) => Number(b.left > 0) - Number(a.left > 0))
+}
+
+/** How many credits of a kind the plan gives at a time, by the terms it was sold on. */
+function planCredits(membership: MembershipDto, creditType: string): number {
+  return membershipSnapshot(membership)
+    .benefits.filter((benefit) => benefit.benefitKind === "credit" && benefit.benefitType === creditType)
+    .reduce((sum, benefit) => sum + Number(benefit.amount ?? 0), 0)
 }
 
 /** The clock time and the day of an instant, for a large and a light reading. */
@@ -59,16 +75,38 @@ export function whenParts(at: string, today: string, timeZone: string): { time: 
   return { time: formatTimeOfDay(at, timeZone), day }
 }
 
-/** The plan a customer is on, and how many other active ones they hold. */
-export function planNow(
-  items: MembershipDto[],
-  active: number,
-): { membership: MembershipDto; more: number } | null {
+export interface PlanNow {
+  membership: MembershipDto
+  /** How many other active ones there are. */
+  more: number
+}
+
+/** The plan to show out of all a customer holds: an active one, else a paused, else a coming one. */
+export function planNow(memberships: MembershipDto[]): PlanNow | null {
   for (const status of ["active", "paused", "pending"] as const) {
-    const membership = items.find((item) => item.status === status)
-    if (membership) return { membership, more: status === "active" ? Math.max(0, active - 1) : 0 }
+    const [membership, ...others] = memberships.filter((item) => item.status === status)
+    if (membership) return { membership, more: status === "active" ? others.length : 0 }
   }
   return null
+}
+
+/** "Today", else "22 Dec", with the year when it is not this one. */
+export function shortDay(at: string, today: string, timeZone: string): string {
+  const key = dayKey(at, timeZone)
+  if (key === today) return "Today"
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: key.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+  }).format(new Date(at))
+}
+
+/** The last day of a stretch whose end the API gives as the first day after it. */
+export function lastDay(endsAt: string): string {
+  const day = new Date(`${endsAt.slice(0, 10)}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
 }
 
 /** "31 August", with the year when it is not this one. A plain calendar date, the same in every zone. */
@@ -88,8 +126,9 @@ export function termLine(
 ): string {
   if (status === "ended") return endsAt ? `Ended ${longDate(endsAt, today)}` : "Ended"
   if (cancelledAt) return endsAt ? `Leaving, ends ${longDate(endsAt, today)}` : "Leaving"
-  if (status === "pending") return `Starts ${longDate(startsAt, today)}`
-  if (status === "paused") return "Paused"
+  const ends = endsAt ? `, ends ${longDate(endsAt, today)}` : ""
+  if (status === "pending") return `Starts ${longDate(startsAt, today)}${ends}`
+  if (status === "paused") return `Paused${ends}`
   return endsAt ? `Ends ${longDate(endsAt, today)}` : "No end date"
 }
 

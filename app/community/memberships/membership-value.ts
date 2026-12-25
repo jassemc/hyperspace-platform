@@ -5,7 +5,7 @@ import { membershipSnapshot, type SnapshotExtra } from "./membership-snapshot"
 
 /**
  * Pure: safe to import from client components. One definition of what a
- * membership bills per cycle, so the table cell and the details dialog
+ * membership bills per cycle, so the table cell and the membership page
  * cannot drift apart.
  *
  * The snapshot keeps the plan and every extra at LIST price, with the

@@ -3,7 +3,7 @@ import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { CopyId } from "@/components/details-dialog-parts"
-import { creditsLeft, cycleWords, longDate, sentence, termLine } from "@/components/record/account"
+import { creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
 import { RecordFailed, RecordHeader } from "@/components/record/record-header"
 import { Fact, Facts, Nothing, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
@@ -63,7 +63,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           {membership.status === "pending" ? "Not started yet" : `Started ${longDate(membership.startsAt, today)}`}
         </BandItem>
         {balances ? (
-          <CreditItems credits={creditsLeft(balances.memberships)} today={today} timeZone={timeZone} />
+          <CreditItems credits={creditsLeft(balances.memberships, [membership])} today={today} timeZone={timeZone} />
         ) : (
           <BandItem label="Credits" value="Unknown">
             Could not load the credits. Reload to try again.
@@ -107,10 +107,21 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
 function Customer({ membership: { company, member } }: Readonly<{ membership: MembershipDto }>) {
   const link = "font-semibold text-primary hover:underline"
   if (company) {
-    return (
+    const holder = (
       <Link href={companyPath(company.id)} prefetch={false} className={link}>
         {company.name}
       </Link>
+    )
+    // A seat the company pays for one of its people names them both.
+    return member ? (
+      <>
+        {holder} for{" "}
+        <Link href={memberPath(member.id)} prefetch={false} className={link}>
+          {member.fullName}
+        </Link>
+      </>
+    ) : (
+      holder
     )
   }
   if (member) {
@@ -183,7 +194,7 @@ function Pauses({ pauses, today }: Readonly<{ pauses: MembershipPauseDto[] | nul
           {pauses.map((pause) => (
             <RecordRow
               key={pause.id}
-              title={`${longDate(pause.startsAt, today)} to ${pause.endsAt ? longDate(pause.endsAt, today) : "further notice"}`}
+              title={`${longDate(pause.startsAt, today)} to ${pause.endsAt ? longDate(lastDay(pause.endsAt), today) : "further notice"}`}
               detail={pause.reason}
             />
           ))}
@@ -191,6 +202,12 @@ function Pauses({ pauses, today }: Readonly<{ pauses: MembershipPauseDto[] | nul
       )}
     </RecordSection>
   )
+}
+
+/** Zero is none; a term the plan was sold without recording is not. */
+function orNone(value: number | null | undefined, words: (value: number) => string): string {
+  if (value == null) return "Not recorded"
+  return value === 0 ? "None" : words(value)
 }
 
 function PlanTerms({
@@ -213,9 +230,9 @@ function PlanTerms({
         {plan?.kind && <Fact label="Kind">{sentence(plan.kind)}</Fact>}
         {plan && (
           <>
-            <Fact label="Deposit">{plan.deposit ? formatPriceHt(plan.deposit) : "None"}</Fact>
-            <Fact label="Setup fee">{plan.setupFee ? formatPriceHt(plan.setupFee) : "None"}</Fact>
-            <Fact label="Cancellation notice">{plan.cancellationDays ? `${plan.cancellationDays} days` : "None"}</Fact>
+            <Fact label="Deposit">{orNone(plan.deposit, formatPriceHt)}</Fact>
+            <Fact label="Setup fee">{orNone(plan.setupFee, formatPriceHt)}</Fact>
+            <Fact label="Cancellation notice">{orNone(plan.cancellationDays, (days) => `${days} days`)}</Fact>
           </>
         )}
         {membership.cancelledAt && <Fact label="Cancelled">{longDate(membership.cancelledAt, today)}</Fact>}

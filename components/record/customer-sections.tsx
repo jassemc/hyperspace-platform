@@ -7,16 +7,18 @@ import type {
   CheckinDto,
   MembershipDto,
 } from "@/lib/service/HsService"
-import { dayKey, formatPriceHt, formatTimeOfDay } from "@/lib/format"
-import { dueWords, sentence, termLine } from "./account"
+import { dayKey, formatEnumLabel, formatPriceHt, formatTimeOfDay } from "@/lib/format"
+import { dueWords, sentence, shortDay, termLine } from "./account"
 import { Nothing, RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 
 const linkClass = "hover:underline"
 
-/** "Today", else "22 Dec", for the date in front of a row. */
-function shortDay(at: string, today: string, timeZone: string): string {
-  if (dayKey(at, timeZone) === today) return "Today"
-  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(new Date(at))
+/** When a visit ended, with the day when it was not the day it began. */
+function leftWords({ checkedInAt, checkedOutAt }: CheckinDto, today: string, timeZone: string): string {
+  if (!checkedOutAt) return "Still in the space"
+  const time = formatTimeOfDay(checkedOutAt, timeZone)
+  const sameDay = dayKey(checkedInAt, timeZone) === dayKey(checkedOutAt, timeZone)
+  return sameDay ? `Left at ${time}` : `Left at ${time} on ${shortDay(checkedOutAt, today, timeZone)}`
 }
 
 const MAX_ENTRIES = 8
@@ -39,9 +41,9 @@ export function RecentActivity({
       id: checkin.id,
       at: checkin.checkedInAt,
       title: `Checked in at ${formatTimeOfDay(checkin.checkedInAt, timeZone)}`,
-      detail: checkin.checkedOutAt
-        ? `Left at ${formatTimeOfDay(checkin.checkedOutAt, timeZone)}`
-        : "Still in the space",
+      detail: `${leftWords(checkin, today, timeZone)}${
+        checkin.entitlementUsed ? `, ${formatEnumLabel(checkin.entitlementUsed)}` : ""
+      }`,
       aside: undefined as string | undefined,
     })),
     ...credits.recent.map((row) => ({
@@ -81,7 +83,10 @@ export function PlanList({
   total,
   today,
   allHref,
-}: Readonly<{ memberships: MembershipDto[]; total: number; today: string; allHref: string }>) {
+  companyId,
+}: Readonly<{ memberships: MembershipDto[]; total: number; today: string; allHref: string
+  /** On a company's page: the list also has the memberships its people hold themselves. */
+  companyId?: string }>) {
   const current = memberships.filter((membership) => membership.status !== "ended")
   return (
     <RecordSection title="Memberships" aside={total > 0 && <SeeAll href={allHref}>See all {total}</SeeAll>}>
@@ -97,7 +102,11 @@ export function PlanList({
                   {membership.name}
                 </Link>
               }
-              detail={termLine(membership, today)}
+              detail={`${termLine(membership, today)}${
+                companyId && membership.companyId !== companyId && membership.member
+                  ? `, held by ${membership.member.fullName}`
+                  : ""
+              }`}
             />
           ))}
         </RecordRows>
@@ -111,12 +120,14 @@ export function MoneyList({
   invoices,
   charges,
   today,
+  timeZone,
   invoicesHref,
   uninvoicedHref,
 }: Readonly<{
   invoices: MemberInvoicesSummaryDto
   charges: MemberChargesSummaryDto
   today: string
+  timeZone: string
   invoicesHref: string
   uninvoicedHref: string
 }>) {
@@ -163,7 +174,7 @@ export function MoneyList({
               <RecordRow
                 key={charge.id}
                 title={charge.description}
-                detail="Before tax"
+                detail={`${sentence(charge.kind)}, ${shortDay(charge.createdAt, today, timeZone)}, before tax`}
                 aside={formatPriceHt(charge.amountHt)}
               />
             ))}

@@ -89,6 +89,12 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
 /** The desks and rooms this membership holds. */
 export function MembershipAssignments({ membership }: Readonly<{ membership: MembershipDto }>) {
   return (
-    <AssignmentsSection anchor={{ kind: "membership", membership }} open assignBlocker={assignBlocker(membership)} />
+    <AssignmentsSection
+      // Cancelling or moving the end date ends assignments too, so load them again.
+      key={`${membership.updatedAt} ${membership.status} ${membership.endsAt} ${membership.cancelledAt}`}
+      anchor={{ kind: "membership", membership }}
+      open
+      assignBlocker={assignBlocker(membership)}
+    />
   )
 }

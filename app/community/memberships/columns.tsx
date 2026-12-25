@@ -88,7 +88,7 @@ export const createColumns = ({
       </Button>
     ),
     cell: ({ row }) => {
-      // Shared with the details dialog, so the two cannot disagree.
+      // Shared with the membership page, so the two cannot disagree.
       const value = membershipValue(row.original)
       if (value.planListHt === null) {
         return <span className="text-muted-foreground">-</span>

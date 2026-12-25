@@ -1,8 +1,9 @@
 import Link from "next/link"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { CopyId } from "@/components/details-dialog-parts"
-import { creditsLeft, longDate, planNow } from "@/components/record/account"
+import { creditsLeft, longDate } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems, NextBookingItem, ToPayItem } from "@/components/record/account-band"
+import { currentPlan, waitingBookings } from "@/components/record/customer-now"
 import { ComingUp } from "@/components/record/coming-up"
 import { MoneyList, PlanList, RecentActivity } from "@/components/record/customer-sections"
 import { PlanItem } from "@/components/record/plan-item"
@@ -15,33 +16,35 @@ import { getListMemberships } from "@/lib/service"
 import type { MemberDetailsDto, MembershipDto } from "@/lib/service/HsService"
 import { memberPath } from "./member-route"
 
-/** Everything but an employer's plan comes with the member (spec §0). */
+/** Most of it comes with the member; an employer's plan and unanswered requests do not. */
 export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDto }>) {
   const { memberships, credits, bookings, invoices, charges, checkins } = member
-  const own = planNow(memberships.items, memberships.active)
-  const [timeZone, employerPlans] = await Promise.all([
+  const [timeZone, current, waiting] = await Promise.all([
     primaryTimeZone(),
-    own || !member.companyId ? null : employerActivePlans(member.companyId),
+    currentPlan({ memberId: member.id }, memberships),
+    waitingBookings({ memberId: member.id }),
   ])
+  const viaEmployer = current.loaded && !current.plan && member.company
+  const employerPlans = viaEmployer ? await employerActivePlans(viaEmployer.id) : null
   const today = businessToday(timeZone)
 
   return (
     <>
       <AccountBand>
-        {own || !member.company ? (
-          <PlanItem plan={own} today={today} />
+        {viaEmployer ? (
+          <EmployerPlan company={viaEmployer} plans={employerPlans} />
         ) : (
-          <EmployerPlan company={member.company} plans={employerPlans} />
+          <PlanItem {...current} today={today} />
         )}
-        <CreditItems credits={creditsLeft(credits.balances)} today={today} timeZone={timeZone} />
+        <CreditItems credits={creditsLeft(credits.balances, [...memberships.items, ...(employerPlans?.results ?? [])])} today={today} timeZone={timeZone} />
         <ToPayItem invoices={invoices} charges={charges} />
-        <NextBookingItem booking={bookings.items[0]} today={today} timeZone={timeZone} />
+        <NextBookingItem booking={bookings.items[0]} waiting={waiting && waiting.total} today={today} timeZone={timeZone} />
       </AccountBand>
       <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11">
         <div className="min-w-0 flex-[3_1_26rem] space-y-9 max-md:basis-full">
           <ComingUp
-            bookings={bookings.items}
-            total={bookings.upcoming}
+            confirmed={{ results: bookings.items, total: bookings.upcoming }}
+            waiting={waiting}
             today={today}
             timeZone={timeZone}
             allHref={memberPath(member.id, "bookings")}
@@ -53,6 +56,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
             invoices={invoices}
             charges={charges}
             today={today}
+            timeZone={timeZone}
             invoicesHref={memberPath(member.id, "invoices")}
             uninvoicedHref={`${memberPath(member.id, "charges")}&uninvoiced=true`}
           />

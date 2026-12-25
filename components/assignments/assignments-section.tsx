@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { Section as DialogSection } from "@/components/details-dialog-parts"
-import { longDate } from "@/components/record/account"
+import { lastDay, longDate } from "@/components/record/account"
 import { RecordSection } from "@/components/record/record-section"
 import { Plus } from "lucide-react"
 import { getListAssignments, getListMemberships, getListResources } from "@/lib/service"
@@ -174,7 +174,7 @@ export function AssignmentsSection({
                     </div>
                     <p className={cn("text-muted-foreground", !onPage && "text-xs")}>
                       {`From ${longDate(assignment.startsAt, today)}${
-                        assignment.endsAt ? ` until ${longDate(assignment.endsAt, today)}` : ", no end date"
+                        assignment.endsAt ? ` to ${longDate(lastDay(assignment.endsAt), today)}` : ", no end date"
                       }`}
                     </p>
                     {assignment.notes && <p className={cn("text-muted-foreground", !onPage && "text-xs")}>{assignment.notes}</p>}

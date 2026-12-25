@@ -6,25 +6,31 @@ import { formatTimeOfDay } from "@/lib/format"
 import { whenParts } from "./account"
 import { RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 
+type Block = { results: BookingDto[]; total: number }
+
 function Waiting() {
   return <span className="rounded-md bg-waiting px-2 py-0.5 font-semibold">Not confirmed</span>
 }
 
-/** The next bookings; each opens its details in place. */
+/** The next bookings, confirmed or waiting for an answer; each opens its details in place. */
 export function ComingUp({
-  bookings,
-  total,
+  confirmed,
+  waiting,
   today,
   timeZone,
   allHref,
-}: Readonly<{ bookings: BookingDto[]; total: number; today: string; timeZone: string; allHref: string }>) {
+}: Readonly<{ confirmed: Block; waiting: Block | null; today: string; timeZone: string; allHref: string }>) {
   const { openBooking, bookingDialog } = useOpenBooking()
+  const bookings = [...confirmed.results, ...(waiting?.results ?? [])]
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    .slice(0, 5)
+  const total = confirmed.total + (waiting?.total ?? 0)
   if (bookings.length === 0) return null
 
   return (
     <RecordSection
       title="Coming up"
-      aside={total > bookings.length && <SeeAll href={allHref}>{total} booked ahead</SeeAll>}
+      aside={total > bookings.length && <SeeAll href={allHref}>See all {total}</SeeAll>}
     >
       <RecordRows>
         {bookings.map((booking) => {

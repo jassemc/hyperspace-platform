@@ -2,8 +2,9 @@ import Link from "next/link"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { MEMBER_STATUS_LABELS } from "@/app/community/members/member-status"
 import { CopyId } from "@/components/details-dialog-parts"
-import { creditsLeft, longDate, planNow } from "@/components/record/account"
+import { creditsLeft, longDate } from "@/components/record/account"
 import { AccountBand, CreditItems, NextBookingItem, ToPayItem } from "@/components/record/account-band"
+import { currentPlan, waitingBookings } from "@/components/record/customer-now"
 import { ComingUp } from "@/components/record/coming-up"
 import { MoneyList, PlanList, RecentActivity } from "@/components/record/customer-sections"
 import { PlanItem } from "@/components/record/plan-item"
@@ -24,23 +25,27 @@ import { companyPath } from "./company-route"
 /** The company twin of the member overview, with its people in place of visits. */
 export async function OverviewTab({ company }: Readonly<{ company: CompanyDetailsDto }>) {
   const { members, memberships, credits, bookings, invoices, charges } = company
-  const timeZone = await primaryTimeZone()
+  const [timeZone, current, waiting] = await Promise.all([
+    primaryTimeZone(),
+    currentPlan({ companyId: company.id }, memberships),
+    waitingBookings({ companyId: company.id }),
+  ])
   const today = businessToday(timeZone)
 
   return (
     <>
       <AccountBand>
-        <PlanItem plan={planNow(memberships.items, memberships.active)} today={today} />
-        <CreditItems credits={creditsLeft(credits.balances)} today={today} timeZone={timeZone} />
+        <PlanItem {...current} today={today} />
+        <CreditItems credits={creditsLeft(credits.balances, memberships.items)} today={today} timeZone={timeZone} />
         <ToPayItem invoices={invoices} charges={charges} />
-        <NextBookingItem booking={bookings.items[0]} today={today} timeZone={timeZone} />
+        <NextBookingItem booking={bookings.items[0]} waiting={waiting && waiting.total} today={today} timeZone={timeZone} />
       </AccountBand>
       <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11">
         <div className="min-w-0 flex-[3_1_26rem] space-y-9 max-md:basis-full">
           <People company={company} total={members.total} />
           <ComingUp
-            bookings={bookings.items}
-            total={bookings.upcoming}
+            confirmed={{ results: bookings.items, total: bookings.upcoming }}
+            waiting={waiting}
             today={today}
             timeZone={timeZone}
             allHref={companyPath(company.id, "bookings")}
@@ -52,6 +57,7 @@ export async function OverviewTab({ company }: Readonly<{ company: CompanyDetail
             invoices={invoices}
             charges={charges}
             today={today}
+            timeZone={timeZone}
             invoicesHref={companyPath(company.id, "invoices")}
             uninvoicedHref={`${companyPath(company.id, "charges")}&uninvoiced=true`}
           />
@@ -60,6 +66,7 @@ export async function OverviewTab({ company }: Readonly<{ company: CompanyDetail
             total={memberships.total}
             today={today}
             allHref={companyPath(company.id, "memberships")}
+            companyId={company.id}
           />
           <About company={company} added={longDate(dayKey(company.createdAt, timeZone), today)} today={today} />
         </div>
@@ -79,6 +86,7 @@ function People({ company, total }: Readonly<{ company: CompanyDetailsDto; total
       title={total === 1 ? "1 person" : `${total} people`}
       aside={total > 0 && <SeeAll href={companyPath(company.id, "members")}>See all</SeeAll>}
     >
+      {total > 0 && <p className="text-muted-foreground">{company.members.active} active</p>}
       {people.length === 0 ? (
         <Nothing>Nobody is attached to this company yet.</Nothing>
       ) : (
