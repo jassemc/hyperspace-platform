@@ -25,11 +25,12 @@ import {
   Terms,
   Thumb,
 } from "@/components/details-dialog-parts"
-import { CalendarDays, MapPin, Package, Pencil, User, UserPlus } from "lucide-react"
+import { CalendarCheck, CalendarDays, MapPin, Package, Pencil, User, UserPlus } from "lucide-react"
 import { getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto } from "@/lib/service/HsService"
 import { apiString } from "@/lib/api-value"
-import { formatCalendarDate, formatDate, formatPriceHt } from "@/lib/format"
+import { formatDate, formatDateTime, formatPriceHt } from "@/lib/format"
+import { BOOKING_STATUS_LABELS } from "@/app/booking/bookings/booking-status"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_STAGE_CLASSES,
@@ -37,6 +38,7 @@ import {
   opportunityValue,
   valueBreakdown,
 } from "./opportunity-meta"
+import { formatRequestedDates } from "./requested-dates"
 
 /**
  * Everything a lead is made of, read-only. The row already names its member,
@@ -85,9 +87,11 @@ export function OpportunityDetailsDialog({
     }
   }, [open, planId])
 
-  const { member, requestedPlan, requestedResource, notes } = opportunity
-  // The day the visitor asked for — a wish to confirm, not a booking.
+  const { member, requestedPlan, requestedResource, booking, notes } = opportunity
+  // The days the visitor asked for — a wish to confirm, not a booking.
   const requestedDate = apiString(opportunity.requestedDate)
+  const requestedEndDate = apiString(opportunity.requestedEndDate)
+  const requestedDates = formatRequestedDates(requestedDate, requestedEndDate)
   const requestedCode = apiString(opportunity.requestedDiscountCode)
   const publicOffer = apiString(opportunity.publicOfferCode)
   const value = opportunityValue(opportunity)
@@ -142,12 +146,32 @@ export function OpportunityDetailsDialog({
           </Section>
 
           <Section title="Requested">
-            {!requestedPlan && !requestedResource && !requestedDate ? (
+            {!requestedPlan && !requestedResource && !requestedDates && !booking ? (
               <Empty>Nothing requested yet — a plan is needed before this lead can be converted.</Empty>
             ) : (
               <Terms>
-                {requestedDate && (
-                  <Term icon={CalendarDays} label="Date" value={formatCalendarDate(requestedDate)} />
+                {requestedDates && (
+                  <Term
+                    icon={CalendarDays}
+                    label={requestedEndDate && requestedEndDate !== requestedDate ? "Dates" : "Date"}
+                    value={requestedDates}
+                  />
+                )}
+                {booking && (
+                  <Term
+                    icon={CalendarCheck}
+                    label="Booking"
+                    value={
+                      <>
+                        {booking.resourceName}
+                        <span className="block">
+                          {formatDateTime(booking.startsAt, booking.timezone)} –{" "}
+                          {formatDateTime(booking.endsAt, booking.timezone)}
+                        </span>
+                      </>
+                    }
+                    hint={BOOKING_STATUS_LABELS[booking.status]}
+                  />
                 )}
                 <Term
                   icon={Package}

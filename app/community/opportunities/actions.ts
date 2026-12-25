@@ -96,6 +96,11 @@ function opportunityFields(formData: FormData) {
       text(formData, "requestedDiscountCode")
     ),
     requestedDate: clearable(formData, "requestedDate", text(formData, "requestedDate")),
+    requestedEndDate: clearable(
+      formData,
+      "requestedEndDate",
+      text(formData, "requestedEndDate")
+    ),
   }
 }
 
@@ -120,6 +125,7 @@ export async function createOpportunityAction(
       requestedPlanPriceHt: fields.requestedPlanPriceHt ?? undefined,
       requestedDiscountCode: fields.requestedDiscountCode ?? undefined,
       requestedDate: fields.requestedDate ?? undefined,
+      requestedEndDate: fields.requestedEndDate ?? undefined,
       memberId: fields.memberId,
       interest: fields.interest,
       // Required by the schema; an opportunity always carries a list.

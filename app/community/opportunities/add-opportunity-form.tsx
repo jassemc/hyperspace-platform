@@ -27,6 +27,7 @@ import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
 import { benefitLabel } from "@/lib/benefits"
+import { endAfterStartChange } from "./requested-dates"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -83,9 +84,12 @@ export function AddOpportunityForm({
   const [quotedPrice, setQuotedPrice] = useState(
     apiNumber(editingOpportunity?.requestedPlanPriceHt)?.toString() ?? ""
   )
-  // The day they asked for; DateField is controlled and posts it hidden.
+  // The days they asked for; DateField is controlled and posts them hidden.
   const [requestedDate, setRequestedDate] = useState(
     apiString(editingOpportunity?.requestedDate) ?? ""
+  )
+  const [requestedEndDate, setRequestedEndDate] = useState(
+    apiString(editingOpportunity?.requestedEndDate) ?? ""
   )
 
   const createNotifiedRef = useRef(false)
@@ -371,14 +375,17 @@ export function AddOpportunityForm({
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="requestedDate">Requested date</Label>
+                  <Label htmlFor="requestedDate">Requested start date</Label>
                   {/* In place, not portalled: inside the vaul drawer a portalled
                       calendar renders but eats every click (see convert-lead-form). */}
                   <DateField
                     id="requestedDate"
                     name="requestedDate"
                     value={requestedDate}
-                    onChange={setRequestedDate}
+                    onChange={(start) => {
+                      setRequestedDate(start)
+                      setRequestedEndDate(endAfterStartChange(start, requestedEndDate))
+                    }}
                     placeholder="No date"
                     clearable
                     portalled={false}
@@ -386,6 +393,23 @@ export function AddOpportunityForm({
                   <p className="text-xs text-muted-foreground">
                     The day they asked for — a trial day, a meeting, a move-in. A wish
                     to confirm, not a booking.
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="requestedEndDate">Requested end date (optional)</Label>
+                  <DateField
+                    id="requestedEndDate"
+                    name="requestedEndDate"
+                    value={requestedEndDate}
+                    onChange={setRequestedEndDate}
+                    min={requestedDate}
+                    placeholder="No date"
+                    clearable
+                    portalled={false}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The last day of the stay, included. Leave empty for a single day.
                   </p>
                 </div>
 
