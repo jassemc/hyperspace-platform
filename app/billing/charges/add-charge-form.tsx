@@ -27,6 +27,8 @@ interface AddChargeFormProps {
   defaultMemberId?: string
   /** Opened from a company's page: charge-to starts on Company, select on it. */
   defaultCompanyId?: string
+  /** Their name: the lists hold the first 100 only, and they may not be among them. */
+  defaultCustomerName?: string
   isOpen: boolean
   onClose: () => void
 }
@@ -50,6 +52,7 @@ export function AddChargeForm({
   onClose,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<AddChargeFormProps>) {
   const [state, formAction] = useActionState(createChargeAction, {})
   const [customerKind, setCustomerKind] = useState<CustomerKind>(
@@ -58,6 +61,14 @@ export function AddChargeForm({
   const [members, setMembers] = useState<MemberDto[]>([])
   const [companies, setCompanies] = useState<CompanyDto[]>([])
   const notifiedRef = useRef(false)
+  const defaultId = customerKind === "member" ? defaultMemberId : defaultCompanyId
+  const customers =
+    customerKind === "member"
+      ? members.map(({ id, fullName }) => ({ id, name: fullName }))
+      : companies.map(({ id, name }) => ({ id, name }))
+  if (defaultId && defaultCustomerName && !customers.some(({ id }) => id === defaultId)) {
+    customers.unshift({ id: defaultId, name: defaultCustomerName })
+  }
 
   useEffect(() => {
     if (!isOpen) return
@@ -151,23 +162,15 @@ export function AddChargeForm({
                     id="customerId"
                     name={customerKind === "member" ? "memberId" : "companyId"}
                     className={selectClassName}
-                    defaultValue={
-                      customerKind === "member" ? (defaultMemberId ?? "") : (defaultCompanyId ?? "")
-                    }
+                    defaultValue={defaultId ?? ""}
                     required
                   >
                     <option value="">Select {customerKind}</option>
-                    {customerKind === "member"
-                      ? members.map((member) => (
-                          <option key={member.id} value={member.id}>
-                            {member.fullName}
-                          </option>
-                        ))
-                      : companies.map((company) => (
-                          <option key={company.id} value={company.id}>
-                            {company.name}
-                          </option>
-                        ))}
+                    {customers.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

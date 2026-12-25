@@ -1,11 +1,13 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { CompanyDto, CompanyStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowUpDown } from "lucide-react"
 import { formatDate } from "@/lib/format"
+import { companyPath } from "./[id]/company-route"
 import { COMPANY_STATUS_CLASSES, COMPANY_STATUS_LABELS } from "./company-status"
 import { CompanyRowActions } from "./company-row-actions"
 
@@ -29,6 +31,14 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
         Name
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
+    ),
+    cell: ({ row }) => (
+      <Link
+        href={companyPath(row.original.id)} prefetch={false}
+        className="rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {row.original.name}
+      </Link>
     ),
   },
   {

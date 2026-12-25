@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { DataTable } from "@/components/data-table"
-import { MembershipDetailsDialog } from "@/app/community/memberships/membership-details-dialog"
 import { MembershipFormDialog } from "@/app/community/memberships/membership-form-dialog"
 import type { MembershipActions } from "@/app/community/memberships/use-membership-mutations"
 import { MEMBERSHIP_STATUS_TABS } from "@/app/community/memberships/membership-status"
@@ -40,7 +39,6 @@ export function CompanyPlansTable({
 }: Readonly<CompanyPlansTableProps>) {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingMembership, setEditingMembership] = useState<MembershipDto | null>(null)
-  const [detailsMembership, setDetailsMembership] = useState<MembershipDto | null>(null)
 
   const handleEdit = (membership: MembershipDto) => {
     setEditingMembership(membership)
@@ -52,18 +50,8 @@ export function CompanyPlansTable({
     setEditingMembership(null)
   }
 
-  // Handing over from the details dialog: it closes first, so the two are
-  // never stacked, and only reopens if the caller goes back to it.
-  const handOff = (run: (membership: MembershipDto) => void) => {
-    const membership = detailsMembership
-    if (!membership) return
-    setDetailsMembership(null)
-    run(membership)
-  }
-
   const columns = createPlanColumns({
     companyId,
-    onDetails: setDetailsMembership,
     onEdit: handleEdit,
     actions: COMPANY_ACTIONS,
   })
@@ -93,19 +81,6 @@ export function CompanyPlansTable({
           isOpen
           onClose={handleClose}
           editingMembership={editingMembership}
-        />
-      )}
-      {detailsMembership && (
-        <MembershipDetailsDialog
-          key={detailsMembership.id}
-          membership={detailsMembership}
-          open
-          onOpenChange={(next) => {
-            if (!next) setDetailsMembership(null)
-          }}
-          onEdit={() => handOff(handleEdit)}
-          actions={COMPANY_ACTIONS}
-          companyId={companyId}
         />
       )}
     </>

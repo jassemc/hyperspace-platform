@@ -23,6 +23,7 @@ import { type ActionState, problem, text, clearableText, num } from "@/lib/actio
 function revalidate() {
   revalidatePath("/today")
   revalidatePath("/community/memberships")
+  revalidatePath("/community/memberships/[id]", "page")
   revalidatePath("/community/members")
   revalidatePath("/community/companies")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")

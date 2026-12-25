@@ -35,7 +35,7 @@ export function CompanyRowActions({ company, onEdit }: Readonly<CompanyRowAction
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/community/companies/${company.id}`}>
+          <Link href={`/community/companies/${company.id}`} prefetch={false}>
             <Eye />
             Details
           </Link>

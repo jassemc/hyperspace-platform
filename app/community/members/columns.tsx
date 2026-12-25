@@ -32,7 +32,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
           {/* The name opens the member page — the row's most common action,
               one click instead of a trip through the "⋯" menu. */}
           <Link
-            href={memberPath(member.id)}
+            href={memberPath(member.id)} prefetch={false}
             className="rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {member.fullName}

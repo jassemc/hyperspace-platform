@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
+import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { Button } from "@/components/ui/button"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatPriceHt, formatRelativeTime } from "@/lib/format"
@@ -10,7 +12,7 @@ import { getListCharges, getListMemberships, getListOpportunities } from "@/lib/
 import type { ChargeDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
 import { LOAD_FAILED, SectionTitle } from "./section"
 import { chargesByCustomer, dayMonth, endingSoon, expiringBefore } from "./waiting"
-import { CreateInvoice, MarkContacted, ReviewMembership } from "./waiting-actions"
+import { CreateInvoice, MarkContacted } from "./waiting-actions"
 
 const SHOWN = 5
 
@@ -77,7 +79,13 @@ export async function AlsoWaiting() {
             key={membership.id}
             title={membership.company?.name || membership.member?.fullName || "Unnamed customer"}
             detail={`${membership.name}, ends ${dayMonth(membership.endsAt ?? "")}${leaving ? ". Leaving" : ""}`}
-            action={leaving ? null : <ReviewMembership membership={membership} />}
+            action={leaving ? null : (
+                <Button asChild variant="outline" size="touch" className="max-md:flex-1">
+                  <Link href={membershipPath(membership.id)} prefetch={false} aria-label={`Review ${membership.name}`}>
+                    Review
+                  </Link>
+                </Button>
+              )}
           />
         ))}
       </Group>

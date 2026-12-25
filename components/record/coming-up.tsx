@@ -1,0 +1,51 @@
+"use client"
+
+import { useOpenBooking } from "@/components/shell/open-booking"
+import type { BookingDto } from "@/lib/service/HsService"
+import { formatTimeOfDay } from "@/lib/format"
+import { whenParts } from "./account"
+import { RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
+
+function Waiting() {
+  return <span className="rounded-md bg-waiting px-2 py-0.5 font-semibold">Not confirmed</span>
+}
+
+/** The next bookings; each opens its details in place. */
+export function ComingUp({
+  bookings,
+  total,
+  today,
+  timeZone,
+  allHref,
+}: Readonly<{ bookings: BookingDto[]; total: number; today: string; timeZone: string; allHref: string }>) {
+  const { openBooking, bookingDialog } = useOpenBooking()
+  if (bookings.length === 0) return null
+
+  return (
+    <RecordSection
+      title="Coming up"
+      aside={total > bookings.length && <SeeAll href={allHref}>{total} booked ahead</SeeAll>}
+    >
+      <RecordRows>
+        {bookings.map((booking) => {
+          const { time, day } = whenParts(booking.startsAt, today, timeZone)
+          return (
+            <RecordRow
+              key={booking.id}
+              title={
+                <button type="button" className="text-left hover:underline" onClick={() => openBooking(booking.id)}>
+                  {booking.title || booking.resource.name}
+                </button>
+              }
+              detail={`${day.charAt(0).toUpperCase()}${day.slice(1)}, ${time} to ${formatTimeOfDay(booking.endsAt, timeZone)}${
+                booking.title ? `, ${booking.resource.name}` : ""
+              }`}
+              aside={booking.status === "pending" && <Waiting />}
+            />
+          )
+        })}
+      </RecordRows>
+      {bookingDialog}
+    </RecordSection>
+  )
+}

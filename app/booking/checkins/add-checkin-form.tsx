@@ -23,6 +23,8 @@ import { toast } from "sonner"
 interface AddCheckinFormProps {
   /** Opened from a member's page: the member select starts on them. */
   defaultMemberId?: string
+  /** Their name: the list holds the first 100 only, and they may not be among them. */
+  defaultMemberName?: string
   isOpen: boolean
   onClose: () => void
 }
@@ -51,7 +53,12 @@ function SubmitButton({ disabled = false }: Readonly<{ disabled?: boolean }>) {
   )
 }
 
-export function AddCheckinForm({ isOpen, onClose, defaultMemberId }: Readonly<AddCheckinFormProps>) {
+export function AddCheckinForm({
+  isOpen,
+  onClose,
+  defaultMemberId,
+  defaultMemberName,
+}: Readonly<AddCheckinFormProps>) {
   const [state, formAction] = useActionState(checkInAction, {})
   const [members, setMembers] = useState<MemberDto[]>([])
   // Controlled: the options arrive after mount, and a defaultValue set
@@ -142,6 +149,9 @@ export function AddCheckinForm({ isOpen, onClose, defaultMemberId }: Readonly<Ad
                     disabled={isLoading}
                   >
                     <option value="">{isLoading ? "Loading members..." : "Select member"}</option>
+                    {defaultMemberId && defaultMemberName && !members.some(({ id }) => id === defaultMemberId) && (
+                      <option value={defaultMemberId}>{defaultMemberName}</option>
+                    )}
                     {members.map((member) => (
                       <option key={member.id} value={member.id}>
                         {member.fullName}

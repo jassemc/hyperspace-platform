@@ -37,7 +37,7 @@ export const createMemberColumns = ({
       </Button>
     ),
     cell: ({ row }) => (
-      <Link href={memberPath(row.original.id)} className="font-medium hover:underline">
+      <Link href={memberPath(row.original.id)} prefetch={false} className="font-medium hover:underline">
         {row.original.fullName}
       </Link>
     ),

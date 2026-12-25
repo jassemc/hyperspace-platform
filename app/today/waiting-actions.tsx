@@ -6,17 +6,10 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { updateOpportunityAction } from "@/app/community/opportunities/actions"
 import { Button } from "@/components/ui/button"
-import type { MembershipDto } from "@/lib/service/HsService"
 import type { CustomerCharges } from "./waiting"
 
 const AddInvoiceForm = dynamic(() =>
   import("@/app/billing/invoices/add-invoice-form").then((m) => m.AddInvoiceForm),
-)
-const MembershipDetailsDialog = dynamic(() =>
-  import("@/app/community/memberships/membership-details-dialog").then((m) => m.MembershipDetailsDialog),
-)
-const MembershipFormDialog = dynamic(() =>
-  import("@/app/community/memberships/membership-form-dialog").then((m) => m.MembershipFormDialog),
 )
 
 const action = { variant: "outline", size: "touch", className: "max-md:flex-1" } as const
@@ -50,63 +43,33 @@ export function MarkContacted({ id, name }: Readonly<{ id: string; name: string 
   )
 }
 
-type WaitingForm =
-  | { kind: "invoice"; customer: CustomerCharges }
-  | { kind: "review" | "edit"; membership: MembershipDto }
-
-const OpenForm = createContext<(form: WaitingForm) => void>(() => {})
+const OpenInvoice = createContext<(customer: CustomerCharges) => void>(() => {})
 
 /** Holds the open form above the rows: finishing the work, or a refresh, can remove the row. */
 export function WaitingForms({ children }: Readonly<{ children: ReactNode }>) {
-  const [form, setForm] = useState<WaitingForm | null>(null)
-  const close = () => setForm(null)
+  const [customer, setCustomer] = useState<CustomerCharges | null>(null)
 
   return (
-    <OpenForm.Provider value={setForm}>
+    <OpenInvoice.Provider value={setCustomer}>
       {children}
-      {form?.kind === "invoice" && (
+      {customer && (
         <AddInvoiceForm
           isOpen
-          onClose={close}
-          defaultMemberId={form.customer.kind === "member" ? form.customer.id : undefined}
-          defaultCompanyId={form.customer.kind === "company" ? form.customer.id : undefined}
-          defaultCustomerName={form.customer.name}
+          onClose={() => setCustomer(null)}
+          defaultMemberId={customer.kind === "member" ? customer.id : undefined}
+          defaultCompanyId={customer.kind === "company" ? customer.id : undefined}
+          defaultCustomerName={customer.name}
         />
       )}
-      {form?.kind === "review" && (
-        <MembershipDetailsDialog
-          membership={form.membership}
-          open
-          onOpenChange={(open) => !open && close()}
-          onEdit={() => setForm({ ...form, kind: "edit" })}
-          onChanged={close}
-        />
-      )}
-      {form?.kind === "edit" && (
-        <MembershipFormDialog isOpen onClose={close} editingMembership={form.membership} />
-      )}
-    </OpenForm.Provider>
+    </OpenInvoice.Provider>
   )
 }
 
 export function CreateInvoice({ customer }: Readonly<{ customer: CustomerCharges }>) {
-  const openForm = useContext(OpenForm)
+  const openInvoice = useContext(OpenInvoice)
   return (
-    <Button
-      {...action}
-      onClick={() => openForm({ kind: "invoice", customer })}
-      aria-label={`Create invoice for ${customer.name}`}
-    >
+    <Button {...action} onClick={() => openInvoice(customer)} aria-label={`Create invoice for ${customer.name}`}>
       Create invoice
-    </Button>
-  )
-}
-
-export function ReviewMembership({ membership }: Readonly<{ membership: MembershipDto }>) {
-  const openForm = useContext(OpenForm)
-  return (
-    <Button {...action} onClick={() => openForm({ kind: "review", membership })} aria-label={`Review ${membership.name}`}>
-      Review
     </Button>
   )
 }

@@ -1,0 +1,175 @@
+import Link from "next/link"
+import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import type {
+  MemberChargesSummaryDto,
+  MemberCreditsSummaryDto,
+  MemberInvoicesSummaryDto,
+  CheckinDto,
+  MembershipDto,
+} from "@/lib/service/HsService"
+import { dayKey, formatPriceHt, formatTimeOfDay } from "@/lib/format"
+import { dueWords, sentence, termLine } from "./account"
+import { Nothing, RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
+
+const linkClass = "hover:underline"
+
+/** "Today", else "22 Dec", for the date in front of a row. */
+function shortDay(at: string, today: string, timeZone: string): string {
+  if (dayKey(at, timeZone) === today) return "Today"
+  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(new Date(at))
+}
+
+const MAX_ENTRIES = 8
+
+/** Visits and credit movements, newest first. What is booked ahead has its own list. */
+export function RecentActivity({
+  checkins = [],
+  credits,
+  today,
+  timeZone,
+}: Readonly<{
+  /** Absent for a company: people check in, companies do not. */
+  checkins?: CheckinDto[]
+  credits: MemberCreditsSummaryDto
+  today: string
+  timeZone: string
+}>) {
+  const entries = [
+    ...checkins.map((checkin) => ({
+      id: checkin.id,
+      at: checkin.checkedInAt,
+      title: `Checked in at ${formatTimeOfDay(checkin.checkedInAt, timeZone)}`,
+      detail: checkin.checkedOutAt
+        ? `Left at ${formatTimeOfDay(checkin.checkedOutAt, timeZone)}`
+        : "Still in the space",
+      aside: undefined as string | undefined,
+    })),
+    ...credits.recent.map((row) => ({
+      id: row.id,
+      at: row.occurredAt,
+      title: row.delta > 0 ? "Credits added" : "Credits used",
+      detail: [sentence(row.creditType), row.reason].filter(Boolean).join(", "),
+      aside: row.delta > 0 ? `+${row.delta}` : `${row.delta}`,
+    })),
+  ]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, MAX_ENTRIES)
+
+  return (
+    <RecordSection title="Recent activity">
+      {entries.length === 0 ? (
+        <Nothing>Nothing has happened yet.</Nothing>
+      ) : (
+        <RecordRows>
+          {entries.map((entry) => (
+            <RecordRow
+              key={entry.id}
+              date={shortDay(entry.at, today, timeZone)}
+              title={entry.title}
+              detail={entry.detail}
+              aside={entry.aside}
+            />
+          ))}
+        </RecordRows>
+      )}
+    </RecordSection>
+  )
+}
+
+export function PlanList({
+  memberships,
+  total,
+  today,
+  allHref,
+}: Readonly<{ memberships: MembershipDto[]; total: number; today: string; allHref: string }>) {
+  const current = memberships.filter((membership) => membership.status !== "ended")
+  return (
+    <RecordSection title="Memberships" aside={total > 0 && <SeeAll href={allHref}>See all {total}</SeeAll>}>
+      {current.length === 0 ? (
+        <Nothing>No current membership.</Nothing>
+      ) : (
+        <RecordRows>
+          {current.map((membership) => (
+            <RecordRow
+              key={membership.id}
+              title={
+                <Link href={membershipPath(membership.id)} prefetch={false} className={linkClass}>
+                  {membership.name}
+                </Link>
+              }
+              detail={termLine(membership, today)}
+            />
+          ))}
+        </RecordRows>
+      )}
+    </RecordSection>
+  )
+}
+
+/** What is owed, then what still needs an invoice. */
+export function MoneyList({
+  invoices,
+  charges,
+  today,
+  invoicesHref,
+  uninvoicedHref,
+}: Readonly<{
+  invoices: MemberInvoicesSummaryDto
+  charges: MemberChargesSummaryDto
+  today: string
+  invoicesHref: string
+  uninvoicedHref: string
+}>) {
+  return (
+    <>
+      <RecordSection
+        title="Open invoices"
+        aside={invoices.total > 0 && <SeeAll href={invoicesHref}>See all {invoices.total}</SeeAll>}
+      >
+        {invoices.items.length === 0 ? (
+          <Nothing>Nothing to pay.</Nothing>
+        ) : (
+          <RecordRows>
+            {invoices.items.map((invoice) => {
+              const due = dueWords(invoice, today)
+              return (
+              <RecordRow
+                key={invoice.id}
+                title={
+                  <Link href={`/billing/invoices/${invoice.id}`} prefetch={false} className={linkClass}>
+                    {invoice.number ?? "Draft invoice"}
+                  </Link>
+                }
+                detail={
+                  <>
+                    <span className={due.late ? "font-semibold text-destructive" : undefined}>{due.words}</span>
+                    {invoice.paid > 0 && `, ${formatPriceHt(invoice.paid)} paid`}
+                  </>
+                }
+                aside={formatPriceHt(invoice.totalTtc)}
+              />
+              )
+            })}
+          </RecordRows>
+        )}
+      </RecordSection>
+      {charges.uninvoiced > 0 && (
+        <RecordSection
+          title="Ready to invoice"
+          aside={<SeeAll href={uninvoicedHref}>See all {charges.uninvoiced}</SeeAll>}
+        >
+          <RecordRows>
+            {charges.items.slice(0, 3).map((charge) => (
+              <RecordRow
+                key={charge.id}
+                title={charge.description}
+                detail="Before tax"
+                aside={formatPriceHt(charge.amountHt)}
+              />
+            ))}
+          </RecordRows>
+        </RecordSection>
+      )}
+    </>
+  )
+}

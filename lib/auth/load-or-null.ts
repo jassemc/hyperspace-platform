@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation"
 import { escalateAuthError, ForbiddenError } from "@/lib/auth/api-auth"
 
 /**
@@ -13,4 +14,21 @@ export async function loadOrNull<T>(what: string, load: Promise<T>): Promise<T |
     console.warn(`Failed to load ${what}`, error)
     return null
   }
+}
+
+/** The API's answers for an id that names nothing: unknown, or not an id at all. */
+const NO_SUCH_RECORD = [400, 404, 422]
+
+/**
+ * The record a page is about: the not-found page when it does not exist, null
+ * when it could not be loaded, so an outage never reads as a deleted record.
+ */
+export async function loadRecord<T>(what: string, load: Promise<T>): Promise<T | null> {
+  return loadOrNull(
+    what,
+    load.catch((error) => {
+      if (NO_SUCH_RECORD.includes(error?.status)) return undefined
+      throw error
+    }),
+  ).then((record) => (record === undefined ? notFound() : record))
 }

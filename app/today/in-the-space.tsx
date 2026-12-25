@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
+import { PersonHexagon } from "@/components/hexagon"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey, formatTimeOfDay } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
@@ -16,14 +17,6 @@ const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
   visitor: "Visitor",
   trial: "Trial",
 }
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((word) => word.charAt(0))
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
 
 export async function InTheSpace() {
   const [timeZone, page] = await Promise.all([
@@ -60,12 +53,7 @@ export async function InTheSpace() {
           const name = checkin.member?.fullName || "Unknown member"
           return (
             <li key={checkin.id} className="flex items-center gap-3.5 py-2">
-              <span
-                aria-hidden="true"
-                className="grid h-12.5 w-11 shrink-0 place-items-center bg-tint text-[0.9375rem] font-extrabold [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
-              >
-                {initials(name)}
-              </span>
+              <PersonHexagon name={name} />
               <div className="min-w-0 flex-1">
                 <Link href={`/community/members/${checkin.memberId}`} prefetch={false} className="font-bold hover:underline">
                   {name}
