@@ -10,9 +10,11 @@ import { checkOutAction } from "./actions"
 interface CheckoutButtonProps {
   checkinId: string
   memberName: string
+  /** Says "Check out" instead of showing the icon alone. */
+  labelled?: boolean
 }
 
-export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButtonProps>) {
+export function CheckoutButton({ checkinId, memberName, labelled = false }: Readonly<CheckoutButtonProps>) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
 
@@ -31,6 +33,20 @@ export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButto
     } finally {
       setPending(false)
     }
+  }
+
+  if (labelled) {
+    return (
+      <Button
+        variant="outline"
+        size="touch"
+        disabled={pending}
+        onClick={onCheckout}
+        aria-label={`Check out ${memberName}`}
+      >
+        Check out
+      </Button>
+    )
   }
 
   return (

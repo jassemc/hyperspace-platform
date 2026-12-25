@@ -1,0 +1,119 @@
+import type { ReactNode } from "react"
+import Link from "next/link"
+import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
+import { allPages } from "@/lib/all-pages"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { primaryTimeZone } from "@/lib/locations"
+import { pageResult } from "@/lib/search-params"
+import { getListCharges, getListMemberships, getListOpportunities } from "@/lib/service"
+import type { ChargeDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
+import { LOAD_FAILED, SectionTitle } from "./section"
+import { chargesByCustomer, dayMonth, endingSoon, expiringBefore } from "./waiting"
+import { CreateInvoice, MarkContacted, ReviewMembership } from "./waiting-actions"
+
+const SHOWN = 5
+
+export async function AlsoWaiting() {
+  const timeZone = await primaryTimeZone()
+  const [leadPage, charges, memberships] = await Promise.all([
+    loadOrNull(
+      "new leads",
+      getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new" }),
+    ),
+    loadOrNull(
+      "uninvoiced charges",
+      allPages<ChargeDto>((page) => getListCharges({ ...page, sort: "ASC", uninvoiced: true })),
+    ),
+    loadOrNull(
+      "memberships ending soon",
+      allPages<MembershipDto>((page) =>
+        getListMemberships({
+          ...page,
+          sort: "ASC",
+          status: "active",
+          expiringBefore: expiringBefore(timeZone),
+        }),
+      ),
+    ),
+  ])
+
+  const leads = leadPage && pageResult<OpportunityDto>(leadPage)
+  const customers = charges && chargesByCustomer(charges)
+  const ending = memberships && endingSoon(memberships)
+  const clear = leads?.total === 0 && customers?.length === 0 && ending?.length === 0
+
+  return (
+    <section>
+      <SectionTitle>Also waiting for you</SectionTitle>
+      {clear && <p className="pt-3">Nothing else is waiting. New leads and charges to invoice appear here.</p>}
+      <Group title="New leads" total={leads?.total} href="/community/opportunities?status=new">
+        {leads?.results.map((lead) => (
+          <Row
+            key={lead.id}
+            title={
+              <Link href={`/community/members/${lead.memberId}`} className="hover:underline">
+                {lead.member.fullName}
+              </Link>
+            }
+            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}. Wrote ${formatRelativeTime(lead.createdAt)}.`}
+            action={<MarkContacted id={lead.id} name={lead.member.fullName} />}
+          />
+        ))}
+      </Group>
+      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?uninvoiced=true">
+        {customers?.slice(0, SHOWN).map((customer) => (
+          <Row
+            key={customer.id}
+            title={customer.name}
+            detail={`${customer.count} ${customer.count === 1 ? "charge" : "charges"}, ${formatPriceHt(customer.totalHt)} before tax`}
+            action={<CreateInvoice customer={customer} />}
+          />
+        ))}
+      </Group>
+      <Group title="Memberships ending in 30 days" total={ending?.length} href="/community/memberships?status=active">
+        {ending?.slice(0, SHOWN).map(({ membership, leaving }) => (
+          <Row
+            key={membership.id}
+            title={membership.company?.name || membership.member?.fullName || "Unnamed customer"}
+            detail={`${membership.name}, ends ${dayMonth(membership.endsAt ?? "")}${leaving ? ". Leaving" : ""}`}
+            action={leaving ? null : <ReviewMembership membership={membership} />}
+          />
+        ))}
+      </Group>
+    </section>
+  )
+}
+
+/** Nothing when the list is empty; the failure when it could not be loaded. */
+function Group({
+  title,
+  total,
+  href,
+  children,
+}: Readonly<{ title: string; total: number | undefined; href: string; children: ReactNode }>) {
+  if (total === 0) return null
+  return (
+    <div className="pt-4">
+      <h3 className="text-[0.9375rem] font-semibold text-muted-foreground">{title}</h3>
+      {total === undefined ? <p className="py-2 text-destructive">{LOAD_FAILED}</p> : <ul>{children}</ul>}
+      {total !== undefined && total > SHOWN && (
+        <Link href={href} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">
+          See all {total}
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function Row({ title, detail, action }: Readonly<{ title: ReactNode; detail: string; action: ReactNode }>) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2">
+      <div className="min-w-0 flex-[1_1_15rem] max-md:basis-full">
+        <div className="text-lg font-bold">{title}</div>
+        <div className="text-muted-foreground">{detail}</div>
+      </div>
+      {action}
+    </li>
+  )
+}

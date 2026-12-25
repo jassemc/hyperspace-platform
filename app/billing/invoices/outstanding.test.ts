@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { expiringBefore, outstandingOf } from "./figures"
+import { outstandingOf } from "./outstanding"
 
 describe("outstandingOf", () => {
   it("subtracts payments and credit notes", () => {
@@ -17,14 +17,5 @@ describe("outstandingOf", () => {
 
   it("is zero with no invoices", () => {
     expect(outstandingOf([])).toBe(0)
-  })
-})
-
-describe("expiringBefore", () => {
-  it("adds 30 days to the location's own date", () => {
-    // 23:30 UTC on the 25th is already the 26th in Tunis (UTC+1).
-    const now = new Date("2026-12-25T23:30:00Z")
-    expect(expiringBefore("Africa/Tunis", now)).toBe("2027-01-25")
-    expect(expiringBefore("UTC", now)).toBe("2027-01-24")
   })
 })

@@ -3,6 +3,7 @@ import { AddPlanCategoryButton } from "./add-plan-category-button"
 import { TableSkeleton } from "@/components/table-skeleton"
 import { PlanCategoryTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
+import { PageTitle } from "@/components/page-title"
 
 export default async function PlanCategoriesPage({
     searchParams,
@@ -11,8 +12,8 @@ export default async function PlanCategoriesPage({
 
     return (
         <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Plan Categories</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+                <PageTitle>Plan categories</PageTitle>
                 <AddPlanCategoryButton />
             </div>
             <SectionCards />

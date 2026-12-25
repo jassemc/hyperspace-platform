@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { RevenueSection } from "./revenue-section"
 import { OccupancySection } from "./occupancy-section"
 import { MembershipSection } from "./membership-section"
+import { PageTitle } from "@/components/page-title"
 
 function SectionFallback() {
     return (
@@ -19,8 +20,8 @@ export default async function AnalyticsPage({
 
     return (
         <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Analytics</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+                <PageTitle>Analytics</PageTitle>
             </div>
 
             <div className="space-y-8">

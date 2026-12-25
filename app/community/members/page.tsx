@@ -4,6 +4,7 @@ import { TableSkeleton } from "@/components/table-skeleton"
 import { MemberTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
 import { Skeleton } from "@/components/ui/skeleton"
+import { PageTitle } from "@/components/page-title"
 
 export default async function CommunityMembersPage({
   searchParams,
@@ -14,8 +15,8 @@ export default async function CommunityMembersPage({
 
   return (
     <div className="w-full py-6">
-      <div className="flex items-center justify-between py-4 px-4 mb-8">
-        <h1 className="text-5xl font-semibold">Members</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+        <PageTitle>Members</PageTitle>
         <AddMemberButton />
       </div>
       <Suspense

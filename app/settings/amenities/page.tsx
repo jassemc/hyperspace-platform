@@ -3,6 +3,7 @@ import { AddAmenityButton } from "./add-amenity-button"
 import { TableSkeleton } from "@/components/table-skeleton"
 import { AmenityTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
+import { PageTitle } from "@/components/page-title"
 
 export default async function AmenitysPage({
     searchParams,
@@ -11,8 +12,8 @@ export default async function AmenitysPage({
 
     return (
         <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Amenities</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+                <PageTitle>Amenities</PageTitle>
                 <AddAmenityButton />
             </div>
             <SectionCards />

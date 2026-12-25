@@ -8,10 +8,10 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
 }
 
 export const BOOKING_STATUS_CLASSES: Record<BookingStatus, string> = {
-    pending: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-    confirmed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    no_show: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+    pending: "bg-waiting text-foreground",
+    confirmed: "bg-tint text-foreground",
+    cancelled: "bg-slate-200 text-foreground",
+    no_show: "bg-slate-200 text-foreground",
 }
 
 export const BOOKING_STATUS_VALUES = Object.keys(BOOKING_STATUS_LABELS) as BookingStatus[]

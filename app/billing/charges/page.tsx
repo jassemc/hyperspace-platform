@@ -3,6 +3,7 @@ import { AddChargeButton } from "./add-charge-button"
 import { TableSkeleton } from "@/components/table-skeleton"
 import { ChargeTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
+import { PageTitle } from "@/components/page-title"
 
 export default async function ChargesPage({
     searchParams,
@@ -11,8 +12,8 @@ export default async function ChargesPage({
 
     return (
         <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Charges</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+                <PageTitle>Charges</PageTitle>
                 <AddChargeButton />
             </div>
             <SectionCards />

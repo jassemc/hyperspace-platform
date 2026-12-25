@@ -21,6 +21,7 @@ import { type ActionState, problem, text, clearableText, num } from "@/lib/actio
 
 
 function revalidate() {
+  revalidatePath("/today")
   revalidatePath("/community/memberships")
   revalidatePath("/community/members")
   revalidatePath("/community/companies")

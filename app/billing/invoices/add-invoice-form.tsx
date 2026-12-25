@@ -26,6 +26,8 @@ interface AddInvoiceFormProps {
   defaultMemberId?: string
   /** Opened from a company's page: bill-to starts on the company. */
   defaultCompanyId?: string
+  /** Names that customer when they are not among the options loaded below. */
+  defaultCustomerName?: string
   isOpen: boolean
   onClose: () => void
 }
@@ -49,6 +51,7 @@ export function AddInvoiceForm({
   onClose,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<AddInvoiceFormProps>) {
   const [state, formAction] = useActionState(createInvoiceAction, {})
   const [customerKind, setCustomerKind] = useState<CustomerKind>(
@@ -150,6 +153,15 @@ export function AddInvoiceForm({
     )
   }
 
+  const options = (customerKind === "member" ? members : companies).map((option) => ({
+    id: option.id,
+    name: "fullName" in option ? option.fullName : option.name,
+  }))
+  const defaultId = customerKind === "member" ? defaultMemberId : defaultCompanyId
+  if (defaultId && defaultCustomerName && !options.some((option) => option.id === defaultId)) {
+    options.unshift({ id: defaultId, name: defaultCustomerName })
+  }
+
   const selectedTotal = charges
     .filter((charge) => selectedChargeIds.includes(charge.id))
     .reduce((sum, charge) => sum + charge.amountHt, 0)
@@ -206,9 +218,9 @@ export function AddInvoiceForm({
                     required
                   >
                     <option value="">Select {customerKind}</option>
-                    {(customerKind === "member" ? members : companies).map((option) => (
+                    {options.map((option) => (
                       <option key={option.id} value={option.id}>
-                        {"fullName" in option ? option.fullName : option.name}
+                        {option.name}
                       </option>
                     ))}
                   </select>

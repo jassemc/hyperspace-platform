@@ -85,6 +85,7 @@ function toUtcIso(value: string, timeZone: string | undefined): string {
 }
 
 function revalidate() {
+  revalidatePath("/today")
   revalidatePath("/booking/bookings")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")

@@ -9,6 +9,8 @@ import { CalendarSkeleton } from "@/components/booking/calendar/calendar-skeleto
 import { firstParam } from "@/lib/search-params"
 import { primaryTimeZone } from "@/lib/locations"
 import { bookingLookups } from "./lookups"
+import { BookingsToAnswer } from "@/components/shell/counts"
+import { PageTitle } from "@/components/page-title"
 
 export default async function BookingsPage({
     searchParams,
@@ -20,20 +22,20 @@ export default async function BookingsPage({
     return (
         // Calendar mode is a viewport-fit column: the page itself never
         // scrolls (either axis) — the grid is the only scroll surface.
-        // 4rem is the layout header's h-16. Table mode is unchanged.
+        // --shell-chrome is what the shell takes. Table mode is unchanged.
         <div
             className={
                 isCalendar
-                    ? "flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden pt-6"
+                    ? "flex h-[calc(100dvh-var(--shell-chrome))] w-full flex-col overflow-hidden pt-6"
                     : "w-full py-6"
             }
         >
             <div
-                className={`flex shrink-0 items-center justify-between px-4 py-4 ${
+                className={`flex shrink-0 flex-wrap items-center justify-between gap-4 px-4 py-4 ${
                     isCalendar ? "mb-2" : "mb-8"
                 }`}
             >
-                <h1 className="text-4xl font-semibold">Bookings</h1>
+                <PageTitle light={<Suspense fallback={null}><BookingsToAnswer /></Suspense>}>Bookings</PageTitle>
                 <div className="flex items-center gap-3">
                     <ViewToggle />
                     <AddBookingButton timeZone={timeZone} lookups={lookups} />

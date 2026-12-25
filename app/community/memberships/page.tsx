@@ -4,6 +4,7 @@ import { TableSkeleton } from "@/components/table-skeleton"
 import { MembershipTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
 import { Skeleton } from "@/components/ui/skeleton"
+import { PageTitle } from "@/components/page-title"
 
 export default async function MembershipsPage({
     searchParams,
@@ -12,8 +13,8 @@ export default async function MembershipsPage({
 
     return (
         <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Memberships</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+                <PageTitle>Memberships</PageTitle>
                 <AddMembershipButton />
             </div>
             <Suspense

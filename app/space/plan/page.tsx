@@ -3,6 +3,7 @@ import { AddPlanButton } from "./add-plan-button"
 import { TableSkeleton } from "./table-skeleton"
 import { PlanTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
+import { PageTitle } from "@/components/page-title"
 
 export default async function SpacePlanPage({
   searchParams,
@@ -13,8 +14,8 @@ export default async function SpacePlanPage({
 
   return (
     <div className="w-full py-6">
-      <div className="flex items-center justify-between py-4 px-4 mb-8">
-        <h1 className="text-5xl font-semibold">Plan</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+        <PageTitle>Plans</PageTitle>
         <AddPlanButton />
       </div>
       <Suspense

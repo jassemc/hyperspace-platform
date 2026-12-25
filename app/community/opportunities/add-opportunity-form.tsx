@@ -51,7 +51,7 @@ function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: Op
 
   const getButtonText = () => {
     if (pending) return editingOpportunity ? "Updating..." : "Creating..."
-    return editingOpportunity ? "Update" : "Create Opportunity"
+    return editingOpportunity ? "Update" : "Create lead"
   }
 
   return (
@@ -100,7 +100,7 @@ export function AddOpportunityForm({
   useEffect(() => {
     if (createState.success && !createNotifiedRef.current) {
       createNotifiedRef.current = true
-      toast.success("Opportunity created")
+      toast.success("Lead created")
       onClose()
     } else if (createState.error && !createNotifiedRef.current) {
       createNotifiedRef.current = true
@@ -111,7 +111,7 @@ export function AddOpportunityForm({
   useEffect(() => {
     if (updateState.success && !updateNotifiedRef.current) {
       updateNotifiedRef.current = true
-      toast.success("Opportunity updated")
+      toast.success("Lead updated")
       onClose()
     } else if (updateState.error && !updateNotifiedRef.current) {
       updateNotifiedRef.current = true
@@ -166,7 +166,7 @@ export function AddOpportunityForm({
 
           <DrawerHeader className="px-6 pb-4">
             <DrawerTitle>
-              {editingOpportunity ? "Edit Opportunity" : "Add New Opportunity"}
+              {editingOpportunity ? "Edit lead" : "Add lead"}
             </DrawerTitle>
             <DrawerDescription>
               {editingOpportunity

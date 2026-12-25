@@ -26,7 +26,7 @@ export default async function Page({
 
   const { data, error } = await supabase.auth.getClaims();
   if (!error && data?.claims) {
-    redirect("/dashboard");
+    redirect("/today");
   }
 
   return (

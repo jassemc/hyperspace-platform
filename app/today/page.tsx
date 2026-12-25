@@ -1,0 +1,43 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { AutoRefresh } from "./auto-refresh"
+import { InTheSpace } from "./in-the-space"
+import { RoomsToday } from "./rooms-today"
+import { AlsoWaiting } from "./also-waiting"
+
+export const metadata: Metadata = { title: "Today" }
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-7 w-56" />
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-14 w-full" />
+      ))}
+    </div>
+  )
+}
+
+export default function TodayPage() {
+  return (
+    <>
+      <AutoRefresh />
+      <Suspense fallback={<div className="h-96 bg-primary" />}>
+        <RoomsToday />
+      </Suspense>
+      <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11 md:px-8">
+        <div className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
+          <Suspense fallback={<ListSkeleton />}>
+            <AlsoWaiting />
+          </Suspense>
+        </div>
+        <div className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
+          <Suspense fallback={<ListSkeleton />}>
+            <InTheSpace />
+          </Suspense>
+        </div>
+      </div>
+    </>
+  )
+}

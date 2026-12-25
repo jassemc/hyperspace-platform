@@ -3,6 +3,7 @@ import { AddDiscountButton } from "./add-discount-button"
 import { TableSkeleton } from "./table-skeleton"
 import { DiscountTableSection } from "./table-section"
 import { SectionCards } from "./section-cards"
+import { PageTitle } from "@/components/page-title"
 
 export default async function BillingDiscountsPage({
   searchParams,
@@ -13,8 +14,8 @@ export default async function BillingDiscountsPage({
 
   return (
     <div className="w-full py-6">
-      <div className="flex items-center justify-between py-4 px-4 mb-8">
-        <h1 className="text-5xl font-semibold">Discounts</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
+        <PageTitle>Discounts</PageTitle>
         <AddDiscountButton />
       </div>
       <Suspense
