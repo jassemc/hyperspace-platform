@@ -67,7 +67,7 @@ export async function InTheSpace() {
                 {initials(name)}
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/community/members/${checkin.memberId}`} className="font-bold hover:underline">
+                <Link href={`/community/members/${checkin.memberId}`} prefetch={false} className="font-bold hover:underline">
                   {name}
                 </Link>
                 <div className="text-muted-foreground">

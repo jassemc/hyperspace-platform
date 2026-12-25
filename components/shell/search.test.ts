@@ -1,22 +1,22 @@
 import { describe, expect, it, vi } from "vitest"
-import { matchingInvoices, runSearch } from "./search"
+import { foundInvoices, runSearch } from "./search"
 
 const hit = { id: "1", title: "Ines Mabrouk", detail: "ines@example.tn" }
 
 describe("runSearch", () => {
   it("asks nothing for fewer than two characters", async () => {
-    const load = vi.fn().mockResolvedValue([hit])
+    const load = vi.fn().mockResolvedValue({ hits: [hit] })
 
     expect(await runSearch(" i ", [{ label: "Members", load }])).toEqual([])
     expect(load).not.toHaveBeenCalled()
   })
 
   it("trims the term and keeps the groups in order", async () => {
-    const load = vi.fn().mockResolvedValue([hit])
+    const load = vi.fn().mockResolvedValue({ hits: [hit] })
 
     const groups = await runSearch(" ines ", [
       { label: "Members", load },
-      { label: "Companies", load: async () => [] },
+      { label: "Companies", load: async () => ({ hits: [] }) },
     ])
 
     expect(load).toHaveBeenCalledWith("ines")
@@ -30,7 +30,7 @@ describe("runSearch", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
 
     const groups = await runSearch("ines", [
-      { label: "Members", load: async () => [hit] },
+      { label: "Members", load: async () => ({ hits: [hit] }) },
       { label: "Invoices", load: () => Promise.reject(new Error("down")) },
     ])
 
@@ -41,18 +41,27 @@ describe("runSearch", () => {
   })
 })
 
-describe("matchingInvoices", () => {
+describe("foundInvoices", () => {
   const invoices = [{ number: "HS-2026-0001" }, { number: "HS-2026-0012" }, { number: null }]
+  const all = { results: invoices, total: 3 }
 
   it("keeps only the invoices whose number contains the text", () => {
-    expect(matchingInvoices(invoices, "hs-2026-0012")).toEqual([{ number: "HS-2026-0012" }])
+    expect(foundInvoices(all, "hs-2026-0012")).toEqual({ invoices: [{ number: "HS-2026-0012" }] })
   })
 
   it("finds nothing for a customer's name rather than listing the latest invoices", () => {
-    expect(matchingInvoices(invoices, "medina")).toEqual([])
+    expect(foundInvoices(all, "medina")).toEqual({ invoices: [] })
   })
 
   it("shows at most five", () => {
-    expect(matchingInvoices(Array.from({ length: 9 }, (_, i) => ({ number: `HS-${i}` })), "hs")).toHaveLength(5)
+    const results = Array.from({ length: 9 }, (_, i) => ({ number: `HS-${i}` }))
+    expect(foundInvoices({ results, total: 9 }, "hs").invoices).toHaveLength(5)
+  })
+
+  it("says that older invoices were not searched when there are more", () => {
+    expect(foundInvoices({ results: invoices, total: 101 }, "0099")).toEqual({
+      invoices: [],
+      note: "Only the latest 3 invoices were searched.",
+    })
   })
 })

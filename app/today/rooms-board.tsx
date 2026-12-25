@@ -8,7 +8,7 @@ import { QuickActions } from "@/components/shell/quick-actions"
 import { formatTimeOfDay } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
-import { nextBookings, type Board, type BoardBlock } from "./board"
+import { currentRequest, nextBookings, type Board, type BoardBlock } from "./board"
 import { RequestAnswer } from "./request-answer"
 import { LOAD_FAILED, SectionTitle } from "./section"
 
@@ -38,8 +38,9 @@ export function RoomsBoard({
 }>) {
   const now = useNow() || renderedAt
   const [pickedId, setPickedId] = useState<string | null>(null)
+  const [answering, setAnswering] = useState<BookingDto | null>(null)
   const { openBooking, bookingDialog } = useOpenBooking()
-  const current = requests?.find((request) => request.id === pickedId) ?? requests?.[0]
+  const current = currentRequest(requests, pickedId, answering)
 
   const open = (block: BoardBlock) => {
     if (block.waiting && requests?.some((request) => request.id === block.id)) setPickedId(block.id)
@@ -71,17 +72,18 @@ export function RoomsBoard({
           </>
         )}
 
-        {requests === null ? (
-          <p className="font-semibold">Could not load the booking requests. Reload to try again.</p>
-        ) : current ? (
+        {current ? (
           <RequestAnswer
             key={current.id}
             booking={current}
-            left={requests.length}
+            left={requests?.length ?? 1}
             today={date}
             timeZone={timeZone}
             now={now}
+            onAnswering={(busy) => setAnswering(busy ? current : null)}
           />
+        ) : requests === null ? (
+          <p className="font-semibold">Could not load the booking requests. Reload to try again.</p>
         ) : (
           <p className="text-xl font-extrabold">Every booking request is answered.</p>
         )}

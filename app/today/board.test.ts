@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { BookingCalendarDto, BookingDto, CalendarBlockDto } from "@/lib/service/HsService"
-import { buildBoard, nextBookings, orderRequests, requestWhen } from "./board"
+import { buildBoard, nextBookings, orderRequests, requestWhen, currentRequest } from "./board"
 
 const TUNIS = "Africa/Tunis" // UTC+1, no summer time
 const DAY = "2026-12-28"
@@ -150,5 +150,28 @@ describe("requestWhen", () => {
     expect(when(at("13:00"), at("14:30"))).toBe("Today, 13:00 to 14:30")
     expect(when(at("09:00", "2026-12-29"), at("11:00", "2026-12-29"))).toBe("Tomorrow, 09:00 to 11:00")
     expect(when(at("09:00", "2027-01-04"), at("11:00", "2027-01-04"))).toBe("Mon 4 Jan, 09:00 to 11:00")
+  })
+})
+
+describe("currentRequest", () => {
+  const [first, second, third] = ["a", "b", "c"].map((id) => ({ id }))
+
+  it("starts with the first request", () => {
+    expect(currentRequest([first, second], null, null)).toBe(first)
+  })
+
+  it("follows the one that was picked, and moves on once it is answered", () => {
+    expect(currentRequest([first, second], "b", null)).toBe(second)
+    expect(currentRequest([first], "b", null)).toBe(first)
+  })
+
+  it("keeps the one being answered when a refresh brings an earlier request", () => {
+    expect(currentRequest([third, first], null, first)).toBe(first)
+  })
+
+  it("keeps the one being answered when a refresh drops it or fails", () => {
+    expect(currentRequest([second], null, first)).toBe(first)
+    expect(currentRequest([], null, first)).toBe(first)
+    expect(currentRequest(null, null, first)).toBe(first)
   })
 })

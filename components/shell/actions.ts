@@ -13,15 +13,15 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
-import { matchingInvoices, runSearch, type SearchGroup } from "./search"
+import { foundInvoices, runSearch, type SearchGroup } from "./search"
 
 export async function searchAction(q: string): Promise<SearchGroup[]> {
   const page = { limit: 5, offset: 0 }
   return runSearch(q, [
     {
       label: "Members",
-      load: async (term) =>
-        pageResult<MemberDto>(await getListMembers({ ...page, sort: "ASC", q: term })).results.map(
+      load: async (term) => ({
+        hits: pageResult<MemberDto>(await getListMembers({ ...page, sort: "ASC", q: term })).results.map(
           (member) => ({
             id: member.id,
             title: member.fullName,
@@ -29,11 +29,12 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
             href: `/community/members/${member.id}`,
           }),
         ),
+      }),
     },
     {
       label: "Companies",
-      load: async (term) =>
-        pageResult<CompanyDto>(await getListCompanies({ ...page, sort: "ASC", q: term })).results.map(
+      load: async (term) => ({
+        hits: pageResult<CompanyDto>(await getListCompanies({ ...page, sort: "ASC", q: term })).results.map(
           (company) => ({
             id: company.id,
             title: company.name,
@@ -41,6 +42,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
             href: `/community/companies/${company.id}`,
           }),
         ),
+      }),
     },
     {
       label: "Bookings",
@@ -49,25 +51,27 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
           primaryTimeZone(),
           getListBookings({ ...page, sort: "DESC", q: term }),
         ])
-        return pageResult<BookingDto>(bookings).results.map((booking) => ({
+        const hits = pageResult<BookingDto>(bookings).results.map((booking) => ({
           id: booking.id,
           title: booking.member?.fullName || booking.company?.name || booking.title || "Booking",
           detail: `${booking.resource.name}, ${formatDateTime(booking.startsAt, timeZone)}`,
         }))
+        return { hits }
       },
     },
     {
       label: "Invoices",
-      load: async (term) =>
-        matchingInvoices(
-          pageResult<InvoiceDto>(await getListInvoices({ limit: 100, offset: 0, sort: "DESC" })).results,
-          term,
-        ).map((invoice) => ({
+      load: async (term) => {
+        const latest = pageResult<InvoiceDto>(await getListInvoices({ limit: 100, offset: 0, sort: "DESC" }))
+        const { invoices, note } = foundInvoices(latest, term)
+        const hits = invoices.map((invoice) => ({
           id: invoice.id,
           title: invoice.number ?? "Draft invoice",
           detail: `${formatPriceHt(invoice.totalTtc)}, ${formatEnumLabel(invoice.status)}`,
           href: `/billing/invoices/${invoice.id}`,
-        })),
+        }))
+        return { hits, note }
+      },
     },
   ])
 }

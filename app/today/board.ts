@@ -106,6 +106,18 @@ export function orderRequests(requests: BookingDto[]): BookingDto[] {
   return requests.toSorted((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
 }
 
+/**
+ * The request on screen. One being answered stays, whatever a refresh brings:
+ * swapping it would close the question and lose what was typed.
+ */
+export function currentRequest<T extends { id: string }>(
+  requests: T[] | null,
+  pickedId: string | null,
+  answering: T | null,
+): T | undefined {
+  return answering ?? requests?.find((request) => request.id === pickedId) ?? requests?.[0]
+}
+
 /** "Today, 13:00 to 14:30", "Tomorrow, …", "Mon 4 Jan, …". */
 export function requestWhen(
   { startsAt, endsAt }: Pick<BookingDto, "startsAt" | "endsAt">,

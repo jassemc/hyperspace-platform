@@ -5,6 +5,7 @@ import { AutoRefresh } from "./auto-refresh"
 import { InTheSpace } from "./in-the-space"
 import { RoomsToday } from "./rooms-today"
 import { AlsoWaiting } from "./also-waiting"
+import { WaitingForms } from "./waiting-actions"
 
 export const metadata: Metadata = { title: "Today" }
 
@@ -28,9 +29,11 @@ export default function TodayPage() {
       </Suspense>
       <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11 md:px-8">
         <div className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
-          <Suspense fallback={<ListSkeleton />}>
-            <AlsoWaiting />
-          </Suspense>
+          <WaitingForms>
+            <Suspense fallback={<ListSkeleton />}>
+              <AlsoWaiting />
+            </Suspense>
+          </WaitingForms>
         </div>
         <div className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
           <Suspense fallback={<ListSkeleton />}>

@@ -54,6 +54,7 @@ export function MembershipDetailsDialog({
   open,
   onOpenChange,
   onEdit,
+  onChanged,
   busy = false,
   actions,
   companyId,
@@ -63,6 +64,8 @@ export function MembershipDetailsDialog({
   onOpenChange: (open: boolean) => void
   /** Renders the footer's Edit button. */
   onEdit: () => void
+  /** After a cancel, renewal, pause or resume, for a caller whose copy is now old. */
+  onChanged?: () => void
   /** Another drawer is already loading; the footer must not start a second. */
   busy?: boolean
   /** Override for the four lifecycle actions — see useMembershipMutations. */
@@ -417,7 +420,10 @@ export function MembershipDetailsDialog({
           label={label}
           pending={pending === "cancel"}
           onConfirm={async () => {
-            if (await cancel()) setCancelOpen(false)
+            if (await cancel()) {
+              setCancelOpen(false)
+              onChanged?.()
+            }
           }}
         />
 
@@ -427,7 +433,10 @@ export function MembershipDetailsDialog({
           label={label}
           pending={pending === "renew"}
           onConfirm={async () => {
-            if (await renew()) setRenewOpen(false)
+            if (await renew()) {
+              setRenewOpen(false)
+              onChanged?.()
+            }
           }}
         />
 
@@ -439,7 +448,10 @@ export function MembershipDetailsDialog({
             onOpenChange={setPauseOpen}
             pending={pending === "pause"}
             onConfirm={async (fields) => {
-              if (await pause(fields)) setPauseOpen(false)
+              if (await pause(fields)) {
+              setPauseOpen(false)
+              onChanged?.()
+            }
             }}
           />
         )}
@@ -451,7 +463,10 @@ export function MembershipDetailsDialog({
             label={label}
             pending={pending === "resume"}
             onConfirm={async (fields) => {
-              if (await resume(fields)) setResumeOpen(false)
+              if (await resume(fields)) {
+              setResumeOpen(false)
+              onChanged?.()
+            }
             }}
           />
         )}

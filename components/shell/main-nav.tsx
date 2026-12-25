@@ -19,9 +19,11 @@ interface MainNavProps {
 const row =
   "flex min-h-9.5 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground"
 
+// Links here do not prefetch: that renders the other section's whole shell, badge
+// counts included, and the API allows about 100 requests a minute for everyone.
 function Logo() {
   return (
-    <Link href="/today" aria-label="Hyperspace, go to Today" className="flex items-center gap-2.5 px-2.5 text-lg tracking-tight">
+    <Link href="/today" prefetch={false} aria-label="Hyperspace, go to Today" className="flex items-center gap-2.5 px-2.5 text-lg tracking-tight">
       <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true">
         <path d="M17 2 32 10.5v17L17 36 2 27.5v-17Z" fill="#fff" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />
         <path d="M19 10l1.9 4.1 4.4.5-3.2 3.1.8 4.4L19 20l-3.9 2.1.8-4.4-3.2-3.1 4.4-.5z" fill="currentColor" />
@@ -54,6 +56,7 @@ function Group({ group, active, badges }: Readonly<{ group: NavGroup; active?: s
           <Link
             key={item.url}
             href={item.url}
+            prefetch={false}
             aria-current={item.url === active ? "page" : undefined}
             className={cn(row, group.collapsed && "pl-5", item.url === active && "bg-accent font-extrabold")}
           >
@@ -106,6 +109,7 @@ export function PhoneNav(props: Readonly<MainNavProps>) {
           <Link
             key={item.url}
             href={item.url}
+            prefetch={false}
             aria-current={item.url === active ? "page" : undefined}
             className={cn(tab, item.url === active ? "font-extrabold" : "font-medium")}
           >

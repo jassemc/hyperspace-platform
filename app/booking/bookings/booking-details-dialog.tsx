@@ -384,7 +384,10 @@ export function BookingDetailsDialog({
           label={label}
           pending={pending === "no_show"}
           onConfirm={async () => {
-            if (await markNoShow()) setNoShowOpen(false)
+            if (await markNoShow()) {
+              setNoShowOpen(false)
+              setOpen(false)
+            }
           }}
         />
         <CancelBookingAlert
@@ -393,7 +396,10 @@ export function BookingDetailsDialog({
           label={label}
           pending={pending === "cancel"}
           onConfirm={async () => {
-            if (await cancel()) setCancelOpen(false)
+            if (await cancel()) {
+              setCancelOpen(false)
+              setOpen(false)
+            }
           }}
         />
         {/* Mounted only while open — see booking-row-actions.tsx for why. */}

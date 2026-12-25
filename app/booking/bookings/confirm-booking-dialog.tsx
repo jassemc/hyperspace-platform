@@ -44,7 +44,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
   const [requestedDiscountDetails, setRequestedDiscountDetails] = useState<DiscountDto | "not_found" | null>(
     null
   )
-  const label = booking.title || "This booking"
+  const customer = booking.member?.fullName || booking.company?.name || booking.title
 
   // Fetched once per mount (this dialog is only mounted while open, see
   // booking-row-actions.tsx) rather than on every keystroke: the room's
@@ -133,7 +133,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
         <AlertDialogHeader>
           <AlertDialogTitle>Confirm this booking?</AlertDialogTitle>
           <AlertDialogDescription>
-            {label} will block the slot and be priced unless marked free.
+            {customer ? `${customer}'s booking` : "This booking"} of {booking.resource.name} will be confirmed, and priced unless marked free.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <label className="flex items-center gap-2 text-sm">

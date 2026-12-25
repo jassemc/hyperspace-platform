@@ -17,9 +17,22 @@ export function RequestAnswer({
   today,
   timeZone,
   now,
-}: Readonly<{ booking: BookingDto; left: number; today: string; timeZone: string; now: number }>) {
-  const { label, pending, confirm, cancel } = useBookingMutations(booking)
+  onAnswering,
+}: Readonly<{
+  booking: BookingDto
+  left: number
+  today: string
+  timeZone: string
+  now: number
+  /** True while a question about this request is open. */
+  onAnswering: (busy: boolean) => void
+}>) {
+  const { pending, confirm, cancel } = useBookingMutations(booking)
   const [asking, setAsking] = useState<"confirm" | "decline" | null>(null)
+  const ask = (question: typeof asking) => {
+    setAsking(question)
+    onAnswering(question !== null)
+  }
   const { creditCovered, totalHt } = bookingValue(booking)
   const price = booking.isFree ? "free" : creditCovered ? "paid with credits" : formatPriceHt(totalHt)
   const customer = booking.member?.fullName || booking.company?.name || booking.title || "Booking"
@@ -40,32 +53,32 @@ export function RequestAnswer({
         {booking.notes && <p className="line-clamp-2">{booking.notes}</p>}
       </div>
       <div className="flex gap-2.5 max-md:w-full">
-        <Button variant="waiting" size="touch" className="max-md:flex-1" disabled={pending !== null} onClick={() => setAsking("confirm")}>
+        <Button variant="waiting" size="touch" className="max-md:flex-1" disabled={pending !== null} onClick={() => ask("confirm")}>
           Confirm booking
         </Button>
-        <Button variant="sky" size="touch" disabled={pending !== null} onClick={() => setAsking("decline")}>
+        <Button variant="sky" size="touch" disabled={pending !== null} onClick={() => ask("decline")}>
           Decline
         </Button>
       </div>
       {asking === "confirm" && (
         <ConfirmBookingDialog
           open
-          onOpenChange={(open) => !open && setAsking(null)}
+          onOpenChange={(open) => !open && ask(null)}
           booking={booking}
           pending={pending === "confirm"}
           partnerTagged={false}
           onConfirm={async (opts) => {
-            if (await confirm(opts)) setAsking(null)
+            if (await confirm(opts)) ask(null)
           }}
         />
       )}
       <CancelBookingAlert
         open={asking === "decline"}
-        onOpenChange={(open) => !open && setAsking(null)}
-        label={label}
+        onOpenChange={(open) => !open && ask(null)}
+        label={`${customer}'s booking of ${booking.resource.name}`}
         pending={pending === "cancel"}
         onConfirm={async () => {
-          if (await cancel()) setAsking(null)
+          if (await cancel()) ask(null)
         }}
       />
     </div>

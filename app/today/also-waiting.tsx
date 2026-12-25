@@ -52,7 +52,7 @@ export async function AlsoWaiting() {
           <Row
             key={lead.id}
             title={
-              <Link href={`/community/members/${lead.memberId}`} className="hover:underline">
+              <Link href={`/community/members/${lead.memberId}`} prefetch={false} className="hover:underline">
                 {lead.member.fullName}
               </Link>
             }
@@ -98,7 +98,7 @@ function Group({
       <h3 className="text-[0.9375rem] font-semibold text-muted-foreground">{title}</h3>
       {total === undefined ? <p className="py-2 text-destructive">{LOAD_FAILED}</p> : <ul>{children}</ul>}
       {total !== undefined && total > SHOWN && (
-        <Link href={href} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">
+        <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">
           See all {total}
         </Link>
       )}
