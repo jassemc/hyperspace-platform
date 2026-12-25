@@ -21,11 +21,16 @@ import type {
   OpportunityDto,
   ResourceDto,
 } from "@/lib/service/HsService"
-import { apiNumber } from "@/lib/api-value"
+import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt, todayInTunis } from "@/lib/format"
 import { getListResources } from "@/lib/service"
 import { onboardLeadAction, quoteOnboardingAction } from "./actions"
 import { benefitLabel } from "@/lib/benefits"
+import {
+  endAfterStartChange,
+  formatRequestedDates,
+  onboardingDates,
+} from "./requested-dates"
 import {
   OPPORTUNITY_INTEREST_LABELS,
 } from "./opportunity-meta"
@@ -77,8 +82,13 @@ export function ConvertLeadForm({
   opportunity,
 }: Readonly<ConvertLeadFormProps>) {
   const [state, formAction] = useActionState(onboardLeadAction, {})
-  const [startsAt, setStartsAt] = useState(todayInTunis())
-  const [endsAt, setEndsAt] = useState("")
+  // The days they asked for are a wish: the form starts from them, staff can
+  // change them, and the opportunity keeps what was asked.
+  const requestedStart = apiString(opportunity.requestedDate)
+  const requestedEnd = apiString(opportunity.requestedEndDate)
+  const initialDates = onboardingDates(requestedStart, requestedEnd, todayInTunis())
+  const [startsAt, setStartsAt] = useState(initialDates.startsAt)
+  const [endsAt, setEndsAt] = useState(initialDates.endsAt)
   // The visitor's own code and the public offer live when the website
   // quoted the lead arrive separately (backend #51); staff pick which one
   // the membership gets. The visitor's code wins by default when both are
@@ -485,7 +495,10 @@ export function ConvertLeadForm({
                     id="startsAt"
                     name="startsAt"
                     value={startsAt}
-                    onChange={setStartsAt}
+                    onChange={(start) => {
+                      setStartsAt(start)
+                      setEndsAt(endAfterStartChange(start, endsAt))
+                    }}
                     required
                     // In place, not portalled: the vaul drawer's modal
                     // mode makes the body pointer-inert, so a portalled
@@ -493,6 +506,12 @@ export function ConvertLeadForm({
                     // fields read as "not editable".
                     portalled={false}
                   />
+                  {initialDates.adjusted && (
+                    <p className="text-xs text-muted-foreground">
+                      Requested: {formatRequestedDates(requestedStart, requestedEnd)}. The
+                      start has passed, so this begins today.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid gap-2">

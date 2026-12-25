@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { formatCalendarDate } from "@/lib/format"
-import { endAfterStartChange, formatRequestedDates, isDateRange } from "./requested-dates"
+import {
+  endAfterStartChange,
+  formatRequestedDates,
+  isDateRange,
+  onboardingDates,
+} from "./requested-dates"
 
 const day = formatCalendarDate
 
@@ -43,4 +48,18 @@ describe("endAfterStartChange", () => {
   it("clears the end along with the start", () => {
     expect(endAfterStartChange("", "2027-08-31")).toBe("")
   })
+})
+
+describe("onboardingDates", () => {
+  it.each([
+    // requested start, requested end, first day, last day, adjusted
+    [null, null, "2027-03-10", "", false],
+    ["2027-03-10", null, "2027-03-10", "", false],
+    ["2027-04-01", "2027-08-31", "2027-04-01", "2027-08-31", false],
+    ["2027-03-01", "2027-08-31", "2027-03-10", "2027-08-31", true],
+    ["2027-03-01", "2027-03-10", "2027-03-10", "2027-03-10", true],
+    ["2027-02-01", "2027-03-09", "2027-03-10", "", true],
+    ["2027-03-01", null, "2027-03-10", "", true],
+  ])("%s to %s", (start, end, startsAt, endsAt, adjusted) =>
+    expect(onboardingDates(start, end, "2027-03-10")).toEqual({ startsAt, endsAt, adjusted }))
 })
