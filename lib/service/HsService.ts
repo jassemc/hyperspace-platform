@@ -3146,6 +3146,16 @@ export interface OpportunityDto {
    */
   publicOfferCode?: string | null;
   /**
+   * The name typed with a website request, which may differ from the member's.
+   * @example "Sami Ben Salah"
+   */
+  contactName: string | null;
+  /**
+   * The phone typed with a website request. Null when none was typed.
+   * @example "+21622123456"
+   */
+  contactPhone: string | null;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"

@@ -39,6 +39,7 @@ import {
   valueBreakdown,
 } from "./opportunity-meta"
 import { formatRequestedDates, isDateRange } from "./requested-dates"
+import { differentContact } from "./request-contact"
 
 /**
  * Everything a lead is made of, read-only. The row already names its member,
@@ -94,6 +95,7 @@ export function OpportunityDetailsDialog({
   const requestedDates = formatRequestedDates(requestedDate, requestedEndDate)
   const requestedCode = apiString(opportunity.requestedDiscountCode)
   const publicOffer = apiString(opportunity.publicOfferCode)
+  const typed = differentContact(opportunity)
   const value = opportunityValue(opportunity)
   const breakdown = valueBreakdown(value)
   const source = apiString(opportunity.source)
@@ -142,6 +144,12 @@ export function OpportunityDetailsDialog({
               <Party kind="member" id={member.id} name={member.fullName} email={member.email} />
             ) : (
               <Empty>No member attached.</Empty>
+            )}
+            {(typed.name || typed.phone) && (
+              <Terms>
+                {typed.name && <Term label="Requested as" value={typed.name} />}
+                {typed.phone && <Term label="Phone given" value={typed.phone} />}
+              </Terms>
             )}
           </Section>
 
