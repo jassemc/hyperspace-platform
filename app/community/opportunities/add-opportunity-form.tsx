@@ -25,7 +25,11 @@ import type {
 import type { OpportunityOptions } from "./use-opportunity-options"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
-import { createOpportunityAction, updateOpportunityAction } from "./actions"
+import {
+  createOpportunityAction,
+  updateOpportunityAction,
+  type ActionState,
+} from "./actions"
 import { benefitLabel } from "@/lib/benefits"
 import { endAfterStartChange } from "./requested-dates"
 import {
@@ -62,6 +66,25 @@ function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: Op
   )
 }
 
+/**
+ * Reports each action result once. useActionState returns a new object per
+ * submit, so a save that succeeds after a refused one is still handled.
+ */
+function useActionToast(state: ActionState, successMessage: string, onClose: () => void) {
+  const handled = useRef(state)
+
+  useEffect(() => {
+    if (handled.current === state) return
+    handled.current = state
+    if (state.success) {
+      toast.success(successMessage)
+      onClose()
+    } else if (state.error) {
+      toast.error(state.error)
+    }
+  }, [state, successMessage, onClose])
+}
+
 export function AddOpportunityForm({
   isOpen,
   onClose,
@@ -92,36 +115,8 @@ export function AddOpportunityForm({
     apiString(editingOpportunity?.requestedEndDate) ?? ""
   )
 
-  const createNotifiedRef = useRef(false)
-  const updateNotifiedRef = useRef(false)
-
-  useEffect(() => {
-    if (!isOpen) return
-    createNotifiedRef.current = false
-    updateNotifiedRef.current = false
-  }, [isOpen])
-
-  useEffect(() => {
-    if (createState.success && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.success("Opportunity created")
-      onClose()
-    } else if (createState.error && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.error(createState.error)
-    }
-  }, [createState.success, createState.error, onClose])
-
-  useEffect(() => {
-    if (updateState.success && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.success("Opportunity updated")
-      onClose()
-    } else if (updateState.error && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.error(updateState.error)
-    }
-  }, [updateState.success, updateState.error, onClose])
+  useActionToast(createState, "Opportunity created", onClose)
+  useActionToast(updateState, "Opportunity updated", onClose)
 
   const currentState = editingOpportunity ? updateState : createState
   const formAction = editingOpportunity ? updateFormAction : createFormAction
@@ -405,11 +400,14 @@ export function AddOpportunityForm({
                     onChange={setRequestedEndDate}
                     min={requestedDate}
                     placeholder="No date"
+                    disabled={!requestedDate}
                     clearable
                     portalled={false}
                   />
                   <p className="text-xs text-muted-foreground">
-                    The last day of the stay, included. Leave empty for a single day.
+                    {requestedDate
+                      ? "The last day of the stay, included. Leave empty for a single day."
+                      : "Choose a start date first."}
                   </p>
                 </div>
 

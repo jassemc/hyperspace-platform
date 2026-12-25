@@ -38,7 +38,7 @@ import {
   opportunityValue,
   valueBreakdown,
 } from "./opportunity-meta"
-import { formatRequestedDates } from "./requested-dates"
+import { formatRequestedDates, isDateRange } from "./requested-dates"
 
 /**
  * Everything a lead is made of, read-only. The row already names its member,
@@ -153,7 +153,7 @@ export function OpportunityDetailsDialog({
                 {requestedDates && (
                   <Term
                     icon={CalendarDays}
-                    label={requestedEndDate && requestedEndDate !== requestedDate ? "Dates" : "Date"}
+                    label={isDateRange(requestedDate, requestedEndDate) ? "Dates" : "Date"}
                     value={requestedDates}
                   />
                 )}

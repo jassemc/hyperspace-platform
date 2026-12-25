@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { formatCalendarDate } from "@/lib/format"
-import { endAfterStartChange, formatRequestedDates } from "./requested-dates"
+import { endAfterStartChange, formatRequestedDates, isDateRange } from "./requested-dates"
 
 const day = formatCalendarDate
 
@@ -18,6 +18,15 @@ describe("formatRequestedDates", () => {
     expect(formatRequestedDates("2027-03-01", "2027-08-31")).toBe(
       `${day("2027-03-01")} – ${day("2027-08-31")}`
     )
+  })
+})
+
+describe("isDateRange", () => {
+  it("is true only for an end on another day", () => {
+    expect(isDateRange("2027-03-01", "2027-08-31")).toBe(true)
+    expect(isDateRange("2027-03-01", "2027-03-01")).toBe(false)
+    expect(isDateRange("2027-03-01", null)).toBe(false)
+    expect(isDateRange(null, null)).toBe(false)
   })
 })
 
