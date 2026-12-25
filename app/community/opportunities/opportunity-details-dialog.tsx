@@ -40,6 +40,7 @@ import {
 } from "./opportunity-meta"
 import { formatRequestedDates, isDateRange } from "./requested-dates"
 import { differentContact } from "./request-contact"
+import { TypedContactTerms } from "./typed-contact-terms"
 
 /**
  * Everything a lead is made of, read-only. The row already names its member,
@@ -145,12 +146,7 @@ export function OpportunityDetailsDialog({
             ) : (
               <Empty>No member attached.</Empty>
             )}
-            {(typed.name || typed.phone) && (
-              <Terms>
-                {typed.name && <Term label="Requested as" value={typed.name} />}
-                {typed.phone && <Term label="Phone given" value={typed.phone} />}
-              </Terms>
-            )}
+            <TypedContactTerms name={typed.name} phone={typed.phone} />
           </Section>
 
           <Section title="Requested">

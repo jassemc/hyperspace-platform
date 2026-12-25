@@ -76,6 +76,16 @@ export const createColumns = ({
         return (
           <div className="flex flex-col">
             {requestedPlan && <span>{requestedPlan.name}</span>}
+            {requestedResource && (
+              <span className="text-xs text-muted-foreground">
+                {requestedResource.name}
+              </span>
+            )}
+            {requestedDates && (
+              <span className="text-xs text-muted-foreground">
+                {requestedDates}
+              </span>
+            )}
             <span>{booking.resourceName}</span>
             <span className="text-xs text-muted-foreground">
               {formatDateTime(booking.startsAt, booking.timezone)} –{" "}

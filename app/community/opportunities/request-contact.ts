@@ -1,14 +1,21 @@
 import { apiString } from "@/lib/api-value"
 import type { OpportunityDto } from "@/lib/service/HsService"
 
-const comparable = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase()
+const comparable = (name: string) =>
+  name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase()
 
-// A Tunisian number reads the same with or without 216, after "+" or "00".
+// Arabic-Indic and Extended Arabic-Indic digits as Latin ones.
+const latinDigits = (text: string) =>
+  text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0xf))
+
+// A Tunisian number reads the same with or without 216, after "+" or "00", and
+// a "(0)" after a country code is not dialled. Text with no digits stays itself.
 const comparablePhone = (phone: string) =>
-  phone
+  latinDigits(phone)
+    .replace(/(?<=\d\D*)\(0\)/, "")
     .replace(/\D/g, "")
     .replace(/^00/, "")
-    .replace(/^216(?=\d{8}$)/, "")
+    .replace(/^216(?=\d{8}$)/, "") || phone.trim()
 
 /**
  * What was typed with this request and differs from the member's record: one

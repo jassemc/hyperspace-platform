@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { OpportunityDto } from "@/lib/service/HsService"
 import { formatDateTime } from "@/lib/format"
 import { createColumns } from "./columns"
+import { formatRequestedDates } from "./requested-dates"
 
 const columns = createColumns({ onDetails: () => {}, onEdit: () => {}, onConvert: () => {} })
 
@@ -42,6 +43,30 @@ describe("Requested cell", () => {
     expect(html).toContain(formatDateTime(booking.startsAt, timezone))
     expect(html).not.toContain("No plan")
     expect(html).not.toContain(">-<")
+  })
+
+  it("shows the space and dates staff added beside the booking", () => {
+    const html = render("requested", {
+      booking,
+      requestedPlan: { id: "p1", name: "Monthly", priceHt: 200 },
+      requestedResource: { id: "r2", name: "Open Space" },
+      requestedDate: "2027-04-05",
+      requestedEndDate: "2027-04-30",
+    } as Partial<OpportunityDto>)
+
+    expect(html).toContain("Open Space")
+    expect(html).toContain(formatRequestedDates("2027-04-05", "2027-04-30"))
+    // The request reads together; the booking follows with its own times.
+    expect(html.indexOf("Open Space")).toBeLessThan(html.indexOf("Meeting Room"))
+  })
+
+  it("adds nothing to a lead that only has a booking", () => {
+    expect(render("requested", { booking })).toBe(
+      '<div class="flex flex-col"><span>Meeting Room</span>' +
+        '<span class="text-xs text-muted-foreground">' +
+        `${formatDateTime(booking.startsAt, timezone)} – ` +
+        `${formatDateTime(booking.endsAt, timezone)}</span></div>`
+    )
   })
 
   it.each([
