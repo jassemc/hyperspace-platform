@@ -13,9 +13,12 @@ import type {
     MembershipDto,
 } from "@/lib/service/HsService"
 import { pageResult } from "@/lib/search-params"
+import { allPages } from "@/lib/all-pages"
+import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatPriceHt } from "@/lib/format"
 import { StatCards } from "@/components/stat-cards"
 import { UsersIcon, BadgeCheckIcon, DoorOpenIcon, AlertTriangleIcon } from "lucide-react"
+import { outstandingOf } from "./figures"
 
 /**
  * Headline numbers across the domains. Each figure comes from its own endpoint,
@@ -23,11 +26,20 @@ import { UsersIcon, BadgeCheckIcon, DoorOpenIcon, AlertTriangleIcon } from "luci
  */
 export async function OverviewStats() {
     const [members, memberships, checkins, bookings, invoices] = await Promise.all([
-        getListMembers({ limit: 1, offset: 0, sort: "ASC" }).catch(() => null),
-        getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active" }).catch(() => null),
-        getListCheckins({ limit: 100, offset: 0, sort: "DESC" }).catch(() => null),
-        getListBookings({ limit: 100, offset: 0, sort: "ASC" }).catch(() => null),
-        getListInvoices({ limit: 100, offset: 0, sort: "DESC" }).catch(() => null),
+        loadOrNull("members", getListMembers({ limit: 1, offset: 0, sort: "ASC" })),
+        loadOrNull(
+            "active memberships",
+            getListMemberships({ limit: 1, offset: 0, sort: "ASC", status: "active" })
+        ),
+        loadOrNull("check-ins", getListCheckins({ limit: 100, offset: 0, sort: "DESC" })),
+        loadOrNull(
+            "pending bookings",
+            getListBookings({ limit: 1, offset: 0, sort: "ASC", status: "pending" })
+        ),
+        loadOrNull(
+            "sent invoices",
+            allPages<InvoiceDto>((page) => getListInvoices({ ...page, sort: "DESC", status: "sent" }))
+        ),
     ])
 
     const memberTotal = members ? pageResult<MemberDto>(members).total : null
@@ -38,15 +50,8 @@ export async function OverviewStats() {
         ? pageResult<CheckinDto>(checkins).results.filter((checkin) => !checkin.checkedOutAt).length
         : null
 
-    const pendingBookings = bookings
-        ? pageResult<BookingDto>(bookings).results.filter((booking) => booking.status === "pending").length
-        : null
-
-    const outstanding = invoices
-        ? pageResult<InvoiceDto>(invoices)
-              .results.filter((invoice) => invoice.status !== "void")
-              .reduce((sum, invoice) => sum + Math.max(0, invoice.totalTtc - invoice.paid), 0)
-        : null
+    const pendingBookings = bookings ? pageResult<BookingDto>(bookings).total : null
+    const outstanding = invoices ? outstandingOf(invoices) : null
 
     const show = (value: number | null) => (value === null ? "-" : value)
 
@@ -72,7 +77,7 @@ export async function OverviewStats() {
                     value: show(onSite),
                     badge: "Open",
                     icon: DoorOpenIcon,
-                    footer: `${pendingBookings ?? "-"} bookings awaiting confirmation`,
+                    footer: `${show(pendingBookings)} booking${pendingBookings === 1 ? "" : "s"} awaiting confirmation`,
                 },
                 {
                     label: "Outstanding",
