@@ -47,7 +47,7 @@ export default async function ReportsPage() {
           <Cards title="Bookings">
             <BookingCards />
           </Cards>
-          <Cards title="Leads">
+          <Cards title="Opportunities">
             <LeadCards />
           </Cards>
           <Cards title="Members">

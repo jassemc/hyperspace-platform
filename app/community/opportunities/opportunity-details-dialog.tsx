@@ -151,7 +151,7 @@ export function OpportunityDetailsDialog({
 
           <Section title="Requested">
             {!requestedPlan && !requestedResource && !requestedDates && !booking ? (
-              <Empty>Nothing requested yet — a plan is needed before this lead can be converted.</Empty>
+              <Empty>Nothing requested yet — a plan is needed before this opportunity can be converted.</Empty>
             ) : (
               <Terms>
                 {requestedDates && (

@@ -113,7 +113,7 @@ export function ConvertLeadForm({
     visitorCode ? "keep" : offerCode ? "offer" : "replace"
   )
   const [typedCode, setTypedCode] = useState("")
-  useActionToast(state, state.message ?? "Lead converted", onClose)
+  useActionToast(state, state.message ?? "Opportunity converted", onClose)
 
   // Named by the row itself; only the plan's benefits needed fetching.
   const plan = context.plan
@@ -250,7 +250,7 @@ export function ConvertLeadForm({
           </div>
 
           <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>Convert this lead</DrawerTitle>
+            <DrawerTitle>Convert this opportunity</DrawerTitle>
             <DrawerDescription>
               Creates the membership, its credits and charges, marks the
               opportunity won — and, when a space is chosen below, holds it
@@ -390,7 +390,7 @@ export function ConvertLeadForm({
 
                 {blocked ? (
                   <p className="text-sm text-red-600">
-                    This lead has no requested plan, so there is nothing to bill.
+                    This opportunity has no requested plan, so there is nothing to bill.
                     Add one from Edit, then convert.
                   </p>
                 ) : (

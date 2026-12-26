@@ -7,7 +7,7 @@ const entries = navigation.flatMap((group) => group.items)
 describe("navigation", () => {
   it("lists what the spec names, in order", () => {
     expect(navigation.map((group) => [group.title, group.items.map((item) => item.title)])).toEqual([
-      [undefined, ["Today", "Bookings", "Check-ins", "Leads"]],
+      [undefined, ["Today", "Bookings", "Check-ins", "Opportunities"]],
       ["People", ["Members", "Companies", "Memberships"]],
       ["Money", ["Invoices", "Charges", "Credits", "Reports"]],
       [

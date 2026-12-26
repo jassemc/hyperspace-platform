@@ -13,7 +13,7 @@ export const pendingBookings = cache(async () =>
 )
 
 const newLeads = cache(async () =>
-  totalOf(await loadOrNull("new lead count", getListOpportunities({ ...ONE, stage: "new" }))),
+  totalOf(await loadOrNull("new opportunity count", getListOpportunities({ ...ONE, stage: "new" }))),
 )
 
 function Badge({ count }: Readonly<{ count: number | null }>) {

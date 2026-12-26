@@ -39,7 +39,7 @@ export async function OpportunityTableSection({
 
   const [{ results, total }, stats] = await Promise.all([
     loadPage<OpportunityDto>(
-      "leads",
+      "opportunities",
       getListOpportunities({ limit, offset, sort: "DESC", q, stage, interest, source, createdFrom, createdTo }),
     ),
     // One grouped read behind the tab counts and the source options, narrowed

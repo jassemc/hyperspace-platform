@@ -139,7 +139,7 @@ export async function createOpportunityAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to create lead",
+      error: error instanceof Error ? error.message : "Failed to create opportunity",
     }
   }
 }
@@ -160,7 +160,7 @@ export async function updateOpportunityAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update lead",
+      error: error instanceof Error ? error.message : "Failed to update opportunity",
     }
   }
 }
@@ -236,7 +236,7 @@ export async function onboardLeadAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to convert this lead",
+      error: error instanceof Error ? error.message : "Failed to convert this opportunity",
     }
   }
 }

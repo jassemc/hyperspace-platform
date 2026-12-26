@@ -21,7 +21,7 @@ export async function AlsoWaiting() {
   const timeZone = await primaryTimeZone()
   const [leadPage, charges, overduePage, memberships] = await Promise.all([
     loadOrNull(
-      "new leads",
+      "new opportunities",
       getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new" }),
     ),
     loadOrNull(
@@ -56,8 +56,8 @@ export async function AlsoWaiting() {
   return (
     <section>
       <SectionTitle>Also waiting for you</SectionTitle>
-      {clear && <p className="pt-3">Nothing else is waiting. New leads, charges to invoice and late invoices appear here.</p>}
-      <Group title="New leads" total={leads?.total} href="/community/opportunities?status=new">
+      {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice and late invoices appear here.</p>}
+      <Group title="New opportunities" total={leads?.total} href="/community/opportunities?status=new">
         {leads?.results.map((lead) => (
           <Row
             key={lead.id}
