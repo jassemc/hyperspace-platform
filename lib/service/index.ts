@@ -64,6 +64,7 @@ import type {
   OnboardLeadDto,
   OnboardingQuoteDto,
   OpportunityStatsParams,
+  PaymentStatsParams,
   PublicListPlansParams,
   PublicListResourcesParams,
   PublicResourceAvailabilityParams,
@@ -87,6 +88,10 @@ import type {
   UpdateResourceRateDto,
   UpdateResourceTypeDto,
 } from "./HsService";
+
+export async function getMe(params?: RequestParams) {
+  return hsService.api.getMe(params);
+}
 
 export async function getListLocations(query: ListLocationsParams, params?: RequestParams) {
   return hsService.api.listLocations(query, params);
@@ -304,12 +309,20 @@ export async function createCharge(data: CreateChargeDto, params?: RequestParams
   return hsService.api.createCharge(data, params);
 }
 
+export async function getChargeStats(params?: RequestParams) {
+  return hsService.api.chargeStats(params);
+}
+
 export async function getListInvoices(query: ListInvoicesParams, params?: RequestParams) {
   return hsService.api.listInvoices(query, params);
 }
 
 export async function createInvoice(data: CreateInvoiceDto, params?: RequestParams) {
   return hsService.api.createInvoice(data, params);
+}
+
+export async function getInvoiceStats(params?: RequestParams) {
+  return hsService.api.invoiceStats(params);
 }
 
 export async function getDownloadInvoicePdf(id: string, params?: RequestParams) {
@@ -334,6 +347,10 @@ export async function voidInvoice(id: string, params?: RequestParams) {
 
 export async function recordPayment(id: string, data: CreatePaymentDto, params?: RequestParams) {
   return hsService.api.recordPayment(id, data, params);
+}
+
+export async function getPaymentStats(query: PaymentStatsParams, params?: RequestParams) {
+  return hsService.api.paymentStats(query, params);
 }
 
 export async function getListCredits(query: ListCreditsParams, params?: RequestParams) {

@@ -2,23 +2,24 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { businessToday, formatPriceHt, formatRelativeTime } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
-import { getListCharges, getListMemberships, getListOpportunities } from "@/lib/service"
-import type { ChargeDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
+import { getListCharges, getListInvoices, getListMemberships, getListOpportunities } from "@/lib/service"
+import type { ChargeDto, InvoiceDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
 import { LOAD_FAILED, SectionTitle } from "./section"
-import { chargesByCustomer, dayMonth, endingSoon, expiringBefore } from "./waiting"
-import { CreateInvoice, MarkContacted } from "./waiting-actions"
+import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore } from "./waiting"
+import { CreateInvoice, MarkContacted, RecordPayment } from "./waiting-actions"
 
 const SHOWN = 5
 
 export async function AlsoWaiting() {
   const timeZone = await primaryTimeZone()
-  const [leadPage, charges, memberships] = await Promise.all([
+  const [leadPage, charges, overduePage, memberships] = await Promise.all([
     loadOrNull(
       "new leads",
       getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new" }),
@@ -26,6 +27,10 @@ export async function AlsoWaiting() {
     loadOrNull(
       "uninvoiced charges",
       allPages<ChargeDto>((page) => getListCharges({ ...page, sort: "ASC", uninvoiced: true })),
+    ),
+    loadOrNull(
+      "overdue invoices",
+      getListInvoices({ limit: SHOWN, offset: 0, sort: "ASC", overdue: true }),
     ),
     loadOrNull(
       "memberships ending soon",
@@ -42,13 +47,16 @@ export async function AlsoWaiting() {
 
   const leads = leadPage && pageResult<OpportunityDto>(leadPage)
   const customers = charges && chargesByCustomer(charges)
+  const overdue = overduePage && pageResult<InvoiceDto>(overduePage)
+  const today = businessToday(timeZone)
   const ending = memberships && endingSoon(memberships)
-  const clear = leads?.total === 0 && customers?.length === 0 && ending?.length === 0
+  const clear =
+    leads?.total === 0 && customers?.length === 0 && overdue?.total === 0 && ending?.length === 0
 
   return (
     <section>
       <SectionTitle>Also waiting for you</SectionTitle>
-      {clear && <p className="pt-3">Nothing else is waiting. New leads and charges to invoice appear here.</p>}
+      {clear && <p className="pt-3">Nothing else is waiting. New leads, charges to invoice and late invoices appear here.</p>}
       <Group title="New leads" total={leads?.total} href="/community/opportunities?status=new">
         {leads?.results.map((lead) => (
           <Row
@@ -72,6 +80,25 @@ export async function AlsoWaiting() {
             action={<CreateInvoice customer={customer} />}
           />
         ))}
+      </Group>
+      <Group title="Overdue invoices" total={overdue?.total} href="/billing/invoices?status=overdue">
+        {overdue?.results.map((invoice) => {
+          const customer = invoice.companyName ?? invoice.memberName ?? "Unnamed customer"
+          const label = invoice.number ?? "this invoice"
+          const outstanding = leftToPay(invoice)
+          return (
+            <Row
+              key={invoice.id}
+              title={
+                <Link href={`/billing/invoices/${invoice.id}`} prefetch={false} className="hover:underline">
+                  {customer}
+                </Link>
+              }
+              detail={`${label}, ${formatPriceHt(outstanding)}, ${daysLate(invoice.dueAt, today)}`}
+              action={<RecordPayment invoice={{ id: invoice.id, label, outstanding }} customer={customer} />}
+            />
+          )
+        })}
       </Group>
       <Group title="Memberships ending in 30 days" total={ending?.length} href="/community/memberships?status=active">
         {ending?.slice(0, SHOWN).map(({ membership, leaving }) => (

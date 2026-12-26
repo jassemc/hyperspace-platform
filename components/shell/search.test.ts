@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { foundInvoices, runSearch } from "./search"
+import { runSearch } from "./search"
 
 const hit = { id: "1", title: "Ines Mabrouk", detail: "ines@example.tn" }
 
@@ -38,30 +38,5 @@ describe("runSearch", () => {
       { label: "Members", hits: [hit] },
       { label: "Invoices", hits: null },
     ])
-  })
-})
-
-describe("foundInvoices", () => {
-  const invoices = [{ number: "HS-2026-0001" }, { number: "HS-2026-0012" }, { number: null }]
-  const all = { results: invoices, total: 3 }
-
-  it("keeps only the invoices whose number contains the text", () => {
-    expect(foundInvoices(all, "hs-2026-0012")).toEqual({ invoices: [{ number: "HS-2026-0012" }] })
-  })
-
-  it("finds nothing for a customer's name rather than listing the latest invoices", () => {
-    expect(foundInvoices(all, "medina")).toEqual({ invoices: [] })
-  })
-
-  it("shows at most five", () => {
-    const results = Array.from({ length: 9 }, (_, i) => ({ number: `HS-${i}` }))
-    expect(foundInvoices({ results, total: 9 }, "hs").invoices).toHaveLength(5)
-  })
-
-  it("says that older invoices were not searched when there are more", () => {
-    expect(foundInvoices({ results: invoices, total: 101 }, "0099")).toEqual({
-      invoices: [],
-      note: "Only the latest 3 invoices were searched.",
-    })
   })
 })

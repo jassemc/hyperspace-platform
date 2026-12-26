@@ -16,6 +16,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { leftToPay } from "../left-to-pay"
 import { INVOICE_STATUS_CLASSES, INVOICE_STATUS_LABELS } from "../invoice-status"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
@@ -46,7 +47,7 @@ export default async function InvoicePage({
     ])
 
     const billedTo = company?.billingName || company?.name || member?.fullName || "Unknown customer"
-    const outstanding = Math.max(0, invoice.totalTtc - invoice.paid)
+    const outstanding = leftToPay(invoice)
 
     return (
         <div className="w-full py-6">

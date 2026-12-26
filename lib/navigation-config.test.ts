@@ -9,7 +9,7 @@ describe("navigation", () => {
     expect(navigation.map((group) => [group.title, group.items.map((item) => item.title)])).toEqual([
       [undefined, ["Today", "Bookings", "Check-ins", "Leads"]],
       ["People", ["Members", "Companies", "Memberships"]],
-      ["Money", ["Invoices", "Charges", "Credits", "Analytics"]],
+      ["Money", ["Invoices", "Charges", "Credits", "Reports"]],
       [
         "Set up",
         [
@@ -32,6 +32,12 @@ describe("navigation", () => {
     const dead = [...entries, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
 
     expect(dead).toEqual([])
+  })
+})
+
+describe("admin entries", () => {
+  it("are Reports and nothing else", () => {
+    expect(entries.filter((item) => item.adminOnly).map((item) => item.title)).toEqual(["Reports"])
   })
 })
 

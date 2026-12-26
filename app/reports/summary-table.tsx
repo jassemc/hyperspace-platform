@@ -6,19 +6,19 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { LOAD_FAILED, SectionTitle } from "@/app/today/section"
 
-interface AnalyticsTableProps {
+interface SummaryTableProps {
     title: string
     subtitle?: string
     headers: string[]
-    rows: string[][]
-    /** Shown instead of the table when the request failed. */
-    error?: string | null
+    /** Absent when they could not be loaded. */
+    rows: string[][] | undefined
     emptyMessage: string
 }
 
 /**
- * Plain tabular presentation for the analytics endpoints. Deliberately not a
+ * Plain tabular presentation for the report endpoints. Deliberately not a
  * chart: the shapes the API returns are small series and breakdowns that read
  * fine as tables, and this avoids pulling in a charting dependency.
  */
@@ -27,20 +27,17 @@ export function SummaryTable({
     subtitle,
     headers,
     rows,
-    error,
     emptyMessage,
-}: Readonly<AnalyticsTableProps>) {
+}: Readonly<SummaryTableProps>) {
     return (
         <section className="px-4">
             <div className="mb-3">
-                <h2 className="text-xl font-semibold">{title}</h2>
-                {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+                <SectionTitle>{title}</SectionTitle>
+                {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
             </div>
 
-            {error ? (
-                <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                    {error}
-                </p>
+            {rows === undefined ? (
+                <p className="text-destructive">{LOAD_FAILED}</p>
             ) : (
                 <div className="w-full overflow-x-auto rounded-md border">
                     <Table>

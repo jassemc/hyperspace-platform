@@ -12,13 +12,11 @@ export interface SearchGroup {
   label: string
   /** Null when this group could not be searched. */
   hits: SearchHit[] | null
-  /** What the search did not cover. */
-  note?: string
 }
 
 export interface SearchSource {
   label: string
-  load: (term: string) => Promise<{ hits: SearchHit[]; note?: string }>
+  load: (term: string) => Promise<{ hits: SearchHit[] }>
 }
 
 export const MIN_TERM = 2
@@ -32,19 +30,4 @@ export async function runSearch(q: string, sources: SearchSource[]): Promise<Sea
       ...((await loadOrNull(`search in ${label}`, load(term))) ?? { hits: null }),
     })),
   )
-}
-
-/**
- * The API ignores the search text for invoices, so the numbers of the latest
- * ones are matched here. Says so when there are older ones it did not see.
- */
-export function foundInvoices<T extends { number: string | null }>(
-  { results, total }: { results: T[]; total: number },
-  term: string,
-): { invoices: T[]; note?: string } {
-  const text = term.toLowerCase()
-  const invoices = results.filter((invoice) => invoice.number?.toLowerCase().includes(text)).slice(0, 5)
-  return total > results.length
-    ? { invoices, note: `Only the latest ${results.length} invoices were searched.` }
-    : { invoices }
 }

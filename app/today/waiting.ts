@@ -45,6 +45,12 @@ export function dayMonth(date: string): string {
   )
 }
 
+/** "12 days late", from the due date to the location's own today. */
+export function daysLate(dueAt: string, today: string): string {
+  const days = Math.round((Date.parse(today) - Date.parse(dueAt.slice(0, 10))) / 86_400_000)
+  return `${days} ${days === 1 ? "day" : "days"} late`
+}
+
 /** The last day, in the location's own calendar, that counts as expiring soon. */
 export function expiringBefore(timeZone: string, now: Date = new Date()): string {
   const date = new Date(new Intl.DateTimeFormat("en-CA", { timeZone }).format(now))

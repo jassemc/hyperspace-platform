@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ChargeDto, MembershipDto } from "@/lib/service/HsService"
-import { chargesByCustomer, dayMonth, endingSoon, expiringBefore } from "./waiting"
+import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore } from "./waiting"
 
 const charge = (over: Partial<ChargeDto>) =>
   ({
@@ -66,5 +66,16 @@ describe("expiringBefore", () => {
     const now = new Date("2026-12-25T23:30:00Z")
     expect(expiringBefore("Africa/Tunis", now)).toBe("2027-01-25")
     expect(expiringBefore("UTC", now)).toBe("2027-01-24")
+  })
+})
+
+describe("daysLate", () => {
+  it("counts calendar days since the due date", () => {
+    expect(daysLate("2026-12-14", "2026-12-26")).toBe("12 days late")
+    expect(daysLate("2026-12-25", "2026-12-26")).toBe("1 day late")
+  })
+
+  it("reads a due date sent with a time as its date", () => {
+    expect(daysLate("2026-12-24T00:00:00.000Z", "2026-12-26")).toBe("2 days late")
   })
 })

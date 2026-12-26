@@ -8,12 +8,13 @@ import {
   getListMembers,
 } from "@/lib/service"
 import type { BookingDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
+import { INVOICE_STATUS_LABELS } from "@/app/billing/invoices/invoice-status"
 import { bookingLookups, type BookingLookups } from "@/app/booking/bookings/lookups"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
-import { foundInvoices, runSearch, type SearchGroup } from "./search"
+import { runSearch, type SearchGroup } from "./search"
 
 export async function searchAction(q: string): Promise<SearchGroup[]> {
   const page = { limit: 5, offset: 0 }
@@ -61,17 +62,22 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
     },
     {
       label: "Invoices",
-      load: async (term) => {
-        const latest = pageResult<InvoiceDto>(await getListInvoices({ limit: 100, offset: 0, sort: "DESC" }))
-        const { invoices, note } = foundInvoices(latest, term)
-        const hits = invoices.map((invoice) => ({
-          id: invoice.id,
-          title: invoice.number ?? "Draft invoice",
-          detail: `${formatPriceHt(invoice.totalTtc)}, ${formatEnumLabel(invoice.status)}`,
-          href: `/billing/invoices/${invoice.id}`,
-        }))
-        return { hits, note }
-      },
+      load: async (term) => ({
+        hits: pageResult<InvoiceDto>(await getListInvoices({ ...page, sort: "DESC", q: term })).results.map(
+          (invoice) => ({
+            id: invoice.id,
+            title: invoice.number ?? "Draft invoice",
+            detail: [
+              invoice.companyName ?? invoice.memberName,
+              formatPriceHt(invoice.totalTtc),
+              INVOICE_STATUS_LABELS[invoice.status],
+            ]
+              .filter(Boolean)
+              .join(", "),
+            href: `/billing/invoices/${invoice.id}`,
+          }),
+        ),
+      }),
     },
   ])
 }

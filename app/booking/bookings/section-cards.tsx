@@ -46,14 +46,19 @@ export async function SectionCards({
   )
 
   const totals = bookingTotals(stats)
-  const count = (status: string) => totals.countFor(status) ?? 0
+  // Unknown is not zero: without stats every figure is a dash.
+  const figure = (value: number | undefined) => (value === undefined ? "–" : value)
+  const thisWeek = totals.weeks.at(-1)
+  const filtered = Boolean(
+    q || ["resourceId", "from", "to", "source"].some((key) => firstParam(params[key]))
+  )
 
   return (
     <StatCards
       cards={[
         {
           label: "Bookings taken",
-          value: totals.weeks.at(-1)?.created ?? 0,
+          value: figure(thisWeek?.created),
           unit: "this week",
           icon: CalendarCheckIcon,
           delta: totals.changeIn("created"),
@@ -64,32 +69,36 @@ export async function SectionCards({
           // to match the filters shown, only give the true, wider count.
           footer:
             view === "calendar"
-              ? `${stats?.total ?? 0} bookings in total, not just the days shown`
-              : `${stats?.total ?? 0} matching the current filters`,
+              ? `${figure(stats?.total)} bookings in total, not just the days shown`
+              : filtered
+                ? `${figure(stats?.total)} matching the current filters`
+                : `${figure(stats?.total)} bookings in total`,
         },
         {
           label: "Starting",
-          value: totals.weeks.at(-1)?.starting ?? 0,
+          value: figure(thisWeek?.starting),
           unit: "this week",
           icon: ClockIcon,
           delta: totals.changeIn("starting"),
           series: totals.weeks.map((entry) => entry.starting),
           seriesLabels: weekLabels(totals.weeks),
-          footer: totals.busiestResource
+          footer: !stats
+            ? "Busiest room unknown"
+            : totals.busiestResource
             ? `Busiest room: ${totals.busiestResource.name} (${totals.busiestResource.count})`
             : "No room booked yet",
         },
         {
           label: "Cancelled",
-          value: count("cancelled"),
+          value: figure(totals.countFor("cancelled")),
           badge: "Released",
           icon: XCircleIcon,
           // The figure that makes a cancellation card mean anything.
-          footer: `${formatPriceHt(totals.valueFor("cancelled"))} released`,
+          footer: stats ? `${formatPriceHt(totals.valueFor("cancelled"))} released` : "Value released unknown",
         },
         {
           label: "Booked value",
-          value: formatPriceHt(stats?.bookedValueHt ?? 0),
+          value: formatPriceHt(stats?.bookedValueHt),
           badge: "HT",
           icon: CoinsIcon,
           series: totals.weeks.map((entry) => entry.bookedValueHt),

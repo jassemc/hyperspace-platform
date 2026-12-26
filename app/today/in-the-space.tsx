@@ -21,8 +21,7 @@ const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
 export async function InTheSpace() {
   const [timeZone, page] = await Promise.all([
     primaryTimeZone(),
-    // The API cannot filter on open check-ins yet, so this reads the latest 100.
-    loadOrNull("check-ins", getListCheckins({ limit: 100, offset: 0, sort: "DESC" })),
+    loadOrNull("check-ins", getListCheckins({ limit: 100, offset: 0, sort: "DESC", open: true })),
   ])
 
   if (!page) {
@@ -34,7 +33,7 @@ export async function InTheSpace() {
     )
   }
 
-  const people = pageResult<CheckinDto>(page).results.filter((checkin) => !checkin.checkedOutAt)
+  const { results: people, total } = pageResult<CheckinDto>(page)
   const today = dayKey(new Date().toISOString(), timeZone)
   const since = (at: string) =>
     dayKey(at, timeZone) === today
@@ -44,9 +43,9 @@ export async function InTheSpace() {
   return (
     <section>
       <SectionTitle>
-        {people.length === 0
+        {total === 0
           ? "Nobody is in the space"
-          : `${people.length} ${people.length === 1 ? "person" : "people"} in the space`}
+          : `${total} ${total === 1 ? "person" : "people"} in the space`}
       </SectionTitle>
       <ul className="pt-2.5">
         {people.map((checkin) => {

@@ -26,6 +26,8 @@ export function ChargeTable({
     <DataTable
       columns={columns}
       data={data}
+      serverSearch
+      searchPlaceholder={hideCustomer ? "Find a charge" : "Find a charge or customer"}
       totalCount={typeof totalCount === "number" ? totalCount : undefined}
     />
   )

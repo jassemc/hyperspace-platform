@@ -1,36 +1,27 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
-import { getListCharges } from "@/lib/service"
-import type { ChargeDto } from "@/lib/service/HsService"
-import { pageResult } from "@/lib/search-params"
-import { apiString } from "@/lib/api-value"
+import { CoinsIcon } from "lucide-react"
 import { StatCards } from "@/components/stat-cards"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { isAdmin } from "@/lib/auth/role"
 import { formatPriceHt } from "@/lib/format"
-import { ReceiptIcon, CoinsIcon, FileClockIcon, FileCheckIcon } from "lucide-react"
+import { getChargeStats } from "@/lib/service"
+import type { ChargeStatsDto } from "@/lib/service/HsService"
 
+/** The total is the owner's; staff get the list without it. */
 export async function SectionCards() {
-  let charges: ChargeDto[] = []
-  let total = 0
-
-  try {
-    const response = await getListCharges({ limit: 100, offset: 0, sort: "DESC" })
-    const page = pageResult<ChargeDto>(response)
-    charges = page.results
-    total = page.total
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load charge stats", error)
-  }
-
-  const uninvoiced = charges.filter((charge) => !apiString(charge.invoiceId))
-  const uninvoicedValue = uninvoiced.reduce((sum, charge) => sum + charge.amountHt, 0)
+  if (!(await isAdmin())) return null
+  const stats = await loadOrNull("charge totals", getChargeStats() as Promise<ChargeStatsDto>)
 
   return (
     <StatCards
       cards={[
-        { label: "Total charges", value: total, badge: "All", icon: ReceiptIcon, footer: "Billable lines raised" },
-        { label: "Uninvoiced", value: uninvoiced.length, badge: "Pending", icon: FileClockIcon, footer: "Not yet on an invoice" },
-        { label: "Uninvoiced value", value: formatPriceHt(uninvoicedValue), badge: "HT", icon: CoinsIcon, footer: "Ready to be invoiced" },
-        { label: "Invoiced", value: charges.length - uninvoiced.length, badge: "Billed", icon: FileCheckIcon, footer: "Already on an invoice" },
+        {
+          label: "Ready to invoice",
+          value: formatPriceHt(stats?.uninvoicedHt),
+          icon: CoinsIcon,
+          footer: stats
+            ? `${stats.uninvoicedCount} ${stats.uninvoicedCount === 1 ? "charge" : "charges"} not on an invoice, before tax`
+            : "Not on an invoice, before tax",
+        },
       ]}
     />
   )

@@ -41,6 +41,21 @@ export interface ResponseErrorDto {
   properties?: Array<Record<string, string>>;
 }
 
+/** For display only: the API checks the role again on every request. */
+export type RoleType = "ADMIN" | "SUPER_ADMIN" | "STAFF" | "MEMBER";
+
+export interface MeDto {
+  /**
+   * Local user id, the one stored in `recordedBy`; not the Supabase auth id.
+   * @format uuid
+   */
+  id: string;
+  /** @example "staff@hscowork.com" */
+  email: string | null;
+  /** For display only: the API checks the role again on every request. */
+  roleType: RoleType;
+}
+
 export interface PageMetaDto {
   /**
    * The current page number.
@@ -1599,6 +1614,19 @@ export interface ChargeDto {
   updatedAt: string;
 }
 
+export interface ChargeStatsDto {
+  /**
+   * Sum of the charges not yet on an invoice, HT in dinars; negative lines count.
+   * @example 420
+   */
+  uninvoicedHt: number;
+  /**
+   * How many charges `GET /charges?uninvoiced=true` lists.
+   * @example 7
+   */
+  uninvoicedCount: number;
+}
+
 export interface CreateChargeDto {
   /** @format uuid */
   memberId?: string;
@@ -1645,6 +1673,16 @@ export interface InvoiceDto {
   memberId?: string | null;
   /** @format uuid */
   companyId?: string | null;
+  /**
+   * The invoiced member's name on reads; null on a company's invoice, blank on write responses.
+   * @example "Dali May"
+   */
+  memberName?: string | null;
+  /**
+   * The invoiced company's name on reads; null on a member's invoice, blank on write responses.
+   * @example "Lumina Dev Studio SARL"
+   */
+  companyName?: string | null;
   /** @example "HS-2026-0042" */
   number: string | null;
   /** @example "2026-07-12" */
@@ -1677,6 +1715,24 @@ export interface InvoiceDto {
    * @example "2025-05-25T10:03:33.169Z"
    */
   updatedAt: string;
+}
+
+export interface InvoiceStatsDto {
+  /**
+   * Still to collect on `sent` invoices, TTC in dinars: payments and credit notes deducted.
+   * @example 1240.5
+   */
+  outstandingTtc: number;
+  /**
+   * Still to collect on overdue invoices, TTC in dinars: payments deducted, credit notes left out.
+   * @example 386.75
+   */
+  overdueTtc: number;
+  /**
+   * How many invoices `GET /invoices?overdue=true` lists.
+   * @example 3
+   */
+  overdueCount: number;
 }
 
 export interface CreateInvoiceDto {
@@ -1767,6 +1823,14 @@ export interface CreatePaymentDto {
    * @example "2026-07-12T14:30:00Z"
    */
   paidAt?: string;
+}
+
+export interface PaymentStatsDto {
+  /**
+   * Sum of the payments dated in the range, TTC in dinars.
+   * @example 2150
+   */
+  receivedTtc: number;
 }
 
 export interface CreditTransactionDto {
@@ -4324,8 +4388,25 @@ export interface ListInvoicesParams {
   memberId?: string;
   /** @format uuid */
   companyId?: string;
+  /** true → only `sent` invoices past their due date, longest overdue first (`sort` is ignored). */
+  overdue?: boolean;
   /** The search term to filter results. */
   q?: string;
+}
+
+export interface PaymentStatsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
 }
 
 export interface ListCreditsParams {
@@ -4511,6 +4592,8 @@ export interface ListCheckinsParams {
   to?: string;
   /** @format uuid */
   memberId?: string;
+  /** true → only visits still running (no `checkedOutAt`). */
+  open?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -4772,9 +4855,44 @@ export interface PublicListResourcesParams {
    * @example "DAY_PASS"
    */
   planCode?: string;
+  /**
+   * First day the space must be free (YYYY-MM-DD); alone it means that single day.
+   * @format date
+   * @example "2027-03-01"
+   */
+  from?: string;
+  /**
+   * Last day the space must be free, inclusive (YYYY-MM-DD); needs `from`.
+   * @format date
+   * @example "2027-08-31"
+   */
+  to?: string;
 }
 
 export namespace Api {
+  /**
+   * @description Open to every role. A user without one gets 403 `no_role_assigned`.
+   * @tags Users
+   * @name GetMe
+   * @summary Get the signed-in user and its role
+   * @request GET:/api/v1/users/me
+   * @secure
+   * @response `200` `(MeDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MeDto`
+   */
+  export namespace GetMe {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MeDto;
+  }
+
   /**
  * @description Paginated list of locations. `q` filters by name.
  * @tags Locations
@@ -6410,7 +6528,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up).
+ * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
  * @tags Billing
  * @name ListCharges
  * @summary List charges
@@ -6492,7 +6610,30 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. Each result embeds its frozen charge lines and payment progress.
+   * @description Covers the charges `GET /charges?uninvoiced=true` lists.
+   * @tags Billing
+   * @name ChargeStats
+   * @summary Charges ready to invoice (admin only)
+   * @request GET:/api/v1/charges/stats
+   * @secure
+   * @response `200` `(ChargeStatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ChargeStatsDto`
+   */
+  export namespace ChargeStats {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ChargeStatsDto;
+  }
+
+  /**
+ * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  * @tags Billing
  * @name ListInvoices
  * @summary List invoices
@@ -6532,6 +6673,8 @@ export namespace Api {
       memberId?: string;
       /** @format uuid */
       companyId?: string;
+      /** true → only `sent` invoices past their due date, longest overdue first (`sort` is ignored). */
+      overdue?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -6566,6 +6709,29 @@ export namespace Api {
     export type RequestBody = CreateInvoiceDto;
     export type RequestHeaders = {};
     export type ResponseBody = InvoiceDto;
+  }
+
+  /**
+   * @description Outstanding is net of payments and credit notes. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
+   * @tags Billing
+   * @name InvoiceStats
+   * @summary Money still to collect (admin only)
+   * @request GET:/api/v1/invoices/stats
+   * @secure
+   * @response `200` `(InvoiceStatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `InvoiceStatsDto`
+   */
+  export namespace InvoiceStats {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = InvoiceStatsDto;
   }
 
   /**
@@ -6728,7 +6894,43 @@ export namespace Api {
   }
 
   /**
- * @description Cross-cutting ledger listing. Filters: membership, booking, check-in, credit type, kind (grant/consumption), member (memberships held by the member or their employer company — the pool they actually spend), company, and an occurred_at range (startDate/endDate, both inclusive and independently optional). Balances live on GET /credits/balances — they are per-membership computations, not row queries.
+   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+   * @tags Billing
+   * @name PaymentStats
+   * @summary Money received in a date range (admin only)
+   * @request GET:/api/v1/payments/stats
+   * @secure
+   * @response `200` `(PaymentStatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PaymentStatsDto`
+   */
+  export namespace PaymentStats {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = PaymentStatsDto;
+  }
+
+  /**
+ * @description Cross-cutting ledger listing. Filters: membership, booking, check-in, credit type, kind (grant/consumption), member (memberships held by the member or their employer company — the pool they actually spend), company, and an occurred_at range (startDate/endDate, both inclusive and independently optional). `q` matches the name of the member or company holding the membership. Balances live on GET /credits/balances — they are per-membership computations, not row queries.
  * @tags Credits
  * @name ListCredits
  * @summary List credit ledger rows
@@ -7432,7 +7634,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin only. Filter by from/to/memberId.
+ * @description Staff/admin only. Filter by from/to/memberId and `open=true` (visits still running); `q` matches member name and email.
  * @tags Attendance
  * @name ListCheckins
  * @summary List check-ins
@@ -7473,6 +7675,8 @@ export namespace Api {
       to?: string;
       /** @format uuid */
       memberId?: string;
+      /** true → only visits still running (no `checkedOutAt`). */
+      open?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -8306,14 +8510,14 @@ export namespace Api {
   }
 
   /**
-   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. Server-to-server only.
+   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today. Server-to-server only.
    * @tags Public (website)
    * @name PublicListResources
    * @summary Space catalog for the website
    * @request GET:/api/v1/public/resources
    * @response `200` `(PublicResourceDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<PublicResourceDto>`
@@ -8332,6 +8536,18 @@ export namespace Api {
        * @example "DAY_PASS"
        */
       planCode?: string;
+      /**
+       * First day the space must be free (YYYY-MM-DD); alone it means that single day.
+       * @format date
+       * @example "2027-03-01"
+       */
+      from?: string;
+      /**
+       * Last day the space must be free, inclusive (YYYY-MM-DD); needs `from`.
+       * @format date
+       * @example "2027-08-31"
+       */
+      to?: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {
@@ -8414,7 +8630,7 @@ export namespace Api {
   }
 
   /**
-   * @description Creates member (visitor) + opportunity carrying the requested plan, its selected extras and the quoted value in one transaction; staff convert it into a membership at the price the visitor saw. Send planId (pricing page) or resourceId (a catalog space card — the plan resolves via its target plans, and planId picks one when the space is sold under several). Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the opportunity for staff to review — it is never validated or priced on this path.
+   * @description Creates member (visitor) + opportunity carrying the requested plan, its selected extras and the quoted value in one transaction; staff convert it into a membership at the price the visitor saw. Send planId (pricing page) or resourceId (a catalog space card — the plan resolves via its target plans, and planId picks one when the space is sold under several). A space is checked against its status today, or, when `preferredDate` is sent, against that first day only: the rest of the wished period is not checked. Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the opportunity for staff to review — it is never validated or priced on this path.
    * @tags Public (website)
    * @name PublicCreatePlanRequest
    * @summary Website plan request
@@ -8935,6 +9151,31 @@ export class HsService<SecurityDataType extends unknown> {
     });
 
   api = {
+    /**
+     * @description Open to every role. A user without one gets 403 `no_role_assigned`.
+     *
+     * @tags Users
+     * @name GetMe
+     * @summary Get the signed-in user and its role
+     * @request GET:/api/v1/users/me
+     * @secure
+     * @response `200` `(MeDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MeDto`
+     */
+    getMe: (params: RequestParams = {}) =>
+      this.http.request<MeDto, ResponseErrorDto | MeDto>({
+        path: `/api/v1/users/me`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
     /**
  * @description Paginated list of locations. `q` filters by name.
  *
@@ -10453,7 +10694,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up).
+ * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
  *
  * @tags Billing
  * @name ListCharges
@@ -10516,7 +10757,32 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. Each result embeds its frozen charge lines and payment progress.
+     * @description Covers the charges `GET /charges?uninvoiced=true` lists.
+     *
+     * @tags Billing
+     * @name ChargeStats
+     * @summary Charges ready to invoice (admin only)
+     * @request GET:/api/v1/charges/stats
+     * @secure
+     * @response `200` `(ChargeStatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ChargeStatsDto`
+     */
+    chargeStats: (params: RequestParams = {}) =>
+      this.http.request<ChargeStatsDto, ResponseErrorDto | ChargeStatsDto>({
+        path: `/api/v1/charges/stats`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+ * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  *
  * @tags Billing
  * @name ListInvoices
@@ -10576,6 +10842,31 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Outstanding is net of payments and credit notes. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
+     *
+     * @tags Billing
+     * @name InvoiceStats
+     * @summary Money still to collect (admin only)
+     * @request GET:/api/v1/invoices/stats
+     * @secure
+     * @response `200` `(InvoiceStatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `InvoiceStatsDto`
+     */
+    invoiceStats: (params: RequestParams = {}) =>
+      this.http.request<InvoiceStatsDto, ResponseErrorDto | InvoiceStatsDto>({
+        path: `/api/v1/invoices/stats`,
+        method: "GET",
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -10740,7 +11031,33 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Cross-cutting ledger listing. Filters: membership, booking, check-in, credit type, kind (grant/consumption), member (memberships held by the member or their employer company — the pool they actually spend), company, and an occurred_at range (startDate/endDate, both inclusive and independently optional). Balances live on GET /credits/balances — they are per-membership computations, not row queries.
+     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+     *
+     * @tags Billing
+     * @name PaymentStats
+     * @summary Money received in a date range (admin only)
+     * @request GET:/api/v1/payments/stats
+     * @secure
+     * @response `200` `(PaymentStatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PaymentStatsDto`
+     */
+    paymentStats: (query: PaymentStatsParams, params: RequestParams = {}) =>
+      this.http.request<PaymentStatsDto, ResponseErrorDto | PaymentStatsDto>({
+        path: `/api/v1/payments/stats`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+ * @description Cross-cutting ledger listing. Filters: membership, booking, check-in, credit type, kind (grant/consumption), member (memberships held by the member or their employer company — the pool they actually spend), company, and an occurred_at range (startDate/endDate, both inclusive and independently optional). `q` matches the name of the member or company holding the membership. Balances live on GET /credits/balances — they are per-membership computations, not row queries.
  *
  * @tags Credits
  * @name ListCredits
@@ -11343,7 +11660,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin only. Filter by from/to/memberId.
+ * @description Staff/admin only. Filter by from/to/memberId and `open=true` (visits still running); `q` matches member name and email.
  *
  * @tags Attendance
  * @name ListCheckins
@@ -12035,7 +12352,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. Server-to-server only.
+     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today. Server-to-server only.
      *
      * @tags Public (website)
      * @name PublicListResources
@@ -12043,7 +12360,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/public/resources
      * @response `200` `(PublicResourceDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<PublicResourceDto>`
@@ -12128,7 +12445,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Creates member (visitor) + opportunity carrying the requested plan, its selected extras and the quoted value in one transaction; staff convert it into a membership at the price the visitor saw. Send planId (pricing page) or resourceId (a catalog space card — the plan resolves via its target plans, and planId picks one when the space is sold under several). Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the opportunity for staff to review — it is never validated or priced on this path.
+     * @description Creates member (visitor) + opportunity carrying the requested plan, its selected extras and the quoted value in one transaction; staff convert it into a membership at the price the visitor saw. Send planId (pricing page) or resourceId (a catalog space card — the plan resolves via its target plans, and planId picks one when the space is sold under several). A space is checked against its status today, or, when `preferredDate` is sent, against that first day only: the rest of the wished period is not checked. Identity comes only from the body — no user account involved. `discountCode`, if sent, is stored verbatim on the opportunity for staff to review — it is never validated or priced on this path.
      *
      * @tags Public (website)
      * @name PublicCreatePlanRequest

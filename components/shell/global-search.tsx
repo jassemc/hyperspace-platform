@@ -104,7 +104,7 @@ export function GlobalSearch({ sky = false }: Readonly<{ sky?: boolean }>) {
             </p>
             {Array.isArray(groups) &&
               groups
-                .filter((group) => group.hits === null || group.hits.length > 0 || group.note)
+                .filter((group) => group.hits === null || group.hits.length > 0)
                 .map((group) => (
                   <section key={group.label} aria-label={group.label} className="pb-1">
                     <h2 className="px-3 pt-2 pb-1 text-sm font-semibold text-muted-foreground">{group.label}</h2>
@@ -138,7 +138,6 @@ export function GlobalSearch({ sky = false }: Readonly<{ sky?: boolean }>) {
                         )
                       })
                     )}
-                    {group.note && <p className="px-3 py-1 text-sm text-muted-foreground">{group.note}</p>}
                   </section>
                 ))}
           </div>

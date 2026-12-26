@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react"
+import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
 import { cn } from "@/lib/utils"
 import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
@@ -17,6 +18,8 @@ export async function StaffShell({
   const user = await getAuthenticatedUser()
   const nav = {
     user,
+    // Not awaited: a slow answer must not hold back the page.
+    admin: isAdmin(),
     badges: {
       "/booking/bookings": (
         <Suspense fallback={null}>

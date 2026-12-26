@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { Suspense, use, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown } from "lucide-react"
@@ -13,6 +13,7 @@ import { QuickActions } from "./quick-actions"
 
 interface MainNavProps {
   user: AppUser
+  admin: Promise<boolean>
   /** What waits behind an entry, by its URL. */
   badges: Record<string, ReactNode>
 }
@@ -38,7 +39,16 @@ function Logo() {
   )
 }
 
-function Group({ group, active, badges }: Readonly<{ group: NavGroup; active?: string; badges: MainNavProps["badges"] }>) {
+function AdminOnly({ admin, children }: Readonly<{ admin: Promise<boolean>; children: ReactNode }>) {
+  return use(admin) ? children : null
+}
+
+function Group({
+  group,
+  active,
+  admin,
+  badges,
+}: Readonly<{ group: NavGroup; active?: string } & Pick<MainNavProps, "admin" | "badges">>) {
   const here = group.items.some((item) => item.url === active)
   const [toggled, setToggled] = useState<boolean | null>(null)
   const open = !group.collapsed || (toggled ?? here)
@@ -54,23 +64,32 @@ function Group({ group, active, badges }: Readonly<{ group: NavGroup; active?: s
         group.title && <div className="px-2.5 pb-0.5 text-sm text-muted-foreground">{group.title}</div>
       )}
       {open &&
-        group.items.map((item) => (
-          <Link
-            key={item.url}
-            href={item.url}
-            prefetch={false}
-            aria-current={item.url === active ? "page" : undefined}
-            className={cn(row, group.collapsed && "pl-5", item.url === active && "bg-accent font-extrabold")}
-          >
-            {item.title}
-            {badges[item.url]}
-          </Link>
-        ))}
+        group.items.map((item) => {
+          const link = (
+            <Link
+              key={item.url}
+              href={item.url}
+              prefetch={false}
+              aria-current={item.url === active ? "page" : undefined}
+              className={cn(row, group.collapsed && "pl-5", item.url === active && "bg-accent font-extrabold")}
+            >
+              {item.title}
+              {badges[item.url]}
+            </Link>
+          )
+          return item.adminOnly ? (
+            <Suspense key={item.url} fallback={null}>
+              <AdminOnly admin={admin}>{link}</AdminOnly>
+            </Suspense>
+          ) : (
+            link
+          )
+        })}
     </div>
   )
 }
 
-export function MainNav({ user, badges }: Readonly<MainNavProps>) {
+export function MainNav({ user, admin, badges }: Readonly<MainNavProps>) {
   const active = activeUrl(usePathname())
 
   return (
@@ -78,7 +97,7 @@ export function MainNav({ user, badges }: Readonly<MainNavProps>) {
       <Logo />
       <nav aria-label="Main" className="flex flex-col gap-5">
         {navigation.map((group) => (
-          <Group key={group.title ?? "daily"} group={group} active={active} badges={badges} />
+          <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} badges={badges} />
         ))}
       </nav>
       <div className="mt-auto border-t pt-3">

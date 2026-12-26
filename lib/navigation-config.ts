@@ -1,6 +1,8 @@
 export interface NavItem {
   title: string
   url: string
+  /** Left out of the menu for everyone else. The page and the API check again. */
+  adminOnly?: boolean
 }
 
 export interface NavGroup {
@@ -33,8 +35,7 @@ export const navigation: NavGroup[] = [
       { title: "Invoices", url: "/billing/invoices" },
       { title: "Charges", url: "/billing/charges" },
       { title: "Credits", url: "/billing/credits" },
-      // Becomes the admin-only Reports once the app can tell who is an admin.
-      { title: "Analytics", url: "/dashboard/analytics" },
+      { title: "Reports", url: "/reports", adminOnly: true },
     ],
   },
   {

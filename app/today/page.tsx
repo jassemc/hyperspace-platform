@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { AutoRefresh } from "./auto-refresh"
 import { InTheSpace } from "./in-the-space"
 import { RoomsToday } from "./rooms-today"
+import { Money } from "./money"
 import { AlsoWaiting } from "./also-waiting"
 import { WaitingForms } from "./waiting-actions"
 
@@ -26,6 +27,10 @@ export default function TodayPage() {
       <AutoRefresh />
       <Suspense fallback={<div className="h-96 bg-primary" />}>
         <RoomsToday />
+      </Suspense>
+      {/* Empty until the role is known: staff must not see figures come and go. */}
+      <Suspense fallback={null}>
+        <Money />
       </Suspense>
       <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11 md:px-8">
         <div className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
