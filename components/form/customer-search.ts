@@ -15,8 +15,8 @@ export interface CustomerSearch {
 const PAGE = { limit: 8, offset: 0, sort: "ASC" as const }
 
 /** Members and companies in one search: the desk knows a name, not which list it is in. */
-export async function customerSearchAction(q: string): Promise<CustomerSearch> {
-  const sources: SearchSource[] = [
+export async function customerSearchAction(q: string, only?: Customer["kind"]): Promise<CustomerSearch> {
+  const all: SearchSource[] = [
     {
       label: "Members",
       load: async (term) => ({
@@ -40,6 +40,7 @@ export async function customerSearchAction(q: string): Promise<CustomerSearch> {
       }),
     },
   ]
+  const sources = only ? all.filter(({ label }) => label === (only === "member" ? "Members" : "Companies")) : all
   const groups = await runSearch(q, sources)
   return {
     customers: groups.flatMap(({ label, hits }) =>

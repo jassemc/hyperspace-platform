@@ -1,0 +1,60 @@
+"use client"
+
+import { startTransition, useActionState, useEffect, useRef } from "react"
+import { toast } from "sonner"
+
+interface SaveState {
+  success?: boolean
+  error?: string
+  /** The API's own name for a refusal, e.g. "already_checked_in". */
+  problemType?: string
+}
+
+/**
+ * Saves a form and says how it went. What was typed stays after a refusal:
+ * the action gets the fields directly, not as a form `action`, which React
+ * would answer by emptying them.
+ */
+export function useFormSave<S extends SaveState>({
+  action,
+  done,
+  problems = {},
+  fallback,
+  onClose,
+}: {
+  action: (previous: S, data: FormData) => Promise<S>
+  /** Said once it is saved. */
+  done: string
+  /** What a refusal means here, by the API's name for it. */
+  problems?: Record<string, string>
+  fallback: string
+  onClose: () => void
+}) {
+  const [state, dispatch, pending] = useActionState(
+    // A lost connection rejects, which would take the whole page down with the form.
+    async (previous: S, data: FormData): Promise<S> => {
+      try {
+        return await action(previous as S, data)
+      } catch (error) {
+        console.error("The form could not be sent", error)
+        return { error: "No answer came back, so this may or may not be saved. Check the list before you try again." } as S
+      }
+    },
+    {} as Awaited<S>
+  )
+
+  // Each answer is a new object, and `onClose` can change without one.
+  const last = useRef<SaveState>(state)
+  useEffect(() => {
+    if (state === last.current) return
+    last.current = state
+    if (!state.success) return
+    toast.success(done)
+    onClose()
+  }, [state, done, onClose])
+
+  const refused = Boolean(state.error) || Boolean(state.problemType)
+  const error = refused && !pending ? (state.problemType && problems[state.problemType]) || state.error || fallback : null
+
+  return { save: (data: FormData) => startTransition(() => dispatch(data)), pending, error, state: state as S }
+}

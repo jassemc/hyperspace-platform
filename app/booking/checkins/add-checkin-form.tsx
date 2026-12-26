@@ -1,246 +1,169 @@
 "use client"
 
-import { useEffect, useActionState, useRef, useState } from "react"
-import { useFormStatus } from "react-dom"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import { X } from "lucide-react"
-import { getListMembers, getListLocations } from "@/lib/service"
-import type { LocationDto, MemberDto } from "@/lib/service/HsService"
+import { useEffect, useState } from "react"
+import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
+import { Choices, SelectField, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { chooseFirst } from "@/components/form/missing"
+import { SaveBlock } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import type { ActionState } from "@/lib/action-state"
+import { getListLocations } from "@/lib/service"
+import type { LocationDto } from "@/lib/service/HsService"
+import { toWallClock } from "@/lib/slots"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { checkInAction } from "./actions"
-import { toast } from "sonner"
+import { visitInstant, visitProblem } from "./visit-window"
+
+const PROBLEMS: Record<string, string> = {
+  already_checked_in: "They are already checked in. Check them out first.",
+  outside_opening_hours:
+    "The space is closed at that time and their plan does not cover it. Choose Visitor or Trial day to let them in anyway.",
+  location_closed_today: "The space is closed that day. Choose Visitor or Trial day to let them in anyway.",
+  location_required: "Say at which location. If none is offered here, close the form and open it again.",
+  no_entitlement_or_credits:
+    "No plan and no half-day credit covers this visit. Sell them a membership first, or choose Visitor or Trial day.",
+}
 
 interface AddCheckinFormProps {
-  /** Opened from a member's page: the member select starts on them. */
+  /** Opened from a member's page: it starts on them. */
   defaultMemberId?: string
-  /** Their name: the list holds the first 100 only, and they may not be among them. */
   defaultMemberName?: string
   isOpen: boolean
   onClose: () => void
 }
 
-const selectClassName =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-
-/** Now, in the `datetime-local` shape (local time, minute precision). */
-function localNow(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`
+/** Mount it only while open: it starts from its props once. */
+export function AddCheckinForm(props: Readonly<AddCheckinFormProps>) {
+  return props.isOpen ? <CheckinForm {...props} /> : null
 }
 
-/** A `datetime-local` value as an ISO instant, converted in the browser's zone. */
-function toInstant(local: string): string {
-  return local ? new Date(local).toISOString() : ""
-}
-
-function SubmitButton({ disabled = false }: Readonly<{ disabled?: boolean }>) {
-  const { pending } = useFormStatus()
-  return (
-    <Button type="submit" disabled={pending || disabled} className="flex-1">
-      {pending ? "Checking in..." : "Check in"}
-    </Button>
-  )
-}
-
-export function AddCheckinForm({
-  isOpen,
-  onClose,
-  defaultMemberId,
-  defaultMemberName,
-}: Readonly<AddCheckinFormProps>) {
-  const [state, formAction] = useActionState(checkInAction, {})
-  const [members, setMembers] = useState<MemberDto[]>([])
-  // Controlled: the options arrive after mount, and a defaultValue set
-  // before they exist is dropped by the browser.
-  const [memberId, setMemberId] = useState(defaultMemberId ?? "")
-  const [locations, setLocations] = useState<LocationDto[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  // The visit's window. From starts at now so the live "check in" flow is
-  // unchanged; To stays blank to leave the check-in open.
+function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<AddCheckinFormProps>) {
+  const [member, setMember] = useState(() => openingCustomer({ memberId: defaultMemberId, name: defaultMemberName }))
+  const [when, setWhen] = useState<"now" | "earlier">("now")
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
-  const notifiedRef = useRef(false)
+  const [basis, setBasis] = useState<"plan" | "visitor" | "trial">("plan")
+  const [locations, setLocations] = useState<LocationDto[]>([])
+  const [locationsFailed, setLocationsFailed] = useState(false)
+  const [locationId, setLocationId] = useState("")
 
-  const windowError = from && to && to <= from ? "The end must be after the start" : null
-
-  useEffect(() => {
-    if (isOpen) {
-      notifiedRef.current = false
-      setFrom(localNow())
-      setTo("")
-      loadOptions()
-    } else {
-      setMembers([])
-      setLocations([])
-    }
-  }, [isOpen])
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: checkInAction,
+    done: member ? `${member.title} is checked in` : "Checked in",
+    problems: PROBLEMS,
+    fallback: "The check-in could not be saved.",
+    onClose,
+  })
 
   useEffect(() => {
-    if (state.success && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.success("Checked in")
-      onClose()
-    } else if (state.error && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.error(state.error)
+    let cancelled = false
+    getListLocations({ limit: 100, offset: 0, sort: "ASC" })
+      .then((page) => !cancelled && setLocations(((page.results ?? []) as LocationDto[]).filter(({ active }) => active)))
+      .catch((failure) => {
+        console.error("Failed to load the locations", failure)
+        if (!cancelled) setLocationsFailed(true)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [state.success, state.error, onClose])
+  }, [])
 
-  const loadOptions = async () => {
-    setIsLoading(true)
-    try {
-      const [memberPage, locationPage] = await Promise.all([
-        getListMembers({ limit: 100, offset: 0, sort: "ASC" }),
-        getListLocations({ limit: 100, offset: 0, sort: "ASC" }),
-      ])
-      setMembers((memberPage.results ?? []) as MemberDto[])
-      setLocations((locationPage.results ?? []) as LocationDto[])
-    } catch (error) {
-      console.error("Failed to load check-in options", error)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  // The API infers the location when exactly one active site exists.
-  const activeLocations = locations.filter((location) => location.active)
+  // With one location the API knows which; only several need a question.
+  const askLocation = locations.length > 1
+  const location = locations.find(({ id }) => id === locationId) ?? locations[0]
+  const timeZone = location?.timezone || DEFAULT_TIMEZONE
+  const now = toWallClock(new Date().toISOString(), timeZone)
+  const earlier = when === "earlier"
+  const wrong = earlier ? visitProblem({ from, to }, now) : null
+  const missing = chooseFirst([
+    !member && "a member",
+    askLocation && !locationId && "a location",
+    earlier && !from && "when they arrived",
+  ])
 
   return (
-    <Drawer open={isOpen} onOpenChange={onClose} direction="right">
-      <DrawerContent className="h-full w-[400px] ml-auto">
-        <div className="flex h-full flex-col">
-          <div className="flex justify-end p-4 pb-0">
-            <DrawerClose asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DrawerClose>
-          </div>
+    <FormDialog
+      small
+      title="Check in"
+      onClose={onClose}
+      onSubmit={(data) => !wrong && save(data)}
+      aside={
+        <SaveBlock
+          label={earlier && to ? "Record visit" : "Check in"}
+          pending={pending}
+          missing={missing ?? wrong?.from ?? wrong?.to ?? null}
+          error={error}
+        />
+      }
+    >
+      <CustomerPicker only="member" value={member} onChange={setMember} />
 
-          <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>Check a member in</DrawerTitle>
-            <DrawerDescription>Records a presence interval at a location.</DrawerDescription>
-          </DrawerHeader>
+      {askLocation && (
+        <SelectField name="locationId" label="Location" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+          <option value="">Choose a location</option>
+          {locations.map(({ id, name }) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </SelectField>
+      )}
+      {locationsFailed && (
+        <p className="text-sm text-muted-foreground">
+          The locations could not be loaded. With more than one location, close the form and open it again.
+        </p>
+      )}
 
-          <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-              <div className="space-y-6">
-                <div className="grid gap-2">
-                  <Label htmlFor="memberId">Member</Label>
-                  <select
-                    id="memberId"
-                    name="memberId"
-                    className={selectClassName}
-                    value={memberId}
-                    onChange={(e) => setMemberId(e.target.value)}
-                    required
-                    disabled={isLoading}
-                  >
-                    <option value="">{isLoading ? "Loading members..." : "Select member"}</option>
-                    {defaultMemberId && defaultMemberName && !members.some(({ id }) => id === defaultMemberId) && (
-                      <option value={defaultMemberId}>{defaultMemberName}</option>
-                    )}
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="locationId">Location</Label>
-                  <select id="locationId" name="locationId" className={selectClassName} disabled={isLoading}>
-                    <option value="">
-                      {activeLocations.length === 1 ? "Inferred automatically" : "Select location"}
-                    </option>
-                    {activeLocations.map((location) => (
-                      <option key={location.id} value={location.id}>
-                        {location.name}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-muted-foreground">
-                    Optional when exactly one active location exists.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="from">From</Label>
-                  <Input
-                    id="from"
-                    type="datetime-local"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    When the visit started. Entitlements and opening hours apply at this time.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="to">To</Label>
-                  <Input
-                    id="to"
-                    type="datetime-local"
-                    value={to}
-                    min={from || undefined}
-                    onChange={(e) => setTo(e.target.value)}
-                    aria-invalid={windowError ? true : undefined}
-                    aria-describedby="to-hint"
-                  />
-                  <p id="to-hint" className={`text-xs ${windowError ? "text-red-600" : "text-muted-foreground"}`}>
-                    {windowError ?? "Optional. Leave blank to keep the check-in open."}
-                  </p>
-                </div>
-
-                {/* The server action gets instants; a bare local value would
-                    be parsed in the server's zone instead of the user's. */}
-                <input type="hidden" name="checkedInAt" value={toInstant(from)} />
-                <input type="hidden" name="checkedOutAt" value={toInstant(to)} />
-
-                <div className="grid gap-2">
-                  <Label htmlFor="force">Override</Label>
-                  <select id="force" name="force" className={selectClassName} defaultValue="">
-                    <option value="">None — use the member&apos;s entitlements</option>
-                    <option value="visitor">Visitor</option>
-                    <option value="trial">Trial</option>
-                  </select>
-                  <p className="text-xs text-muted-foreground">
-                    Staff-only. Records the visit with no entitlement or credit behind it.
-                  </p>
-                </div>
-
-                {state.error && <div className="text-sm text-red-600">{state.error}</div>}
-              </div>
-            </div>
-
-            <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
-              <div className="flex gap-3">
-                <SubmitButton disabled={windowError !== null} />
-                <DrawerClose asChild>
-                  <Button variant="outline" className="flex-1">
-                    Cancel
-                  </Button>
-                </DrawerClose>
-              </div>
-            </DrawerFooter>
-          </form>
+      <Choices
+        label="When"
+        name="when"
+        value={when}
+        onChange={(next) => {
+          setWhen(next)
+          if (next === "earlier" && !from) setFrom(now)
+        }}
+        options={[
+          { value: "now", label: "Now" },
+          { value: "earlier", label: "Earlier", detail: "They already arrived, or left" },
+        ]}
+        className="sm:grid-cols-2"
+      />
+      {earlier && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            name="from"
+            label="Arrived"
+            type="datetime-local"
+            value={from}
+            max={now}
+            onChange={(event) => setFrom(event.target.value)}
+            aria-invalid={Boolean(wrong?.from)}
+          />
+          <TextField
+            name="to"
+            label="Left"
+            type="datetime-local"
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+            aria-invalid={Boolean(wrong?.to)}
+            hint="Leave it empty if they are still here."
+          />
+          <input type="hidden" name="checkedInAt" value={visitInstant(from, timeZone)} />
+          <input type="hidden" name="checkedOutAt" value={visitInstant(to, timeZone)} />
         </div>
-      </DrawerContent>
-    </Drawer>
+      )}
+
+      <Choices
+        label="Covered by"
+        name="force"
+        value={basis}
+        onChange={setBasis}
+        options={[
+          { value: "plan", label: "Their plan", detail: "Or a half-day credit" },
+          { value: "visitor", label: "Visitor", detail: "Takes nothing from a plan" },
+          { value: "trial", label: "Trial day", detail: "Takes nothing from a plan" },
+        ]}
+        className="sm:grid-cols-3"
+      />
+    </FormDialog>
   )
 }

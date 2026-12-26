@@ -47,7 +47,7 @@ export async function ChargesTab({
             Charged to {company.name}, newest first.
           </p>
         </div>
-        <AddChargeButton defaultCompanyId={company.id} />
+        <AddChargeButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
       </div>
       <ChargeTable
         data={results}

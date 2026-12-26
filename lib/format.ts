@@ -24,6 +24,11 @@ export function formatPriceHt(value: number | null | undefined): string {
     return `${PRICE_FORMAT.format(value)} TND`
 }
 
+/** A sum of prices: sums pick up float noise that would print as a third decimal. */
+export function formatSum(value: number): string {
+    return formatPriceHt(Math.round(value * 1000) / 1000)
+}
+
 /** VAT rate as a percentage, e.g. `19%`. */
 export function formatVatRate(value: number | null | undefined): string {
     if (value === null || value === undefined || Number.isNaN(value)) return "-"

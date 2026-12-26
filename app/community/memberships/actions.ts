@@ -18,6 +18,7 @@ import type {
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num } from "@/lib/action-state"
+import { membershipCustomer } from "./membership-customer"
 
 
 function revalidate() {
@@ -40,20 +41,18 @@ export async function createMembershipAction(
   try {
     const planId = text(formData, "planId")
     const startsAt = text(formData, "startsAt")
-    const memberId = text(formData, "memberId")
-    const companyId = text(formData, "companyId")
+    const customer = membershipCustomer({
+      memberId: text(formData, "memberId"),
+      companyId: text(formData, "companyId"),
+      billTo: text(formData, "billTo"),
+    })
 
     if (!planId) return { success: false, error: "Select a plan" }
     if (!startsAt) return { success: false, error: "Start date is required" }
-    // The API validates customer as member XOR company.
-    if (!memberId && !companyId) return { success: false, error: "Select a member or a company" }
-    if (memberId && companyId) {
-      return { success: false, error: "A membership belongs to a member or a company, not both" }
-    }
+    if (!customer) return { success: false, error: "Select a member or a company" }
 
     const data: CreateMembershipDto = {
-      memberId,
-      companyId,
+      ...customer,
       planId,
       startsAt,
       endsAt: text(formData, "endsAt"),

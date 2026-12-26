@@ -55,7 +55,7 @@ export async function CreditsTab({
             Grants and consumption on the memberships {company.name} holds.
           </p>
         </div>
-        <AddCreditButton defaultCompanyId={company.id} />
+        <AddCreditButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
       </div>
       <CreditTable data={results} totalCount={total} resourceTypeNames={resourceTypeNames} />
     </div>

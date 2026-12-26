@@ -8,14 +8,15 @@ import { MembershipFormDialog } from "./membership-form-dialog"
 export function AddMembershipButton({
   defaultMemberId,
   defaultCompanyId,
-}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string }> = {}) {
+  defaultCustomerName,
+}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string; defaultCustomerName?: string }> = {}) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
   return (
     <>
       <Button onClick={() => setIsDialogOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Membership
+        New membership
       </Button>
       {isDialogOpen && (
         <MembershipFormDialog
@@ -23,6 +24,7 @@ export function AddMembershipButton({
           onClose={() => setIsDialogOpen(false)}
           defaultMemberId={defaultMemberId}
           defaultCompanyId={defaultCompanyId}
+          defaultCustomerName={defaultCustomerName}
         />
       )}
     </>

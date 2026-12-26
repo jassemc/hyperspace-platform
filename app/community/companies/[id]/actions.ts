@@ -3,20 +3,15 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
 import { revalidatePath, revalidateTag } from "next/cache"
 import {
-  createMembership,
   getListCompanies,
   getListMembers,
-  getListPlans,
   updateMemberCompany,
 } from "@/lib/service"
 import type {
   CompanyDto,
-  CreateMembershipDto,
   MemberDto,
-  PlanDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text } from "@/lib/action-state"
-import { buildSubscriptionPayload } from "./subscription-payload"
 import {
   cancelMembershipAction as cancelMembership,
   renewMembershipAction as renewMembership,
@@ -70,40 +65,6 @@ export async function listCompanyOptions(): Promise<CompanyDto[]> {
   }
 }
 
-/** Members already attached to the company — the only valid subscribers here. */
-export async function listCompanyMemberOptions(companyId: string): Promise<MemberDto[]> {
-  try {
-    const response = (await getListMembers({
-      limit: 100,
-      offset: 0,
-      sort: "ASC",
-      companyId,
-    })) as { results?: MemberDto[] }
-
-    return response.results ?? []
-  } catch (error) {
-    console.warn(`Failed to load members of company ${companyId}`, error)
-    return []
-  }
-}
-
-export async function listPlanOptions(): Promise<PlanDto[]> {
-  try {
-    const response = (await getListPlans({
-      limit: 100,
-      offset: 0,
-      sort: "ASC",
-      status: "active",
-    })) as { results?: PlanDto[] }
-
-    return response.results ?? []
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load plans", error)
-    return []
-  }
-}
-
 export async function attachMemberAction(
   prevState: ActionState,
   formData: FormData
@@ -152,38 +113,6 @@ export async function reassignMemberAction(
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to reassign member")
-  }
-}
-
-/**
- * Memberships validate customer as member XOR company, so a subscription made
- * from a company page is written against the member. `companyId` is carried on
- * the form only to revalidate the page the user is standing on.
- */
-export async function subscribeMemberToPlanAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  try {
-    const companyId = text(formData, "companyId")
-    // #92 (C-02): the company id used to be read here and used ONLY to
-    // pick what to revalidate — it never reached the API, so every
-    // subscription made from a company's page was silently personal.
-    const built = buildSubscriptionPayload({
-      companyId: companyId ?? "",
-      memberId: text(formData, "memberId"),
-      planId: text(formData, "planId"),
-      startsAt: text(formData, "startsAt"),
-      notes: text(formData, "notes"),
-      billTo: text(formData, "billTo"),
-    })
-    if (!built.ok) return { success: false, error: built.error }
-
-    await createMembership(built.data)
-    if (companyId) revalidateCompany(companyId)
-    return { success: true }
-  } catch (error) {
-    return problem(error, "Failed to subscribe to plan")
   }
 }
 

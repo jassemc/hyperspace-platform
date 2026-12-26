@@ -45,11 +45,18 @@ export class EmailNotVerifiedError extends Error {
   }
 }
 
-/** Signed in with a role, but this action needs a permission it lacks. */
+/**
+ * Refused although signed in: a permission is missing, or the API's own
+ * rules forbid it, as a check-in outside opening hours. `error` is shaped
+ * like HttpError's, so a form can say which of them it was.
+ */
 export class ForbiddenError extends Error {
-  constructor(detail?: string) {
+  readonly status = 403
+  readonly error: { type?: string; detail?: string }
+  constructor(detail?: string, type?: string) {
     super(detail || "You do not have permission to do that")
     this.name = "ForbiddenError"
+    this.error = { type, detail }
   }
 }
 
@@ -155,7 +162,7 @@ export async function assertApiAuthOk(response: Response): Promise<Response> {
     const { type, detail } = await readProblem(response)
     throw type && NOT_PROVISIONED.has(type)
       ? new NoRoleError()
-      : new ForbiddenError(detail)
+      : new ForbiddenError(detail, type)
   }
   return response
 }

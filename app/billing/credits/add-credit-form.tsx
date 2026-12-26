@@ -1,215 +1,161 @@
 "use client"
 
-import { useEffect, useActionState, useRef, useState } from "react"
-import { useFormStatus } from "react-dom"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import { X } from "lucide-react"
-import { getListMemberships, getListResourceTypes } from "@/lib/service"
-import type { MembershipDto, ResourceTypeDto } from "@/lib/service/HsService"
+import { useEffect, useState } from "react"
+import { MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
+import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
+import { Choices, DayField, SelectField, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { chooseFirst } from "@/components/form/missing"
+import { SaveBlock } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import { sentence } from "@/components/record/account"
+import type { ActionState } from "@/lib/action-state"
+import { businessToday } from "@/lib/format"
+import { getListMemberships, getListPlans } from "@/lib/service"
+import type { MembershipDto, PlanDto } from "@/lib/service/HsService"
 import { grantCreditAction } from "./actions"
-import { toast } from "sonner"
+import { creditTypes } from "./credit-types"
+import { useResourceTypes } from "./use-resource-types"
 
 interface AddCreditFormProps {
-  /** Opened from a member's page: only their memberships are offered. */
+  /** Opened from a member's or a company's page: it starts on them. */
   defaultMemberId?: string
-  /** Opened from a company's page: only the company's memberships are offered. */
   defaultCompanyId?: string
+  defaultCustomerName?: string
   isOpen: boolean
   onClose: () => void
 }
 
-const selectClassName =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-
-function SubmitButton() {
-  const { pending } = useFormStatus()
-  return (
-    <Button type="submit" disabled={pending} className="flex-1">
-      {pending ? "Granting..." : "Grant Credit"}
-    </Button>
-  )
+/** Mount it only while open: it starts from its props once. */
+export function AddCreditForm(props: Readonly<AddCreditFormProps>) {
+  return props.isOpen ? <CreditForm {...props} /> : null
 }
 
-export function AddCreditForm({
-  isOpen,
-  onClose,
-  defaultMemberId,
-  defaultCompanyId,
-}: Readonly<AddCreditFormProps>) {
-  const [state, formAction] = useActionState(grantCreditAction, {})
-  const [memberships, setMemberships] = useState<MembershipDto[]>([])
-  const [membershipId, setMembershipId] = useState("")
-  const [resourceTypes, setResourceTypes] = useState<ResourceTypeDto[]>([])
-  const notifiedRef = useRef(false)
-  // The calendar picker is controlled; a fresh open starts blank.
-  const [expiresAt, setExpiresAt] = useState("")
-
+/** The customer's memberships that can still use credit; `null` when they could not be read. */
+function useMemberships(customer: Customer | null) {
+  const [answer, setAnswer] = useState<{ of: string; memberships: MembershipDto[] | null } | null>(null)
+  const id = customer?.id
+  const kind = customer?.kind
   useEffect(() => {
-    if (isOpen) setExpiresAt("")
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-    notifiedRef.current = false
-
+    if (!id) return
     let cancelled = false
-    Promise.all([
-      // memberId/companyId narrow to the customer's own memberships (undefined = all).
-      getListMemberships({
-        limit: 100,
-        offset: 0,
-        sort: "ASC",
-        memberId: defaultMemberId,
-        companyId: defaultCompanyId,
-      }),
-      getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" }),
-    ])
-      .then(([membershipPage, typePage]) => {
-        if (cancelled) return
-        const loaded = (membershipPage.results ?? []) as MembershipDto[]
-        setMemberships(loaded)
-        // One candidate needs no choosing.
-        if ((defaultMemberId || defaultCompanyId) && loaded.length === 1) setMembershipId(loaded[0].id)
-        setResourceTypes((typePage.results ?? []) as ResourceTypeDto[])
+    getListMemberships({
+      limit: 100,
+      offset: 0,
+      sort: "DESC",
+      memberId: kind === "member" ? id : undefined,
+      companyId: kind === "company" ? id : undefined,
+    })
+      .then((page) => {
+        const all = (page.results ?? []) as MembershipDto[]
+        if (!cancelled) setAnswer({ of: id, memberships: all.filter(({ status }) => status !== "ended") })
       })
-      .catch((error) => console.error("Failed to load credit options", error))
-
+      .catch((error) => {
+        console.error("Failed to load the memberships", error)
+        if (!cancelled) setAnswer({ of: id, memberships: null })
+      })
     return () => {
       cancelled = true
     }
-  }, [isOpen, defaultMemberId, defaultCompanyId])
+  }, [id, kind])
+  return answer && answer.of === id ? answer : null
+}
+
+function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustomerName }: Readonly<AddCreditFormProps>) {
+  const [customer, setCustomer] = useState(() =>
+    openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
+  )
+  const [chosenId, setChosenId] = useState("")
+  const [kinds, setKinds] = useState(() => creditTypes([]))
+  const [expiresAt, setExpiresAt] = useState("")
+  const { types, failed: typesFailed } = useResourceTypes()
+  const answer = useMemberships(customer)
+  const memberships = answer?.memberships ?? []
+  // One candidate needs no choosing.
+  const membershipId = memberships.length === 1 ? memberships[0].id : (memberships.find(({ id }) => id === chosenId)?.id ?? "")
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: grantCreditAction,
+    done: "Credit added",
+    problems: { membership_not_found: "This membership no longer exists." },
+    fallback: "The credit could not be added.",
+    onClose,
+  })
 
   useEffect(() => {
-    if (state.success && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.success("Credit granted")
-      onClose()
-    } else if (state.error && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.error(state.error)
+    let cancelled = false
+    getListPlans({ limit: 100, offset: 0, sort: "ASC" })
+      .then((page) => !cancelled && setKinds(creditTypes((page.results ?? []) as PlanDto[])))
+      // The two kinds the app itself spends stay on offer.
+      .catch((failure) => console.error("Failed to load the credit kinds of the plans", failure))
+    return () => {
+      cancelled = true
     }
-  }, [state.success, state.error, onClose])
+  }, [])
+
+  const message = () => {
+    if (!customer) return null
+    if (!answer) return "Loading their memberships…"
+    if (!answer.memberships) return "Their memberships could not be loaded. Choose the customer again to retry."
+    if (memberships.length === 0) return "They have no running membership, and credit belongs to one. Sell them a membership first."
+    return null
+  }
 
   return (
-    <Drawer open={isOpen} onOpenChange={onClose} direction="right">
-      <DrawerContent className="h-full w-[420px] ml-auto">
-        <div className="flex h-full flex-col">
-          <div className="flex justify-end p-4 pb-0">
-            <DrawerClose asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DrawerClose>
-          </div>
-
-          <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>Grant Credit</DrawerTitle>
-            <DrawerDescription>
-              Adds credit to a membership. Consumption is recorded automatically by bookings and
-              check-ins.
-              {defaultMemberId && " Only this member's memberships are listed."}
-              {defaultCompanyId && " Only this company's memberships are listed."}
-            </DrawerDescription>
-          </DrawerHeader>
-
-          <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-              <div className="space-y-6">
-                <div className="grid gap-2">
-                  <Label htmlFor="membershipId">Membership</Label>
-                  <select
-                    id="membershipId"
-                    name="membershipId"
-                    className={selectClassName}
-                    value={membershipId}
-                    onChange={(e) => setMembershipId(e.target.value)}
-                    required
-                  >
-                    <option value="">Select membership</option>
-                    {memberships.map((membership) => (
-                      <option key={membership.id} value={membership.id}>
-                        {membership.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="creditType">Credit type</Label>
-                  <Input id="creditType" name="creditType" placeholder="meeting_room_hours" required />
-                  <p className="text-xs text-muted-foreground">
-                    Free-form key, matched when credits are spent.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="amount">Amount</Label>
-                  <Input id="amount" name="amount" type="number" min="1" step="1" defaultValue={1} required />
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="resourceTypeId">Limit to resource type</Label>
-                  <select id="resourceTypeId" name="resourceTypeId" className={selectClassName}>
-                    <option value="">Any resource type</option>
-                    {resourceTypes.map((type) => (
-                      <option key={type.id} value={type.id}>
-                        {type.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="expiresAt">Expires at</Label>
-                  {/* In place, not portalled: inside the vaul drawer a portalled
-                      calendar renders but eats every click. */}
-                  <DateField
-                    id="expiresAt"
-                    name="expiresAt"
-                    value={expiresAt}
-                    onChange={setExpiresAt}
-                    placeholder="Never lapses"
-                    clearable
-                    portalled={false}
-                  />
-                  <p className="text-xs text-muted-foreground">Leave blank for credit that never lapses.</p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="reason">Reason</Label>
-                  <Input id="reason" name="reason" placeholder="Goodwill gesture" />
-                </div>
-
-                {state.error && <div className="text-sm text-red-600">{state.error}</div>}
-              </div>
-            </div>
-
-            <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
-              <div className="flex gap-3">
-                <SubmitButton />
-                <DrawerClose asChild>
-                  <Button variant="outline" className="flex-1">
-                    Cancel
-                  </Button>
-                </DrawerClose>
-              </div>
-            </DrawerFooter>
-          </form>
-        </div>
-      </DrawerContent>
-    </Drawer>
+    <FormDialog
+      small
+      title="Add credit"
+      description="Bookings and check-ins use it up by themselves."
+      onClose={onClose}
+      onSubmit={save}
+      aside={
+        <SaveBlock
+          label="Add credit"
+          pending={pending}
+          missing={chooseFirst([!customer && "a customer", !membershipId && "a membership"])}
+          error={error}
+        />
+      }
+    >
+      <CustomerPicker value={customer} onChange={setCustomer} />
+      {memberships.length > 0 && (
+        <Choices
+          label="Membership"
+          name="membershipId"
+          value={membershipId}
+          onChange={setChosenId}
+          options={memberships.map(({ id, name, status }) => ({ value: id, label: name, detail: MEMBERSHIP_STATUS_LABELS[status] }))}
+          className="sm:grid-cols-2"
+        />
+      )}
+      {message() && <p role="status" className="text-sm text-muted-foreground">{message()}</p>}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <SelectField name="creditType" label="Kind of credit">
+          {kinds.map((kind) => (
+            <option key={kind} value={kind}>{sentence(kind)}</option>
+          ))}
+        </SelectField>
+        <TextField name="amount" label="How many" type="number" inputMode="numeric" min="1" step="1" defaultValue={1} required />
+        <SelectField
+          name="resourceTypeId"
+          label="Good for"
+          hint={typesFailed ? "The kinds of room could not be loaded, so it can only be good for all." : null}
+        >
+          <option value="">Every kind of room</option>
+          {types?.map(({ id, name }) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </SelectField>
+        <DayField
+          label="Use it by"
+          name="expiresAt"
+          value={expiresAt}
+          onChange={setExpiresAt}
+          min={businessToday()}
+          placeholder="No end date"
+          clearable
+        />
+      </div>
+      <TextField name="reason" label="Why" placeholder="The projector was broken" />
+    </FormDialog>
   )
 }

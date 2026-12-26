@@ -36,7 +36,7 @@ export async function CheckinsTab({
           <h2 className="text-lg font-semibold">Check-ins</h2>
           <p className="text-sm text-muted-foreground">Visits by {member.fullName}, newest first.</p>
         </div>
-        <AddCheckinButton defaultMemberId={member.id} />
+        <AddCheckinButton defaultMemberId={member.id} defaultMemberName={member.fullName} />
       </div>
       <CheckinTable
         data={results}

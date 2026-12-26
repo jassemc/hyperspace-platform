@@ -11,7 +11,7 @@ import {
 import { MEMBERSHIP_STATUS_VALUES } from "@/app/community/memberships/membership-status"
 import { membershipStats } from "@/app/community/memberships/stats"
 import { CompanyPlansTable } from "./company-plans-table"
-import { SubscribePlanButton } from "./subscribe-plan-button"
+import { AddMembershipButton } from "@/app/community/memberships/add-membership-button"
 
 export async function MembershipsTab({
   companyId,
@@ -59,7 +59,7 @@ export async function MembershipsTab({
             Memberships held by {companyName} or its members.
           </p>
         </div>
-        <SubscribePlanButton companyId={companyId} />
+        <AddMembershipButton defaultCompanyId={companyId} defaultCustomerName={companyName} />
       </div>
       <CompanyPlansTable
         data={results}

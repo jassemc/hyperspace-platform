@@ -47,6 +47,14 @@ export function clearableText(formData: FormData, field: string): string | undef
     return typeof value === "string" ? value.trim() : undefined
 }
 
+/**
+ * For an update: an emptied field as null. The API checks the format of an
+ * email or a website, so it refuses "", and skips a missing field.
+ */
+export function textOrNull(formData: FormData, field: string): string | null | undefined {
+    return formData.has(field) ? (text(formData, field) ?? null) : undefined
+}
+
 export function num(formData: FormData, field: string): number | undefined {
     const raw = text(formData, field)
     if (raw === undefined) return undefined

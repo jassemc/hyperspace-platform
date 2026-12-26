@@ -1,8 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import type { QuoteSummary } from "./booking-quote"
 
 export type PriceCheck =
@@ -34,61 +33,31 @@ export function BookingSummary({
   pending: boolean
   children?: ReactNode
 }>) {
-  const facts = [
-    { label: "Room", value: room },
-    { label: "Customer", value: customer },
-    { label: "Time", value: when },
-  ]
-  const problem = error ?? (price?.state === "refused" ? price.message : null)
-
   return (
     <>
-      <dl className="hidden space-y-3 lg:block">
-        {facts.map(({ label, value }) => (
-          <div key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className={cn("break-words", value ? "font-bold" : "text-muted-foreground")}>{value ?? "Not chosen yet"}</dd>
-          </div>
-        ))}
-      </dl>
-
+      <SummaryFacts
+        facts={[
+          { label: "Room", value: room },
+          { label: "Customer", value: customer },
+          { label: "Time", value: when },
+        ]}
+      />
       {price && (
-        <div aria-live="polite" className="lg:border-t lg:border-input/50 lg:pt-5">
+        <SummarySection>
           {price.state === "ready" && (
-            <>
-              <dl className="hidden space-y-1.5 text-sm lg:block">
-                {price.summary.lines.map(({ label, amount }) => (
-                  <div key={label} className="flex justify-between gap-4">
-                    <dt>{label}</dt>
-                    <dd className="text-right tabular-nums">{amount}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="flex items-baseline justify-between gap-4 lg:mt-3">
-                <span className="font-bold">To pay</span>
-                <span className="text-2xl font-extrabold tabular-nums tracking-tight">{price.summary.total}</span>
-              </div>
-              {price.summary.note && <p className="text-sm text-muted-foreground">{price.summary.note}</p>}
-            </>
+            <SummaryPrice lines={price.summary.lines} totalLabel="To pay" total={price.summary.total} note={price.summary.note} />
           )}
           {price.state === "checking" && <p className="text-sm text-muted-foreground">Checking the room and the price…</p>}
           {price.state === "idle" && <p className="hidden text-sm text-muted-foreground lg:block">The price appears once all three are chosen.</p>}
-        </div>
+        </SummarySection>
       )}
-
       {children}
-
-      <div className="lg:mt-auto">
-        {problem && (
-          <p role="alert" className="mb-3 text-sm font-semibold text-destructive">
-            {problem}
-          </p>
-        )}
-        {missing && <p className="mb-2 text-sm text-muted-foreground">{missing}</p>}
-        <Button type="submit" size="touch" className="w-full" disabled={pending || missing !== null}>
-          {pending ? "Saving…" : submitLabel}
-        </Button>
-      </div>
+      <SaveBlock
+        label={submitLabel}
+        pending={pending}
+        missing={missing}
+        error={error ?? (price?.state === "refused" ? price.message : null)}
+      />
     </>
   )
 }

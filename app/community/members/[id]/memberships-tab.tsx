@@ -48,7 +48,7 @@ export async function MembershipsTab({
           <h2 className="text-lg font-semibold">Memberships</h2>
           <p className="text-sm text-muted-foreground">Held directly by {member.fullName}.</p>
         </div>
-        <AddMembershipButton defaultMemberId={member.id} />
+        <AddMembershipButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
       </div>
       <MembershipTable
         data={results}

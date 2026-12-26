@@ -1,4 +1,4 @@
-import type { Customer } from "@/components/form/customer-picker"
+import { openingCustomer, type Customer } from "@/components/form/customer-picker"
 import type { BookingDto, CompanyDto, MemberDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import type { SlotValue } from "./booking-slot-picker"
@@ -39,13 +39,9 @@ export function seedCustomer(
     if (booking.company) return { id: booking.company.id, kind: "company", title: booking.company.name, detail: "Company" }
     return null
   }
-  if (prefill?.memberId) {
-    const name = prefill.customerName ?? members.find(({ id }) => id === prefill.memberId)?.fullName
-    return { id: prefill.memberId, kind: "member", title: name ?? "This member", detail: "Member" }
-  }
-  if (prefill?.companyId) {
-    const name = prefill.customerName ?? companies.find(({ id }) => id === prefill.companyId)?.name
-    return { id: prefill.companyId, kind: "company", title: name ?? "This company", detail: "Company" }
-  }
-  return null
+  const name =
+    prefill?.customerName ??
+    members.find(({ id }) => id === prefill?.memberId)?.fullName ??
+    companies.find(({ id }) => id === prefill?.companyId)?.name
+  return openingCustomer({ memberId: prefill?.memberId, companyId: prefill?.companyId, name })
 }

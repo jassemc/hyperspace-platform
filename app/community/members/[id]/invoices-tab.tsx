@@ -46,7 +46,7 @@ export async function InvoicesTab({
             Addressed to {member.fullName} personally. Company invoices live on the company page.
           </p>
         </div>
-        <AddInvoiceButton defaultMemberId={member.id} />
+        <AddInvoiceButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
       </div>
       <InvoiceTable
         data={results}

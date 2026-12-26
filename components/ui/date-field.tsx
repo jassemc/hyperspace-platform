@@ -47,6 +47,8 @@ interface DateFieldProps {
   /** Render the calendar in place — required inside a vaul drawer; see
    *  PopoverContent's portalled prop. */
   portalled?: boolean
+  /** "touch" matches the 44 px fields of the forms. */
+  size?: "default" | "touch"
   /** Accessible name when no <label> points at the field. */
   "aria-label"?: string
 }
@@ -62,6 +64,7 @@ export function DateField({
   clearable = false,
   disabled = false,
   portalled = true,
+  size = "default",
   "aria-label": ariaLabel,
 }: Readonly<DateFieldProps>) {
   const [open, setOpen] = React.useState(false)
@@ -82,6 +85,7 @@ export function DateField({
             disabled={disabled}
             className={cn(
               "h-9 flex-1 justify-start font-normal",
+              size === "touch" && "h-11 text-base",
               !selected && "text-muted-foreground"
             )}
           >
@@ -130,7 +134,7 @@ export function DateField({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9 text-muted-foreground"
+          className={cn("h-9 w-9 text-muted-foreground", size === "touch" && "size-11")}
           disabled={disabled}
           onClick={() => onChange("")}
         >

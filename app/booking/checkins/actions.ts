@@ -3,20 +3,11 @@
 import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { checkIn, checkOut } from "@/lib/service"
+import { problem, text, type ActionState } from "@/lib/action-state"
 import type { CreateCheckinDto } from "@/lib/service/HsService"
 
 type ForceKind = NonNullable<CreateCheckinDto["force"]>
 const FORCE_KINDS: ForceKind[] = ["visitor", "trial"]
-
-export type ActionState = {
-  success?: boolean
-  error?: string
-}
-
-function text(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" && value.trim() ? value.trim() : undefined
-}
 
 /**
  * An ISO instant the form already converted from the user's local time —
@@ -58,10 +49,7 @@ export async function checkInAction(
     revalidatePath(MEMBER_ROUTE_PATTERN, "page")
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to check in",
-    }
+    return problem(error, "Failed to check in")
   }
 }
 
@@ -79,9 +67,6 @@ export async function checkOutAction(
     revalidatePath(MEMBER_ROUTE_PATTERN, "page")
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to check out",
-    }
+    return problem(error, "Failed to check out")
   }
 }

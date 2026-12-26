@@ -8,14 +8,15 @@ import { AddChargeForm } from "./add-charge-form"
 export function AddChargeButton({
   defaultMemberId,
   defaultCompanyId,
-}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string }> = {}) {
+  defaultCustomerName,
+}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string; defaultCustomerName?: string }> = {}) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   return (
     <>
       <Button onClick={() => setIsDrawerOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Charge
+        New charge
       </Button>
       {isDrawerOpen && (
         <AddChargeForm
@@ -23,6 +24,7 @@ export function AddChargeButton({
           onClose={() => setIsDrawerOpen(false)}
           defaultMemberId={defaultMemberId}
           defaultCompanyId={defaultCompanyId}
+          defaultCustomerName={defaultCustomerName}
         />
       )}
     </>

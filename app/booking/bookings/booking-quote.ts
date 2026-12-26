@@ -1,5 +1,6 @@
 import type { BookingQuoteDto } from "@/lib/service/HsService"
-import { formatPriceHt } from "@/lib/format"
+import { chooseFirst } from "@/components/form/missing"
+import { formatSum as money } from "@/lib/format"
 
 export interface QuoteSummary {
   lines: { label: string; amount: string }[]
@@ -7,9 +8,6 @@ export interface QuoteSummary {
   total: string
   note: string | null
 }
-
-/** Sums of prices pick up float noise that would print as a third decimal. */
-const money = (value: number) => formatPriceHt(Math.round(value * 1000) / 1000)
 
 function credits(quote: BookingQuoteDto): string {
   const unit = quote.bookingMode === "daily" ? "day" : "hour"
@@ -45,8 +43,5 @@ export function quoteSummary(quote: BookingQuoteDto, isFree: boolean): QuoteSumm
 
 /** What still has to be chosen before the booking can be made, or null. */
 export function missingParts(chosen: { room: boolean; customer: boolean; time: boolean }): string | null {
-  const parts = [!chosen.room && "a room", !chosen.customer && "a customer", !chosen.time && "a time"].filter(Boolean)
-  if (parts.length === 0) return null
-  const last = parts.pop()
-  return `Choose ${parts.length > 0 ? `${parts.join(", ")} and ${last}` : last}.`
+  return chooseFirst([!chosen.room && "a room", !chosen.customer && "a customer", !chosen.time && "a time"])
 }

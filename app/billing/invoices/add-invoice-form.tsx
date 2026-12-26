@@ -1,313 +1,193 @@
 "use client"
 
-import { useEffect, useActionState, useRef, useState } from "react"
-import { useFormStatus } from "react-dom"
+import { useEffect, useState } from "react"
+import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
+import { DayField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { chooseFirst } from "@/components/form/missing"
+import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import { X } from "lucide-react"
-import { getListCharges, getListMembers, getListCompanies } from "@/lib/service"
-import type { ChargeDto, CompanyDto, MemberDto } from "@/lib/service/HsService"
-import { formatPriceHt } from "@/lib/format"
-import { createInvoiceAction } from "./actions"
-import { toast } from "sonner"
+import { businessToday, formatCalendarDate, formatDate, formatPriceHt } from "@/lib/format"
+import { pageResult } from "@/lib/search-params"
+import { getListCharges } from "@/lib/service"
+import type { ChargeDto } from "@/lib/service/HsService"
+import { createInvoiceAction, type ActionState } from "./actions"
+import { invoiceTotals } from "./invoice-selection"
+
+const PROBLEMS: Record<string, string> = {
+  charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
+  charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
+  booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
+}
 
 interface AddInvoiceFormProps {
-  /** Opened from a member's page: the customer starts on them, charges included. */
+  /** Opened from a member's or a company's page: it starts on them. */
   defaultMemberId?: string
-  /** Opened from a company's page: bill-to starts on the company. */
   defaultCompanyId?: string
-  /** Names that customer when they are not among the options loaded below. */
   defaultCustomerName?: string
   isOpen: boolean
   onClose: () => void
 }
 
-type CustomerKind = "member" | "company"
-
-const selectClassName =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-
-function SubmitButton() {
-  const { pending } = useFormStatus()
-  return (
-    <Button type="submit" disabled={pending} className="flex-1">
-      {pending ? "Creating..." : "Create Invoice"}
-    </Button>
-  )
+/** Mount it only while open: it starts from its props once. */
+export function AddInvoiceForm(props: Readonly<AddInvoiceFormProps>) {
+  return props.isOpen ? <InvoiceForm {...props} /> : null
 }
 
-export function AddInvoiceForm({
-  isOpen,
-  onClose,
-  defaultMemberId,
-  defaultCompanyId,
-  defaultCustomerName,
-}: Readonly<AddInvoiceFormProps>) {
-  const [state, formAction] = useActionState(createInvoiceAction, {})
-  const [customerKind, setCustomerKind] = useState<CustomerKind>(
-    defaultCompanyId ? "company" : "member"
-  )
-  const [customerId, setCustomerId] = useState(defaultCompanyId ?? defaultMemberId ?? "")
-  const [members, setMembers] = useState<MemberDto[]>([])
-  const [companies, setCompanies] = useState<CompanyDto[]>([])
-  const [charges, setCharges] = useState<ChargeDto[]>([])
-  const [isLoadingCharges, setIsLoadingCharges] = useState(false)
-  const [selectedChargeIds, setSelectedChargeIds] = useState<string[]>([])
-
-  const notifiedRef = useRef(false)
-  // The calendar picker is controlled; a fresh open starts blank.
-  const [dueAt, setDueAt] = useState("")
+/** What a customer owes that is on no invoice yet. Null while loading. */
+function useOpenCharges(customer: Customer | null, reloadOn: unknown) {
+  // Kept with the customer it is about, so nobody is shown another's charges.
+  const [answer, setAnswer] = useState<{ of: string; charges: ChargeDto[] | null; total: number } | null>(null)
+  const id = customer?.id
+  const kind = customer?.kind
 
   useEffect(() => {
-    if (isOpen) setDueAt("")
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) {
-      setCharges([])
-      setSelectedChargeIds([])
-      setCustomerId("")
-      return
-    }
-
-    notifiedRef.current = false
-    setCustomerId(defaultCompanyId ?? defaultMemberId ?? "")
+    if (!id) return
     let cancelled = false
-
-    Promise.all([
-      getListMembers({ limit: 100, offset: 0, sort: "ASC" }),
-      getListCompanies({ limit: 100, offset: 0, sort: "ASC" }),
-    ])
-      .then(([memberPage, companyPage]) => {
-        if (cancelled) return
-        setMembers((memberPage.results ?? []) as MemberDto[])
-        setCompanies((companyPage.results ?? []) as CompanyDto[])
-      })
-      .catch((error) => console.error("Failed to load invoice options", error))
-
-    return () => {
-      cancelled = true
-    }
-  }, [isOpen, defaultMemberId, defaultCompanyId])
-
-  useEffect(() => {
-    if (state.success && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.success("Invoice created")
-      onClose()
-    } else if (state.error && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.error(state.error)
-    }
-  }, [state.success, state.error, onClose])
-
-  /**
-   * An invoice bills charges that are not yet on one, so the picker is scoped to
-   * the chosen customer's uninvoiced charges.
-   */
-  useEffect(() => {
-    if (!isOpen || !customerId) {
-      setCharges([])
-      setSelectedChargeIds([])
-      return
-    }
-
-    let cancelled = false
-    setIsLoadingCharges(true)
     getListCharges({
       limit: 100,
       offset: 0,
       sort: "ASC",
       uninvoiced: true,
-      memberId: customerKind === "member" ? customerId : undefined,
-      companyId: customerKind === "company" ? customerId : undefined,
+      memberId: kind === "member" ? id : undefined,
+      companyId: kind === "company" ? id : undefined,
     })
-      .then((response) => {
-        if (cancelled) return
-        setCharges((response.results ?? []) as ChargeDto[])
-        setSelectedChargeIds([])
+      .then((page) => {
+        const { results, total } = pageResult<ChargeDto>(page)
+        if (!cancelled) setAnswer({ of: id, charges: results, total })
       })
-      .catch((error) => console.error("Failed to load uninvoiced charges", error))
-      .finally(() => {
-        if (!cancelled) setIsLoadingCharges(false)
+      .catch((error) => {
+        console.error("Failed to load the open charges", error)
+        if (!cancelled) setAnswer({ of: id, charges: null, total: 0 })
       })
-
     return () => {
       cancelled = true
     }
-  }, [isOpen, customerId, customerKind])
+  }, [id, kind, reloadOn])
 
-  const toggleCharge = (id: string) => {
-    setSelectedChargeIds((previous) =>
-      previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]
-    )
+  return answer && answer.of === id ? answer : null
+}
+
+function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustomerName }: Readonly<AddInvoiceFormProps>) {
+  const [customer, setCustomer] = useState(() =>
+    openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
+  )
+  const [tickedIds, setTickedIds] = useState<string[]>([])
+  const [dueAt, setDueAt] = useState("")
+  const { save, pending, error, state } = useFormSave<ActionState>({
+    action: createInvoiceAction,
+    done: "Invoice created",
+    problems: PROBLEMS,
+    fallback: "The invoice could not be created.",
+    onClose,
+  })
+  const open = useOpenCharges(customer, state)
+  const charges = open?.charges ?? []
+  const ticked = charges.filter(({ id }) => tickedIds.includes(id))
+  const allTicked = charges.length > 0 && ticked.length === charges.length
+
+  const message = () => {
+    if (!customer) return "Choose a customer to see what they have not been invoiced for."
+    if (!open) return "Loading their charges…"
+    if (!open.charges) return "Their charges could not be loaded. Choose the customer again to retry."
+    if (charges.length === 0) return "Everything is invoiced already. There is nothing to put on an invoice."
+    if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Invoice these, then come back for the rest.`
+    return null
   }
-
-  const options = (customerKind === "member" ? members : companies).map((option) => ({
-    id: option.id,
-    name: "fullName" in option ? option.fullName : option.name,
-  }))
-  const defaultId = customerKind === "member" ? defaultMemberId : defaultCompanyId
-  if (defaultId && defaultCustomerName && !options.some((option) => option.id === defaultId)) {
-    options.unshift({ id: defaultId, name: defaultCustomerName })
-  }
-
-  const selectedTotal = charges
-    .filter((charge) => selectedChargeIds.includes(charge.id))
-    .reduce((sum, charge) => sum + charge.amountHt, 0)
 
   return (
-    <Drawer open={isOpen} onOpenChange={onClose} direction="right">
-      <DrawerContent className="h-full w-[440px] ml-auto">
-        <div className="flex h-full flex-col">
-          <div className="flex justify-end p-4 pb-0">
-            <DrawerClose asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DrawerClose>
-          </div>
+    <FormDialog
+      title="New invoice"
+      onClose={onClose}
+      onSubmit={save}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Customer", value: customer?.title },
+              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : "Today" },
+            ]}
+          />
+          {ticked.length > 0 && (
+            <SummarySection>
+              <SummaryPrice {...invoiceTotals(ticked)} totalLabel="To pay" />
+            </SummarySection>
+          )}
+          <SaveBlock
+            label="Create invoice"
+            pending={pending}
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"])}
+            error={error}
+          />
+        </>
+      }
+    >
+      <CustomerPicker
+        value={customer}
+        onChange={(next) => {
+          setCustomer(next)
+          setTickedIds([])
+        }}
+      />
 
-          <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>Add New Invoice</DrawerTitle>
-            <DrawerDescription>
-              Group uninvoiced charges for one customer into an invoice.
-            </DrawerDescription>
-          </DrawerHeader>
-
-          <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-              <div className="space-y-6">
-                <div className="grid gap-2">
-                  <Label htmlFor="customerKind">Bill to</Label>
-                  <select
-                    id="customerKind"
-                    className={selectClassName}
-                    value={customerKind}
-                    onChange={(e) => {
-                      setCustomerKind(e.target.value as CustomerKind)
-                      setCustomerId("")
-                    }}
-                  >
-                    <option value="member">Member</option>
-                    <option value="company">Company</option>
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="customerId">
-                    {customerKind === "member" ? "Member" : "Company"}
-                  </Label>
-                  <select
-                    id="customerId"
-                    name={customerKind === "member" ? "memberId" : "companyId"}
-                    className={selectClassName}
-                    value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value)}
-                    required
-                  >
-                    <option value="">Select {customerKind}</option>
-                    {options.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label>Charges</Label>
-                  {(() => {
-                    if (!customerId) {
-                      return (
-                        <p className="text-sm text-muted-foreground">
-                          Pick a customer to list their uninvoiced charges.
-                        </p>
-                      )
-                    }
-                    if (isLoadingCharges) {
-                      return <p className="text-sm text-muted-foreground">Loading charges...</p>
-                    }
-                    if (charges.length === 0) {
-                      return (
-                        <p className="text-sm text-muted-foreground">
-                          No uninvoiced charges for this customer.
-                        </p>
-                      )
-                    }
-                    return (
-                      <div className="grid gap-2 rounded-md border border-input p-3">
-                        {charges.map((charge) => (
-                          <label key={charge.id} className="flex items-start gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              name="chargeIds"
-                              value={charge.id}
-                              checked={selectedChargeIds.includes(charge.id)}
-                              onChange={() => toggleCharge(charge.id)}
-                              className="mt-0.5 h-4 w-4 rounded border-input"
-                            />
-                            <span>
-                              {charge.description}
-                              <span className="block text-xs text-muted-foreground">
-                                {formatPriceHt(charge.amountHt)} HT
-                              </span>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    )
-                  })()}
-                  {selectedChargeIds.length > 0 && (
-                    <p className="text-sm">
-                      {selectedChargeIds.length} selected — {formatPriceHt(selectedTotal)} HT
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="dueAt">Due date</Label>
-                  {/* In place, not portalled: inside the vaul drawer a portalled
-                      calendar renders but eats every click. */}
-                  <DateField
-                    id="dueAt"
-                    name="dueAt"
-                    value={dueAt}
-                    onChange={setDueAt}
-                    placeholder="Default terms"
-                    clearable
-                    portalled={false}
-                  />
-                </div>
-
-                {state.error && <div className="text-sm text-red-600">{state.error}</div>}
-              </div>
-            </div>
-
-            <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
-              <div className="flex gap-3">
-                <SubmitButton />
-                <DrawerClose asChild>
-                  <Button variant="outline" className="flex-1">
-                    Cancel
-                  </Button>
-                </DrawerClose>
-              </div>
-            </DrawerFooter>
-          </form>
+      <div role="group" aria-labelledby="invoice-charges">
+        <div className="flex min-h-11 items-center justify-between gap-4">
+          <p id="invoice-charges" className="text-lg font-bold">Not invoiced yet</p>
+          {charges.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="touch"
+              className="text-primary"
+              onClick={() => setTickedIds(allTicked ? [] : charges.map(({ id }) => id))}
+            >
+              {allTicked ? "Untick all" : "Tick all"}
+            </Button>
+          )}
         </div>
-      </DrawerContent>
-    </Drawer>
+        {charges.length > 0 && (
+          <ul className="mt-1 divide-y rounded-lg border">
+            {charges.map((charge) => (
+              <li key={charge.id}>
+                <label className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-accent has-checked:bg-secondary">
+                  <input
+                    type="checkbox"
+                    name="chargeIds"
+                    value={charge.id}
+                    checked={tickedIds.includes(charge.id)}
+                    onChange={(event) =>
+                      setTickedIds(event.target.checked ? [...tickedIds, charge.id] : tickedIds.filter((id) => id !== charge.id))
+                    }
+                    className="size-5 shrink-0 accent-primary"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-semibold">{charge.description}</span>
+                    <span className="block text-sm text-muted-foreground">{formatDate(charge.createdAt)}</span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block font-semibold">{formatPriceHt(charge.amountHt)}</span>
+                    <span className="block text-sm text-muted-foreground">before VAT</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p role="status" className="mt-1.5 text-sm text-muted-foreground">{message()}</p>
+      </div>
+
+      <DayField
+        label="To pay by"
+        hint="Leave it empty and it is due today."
+        className="sm:max-w-xs"
+        name="dueAt"
+        value={dueAt}
+        onChange={setDueAt}
+        min={businessToday()}
+        placeholder="Today"
+        clearable
+      />
+    </FormDialog>
   )
 }

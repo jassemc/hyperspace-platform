@@ -1,9 +1,9 @@
 "use client"
 
-import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { toast } from "sonner"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CustomerPicker } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
+import { useFormSave } from "@/components/form/use-form-save"
 import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { createBookingAction, updateBookingAction, validateBookingAction, type ActionState } from "./actions"
@@ -45,19 +45,6 @@ function messageFor(state: ActionState, fallback: string): string {
   return (state.problemType && PROBLEMS[state.problemType]) || state.error || fallback
 }
 
-/** Says how a save ended, once per answer. */
-function useSaved(state: ActionState, success: string, onClose: () => void) {
-  // Each answer is a new object, and `onClose` can change without one.
-  const last = useRef(state)
-  useEffect(() => {
-    if (state === last.current) return
-    last.current = state
-    if (!state.success) return
-    toast.success(success)
-    onClose()
-  }, [state, success, onClose])
-}
-
 /** New and edited bookings. Mount it only while open: it starts from its props once. */
 export function BookingFormDialog(props: Readonly<BookingFormDialogProps>) {
   return props.isOpen ? <BookingForm {...props} /> : null
@@ -73,8 +60,13 @@ function BookingForm({
   timeZone,
 }: Readonly<BookingFormDialogProps>) {
   const editing = Boolean(editingBooking)
-  const [state, save, pending] = useActionState(editing ? updateBookingAction : createBookingAction, {})
-  useSaved(state, editing ? "Booking saved" : "Booking created", onClose)
+  const { save, pending, error, state } = useFormSave<ActionState>({
+    action: editing ? updateBookingAction : createBookingAction,
+    done: editing ? "Booking saved" : "Booking created",
+    problems: PROBLEMS,
+    fallback: "The booking could not be saved.",
+    onClose,
+  })
 
   const { rooms, failed: roomsFailed } = useBookingRooms(seedResources)
   const [resourceId, setResourceId] = useState(editingBooking?.resourceId ?? prefill?.resourceId ?? "")
@@ -105,7 +97,7 @@ function BookingForm({
   const asked = editing || missing ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
-  const refusal = state.error && !pending && savedWith === choices ? messageFor(state, "The booking could not be saved.") : null
+  const refusal = savedWith === choices ? error : null
   const check = useCallback(async (question: string, isCancelled: () => boolean) => {
     if (!formRef.current) return
     const result = await validateBookingAction({}, new FormData(formRef.current)).catch(
@@ -154,7 +146,7 @@ function BookingForm({
       onClose={onClose}
       onSubmit={(data) => {
         setSavedWith(choices)
-        startTransition(() => save(data))
+        save(data)
       }}
       formRef={formRef}
       aside={
