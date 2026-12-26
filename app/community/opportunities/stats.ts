@@ -25,7 +25,9 @@ export const opportunityStats = cachedStats(
     q: string | undefined,
     interest: OpportunityInterest | undefined,
     createdFrom: string | undefined,
-    createdTo: string | undefined
+    createdTo: string | undefined,
+    /** "listed" counts what the Leads page lists; Reports counts every lead. */
+    scope: "listed" | undefined
   ) =>
     getOpportunityStats(
       {
@@ -33,6 +35,7 @@ export const opportunityStats = cachedStats(
         interest,
         createdFrom,
         createdTo,
+        awaitingBooking: scope === "listed" ? false : undefined,
       },
       params
     ) as Promise<OpportunityStatsDto>
