@@ -3015,6 +3015,11 @@ export interface OpportunityMemberDto {
   fullName: string;
   /** @example "dali@example.tn" */
   email?: string | null;
+  /**
+   * The member's own phone, which the one typed with a request may differ from.
+   * @example "+21622123456"
+   */
+  phone: string | null;
 }
 
 export type OpportunityInterest =
@@ -3145,6 +3150,16 @@ export interface OpportunityDto {
    * @example "DOCSHOT25"
    */
   publicOfferCode?: string | null;
+  /**
+   * The name typed with a website request, which may differ from the member's.
+   * @example "Sami Ben Salah"
+   */
+  contactName: string | null;
+  /**
+   * The phone typed with a website request. Null when none was typed.
+   * @example "+21622123456"
+   */
+  contactPhone: string | null;
   /**
    * The date of creation of the resource
    * @format date-time
