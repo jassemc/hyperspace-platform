@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage } from "@/lib/service/HsService"
-import { formatCalendarDate, formatDate, formatPriceHt } from "@/lib/format"
+import { formatDate, formatPriceHt } from "@/lib/format"
 import type { OptionsLoading } from "./use-opportunity-options"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { OpportunityRowActions } from "./opportunity-row-actions"
@@ -14,6 +14,7 @@ import {
   opportunityValue,
   valueBreakdown,
 } from "./opportunity-meta"
+import { formatRequestedDates } from "./requested-dates"
 
 interface ColumnsProps {
   onDetails: (opportunity: OpportunityDto) => void
@@ -55,10 +56,13 @@ export const createColumns = ({
     header: "Requested",
     cell: ({ row }) => {
       const { requestedPlan, requestedResource } = row.original
-      // The day the visitor asked for — a trial day, a meeting, a move-in.
-      const requestedDate = apiString(row.original.requestedDate)
+      // The days the visitor asked for — a trial day, a meeting, a whole stay.
+      const requestedDates = formatRequestedDates(
+        apiString(row.original.requestedDate),
+        apiString(row.original.requestedEndDate)
+      )
       const hasPlanOrSpace = Boolean(requestedPlan || requestedResource)
-      if (!hasPlanOrSpace && !requestedDate) {
+      if (!hasPlanOrSpace && !requestedDates) {
         return <span className="text-muted-foreground">-</span>
       }
       // Same shape whether or not a plan was asked for: the plan line
@@ -71,9 +75,9 @@ export const createColumns = ({
               {requestedResource?.name ?? "Space to assign"}
             </span>
           )}
-          {requestedDate && (
+          {requestedDates && (
             <span className="text-xs text-muted-foreground">
-              {formatCalendarDate(requestedDate)}
+              {requestedDates}
             </span>
           )}
         </div>
