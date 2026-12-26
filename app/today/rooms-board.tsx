@@ -1,22 +1,16 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
+import { DayBoard } from "@/components/booking/calendar/day-board"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { PageTitle } from "@/components/page-title"
 import { useOpenBooking } from "@/components/shell/open-booking"
 import { QuickActions } from "@/components/shell/quick-actions"
 import { formatTimeOfDay } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
-import { cn } from "@/lib/utils"
 import { currentRequest, nextBookings, type Board, type BoardBlock } from "./board"
 import { RequestAnswer } from "./request-answer"
 import { LOAD_FAILED, SectionTitle } from "./section"
-
-/** Wide enough for a customer's name in an hour; past this the board scrolls. */
-const HOUR_PX = 88
-const LABEL_PX = 128
-/** Stays in view while a long day scrolls under it. */
-const roomLabel = "sticky left-0 z-10 w-32 shrink-0 self-stretch bg-primary pr-3"
 
 const onDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(new Date(`${date}T00:00:00Z`))
@@ -67,7 +61,9 @@ export function RoomsBoard({
             {board.rooms.length === 0 ? (
               <p className="font-semibold">No rooms can be booked yet. Add them under Set up.</p>
             ) : (
-              <DayGrid board={board} now={now} currentId={current?.id} onOpen={open} />
+              <div className="hidden md:block">
+                <DayBoard board={board} now={now} currentId={current?.id} onOpen={open} />
+              </div>
             )}
           </>
         )}
@@ -98,96 +94,6 @@ export function RoomsBoard({
       </div>
       {bookingDialog}
     </>
-  )
-}
-
-function DayGrid({
-  board,
-  now,
-  currentId,
-  onOpen,
-}: Readonly<{ board: Board; now: number; currentId?: string; onOpen: (block: BoardBlock) => void }>) {
-  const { timeZone, startMs, endMs, hours } = board
-  const nowLeft = ((now - startMs) / (endMs - startMs)) * 100
-  const nowShown = nowLeft >= 0 && nowLeft <= 100
-  const hourWidth = 100 / hours.length
-  const scroller = useRef<HTMLDivElement>(null)
-
-  // A day too long for the screen opens with the last hour or so and what is next in view.
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const track = el.scrollWidth - LABEL_PX
-    el.scrollLeft = track * ((Date.now() - startMs) / (endMs - startMs)) - 2 * HOUR_PX
-  }, [startMs, endMs])
-
-  return (
-    <div ref={scroller} className="hidden overflow-x-auto pt-1 pb-1 md:block">
-      <div style={{ minWidth: LABEL_PX + hours.length * HOUR_PX }}>
-        <div className="flex" aria-hidden="true">
-          <div className={roomLabel} />
-          <div className="flex flex-1">
-            {hours.map((hour) => (
-              <div key={hour} className="flex-1 text-sm font-semibold">
-                {formatTimeOfDay(new Date(hour).toISOString(), timeZone)}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="flex">
-          <div className={roomLabel} />
-          <div className="relative h-7.5 flex-1">
-            {nowShown && (
-              <div
-                className="absolute bottom-0 -translate-x-1/2 rounded-md bg-waiting px-2 py-px text-sm font-bold text-foreground"
-                style={{ left: `${nowLeft}%` }}
-              >
-                <span className="sr-only">Now </span>
-                {formatTimeOfDay(new Date(now).toISOString(), timeZone)}
-              </div>
-            )}
-          </div>
-        </div>
-        {board.rooms.map((room) => (
-          <div key={room.id} role="group" aria-label={room.name} className="flex items-center">
-            <div className={cn(roomLabel, "flex items-center font-bold")}>{room.name}</div>
-            <div
-              className="relative h-15 flex-1"
-              style={{
-                background: `repeating-linear-gradient(90deg, #6f97f1 0 1px, transparent 1px ${hourWidth}%)`,
-              }}
-            >
-              {nowShown && (
-                <div aria-hidden="true" className="absolute inset-y-0 -ml-px w-0.5 bg-waiting" style={{ left: `${nowLeft}%` }} />
-              )}
-              {room.blocks.map((block) => {
-                const time = formatTimeOfDay(new Date(block.startMs).toISOString(), timeZone)
-                const label = block.waiting ? `Waiting, ${time}` : time
-                return (
-                  <button
-                    key={block.id}
-                    type="button"
-                    title={`${block.name}, ${label}`}
-                    aria-label={`${block.name}, ${label}`}
-                    aria-pressed={block.waiting ? block.id === currentId : undefined}
-                    onClick={() => onOpen(block)}
-                    className={cn(
-                      "absolute top-1 h-13 overflow-hidden rounded-md px-2 py-1 text-left text-[0.9375rem] leading-tight text-foreground focus-visible:outline-3 focus-visible:outline-white",
-                      block.waiting ? "bg-waiting" : block.endMs <= now ? "bg-finished" : "bg-white",
-                      block.id === currentId && "shadow-[0_0_0_3px_#0f172a]",
-                    )}
-                    style={{ left: `${block.left}%`, width: `calc(${block.width}% - 4px)` }}
-                  >
-                    <span className="block truncate font-bold">{block.name}</span>
-                    <span className="block truncate">{block.waiting ? "Waiting" : time}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   )
 }
 

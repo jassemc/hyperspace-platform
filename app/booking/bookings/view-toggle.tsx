@@ -28,7 +28,7 @@ export function ViewToggle() {
     } else {
       params.delete("view")
     }
-    // The calendar has no pages and no booking open beside it.
+    // Neither the page nor the open booking belongs to the other view.
     params.delete("page")
     params.delete("booking")
     const query = params.toString()

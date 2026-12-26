@@ -1,163 +1,191 @@
 "use client"
 
-import { useState } from "react"
-import { Loader2 } from "lucide-react"
-import { toast } from "sonner"
-import { useRouter, useSearchParams } from "next/navigation"
-import type { BookingCalendarDto, BookingDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { getBooking } from "@/lib/service"
+import { useMemo, useState } from "react"
 import { BookingFormDialog } from "@/app/booking/bookings/booking-form-dialog"
 import type { BookingLookups } from "@/app/booking/bookings/lookups"
-import { BookingDetailsDialog } from "@/app/booking/bookings/booking-details-dialog"
-import { CalendarLegend } from "./calendar-legend"
+import { useBookingBeside } from "@/app/booking/bookings/use-booking-beside"
+import { useSelectedBooking } from "@/app/booking/bookings/use-selected-booking"
+import { AutoRefresh } from "@/app/today/auto-refresh"
+import { Button } from "@/components/ui/button"
+import { dayKey } from "@/lib/format"
+import type { BookingCalendarDto, BookingDto } from "@/lib/service/HsService"
+import { wallClockToUtcMs } from "@/lib/slots"
+import { cn } from "@/lib/utils"
+import { buildDay, findRooms, isOver, type CalendarRoom, type Span } from "./calendar-day"
+import { monthWeeks, weekDays } from "./calendar-state"
 import { CalendarToolbar } from "./calendar-toolbar"
-import { ResourceTypeTabs } from "./resource-type-tabs"
-import { ResourceDayGrid } from "./resource-day-grid"
-import { WeekGrid } from "./week-grid"
-import { MonthOverview } from "./month-overview"
-import { weekStartOf, type CalendarViewState } from "./types"
-
-interface Prefill {
-  resourceId: string
-  startsAt: string
-  endsAt: string
-  /** Read off the calendar payload so the drawer's select never flashes blank. */
-  resourceName?: string
-}
+import { DayBoard } from "./day-board"
+import { DayList } from "./day-list"
+import { FreeRoomSearch, firstSearch, lengthLimits, type TimeRange } from "./free-room-search"
+import { MonthBoard } from "./month-board"
+import type { CalendarViewState } from "./types"
+import { useCalendarAddress } from "./use-calendar-address"
+import { useNow } from "./use-now"
+import { WeekBoard, WeekList } from "./week-board"
 
 export function CalendarViews({
   calendar,
   state,
-  bookableTypes,
   lookups,
+  renderedAt,
 }: Readonly<{
   calendar: BookingCalendarDto
   state: CalendarViewState
-  bookableTypes: ResourceTypeDto[]
-  /** Fetched by the section so the cell-click dialog opens with no requests. */
+  /** Fetched by the section so the form opens with no requests. */
   lookups: BookingLookups
+  /** The server's clock, so the first paint already knows what is over. */
+  renderedAt: number
 }>) {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const [timeRange, setTimeRange] = useState({ from: "09:00", to: "10:00" })
-  const [vacantOnly, setVacantOnly] = useState(false)
-  const [prefill, setPrefill] = useState<Prefill | null>(null)
-  const [openBooking, setOpenBooking] = useState<BookingDto | null>(null)
-  const [loadingBooking, setLoadingBooking] = useState(false)
+  const { go, loading } = useCalendarAddress()
+  const now = useNow() || renderedAt
+  const timeZone = calendar.timezone
+  const today = dayKey(new Date(now).toISOString(), timeZone)
+  const { view, date } = state
+
+  const [search, setSearch] = useState<TimeRange | null>(null)
+  const [booking, setBooking] = useState<{ room: CalendarRoom; time: Span } | null>(null)
   const [editing, setEditing] = useState<BookingDto | null>(null)
 
-  const pick = (resourceId: string, startsAt: string, endsAt: string) =>
-    setPrefill({
-      resourceId,
-      startsAt,
-      endsAt,
-      resourceName: calendar.resources.find((entry) => entry.resource.id === resourceId)
-        ?.resource.name,
-    })
+  const selected = useSelectedBooking({ rows: null, version: calendar, enabled: true })
+  const beside = useBookingBeside({ selected, timeZone, onEdit: setEditing })
 
-  const openBookingById = (bookingId: string) => {
-    setLoadingBooking(true)
-    getBooking(bookingId)
-      .then((booking) => setOpenBooking(booking as BookingDto))
-      .catch((error) => {
-        console.error("Failed to load booking", error)
-        toast.error("That booking could not be opened")
-      })
-      .finally(() => setLoadingBooking(false))
-  }
+  // Day is the default, so the address leaves it out.
+  const openDay = (day: string) => go({ date: day, calendarView: null })
 
-  // Shared by the month grid's day cells and the week grid's unfiltered
-  // ground (which has no single room to book, so a click there goes to
-  // the day view instead) — both land on the same day-grid navigation.
-  const goToDay = (date: string) => {
-    const params = new URLSearchParams(searchParams.toString())
-    params.set("date", date)
-    params.delete("calendarView")   // day is the default, so absent
-    router.replace(`?${params.toString()}`)
-  }
+  const days = useMemo(() => {
+    const dates =
+      view === "day" ? [date] : view === "week" ? weekDays(date) : monthWeeks(date).flat().filter((day) => day !== null)
+    return dates.map((day) => buildDay(calendar, day, now))
+  }, [calendar, view, date, now])
+
+  const wanted =
+    view === "day" && search
+      ? {
+          startMs: wallClockToUtcMs(date, search.from, timeZone),
+          endMs: wallClockToUtcMs(date, search.to, timeZone),
+        }
+      : null
+  const over = wanted !== null && isOver(wanted.startMs, now)
+  const found = wanted && (over ? { free: [], otherLength: [] } : findRooms(days[0].rooms, wanted))
+  const day = found ? { ...days[0], rooms: found.free } : days[0]
+  const onlyRoom = state.resourceId && calendar.resources[0]?.resource.name
+
+  const shared = { days, today, now, currentId: selected.id, onOpen: beside.open, onDay: openDay }
+  const book = (room: CalendarRoom, time: Span) => setBooking({ room, time })
 
   return (
-    <>
-      <ResourceTypeTabs types={bookableTypes} activeTypeId={state.resourceTypeId} />
-      <CalendarToolbar
-        date={state.date}
-        view={state.view}
-        timeZone={calendar.timezone}
-        timeRange={timeRange}
-        vacantOnly={vacantOnly}
-        onTimeRangeChange={setTimeRange}
-        onVacantOnlyChange={setVacantOnly}
-      />
-      <CalendarLegend />
-      <div className="relative min-h-0 flex-1">
-        {loadingBooking && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/60">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
-        {state.view === "day" && (
-          <ResourceDayGrid
-            calendar={calendar}
-            date={state.date}
-            vacantOnly={vacantOnly}
-            timeRange={timeRange}
-            onPickSlot={pick}
-            onOpenBooking={openBookingById}
+    <div className="flex items-start gap-4">
+      <section
+        aria-label="Calendar"
+        aria-busy={loading}
+        className="mx-4 min-w-0 flex-1 rounded-xl bg-primary p-4 text-primary-foreground md:p-6"
+      >
+        <CalendarToolbar view={view} date={date} today={today} onGo={go} />
+        {view === "day" && calendar.resources.length > 0 && (
+          <FreeRoomSearch
+            search={search}
+            onChange={setSearch}
+            canBook={days[0].rooms.some((room) => room.free.length > 0)}
+            onStart={() => setSearch(firstSearch(days[0], now))}
           />
         )}
-        {state.view === "week" && (
-          <WeekGrid
-            calendar={calendar}
-            weekStartDate={weekStartOf(state.date)}
-            resourceId={state.resourceId}
-            onOpenBooking={openBookingById}
-            onPickSlot={pick}
-            onPickDay={goToDay}
-          />
+        {state.resourceId && (
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
+            {onlyRoom ? (
+              <span>
+                Only <b>{onlyRoom}</b> is shown.
+              </span>
+            ) : (
+              <span>The chosen room cannot be booked.</span>
+            )}
+            <Button variant="sky" size="touch" onClick={() => go({ resourceId: null })}>
+              Show all rooms
+            </Button>
+          </p>
         )}
-        {state.view === "month" && (
-          <MonthOverview
-            calendar={calendar}
-            month={state.date.slice(0, 7)}
-            onPickDay={goToDay}
-            onOpenBooking={openBookingById}
-          />
-        )}
-      </div>
-      {prefill && (
+
+        <div className={cn("pt-5 transition-opacity", loading && "opacity-50")}>
+          {calendar.resources.length === 0 ? (
+            !state.resourceId && (
+              <p className="font-semibold">
+                {state.resourceTypeId
+                  ? "No room of this type can be booked."
+                  : "No rooms can be booked yet. Add them under Set up."}
+              </p>
+            )
+          ) : view === "month" ? (
+            <MonthBoard {...shared} />
+          ) : view === "week" ? (
+            <>
+              <div className="hidden md:block">
+                <WeekBoard {...shared} onBook={book} />
+              </div>
+              <div className="md:hidden">
+                <WeekList {...shared} />
+              </div>
+            </>
+          ) : wanted && day.rooms.length === 0 ? (
+            <p className="text-lg font-bold">
+              {over ? "This time has passed. Choose a later one." : `No room can be booked from ${search!.from} to ${search!.to}.`}
+            </p>
+          ) : (
+            <>
+              {day.closed && <p className="pb-3 font-semibold">Closed this day.</p>}
+              <div className="hidden md:block">
+                <DayBoard
+                  board={day}
+                  now={now}
+                  currentId={selected.id}
+                  wanted={wanted}
+                  onOpen={(block) => beside.open(block.id)}
+                  onBook={book}
+                />
+              </div>
+              <div className="md:hidden">
+                <DayList day={day} now={now} currentId={selected.id} wanted={wanted} onOpen={beside.open} onBook={book} />
+              </div>
+            </>
+          )}
+          {found?.otherLength.map((room) => (
+            <p key={room.id} className="pt-3">
+              <b>{room.name}</b> is free then, but only for {lengthLimits(room)}.
+            </p>
+          ))}
+        </div>
+      </section>
+      {beside.aside}
+      {beside.sheet}
+
+      {booking && (
         <BookingFormDialog
-          key={`${prefill.resourceId}-${prefill.startsAt}`}
+          key={`${booking.room.id}-${booking.time.startMs}`}
           isOpen
-          onClose={() => setPrefill(null)}
-          prefill={prefill}
+          onClose={() => setBooking(null)}
+          prefill={{
+            resourceId: booking.room.id,
+            resourceName: booking.room.name,
+            startsAt: new Date(booking.time.startMs).toISOString(),
+            endsAt: new Date(booking.time.endMs).toISOString(),
+          }}
           resources={lookups.resources}
           members={lookups.members}
           companies={lookups.companies}
-          timeZone={calendar.timezone}
-        />
-      )}
-      {openBooking && (
-        <BookingDetailsDialog
-          booking={openBooking}
-          timeZone={calendar.timezone}
-          open
-          onOpenChange={(next) => {
-            if (!next) setOpenBooking(null)
-          }}
-          onEdit={() => {
-            setEditing(openBooking)
-            setOpenBooking(null)
-          }}
+          timeZone={timeZone}
         />
       )}
       {editing && (
         <BookingFormDialog
+          key={editing.id}
           isOpen
           onClose={() => setEditing(null)}
           editingBooking={editing}
-          timeZone={calendar.timezone}
+          resources={lookups.resources}
+          members={lookups.members}
+          companies={lookups.companies}
+          timeZone={timeZone}
         />
       )}
-    </>
+      <AutoRefresh />
+    </div>
   )
 }

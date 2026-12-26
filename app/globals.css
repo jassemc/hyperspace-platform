@@ -67,14 +67,6 @@
   --tint: #dbe8fd;
   /* A booking that is over, on the blue board. */
   --finished: #a9c3f8;
-  /* What the shell takes from the viewport's height: top bar, and on a phone the bottom bar. */
-  --shell-chrome: 8.5rem;
-}
-
-@media (width >= 48rem) {
-  :root {
-    --shell-chrome: 5rem;
-  }
 }
 
 .dark {

@@ -1,9 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   BookingDto,
@@ -16,15 +13,13 @@ import type {
 } from "@/lib/service/HsService"
 import type { BookingTab } from "./list-view"
 import { BookingDetailsDialog } from "./booking-details-dialog"
-import { BookingPanel } from "./booking-panel"
 import { useSelectedBooking } from "./use-selected-booking"
-import { useWideScreen } from "./use-wide-screen"
+import { useBookingBeside } from "./use-booking-beside"
 import { createColumns } from "./columns"
 import { BookingFormDialog } from "./booking-form-dialog"
 import { BOOKING_PAGE_TABS, BOOKING_STATUS_TABS } from "./booking-status"
 import { bookingTotals } from "./totals"
 import { formatEnumLabel } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 interface BookingTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -97,26 +92,11 @@ export function BookingTable({
   }
 
   const [dialogBooking, setDialogBooking] = useState<BookingDto | null>(null)
-  const selected = useSelectedBooking(data, tab)
-  const wide = useWideScreen()
-  // A booking opened from here or from the search takes the focus; one the
-  // page was loaded with does not.
-  const [loadedWith] = useState(selected.id)
-  const [clicked, setClicked] = useState<string | null>(null)
-  const closePanel = () => {
-    const id = selected.id
-    selected.select(null)
-    setClicked(null)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-booking="${id}"]`)?.focus())
-  }
+  const selected = useSelectedBooking({ rows: data, tab, enabled: Boolean(tab) })
+  const beside = useBookingBeside({ selected, timeZone, onEdit: handleEdit })
 
   const columns = createColumns({
-    onOpen: tab
-      ? (booking) => {
-          setClicked(booking.id)
-          selected.select(booking.id)
-        }
-      : setDialogBooking,
+    onOpen: tab ? (booking) => beside.open(booking.id) : setDialogBooking,
     hrefFor: tab ? selected.hrefFor : undefined,
     onEdit: handleEdit,
     timeZone,
@@ -185,30 +165,6 @@ export function BookingTable({
     },
   ]
 
-  const panel =
-    selected.booking === undefined ? (
-      <Skeleton className="h-96 w-full rounded-xl" />
-    ) : selected.booking === null ? (
-      <div className="rounded-xl bg-accent p-5">
-        {wide === false && <SheetTitle>Booking</SheetTitle>}
-        <p className="pb-3">Could not open this booking. It may no longer exist.</p>
-        <Button variant="outline" size="touch" onClick={closePanel}>
-          Close
-        </Button>
-      </div>
-    ) : (
-      <BookingPanel
-        key={selected.booking.id}
-        booking={selected.booking}
-        timeZone={timeZone}
-        inSheet={wide === false}
-        focusOnOpen={clicked === selected.booking.id || selected.booking.id !== loadedWith}
-        checking={selected.checking}
-        onEdit={handleEdit}
-        onClose={closePanel}
-      />
-    )
-
   return (
     <>
       {/* Remount on filter change so pagination is re-read from the URL. */}
@@ -236,30 +192,10 @@ export function BookingTable({
         serverSearch
         searchPlaceholder={hideCustomer ? "Find a title or note" : "Find a customer, title or note"}
         stacked
-        aside={
-          selected.id && wide ? (
-            <aside aria-label="Booking" className="sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto pr-4">
-              {panel}
-            </aside>
-          ) : undefined
-        }
+        aside={beside.aside}
         selectedRow={tab ? (booking) => booking.id === selected.id : undefined}
       />
-      {selected.id && wide === false && (
-        <Sheet open onOpenChange={(open) => !open && closePanel()}>
-          <SheetContent
-            aria-describedby={undefined}
-            className={cn(
-              "w-full gap-0 overflow-y-auto sm:max-w-md [&>button:last-child]:top-3 [&>button:last-child]:right-3 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center [&>button:last-child]:opacity-100",
-              // The close button sits on the blue head once the booking is there.
-              selected.booking && "[&>button:last-child]:text-white",
-            )}
-          >
-            {selected.booking === undefined && <SheetTitle className="sr-only">Booking</SheetTitle>}
-            {panel}
-          </SheetContent>
-        </Sheet>
-      )}
+      {beside.sheet}
       {dialogBooking && (
         <BookingDetailsDialog
           booking={dialogBooking}

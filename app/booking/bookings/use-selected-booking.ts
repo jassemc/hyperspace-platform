@@ -19,25 +19,37 @@ function withBooking(params: URLSearchParams, id: string | null, tab?: string): 
  * The booking open beside the list, named by `?booking=` so it can be linked.
  * It changes in the browser only: the rows are on screen already, and a click
  * should not load the whole page again. A booking that is not among the rows,
- * from the search or just moved to another tab, is read on its own. Without a
- * tab, on a member's or company's page, nothing opens beside the list.
+ * from the search or just moved to another tab, is read on its own. The
+ * calendar has no rows: it passes what it was drawn from as `version`.
  */
-export function useSelectedBooking(rows: BookingDto[] | null, tab?: string) {
+export function useSelectedBooking({
+  rows,
+  tab,
+  version = rows,
+  enabled,
+}: Readonly<{
+  rows: BookingDto[] | null
+  /** The tab the list is on, kept in the address while a booking is open. */
+  tab?: string
+  /** New after every refresh, when the open booking is read again. */
+  version?: unknown
+  /** False on a member's or company's page, where nothing opens beside the list. */
+  enabled: boolean
+}>) {
   const params = useSearchParams()
-  const id = tab ? params.get("booking") : null
+  const id = enabled ? params.get("booking") : null
   const row = rows?.find((booking) => booking.id === id)
   const [last, setLast] = useState<{
     id: string
     booking: BookingDto | null
-    /** The rows on screen when it was read. */
-    rows: BookingDto[] | null
+    /** What was on screen when it was read. */
+    version: unknown
   } | null>(null)
 
-  // `rows` is new after every refresh, so a booking outside the list is read again too.
   useEffect(() => {
     if (!id) return
     // Kept, so the panel stays while a booking that left the list is read again.
-    if (row) return setLast({ id, booking: row, rows })
+    if (row) return setLast({ id, booking: row, version })
     let stale = false
     openBookingAction(id)
       .catch(() => null)
@@ -47,13 +59,13 @@ export function useSelectedBooking(rows: BookingDto[] | null, tab?: string) {
         setLast((known) => ({
           id,
           booking: found?.booking ?? (known?.id === id ? known.booking : null),
-          rows,
+          version,
         }))
       })
     return () => {
       stale = true
     }
-  }, [id, row, rows])
+  }, [id, row, version])
 
   // Opened from the search, the address names no tab: without one, answering the
   // last request would swap the list under the open booking.
@@ -69,7 +81,7 @@ export function useSelectedBooking(rows: BookingDto[] | null, tab?: string) {
     /** Undefined while loading, null when it could not be loaded. */
     booking: known,
     /** Being read again after the list changed, so its status may be out of date. */
-    checking: Boolean(id && !row && last?.rows !== rows),
+    checking: Boolean(id && !row && last?.version !== version),
     hrefFor: (next: string) => withBooking(params, next, tab),
     select: (next: string | null) => window.history.pushState(null, "", withBooking(params, next, tab)),
   }
