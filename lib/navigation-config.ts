@@ -18,7 +18,7 @@ export const navigation: NavGroup[] = [
       { title: "Today", url: "/today" },
       { title: "Bookings", url: "/booking/bookings" },
       { title: "Check-ins", url: "/booking/checkins" },
-      { title: "Leads", url: "/community/opportunities" },
+      { title: "Opportunities", url: "/community/opportunities" },
     ],
   },
   {

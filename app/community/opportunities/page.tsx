@@ -5,7 +5,7 @@ import { OpportunityTableSection } from "./table-section"
 
 export default function LeadsPage({ searchParams }: Readonly<ListPageProps>) {
   return (
-    <ListPage title="Leads" action={<AddOpportunityButton />}>
+    <ListPage title="Opportunities" action={<AddOpportunityButton />}>
       <OpportunityTableSection searchParams={searchParams} />
     </ListPage>
   )

@@ -26,7 +26,7 @@ export const opportunityStats = cachedStats(
     interest: OpportunityInterest | undefined,
     createdFrom: string | undefined,
     createdTo: string | undefined,
-    /** "listed" counts what the Leads page lists; Reports counts every lead. */
+    /** "listed" counts what the Opportunities page lists; Reports counts every lead. */
     scope: "listed" | undefined
   ) =>
     getOpportunityStats(

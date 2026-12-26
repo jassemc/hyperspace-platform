@@ -17,7 +17,7 @@ export async function LeadCards() {
       cards={[
         {
           // The snapshot: what is in play right now, wherever it came from.
-          label: "Open leads",
+          label: "Open opportunities",
           value: figure(totals.open),
           unit: "open",
           badge: `${figure(totals.total)} all time`,
@@ -30,7 +30,7 @@ export async function LeadCards() {
         },
         {
           // The series plots what the figure counts: leads opened, by week.
-          label: "New leads",
+          label: "New opportunities",
           value: figure(totals.weeks.at(-1)?.created),
           unit: "this week",
           icon: SparklesIcon,
@@ -51,7 +51,7 @@ export async function LeadCards() {
             !stats
               ? "Win rate unknown"
               : totals.winRate === null
-              ? "No lead closed yet"
+              ? "No opportunity closed yet"
               : `${totals.winRate}% win rate — ${totals.won} won, ${totals.lost} lost`,
         },
         {
@@ -59,7 +59,7 @@ export async function LeadCards() {
           value: stats ? formatPriceHt(totals.pipelineHt) : "–",
           badge: `${figure(totals.engaged)} in tour or quote`,
           icon: CoinsIcon,
-          footer: `Expected value across ${figure(totals.open)} open lead${totals.open === 1 ? "" : "s"}`,
+          footer: `Expected value across ${figure(totals.open)} open ${totals.open === 1 ? "opportunity" : "opportunities"}`,
         },
       ]}
     />

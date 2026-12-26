@@ -34,7 +34,7 @@ export function MarkContacted({ id, name }: Readonly<{ id: string; name: string 
         toast.success(`${name} marked as contacted`)
         router.refresh()
       } else {
-        toast.error(result.error ?? "Could not mark this lead as contacted")
+        toast.error(result.error ?? "Could not mark this opportunity as contacted")
       }
     } finally {
       setPending(false)

@@ -14,7 +14,7 @@ export const pendingBookings = cache(async () =>
 
 /** New leads to write to; one whose booking waits for an answer is counted under Bookings. */
 const newLeads = cache(async () =>
-  totalOf(await loadOrNull("new lead count", getListOpportunities({ ...ONE, stage: "new", awaitingBooking: false }))),
+  totalOf(await loadOrNull("new opportunity count", getListOpportunities({ ...ONE, stage: "new", awaitingBooking: false }))),
 )
 
 function Badge({ count }: Readonly<{ count: number | null }>) {

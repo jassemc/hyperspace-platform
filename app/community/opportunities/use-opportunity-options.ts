@@ -154,8 +154,8 @@ export function useOpportunityOptions() {
       const plan = planId ? await getPlan(planId) : null
       return { plan: (plan as PlanDto | null) ?? null }
     } catch (error) {
-      console.error("Failed to load the plan for this lead", error)
-      toast.error("Could not load this lead's plan")
+      console.error("Failed to load the plan for this opportunity", error)
+      toast.error("Could not load this opportunity's plan")
       return null
     } finally {
       setLoading(null)

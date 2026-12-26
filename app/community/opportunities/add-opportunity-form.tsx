@@ -55,7 +55,7 @@ function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: Op
 
   const getButtonText = () => {
     if (pending) return editingOpportunity ? "Updating..." : "Creating..."
-    return editingOpportunity ? "Update" : "Create lead"
+    return editingOpportunity ? "Update" : "Create opportunity"
   }
 
   return (
@@ -95,8 +95,8 @@ export function AddOpportunityForm({
     apiString(editingOpportunity?.requestedEndDate) ?? ""
   )
 
-  useActionToast(createState, "Lead created", onClose)
-  useActionToast(updateState, "Lead updated", onClose)
+  useActionToast(createState, "Opportunity created", onClose)
+  useActionToast(updateState, "Opportunity updated", onClose)
 
   const currentState = editingOpportunity ? updateState : createState
   const formAction = editingOpportunity ? updateFormAction : createFormAction
@@ -145,12 +145,12 @@ export function AddOpportunityForm({
 
           <DrawerHeader className="px-6 pb-4">
             <DrawerTitle>
-              {editingOpportunity ? "Edit lead" : "Add lead"}
+              {editingOpportunity ? "Edit opportunity" : "Add opportunity"}
             </DrawerTitle>
             <DrawerDescription>
               {editingOpportunity
                 ? "Move it through the pipeline as the conversation progresses."
-                : "Track a lead's interest from first contact to won or lost."}
+                : "Track a member's interest from first contact to won or lost."}
             </DrawerDescription>
           </DrawerHeader>
 
@@ -222,7 +222,7 @@ export function AddOpportunityForm({
                     ))}
                   </select>
                   <p className="text-xs text-muted-foreground">
-                    Won is set by converting the lead, not from here.
+                    Won is set by converting the opportunity, not from here.
                   </p>
                 </div>
 
@@ -315,7 +315,7 @@ export function AddOpportunityForm({
                     }
                   />
                   <p className="text-xs text-muted-foreground">
-                    The plan fee for this lead. Empty means the plan&apos;s own
+                    The plan fee for this opportunity. Empty means the plan&apos;s own
                     price. Extras bill on top of it.
                   </p>
                 </div>
@@ -401,7 +401,7 @@ export function AddOpportunityForm({
                   />
                   <p className="text-xs text-muted-foreground">
                     Never validated or priced here — staff keep, clear or correct it
-                    before converting the lead.
+                    before converting the opportunity.
                   </p>
                 </div>
 
