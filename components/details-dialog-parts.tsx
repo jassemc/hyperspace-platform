@@ -201,7 +201,7 @@ export function Section({
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-sm font-bold">
           {title}
         </h3>
         {aside}

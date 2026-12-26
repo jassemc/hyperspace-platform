@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { MemberDto, MemberStatus } from "@/lib/service/HsService"
@@ -37,9 +37,9 @@ export const createMemberColumns = ({
       </Button>
     ),
     cell: ({ row }) => (
-      <Link href={memberPath(row.original.id)} prefetch={false} className="font-medium hover:underline">
+      <RowLink href={memberPath(row.original.id)}>
         {row.original.fullName}
-      </Link>
+      </RowLink>
     ),
   },
   {

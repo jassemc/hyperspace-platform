@@ -1,5 +1,6 @@
 "use client"
 
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
@@ -24,12 +25,11 @@ export const createColumns = ({
     accessorKey: "number",
     header: "Number",
     cell: ({ row }) => (
-      <Link
+      <RowLink
         href={`/billing/invoices/${row.original.id}`}
-        className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs underline-offset-4 hover:underline"
       >
-        {row.getValue<string>("number")}
-      </Link>
+        {row.original.number ?? "Draft invoice"}
+      </RowLink>
     ),
   },
   {

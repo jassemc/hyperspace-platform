@@ -1,6 +1,6 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { RowButton } from "@/components/row-link"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { CreditTransactionDto } from "@/lib/service/HsService"
 import { Button } from "@/components/ui/button"
@@ -22,9 +22,9 @@ export const createColumns = ({
     accessorKey: "creditType",
     header: "Type",
     cell: ({ row }) => (
-      <Badge variant="secondary" className="border-0 capitalize">
+      <RowButton className="capitalize" onClick={() => onEdit(row.original)}>
         {formatEnumLabel(row.getValue<string>("creditType"))}
-      </Badge>
+      </RowButton>
     ),
   },
   {

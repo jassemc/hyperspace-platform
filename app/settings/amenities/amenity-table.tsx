@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddAmenityForm } from "./add-amenity-form"
 
 interface AmenityTableProps {
-  data: AmenityDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: AmenityDto[] | null
   totalCount?: number
 }
 
@@ -32,7 +33,7 @@ export function AmenityTable({ data, totalCount }: Readonly<AmenityTableProps>) 
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <AddAmenityForm
         key={editingAmenity?.id || "create"}

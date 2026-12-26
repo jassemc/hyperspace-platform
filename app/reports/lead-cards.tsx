@@ -1,18 +1,11 @@
 import { StatCards } from "@/components/stat-cards"
-import { opportunityTotals } from "./opportunity-meta"
-import { opportunityStats } from "./stats"
+import { opportunityStats } from "@/app/community/opportunities/stats"
 import { formatPriceHt } from "@/lib/format"
 import { weekLabels } from "@/lib/stats"
 import { CoinsIcon, SparklesIcon, TrophyIcon, UsersIcon } from "lucide-react"
-import { OPPORTUNITY_STAGE_LABELS } from "./opportunity-meta"
+import { OPPORTUNITY_STAGE_LABELS, opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 
-export async function SectionCards() {
-  // Counted by the database, and shared with the tab strip when neither is
-  // filtered — counting a page of rows here understated every figure past the
-  // hundredth lead. This card has no search params to read, so it always
-  // asks for the unfiltered pipeline; the four positional undefineds must
-  // still line up with table-section.tsx's call for the two to share a
-  // cache entry when the table itself is unfiltered.
+export async function LeadCards() {
   const stats = await opportunityStats(undefined, undefined, undefined, undefined)
 
   const totals = opportunityTotals(stats)

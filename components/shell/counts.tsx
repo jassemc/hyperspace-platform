@@ -7,7 +7,8 @@ const ONE = { limit: 1, offset: 0, sort: "ASC" as const }
 
 const totalOf = (page: unknown) => (page === null ? null : pageResult(page).total)
 
-const pendingBookings = cache(async () =>
+/** Requests nobody has answered; null when they could not be counted. */
+export const pendingBookings = cache(async () =>
   totalOf(await loadOrNull("pending booking count", getListBookings({ ...ONE, status: "pending" }))),
 )
 

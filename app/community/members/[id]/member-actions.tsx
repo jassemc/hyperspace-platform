@@ -32,7 +32,7 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
         {loading ? "Opening..." : "Book a room"}
       </Button>
       {member.checkins.onSite ? (
-        <CheckoutButton checkinId={member.checkins.onSite.id} memberName={member.fullName} labelled />
+        <CheckoutButton checkinId={member.checkins.onSite.id} memberName={member.fullName} />
       ) : (
         <Button {...quiet} onClick={() => setOpen("check-in")}>
           Check in

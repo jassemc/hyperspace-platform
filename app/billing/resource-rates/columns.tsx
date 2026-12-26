@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -33,7 +34,7 @@ export const createColumns = ({
       const rate = row.original
       return (
         <div className="flex flex-col">
-          <span>{rate.name}</span>
+          <RowButton onClick={() => onEdit(rate)}>{rate.name}</RowButton>
           {rate.description && (
             <span className="text-xs text-muted-foreground">{rate.description}</span>
           )}

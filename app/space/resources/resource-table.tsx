@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useOptimistic } from "react"
+import { useState } from "react"
 import { DataTable } from "@/components/data-table"
 import { AddResourceForm } from "./add-resource-form"
 import { ResourceDetailsDialog } from "./resource-details-dialog"
@@ -9,7 +9,8 @@ import { createColumns } from "./columns"
 import { RESOURCE_STATUS_TABS } from "./resource-status"
 
 interface ResourceTableProps {
-    data: ResourceDto[]
+    /** Null when they could not be loaded, which must not read as none. */
+    data: ResourceDto[] | null
     totalCount?: number
     resourceTypeNames?: Record<string, string>
     activeResourceTypeId?: string
@@ -21,12 +22,7 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
     const [detailsResource, setDetailsResource] = useState<ResourceDto | null>(null)
 
-    const [optimisticResources] = useOptimistic(
-        data,
-        (state, newResource: ResourceDto) => [...state, newResource]
-    )
-
-    const handleEdit = (resource: ResourceDto) => {
+const handleEdit = (resource: ResourceDto) => {
         setEditingResource(resource)
         setIsDrawerOpen(true)
     }
@@ -48,8 +44,8 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
             <DataTable
                 key={`${activeResourceTypeId ?? "all"}-${activeStatus ?? "all"}`}
                 columns={columns}
-                data={optimisticResources}
-                totalCount={typeof totalCount === 'number' ? totalCount : undefined}
+                data={data}
+                totalCount={totalCount}
                 showStatusTabs={true}
                 statusTabOptions={RESOURCE_STATUS_TABS}
                 inlineFilters

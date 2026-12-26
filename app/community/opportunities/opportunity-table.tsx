@@ -21,7 +21,8 @@ import {
 } from "./opportunity-meta"
 
 interface OpportunityTableProps {
-  data: OpportunityDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: OpportunityDto[] | null
   totalCount?: number
   activeStage?: OpportunityStage
   activeInterest?: OpportunityInterest
@@ -128,7 +129,7 @@ export function OpportunityTable({
         key={`${activeStage ?? "all"}-${activeInterest ?? "any"}-${activeSource ?? "any"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         filters={filters}
         // No timeZone prop: an opportunity has no location, so there is no
         // zone to hand DataTable other than the reader's own — its default.
@@ -141,7 +142,6 @@ export function OpportunityTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        inlineFilters
         searchPlaceholder="Search by member..."
       />
       {detailsOpportunity && (

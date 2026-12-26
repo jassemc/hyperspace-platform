@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { MembershipDto, MembershipStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -25,9 +25,9 @@ export const createPlanColumns = ({
     id: "name",
     header: "Plan",
     cell: ({ row }) => (
-      <Link href={membershipPath(row.original.id)} prefetch={false} className="font-medium hover:underline">
+      <RowLink href={membershipPath(row.original.id)}>
         {row.original.plan.name || "Unknown plan"}
-      </Link>
+      </RowLink>
     ),
   },
   {

@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { EditCreditForm } from "./edit-credit-form"
 
 interface CreditTableProps {
-  data: CreditTransactionDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: CreditTransactionDto[] | null
   totalCount?: number
   resourceTypeNames?: Record<string, string>
 }
@@ -37,7 +38,7 @@ export function CreditTable({
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <EditCreditForm
         key={editingCredit?.id || "none"}

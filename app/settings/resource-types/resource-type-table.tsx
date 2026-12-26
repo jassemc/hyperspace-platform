@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useOptimistic } from "react"
+import { useState } from "react"
 import { DataTable } from "@/components/data-table"
 import { AddResourceTypeForm } from "./add-resource-type-form"
 import type { ResourceTypeDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 
 interface ResourceTypeTableProps {
-  data: ResourceTypeDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: ResourceTypeDto[] | null
   totalCount?: number
 }
 
@@ -15,12 +16,7 @@ export function ResourceTypeTable({ data, totalCount }: Readonly<ResourceTypeTab
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResourceType, setEditingResourceType] = useState<ResourceTypeDto | null>(null)
     
-    const [optimisticResourceTypes] = useOptimistic(
-        data,
-        (state, newResourceType: ResourceTypeDto) => [...state, newResourceType]
-    )
-
-    const handleEdit = (resourceType: ResourceTypeDto) => {
+const handleEdit = (resourceType: ResourceTypeDto) => {
         setEditingResourceType(resourceType)
         setIsDrawerOpen(true)
     }
@@ -38,8 +34,8 @@ export function ResourceTypeTable({ data, totalCount }: Readonly<ResourceTypeTab
         <>
             <DataTable 
                 columns={columns} 
-                data={optimisticResourceTypes} 
-                totalCount={typeof totalCount === 'number' ? totalCount : undefined}
+                data={data} 
+                totalCount={totalCount}
                 showTypeFilter={true}
             />
             <AddResourceTypeForm

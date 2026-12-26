@@ -14,7 +14,8 @@ import { MEMBERSHIP_STATUS_TABS } from "./membership-status"
 import { membershipTotals } from "./totals"
 
 interface MembershipTableProps {
-  data: MembershipDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: MembershipDto[] | null
   totalCount?: number
   stats?: MembershipStatsDto | null
   // The full, unfiltered-by-plan `byPlan` list, so the Plan select keeps
@@ -77,7 +78,7 @@ export function MembershipTable({
         key={`${activeStatus ?? "all"}-${activePlanId ?? "any"}`}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         filters={showPlanFilter ? filters : []}
         showStatusTabs={true}
         statusTabOptions={MEMBERSHIP_STATUS_TABS.map((tab) => ({

@@ -1,14 +1,7 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadNames, loadPage } from "@/lib/load-page"
+import { asEnum, firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListCredits, getListResourceTypes } from "@/lib/service"
-import type { CreditTransactionDto, CreditTransactionKind, ResourceTypeDto } from "@/lib/service/HsService"
-import {
-  asEnum,
-  firstParam,
-  pageQuery,
-  pageResult,
-  resolveSearchParams,
-  type SearchParamsInput,
-} from "@/lib/search-params"
+import type { CreditTransactionDto, CreditTransactionKind } from "@/lib/service/HsService"
 import { CreditTable } from "./credit-table"
 
 const CREDIT_KINDS: CreditTransactionKind[] = ["grant", "consumption"]
@@ -19,36 +12,22 @@ export async function CreditTableSection({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
 
-  let results: CreditTransactionDto[] = []
-  let total = 0
-
-  try {
-    const response = await getListCredits({
-      limit,
-      offset,
-      sort: "DESC",
-      q,
-      kind: asEnum<CreditTransactionKind>(firstParam(params.kind), CREDIT_KINDS),
-      membershipId: firstParam(params.membershipId),
-      memberId: firstParam(params.memberId),
-    })
-    ;({ results, total } = pageResult<CreditTransactionDto>(response))
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load credits", error)
-  }
-
-  // Credits can be scoped to a resource type, referenced by id only.
-  const resourceTypeNames: Record<string, string> = {}
-  try {
-    const types = await getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })
-    for (const type of (types?.results ?? []) as ResourceTypeDto[]) {
-      resourceTypeNames[type.id] = type.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load resource types for credits", error)
-  }
+  const [{ results, total }, resourceTypeNames] = await Promise.all([
+    loadPage<CreditTransactionDto>(
+      "credits",
+      getListCredits({
+        limit,
+        offset,
+        sort: "DESC",
+        q,
+        kind: asEnum(firstParam(params.kind), CREDIT_KINDS),
+        membershipId: firstParam(params.membershipId),
+        memberId: firstParam(params.memberId),
+      }),
+    ),
+    // A credit can be limited to a resource type, which it names by id only.
+    loadNames("resource types", getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })),
+  ])
 
   return <CreditTable data={results} totalCount={total} resourceTypeNames={resourceTypeNames} />
 }

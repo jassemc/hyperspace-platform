@@ -1,7 +1,7 @@
 import type { BookingSource, BookingStatus } from "@/lib/service/HsService"
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
-    pending: "Pending",
+    pending: "Waiting",
     confirmed: "Confirmed",
     cancelled: "Cancelled",
     no_show: "No show",
@@ -20,6 +20,13 @@ export const BOOKING_STATUS_TABS = BOOKING_STATUS_VALUES.map((value) => ({
     value,
     label: BOOKING_STATUS_LABELS[value],
 }))
+
+/** The Bookings page also has one for what is confirmed and not over yet. */
+export const BOOKING_PAGE_TABS = [
+    BOOKING_STATUS_TABS[0],
+    { value: "upcoming", label: "Upcoming" },
+    ...BOOKING_STATUS_TABS.slice(1),
+]
 
 export const BOOKING_SOURCE_LABELS: Record<BookingSource, string> = {
     portal: "Member portal",

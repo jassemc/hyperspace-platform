@@ -1,23 +1,14 @@
 import { StatCards } from "@/components/stat-cards"
 import { UsersIcon, UserCheckIcon, UserPlusIcon, Building2Icon } from "lucide-react"
-import { resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { weekLabels } from "@/lib/stats"
-import { memberStats, memberStatsArgs, memberTotals } from "./stats"
+import { memberStats, memberTotals } from "@/app/community/members/stats"
 
-export async function SectionCards({
-  searchParams,
-}: Readonly<{ searchParams?: SearchParamsInput }>) {
-  const params = await resolveSearchParams(searchParams)
-  // Same helper the table uses: cache() keys primitive arguments by value,
-  // so this dedupes into a single request only because both call sites
-  // derive `q`/created bounds from the URL the exact same way.
-  const { q, createdFrom, createdTo } = memberStatsArgs(params)
-  const stats = await memberStats(q, undefined, createdFrom, createdTo)
+export async function MemberCards() {
+  const stats = await memberStats(undefined, undefined, undefined, undefined)
 
   const totals = memberTotals(stats)
   const figure = (value: number | undefined) => (value === undefined ? "–" : value)
   const thisWeek = totals.weeks.at(-1)
-  const filtered = Boolean(q || createdFrom || createdTo)
   const withCompanyShare =
     totals.total && totals.withCompany !== undefined
       ? Math.round((totals.withCompany / totals.total) * 100)
@@ -35,9 +26,7 @@ export async function SectionCards({
           delta: totals.changeIn("created"),
           series: totals.weeks.map((entry) => entry.created),
           seriesLabels: weekLabels(totals.weeks),
-          footer: filtered
-            ? `${figure(totals.total)} matching the current filters`
-            : `${figure(totals.total)} members in total`,
+          footer: `${figure(totals.total)} members in total`,
         },
         {
           // The headline is the snapshot; the trend behind it is the week

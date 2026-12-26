@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddPlanCategoryForm } from "./add-plan-category-form"
 
 interface PlanCategoryTableProps {
-  data: PlanCategoryDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: PlanCategoryDto[] | null
   totalCount?: number
 }
 
@@ -32,7 +33,7 @@ export function PlanCategoryTable({ data, totalCount }: Readonly<PlanCategoryTab
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <AddPlanCategoryForm
         key={editingCategory?.id || "create"}

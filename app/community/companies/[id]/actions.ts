@@ -29,7 +29,6 @@ function revalidateCompany(companyId: string) {
   revalidatePath(`/community/companies/${companyId}`)
   revalidatePath("/community/companies")
   revalidatePath("/community/members")
-  revalidateTag("stats:companies")
   revalidateTag("stats:members")
   revalidateTag("stats:memberships")
 }

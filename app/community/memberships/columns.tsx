@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -36,9 +36,9 @@ export const createColumns = ({
       const planName = membership.plan?.name
       return (
         <div className="flex flex-col">
-          <Link href={membershipPath(membership.id)} prefetch={false} className="font-medium hover:underline">
+          <RowLink href={membershipPath(membership.id)}>
             {membership.name}
-          </Link>
+          </RowLink>
           {planName && <span className="text-xs text-muted-foreground">{planName}</span>}
         </div>
       )

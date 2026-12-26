@@ -6,8 +6,8 @@ import { CLOSED_GROUND, FREE_SLOT_GROUND } from "./free-slots"
 
 /**
  * A key for the grid. Two block styles and two ground states is two more
- * than a reader can be expected to infer, and "pending" in particular
- * carries a rule — it already holds the slot — that nothing else states.
+ * than a reader can be expected to infer, and "waiting" in particular
+ * carries a rule — it holds the slot until staff answer — that nothing else states.
  *
  * The hatch belongs to "Closed" (CLOSED_GROUND): hatched-unavailable
  * is the scheduler idiom, and the free ground is the clean background
@@ -34,7 +34,7 @@ import { CLOSED_GROUND, FREE_SLOT_GROUND } from "./free-slots"
 export function CalendarLegend() {
   const items: { label: string; className: string }[] = [
     { label: "Confirmed", className: BOOKING_BLOCK_STYLES.confirmed },
-    { label: "Pending (holds the slot)", className: BOOKING_BLOCK_STYLES.pending },
+    { label: "Waiting (holds the slot until you answer)", className: BOOKING_BLOCK_STYLES.pending },
     { label: "Free — click to book", className: FREE_SLOT_GROUND },
     { label: "Closed", className: cn("border-transparent", CLOSED_GROUND) },
   ]

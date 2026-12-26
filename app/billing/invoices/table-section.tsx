@@ -1,15 +1,9 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadPage } from "@/lib/load-page"
+import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListInvoices } from "@/lib/service"
 import type { InvoiceDto } from "@/lib/service/HsService"
-import {
-  firstParam,
-  pageQuery,
-  pageResult,
-  resolveSearchParams,
-  type SearchParamsInput,
-} from "@/lib/search-params"
-import { InvoiceTable } from "./invoice-table"
 import { invoiceTab } from "./invoice-status"
+import { InvoiceTable } from "./invoice-table"
 
 export async function InvoiceTableSection({
   searchParams,
@@ -18,22 +12,10 @@ export async function InvoiceTableSection({
   const { limit, offset, q } = pageQuery(params)
   const { tab, filter } = invoiceTab(firstParam(params.status))
 
-  let results: InvoiceDto[] | null = null
-  let total = 0
-
-  try {
-    const response = await getListInvoices({ limit, offset, sort: "DESC", q, ...filter })
-    ;({ results, total } = pageResult<InvoiceDto>(response))
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load invoices", error)
-  }
-
-  return (
-    <InvoiceTable
-      data={results}
-      totalCount={total}
-      activeStatus={tab}
-    />
+  const { results, total } = await loadPage<InvoiceDto>(
+    "invoices",
+    getListInvoices({ limit, offset, sort: "DESC", q, ...filter }),
   )
+
+  return <InvoiceTable data={results} totalCount={total} activeStatus={tab} />
 }

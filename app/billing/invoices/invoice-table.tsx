@@ -1,6 +1,5 @@
 "use client"
 
-import { LOAD_FAILED } from "@/app/today/section"
 import { DataTable } from "@/components/data-table"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
@@ -23,14 +22,12 @@ export function InvoiceTable({
 }: Readonly<InvoiceTableProps>) {
   const columns = createColumns({ hideCustomer })
 
-  if (!data) return <p className="px-4 text-destructive">{LOAD_FAILED}</p>
-
   return (
     <DataTable
       key={activeStatus ?? "all"}
       columns={columns}
       data={data}
-      totalCount={typeof totalCount === "number" ? totalCount : undefined}
+      totalCount={totalCount}
       showStatusTabs={true}
       statusTabOptions={INVOICE_STATUS_TABS}
       serverSearch

@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -34,6 +35,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<LocationDto>[
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
+    cell: ({ row }) => <RowButton onClick={() => onEdit(row.original)}>{row.original.name}</RowButton>,
   },
   {
     id: "address",

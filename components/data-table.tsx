@@ -23,6 +23,7 @@ import React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
+import { LOAD_FAILED } from "@/app/today/section"
 import { cn } from "@/lib/utils"
 import {
     Pagination,
@@ -38,6 +39,17 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Loader2, Search, SlidersHorizontal, X } from "lucide-react"
 import { DateRangeFilter } from "@/components/ui/date-range-filter"
+
+declare module "@tanstack/react-table" {
+    // The type parameters must match the declaration this extends.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    interface ColumnMeta<TData, TValue> {
+        /** On the heading and on every cell, e.g. right-aligned figures. */
+        className?: string
+        /** Where the cell goes in a stacked row, e.g. "col-start-2 row-start-1". */
+        stacked?: string
+    }
+}
 
 interface StatusTabOption {
     value: string
@@ -83,11 +95,26 @@ export type TableFilter = TableSelectFilter | TableDateRangeFilter
 
 interface DataTableProps<TData, TValue> {
     columns: ColumnDef<TData, TValue>[]
-    data: TData[]
+    /** Null when the rows could not be loaded, which must not read as none. */
+    data: TData[] | null
     totalCount?: number
     showTypeFilter?: boolean
     showStatusTabs?: boolean
     statusTabOptions?: StatusTabOption[]
+    /**
+     * The tab shown, for a list that picks one itself when the URL names
+     * none. Every change made here then writes it to the URL, so typing a
+     * search or turning a page never lands on another tab. "All" comes last.
+     */
+    statusTab?: string
+    /** What an unfiltered list says when it has no rows. */
+    emptyText?: string
+    /** Lay each row out as a block when the table is narrower than 42rem. */
+    stacked?: boolean
+    /** Sits beside the rows, under the tabs and the search, so opening it moves neither. */
+    aside?: React.ReactNode
+    /** The row whose record is open beside the list. */
+    selectedRow?: (row: TData) => boolean
     /**
      * The search box filters a client-side column named "name" by default,
      * which does nothing for a table that has no such column. Set this when the
@@ -115,20 +142,16 @@ interface DataTableProps<TData, TValue> {
     timeZone?: string
 }
 
-/** The count rides in the tab as a quiet pill, the way a filter chip reads. */
-function TabCount({ value, active }: Readonly<{ value?: number; active: boolean }>) {
+function TabCount({ value }: Readonly<{ value?: number }>) {
     if (typeof value !== "number") return null
-    return (
-        <span
-            className={cn(
-                "ml-2 rounded px-1.5 py-0.5 text-xs tabular-nums",
-                active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-            )}
-        >
-            {value}
-        </span>
-    )
+    return <span className="font-normal tabular-nums">{value}</span>
 }
+
+const statusTabClass =
+    "h-11 flex-none rounded-lg border border-input px-4 text-base font-bold data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
+
+/** One array for every render: the table recomputes its rows when it changes. */
+const NO_ROWS: unknown[] = []
 
 /** Matches pageQuery() in lib/search-params, which assumes it when absent. */
 const DEFAULT_PAGE_SIZE = 10
@@ -143,24 +166,37 @@ const DEFAULT_STATUS_TAB_OPTIONS: StatusTabOption[] = [
 
 export function DataTable<TData, TValue>({
     columns,
-    data,
+    data: loadedData,
     totalCount,
     showTypeFilter = false,
     showStatusTabs = false,
     statusTabOptions = DEFAULT_STATUS_TAB_OPTIONS,
+    statusTab,
+    emptyText = "Nothing here yet.",
+    stacked = false,
+    aside,
+    selectedRow,
     serverSearch = false,
-    searchPlaceholder = "Filter names...",
+    searchPlaceholder = "Find a name",
     statusAllCount,
     filters = [],
     inlineFilters = false,
     timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 }: DataTableProps<TData, TValue>) {
+    const data = loadedData ?? (NO_ROWS as TData[])
     const searchParams = useSearchParams()
     const router = useRouter()
     const pathname = usePathname()
     // Status, page and search all refetch on the server; without this the table
     // sits on stale rows with nothing to show for the click.
     const [isPending, startTransition] = React.useTransition()
+
+    /** The query to change, naming the tab on screen when the list chose it. */
+    const currentParams = () => {
+        const params = new URLSearchParams(searchParams.toString())
+        if (statusTab && !params.has("status")) params.set("status", statusTab)
+        return params
+    }
 
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [pagination, setPagination] = React.useState<PaginationState>({
@@ -204,7 +240,7 @@ export function DataTable<TData, TValue>({
         if (search === current) return
 
         const timer = setTimeout(() => {
-            const params = new URLSearchParams(searchParams.toString())
+            const params = currentParams()
             if (search) {
                 params.set("name", search)
             } else {
@@ -216,6 +252,7 @@ export function DataTable<TData, TValue>({
         }, 300)
 
         return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- currentParams reads what is listed
     }, [search, serverSearch, searchParams, router])
 
     // Update filters when URL params change (e.g., browser back/forward)
@@ -300,7 +337,9 @@ export function DataTable<TData, TValue>({
         // render on the server.
         const next = params.toString()
         if (next === searchParams.toString()) return
-        startTransition(() => router.replace(next ? `?${next}` : pathname))
+        if (statusTab && !params.has("status")) params.set("status", statusTab)
+        const query = params.toString()
+        startTransition(() => router.replace(query ? `?${query}` : pathname))
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pagination.pageIndex, pagination.pageSize, columnFilters, showTypeFilter, serverSearch])
 
@@ -313,7 +352,7 @@ export function DataTable<TData, TValue>({
         ? search
         : ((getTableColumn("name")?.getFilterValue() as string) ?? "")
     const typeValue = (getTableColumn("type")?.getFilterValue() as string) ?? ""
-    const activeStatus = searchParams.get("status")
+    const activeStatus = statusTab ?? searchParams.get("status")
     // Radix Tabs calls onValueChange from mousedown AND again from focus while
     // the clicked trigger still reads as unselected. With `value` controlled
     // from the URL that stays true until the navigation lands, so a click
@@ -331,11 +370,14 @@ export function DataTable<TData, TValue>({
         activeFilters.length +
         (searchValue ? 1 : 0) +
         (typeValue ? 1 : 0) +
-        (activeStatus ? 1 : 0)
+        (activeStatus && !statusTab ? 1 : 0)
     const hasFilters = activeCount > 0
 
+    const allTab: StatusTabOption = { value: "all", label: "All", count: statusAllCount }
+    const statusTabs = statusTab ? [...statusTabOptions, allTab] : [allTab, ...statusTabOptions]
+
     const applyFilter = (key: string, value: string) => {
-        const params = new URLSearchParams(searchParams.toString())
+        const params = currentParams()
         if (value) {
             params.set(key, value)
         } else {
@@ -349,7 +391,7 @@ export function DataTable<TData, TValue>({
         filter: TableDateRangeFilter,
         value: { fromIso?: string; toIso?: string }
     ) => {
-        const params = new URLSearchParams(searchParams.toString())
+        const params = currentParams()
         for (const [key, next] of [
             [filter.fromKey, value.fromIso],
             [filter.toKey, value.toIso],
@@ -381,65 +423,56 @@ export function DataTable<TData, TValue>({
         setSearch("")
         setColumnFilters([])
         setPagination((current) => ({ pageIndex: 0, pageSize: current.pageSize }))
-        // Only the tab the table sits in is kept, on a member's or company's page.
+        // Kept: the tab the table sits in, on a member's or company's page, and
+        // the status tab of a list that chooses its own.
+        const kept = new URLSearchParams()
         const tab = searchParams.get("tab")
+        if (tab) kept.set("tab", tab)
+        if (statusTab) kept.set("status", statusTab)
+        const query = kept.toString()
         // A bare URL, rather than deleting keys one by one: the effects that
         // write the query back cannot then restore a filter mid-navigation.
-        startTransition(() => router.replace(tab ? `?tab=${encodeURIComponent(tab)}` : pathname))
+        startTransition(() => router.replace(query ? `?${query}` : pathname))
     }
 
     return (
         <div className="w-full">
-            {showStatusTabs && (
-                /* Inset to match the table below, so the rule starts and ends
-                   where every other block on the page does. */
-                <div className="mx-4 border-b">
-                <Tabs
-                    value={selectedStatus}
-                    onValueChange={(value) => {
-                        if (value === selectedStatus) return // the focus echo
-                        setPendingStatus(value)
-                        const params = new URLSearchParams(searchParams.toString())
-                        if (value && value !== "all") {
-                            params.set("status", value)
-                        } else {
-                            params.delete("status")
-                        }
-                        params.delete("page") // back to the first page
-                        startTransition(() => router.push(`?${params.toString()}`))
-                    }}
-                    className="w-full"
-                >
-                    <TabsList
-                        variant="line"
-                        className="max-w-full overflow-x-auto border-b-0"
+            <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
+                {showStatusTabs && (
+                    <Tabs
+                        value={selectedStatus}
+                        onValueChange={(value) => {
+                            if (value === selectedStatus) return // the focus echo
+                            setPendingStatus(value)
+                            const params = currentParams()
+                            if (value !== "all" || statusTab) {
+                                params.set("status", value)
+                            } else {
+                                params.delete("status")
+                            }
+                            params.delete("page") // back to the first page
+                            startTransition(() => router.push(`?${params.toString()}`))
+                        }}
+                        className="max-w-full"
                     >
-                        <TabsTrigger value="all">
-                            All
-                            <TabCount value={statusAllCount} active={!activeStatus} />
-                        </TabsTrigger>
-                        {statusTabOptions.map((option) => (
-                            <TabsTrigger key={option.value} value={option.value}>
-                                {option.label}
-                                <TabCount
-                                    value={option.count}
-                                    active={activeStatus === option.value}
-                                />
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
-                </div>
-            )}
+                        <TabsList className="h-auto max-w-full justify-start gap-2 overflow-x-auto bg-transparent p-0">
+                            {statusTabs.map((option) => (
+                                <TabsTrigger key={option.value} value={option.value} className={statusTabClass}>
+                                    {option.label}
+                                    <TabCount value={option.count} />
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                )}
 
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="relative w-full sm:w-72">
+                <div className="relative w-full sm:w-auto sm:max-w-72 sm:flex-1 sm:basis-48">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder={searchPlaceholder}
                         value={searchValue}
                         onChange={(event) => changeSearch(event.target.value)}
-                        className="pl-9 pr-9"
+                        className="h-11 pl-9 pr-9"
                     />
                     {searchValue && (
                         <button
@@ -598,21 +631,25 @@ export function DataTable<TData, TValue>({
             </div>
 
             {/* #90 (X-03): a wide table must scroll inside its own box,
-                not push the page sideways. `overflow-hidden` clipped the
-                columns instead of letting them scroll, so at 375 px the
-                right-hand columns were simply unreachable. */}
-            <div className="relative overflow-x-auto overflow-y-hidden rounded-md border mx-4">
+                not push the page sideways. Table brings that box; a stacked
+                list has nothing left to scroll. */}
+            <div className="lg:flex lg:items-start">
+            <div className="@container relative mx-4 min-w-0 flex-1">
                 {isPending && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/60">
                         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     </div>
                 )}
-                <Table>
-                    <TableHeader className="sticky top-0 z-10 bg-background">
+                {loadedData === null ? (
+                    <p className="border-t py-6 text-destructive">{LOAD_FAILED}</p>
+                ) : (
+                <>
+                <Table role="table" className={cn(stacked && "@max-2xl:block")}>
+                    <TableHeader role="rowgroup" className={cn(stacked && "@max-2xl:hidden")}>
                         {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id}>
+                            <TableRow key={headerGroup.id} role="row" className="border-b-2 border-foreground hover:bg-transparent">
                                 {headerGroup.headers.map((header) => (
-                                    <TableHead key={header.id}>
+                                    <TableHead key={header.id} role="columnheader" className={header.column.columnDef.meta?.className}>
                                         {header.isPlaceholder
                                             ? null
                                             : flexRender(
@@ -624,28 +661,42 @@ export function DataTable<TData, TValue>({
                             </TableRow>
                         ))}
                     </TableHeader>
-                    <TableBody>
+                    <TableBody role="rowgroup" className={cn(stacked && "@max-2xl:block")}>
                         {table.getRowModel().rows?.length ? (
                             table.getRowModel().rows.map((row) => (
                                 <TableRow
                                     key={row.id}
-                                    data-state={row.getIsSelected() && "selected"}
+                                    role="row"
+                                    aria-current={selectedRow?.(row.original) || undefined}
+                                    className={cn(
+                                        "aria-[current]:bg-tint",
+                                        stacked && "@max-2xl:grid @max-2xl:grid-cols-[1fr_auto] @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:py-3"
+                                    )}
                                 >
                                     {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id}>
+                                        <TableCell
+                                            key={cell.id}
+                                            role="cell"
+                                            className={cn(
+                                                "py-3",
+                                                cell.column.columnDef.meta?.className,
+                                                stacked && "@max-2xl:p-0 @max-2xl:text-left @max-2xl:whitespace-normal",
+                                                stacked && cell.column.columnDef.meta?.stacked
+                                            )}
+                                        >
                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                         </TableCell>
                                     ))}
                                 </TableRow>
                             ))
                         ) : (
-                            <TableRow>
-                                <TableCell colSpan={columns.length} className="h-40 text-center">
+                            <TableRow role="row" className={cn(stacked && "@max-2xl:block")}>
+                                <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:block")}>
                                     <div className="flex flex-col items-center justify-center gap-3">
                                         <div className="text-sm text-muted-foreground">
                                             {hasFilters
                                                 ? "No rows match these filters."
-                                                : "Nothing here yet."}
+                                                : emptyText}
                                         </div>
                                         {hasFilters && (
                                             <Button variant="outline" size="sm" onClick={clearFilters}>
@@ -661,7 +712,7 @@ export function DataTable<TData, TValue>({
 
                 {/* Range, page and page size answer the same question, so they
                     sit together rather than at opposite corners of the screen. */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm text-muted-foreground">
                     <div className="whitespace-nowrap">
                         Showing {firstRow}–{lastRow} of {total}
                     </div>
@@ -745,6 +796,10 @@ export function DataTable<TData, TValue>({
                         </select>
                     </div>
                 </div>
+                </>
+                )}
+            </div>
+            {aside}
             </div>
         </div>
     )

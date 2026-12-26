@@ -31,7 +31,6 @@ function revalidate() {
   revalidateTag("stats:memberships")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
-  revalidateTag("stats:companies")
 }
 
 export async function createMembershipAction(

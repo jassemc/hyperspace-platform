@@ -6,7 +6,7 @@ import type {
 import { cachedStats } from "@/lib/cached-stats"
 
 /**
- * The tabs and the summary cards both want the pipeline. Memoised per request,
+ * The list's tabs and Reports both want the pipeline. Memoised per request,
  * so rendering them side by side asks the API once. Always call it with the
  * argument: cache() keys on the argument list, and f() is not f(undefined).
  *

@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -29,7 +30,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<PlanCategoryD
       const category = row.original
       return (
         <div className="flex items-center gap-2">
-          <span>{category.name}</span>
+          <RowButton onClick={() => onEdit(category)}>{category.name}</RowButton>
           {/* Shipped by migrations — extend them, do not expect to remove them. */}
           {category.isDefault && (
             <Badge variant="outline" className="text-[10px] font-normal">

@@ -56,6 +56,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
           id: booking.id,
           title: booking.member?.fullName || booking.company?.name || booking.title || "Booking",
           detail: `${booking.resource.name}, ${formatDateTime(booking.startsAt, timeZone)}`,
+          href: `/booking/bookings?booking=${booking.id}`,
         }))
         return { hits }
       },

@@ -28,7 +28,9 @@ export function ViewToggle() {
     } else {
       params.delete("view")
     }
-    params.delete("page") // the calendar has no pages
+    // The calendar has no pages and no booking open beside it.
+    params.delete("page")
+    params.delete("booking")
     const query = params.toString()
     startTransition(() => router.replace(query ? `?${query}` : pathname))
   }

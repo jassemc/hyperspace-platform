@@ -4,8 +4,7 @@ export interface SearchHit {
   id: string
   title: string
   detail: string
-  /** Where it opens. Absent for a booking, which opens in place. */
-  href?: string
+  href: string
 }
 
 export interface SearchGroup {

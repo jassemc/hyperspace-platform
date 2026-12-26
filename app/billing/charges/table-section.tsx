@@ -1,16 +1,9 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadPage } from "@/lib/load-page"
+import { asEnum, firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
-import type { ChargeDto, ChargeKind } from "@/lib/service/HsService"
-import {
-  asEnum,
-  firstParam,
-  pageQuery,
-  pageResult,
-  resolveSearchParams,
-  type SearchParamsInput,
-} from "@/lib/search-params"
-import { ChargeTable } from "./charge-table"
+import type { ChargeDto } from "@/lib/service/HsService"
 import { CHARGE_KINDS } from "./charge-meta"
+import { ChargeTable } from "./charge-table"
 
 export async function ChargeTableSection({
   searchParams,
@@ -18,31 +11,20 @@ export async function ChargeTableSection({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
 
-  let results: ChargeDto[] | null = null
-  let total = 0
-
-  try {
-    const response = await getListCharges({
+  const { results, total } = await loadPage<ChargeDto>(
+    "charges",
+    getListCharges({
       limit,
       offset,
       sort: "DESC",
       q,
-      kind: asEnum<ChargeKind>(firstParam(params.kind), CHARGE_KINDS),
+      kind: asEnum(firstParam(params.kind), CHARGE_KINDS),
       // `?uninvoiced=true` narrows to what can still be put on an invoice.
       uninvoiced: firstParam(params.uninvoiced) === "true" ? true : undefined,
-      // `?code=LAUNCH20` — every row a campaign produced or reduced (#55).
+      // `?code=LAUNCH20`: every row a campaign produced or reduced (#55).
       discountCode: firstParam(params.code) || undefined,
-    })
-    ;({ results, total } = pageResult<ChargeDto>(response))
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load charges", error)
-  }
-
-  return (
-    <ChargeTable
-      data={results}
-      totalCount={total}
-    />
+    }),
   )
+
+  return <ChargeTable data={results} totalCount={total} />
 }

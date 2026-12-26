@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { runSearch } from "./search"
 
-const hit = { id: "1", title: "Ines Mabrouk", detail: "ines@example.tn" }
+const hit = { id: "1", title: "Ines Mabrouk", detail: "ines@example.tn", href: "/x" }
 
 describe("runSearch", () => {
   it("asks nothing for fewer than two characters", async () => {

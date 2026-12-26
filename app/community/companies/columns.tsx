@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { CompanyDto, CompanyStatus } from "@/lib/service/HsService"
@@ -33,12 +33,11 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
       </Button>
     ),
     cell: ({ row }) => (
-      <Link
-        href={companyPath(row.original.id)} prefetch={false}
-        className="rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <RowLink
+        href={companyPath(row.original.id)}
       >
         {row.original.name}
-      </Link>
+      </RowLink>
     ),
   },
   {

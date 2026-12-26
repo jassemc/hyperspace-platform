@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +23,12 @@ export const createColumns = ({ onEdit, onArchive, planNames = {}, rateNames = {
     cell: ({ row }) => (
       <div className="flex flex-col">
         <div className="flex items-center gap-1.5">
-          <code className="w-fit rounded bg-muted px-1.5 py-0.5 text-xs">{row.original.code}</code>
+          {/* An archived discount can no longer be edited, so there is nothing to open. */}
+          {row.original.status === "archived" ? (
+            <span className="font-bold">{row.original.code}</span>
+          ) : (
+            <RowButton onClick={() => onEdit(row.original)}>{row.original.code}</RowButton>
+          )}
           {row.original.isPublic && (
             <Badge className="border-0 bg-sky-100 text-sky-800">Public</Badge>
           )}

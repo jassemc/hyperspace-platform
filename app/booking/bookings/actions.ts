@@ -10,15 +10,24 @@ import {
   confirmBooking,
   validateBooking,
   getResource,
+  getBookingCalendar,
+  getCompany,
   getListCredits,
+  getMember,
 } from "@/lib/service"
 import type {
+  BookingCalendarDto,
+  BookingDto,
   ConfirmBookingDto,
   CreateBookingDto,
   CreditTransactionDto,
   ResourceDto,
   UpdateBookingDto,
 } from "@/lib/service/HsService"
+import { buildBoard, type Board } from "@/app/today/board"
+import { rangeFor } from "@/components/booking/calendar/types"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
 
@@ -334,5 +343,44 @@ export async function getBookingDetailsAction(
     resource: resource.status === "fulfilled" ? resource.value : null,
     credits: credits.status === "fulfilled" ? pageResult<CreditTransactionDto>(credits.value).results : [],
     error: failed.length ? "Some details could not be loaded" : undefined,
+  }
+}
+
+export type BookingPanelData = {
+  details: BookingDetails
+  /** Undefined when it could not be loaded, null when the customer gave none. */
+  phone: string | null | undefined
+  /** The booked room on the day the booking starts; null when it could not be loaded. */
+  day: Board | null
+}
+
+/** Everything the panel shows beyond the row itself. Each part fails on its own. */
+export async function getBookingPanelAction(
+  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt">,
+  timeZone: string
+): Promise<BookingPanelData> {
+  const date = dayKey(booking.startsAt, timeZone)
+  const customer = booking.memberId
+    ? getMember(booking.memberId)
+    : booking.companyId
+      ? getCompany(booking.companyId)
+      : Promise.resolve({ phone: null })
+
+  const [details, reached, calendar] = await Promise.all([
+    getBookingDetailsAction(booking.id, booking.resourceId),
+    loadOrNull("the customer's phone number", customer as Promise<{ phone?: string | null }>),
+    loadOrNull(
+      "the room's day",
+      getBookingCalendar({
+        ...rangeFor({ view: "day", date }, timeZone),
+        resourceIds: booking.resourceId,
+      }) as Promise<BookingCalendarDto>
+    ),
+  ])
+
+  return {
+    details,
+    phone: reached === null ? undefined : reached.phone || null,
+    day: calendar && buildBoard(calendar, date),
   }
 }

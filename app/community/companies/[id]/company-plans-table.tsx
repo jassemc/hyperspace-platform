@@ -23,7 +23,8 @@ const COMPANY_ACTIONS: MembershipActions = {
 }
 
 interface CompanyPlansTableProps {
-  data: MembershipDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: MembershipDto[] | null
   totalCount?: number
   companyId: string
   activeStatus?: MembershipStatus
@@ -65,7 +66,7 @@ export function CompanyPlansTable({
         key={activeStatus ?? "all"}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         showStatusTabs
         statusTabOptions={MEMBERSHIP_STATUS_TABS.map((tab) => ({
           ...tab,

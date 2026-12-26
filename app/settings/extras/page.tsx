@@ -1,25 +1,12 @@
-import { Suspense } from "react"
+import { ListPage } from "@/components/list-page"
+import type { ListPageProps } from "@/lib/search-params"
 import { AddExtraButton } from "./add-extra-button"
-import { TableSkeleton } from "@/components/table-skeleton"
 import { ExtraTableSection } from "./table-section"
-import { SectionCards } from "./section-cards"
-import { PageTitle } from "@/components/page-title"
 
-export default async function ExtrasPage({
-    searchParams,
-}: Readonly<{ searchParams?: Promise<Record<string, string | string[] | undefined>> }>) {
-    const resolvedSearchParams = await searchParams
-
-    return (
-        <div className="w-full py-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 py-4 px-4 mb-8">
-                <PageTitle>Extras</PageTitle>
-                <AddExtraButton />
-            </div>
-            <SectionCards />
-            <Suspense fallback={<TableSkeleton rows={10} columns={6} />}>
-                <ExtraTableSection searchParams={resolvedSearchParams} />
-            </Suspense>
-        </div>
-    )
+export default function ExtrasPage({ searchParams }: Readonly<ListPageProps>) {
+  return (
+    <ListPage title="Extras" action={<AddExtraButton />}>
+      <ExtraTableSection searchParams={searchParams} />
+    </ListPage>
+  )
 }

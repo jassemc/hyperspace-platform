@@ -15,7 +15,7 @@ export async function MembersTab({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
 
-  let results: MemberDto[] = []
+  let results: MemberDto[] | null = null
   let total = 0
 
   try {

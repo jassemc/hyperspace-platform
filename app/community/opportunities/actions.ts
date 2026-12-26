@@ -226,7 +226,6 @@ export async function onboardLeadAction(
     revalidatePath("/space/resources")
     // Onboarding turns the lead into a membership, moving company figures too.
     revalidateTag("stats:memberships")
-    revalidateTag("stats:companies")
 
     return {
       success: true,

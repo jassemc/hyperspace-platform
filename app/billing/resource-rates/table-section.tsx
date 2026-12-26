@@ -1,61 +1,21 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadNames, loadPage } from "@/lib/load-page"
+import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListResourceRates, getListResourceTypes } from "@/lib/service"
-import type {
-  ListResourceRatesParams,
-  ResourceRateDto,
-  ResourceTypeDto,
-} from "@/lib/service/HsService"
+import type { ResourceRateDto } from "@/lib/service/HsService"
 import { ResourceRateTable } from "./resource-rate-table"
-
-type ResourceRatesPage = { results?: ResourceRateDto[]; meta?: { totalItems?: number } }
-
-function firstParam(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value
-}
 
 export async function ResourceRateTableSection({
   searchParams,
-}: Readonly<{
-  searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>
-}>) {
-  const resolvedSearchParams = searchParams instanceof Promise ? await searchParams : searchParams
+}: Readonly<{ searchParams?: SearchParamsInput }>) {
+  const params = await resolveSearchParams(searchParams)
+  const { limit, offset, q } = pageQuery(params)
+  const resourceTypeId = firstParam(params.resourceTypeId) || undefined
 
-  const page = Number(firstParam(resolvedSearchParams?.page)) || 1
-  const pageSize = Number(firstParam(resolvedSearchParams?.pageSize)) || 10
-  const searchQuery = firstParam(resolvedSearchParams?.name)
-  const resourceTypeId = firstParam(resolvedSearchParams?.resourceTypeId)
-
-  const query: ListResourceRatesParams = {
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
-    sort: "ASC",
-    q: searchQuery || undefined,
-    resourceTypeId: resourceTypeId || undefined,
-  }
-
-  let results: ResourceRateDto[] = []
-  let total = 0
-
-  try {
-    const response = (await getListResourceRates(query)) as ResourceRatesPage
-    results = response.results ?? []
-    total = response.meta?.totalItems ?? results.length
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load resource rates", error)
-  }
-
-  // Rates carry only `resourceTypeId`, so resolve the type names for the table.
-  const resourceTypeNames: Record<string, string> = {}
-  try {
-    const typesResponse = await getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })
-    for (const type of (typesResponse?.results ?? []) as ResourceTypeDto[]) {
-      resourceTypeNames[type.id] = type.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load resource types", error)
-  }
+  const [{ results, total }, resourceTypeNames] = await Promise.all([
+    loadPage<ResourceRateDto>("rates", getListResourceRates({ limit, offset, sort: "ASC", q, resourceTypeId })),
+    // Rates carry only a type id.
+    loadNames("resource types", getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })),
+  ])
 
   return (
     <ResourceRateTable
