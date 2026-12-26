@@ -199,10 +199,24 @@ export function DataTable<TData, TValue>({
     }
 
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [pagination, setPagination] = React.useState<PaginationState>({
-        pageIndex: (Number(searchParams.get("page")) || 1) - 1,
-        pageSize: Number(searchParams.get("pageSize")) || DEFAULT_PAGE_SIZE,
-    })
+    // Read from the URL, never copied: Back, a menu link or a closed panel can
+    // change the page without this table being mounted again.
+    const page = Number(searchParams.get("page")) || 1
+    const pageSize = Number(searchParams.get("pageSize")) || DEFAULT_PAGE_SIZE
+    const pagination = React.useMemo<PaginationState>(
+        () => ({ pageIndex: Math.max(0, page - 1), pageSize }),
+        [page, pageSize]
+    )
+    const goTo = (next: PaginationState) => {
+        const params = currentParams()
+        // Defaults stay out of the URL, as pageQuery() assumes them.
+        if (next.pageIndex > 0) params.set("page", String(next.pageIndex + 1))
+        else params.delete("page")
+        if (next.pageSize !== DEFAULT_PAGE_SIZE) params.set("pageSize", String(next.pageSize))
+        else params.delete("pageSize")
+        const query = params.toString()
+        startTransition(() => router.replace(query ? `?${query}` : pathname))
+    }
 
     // Initialize filters from URL params. With serverSearch the term belongs to
     // the endpoint, and there is no "name" column to hang a filter on — passing
@@ -279,7 +293,8 @@ export function DataTable<TData, TValue>({
         getCoreRowModel: getCoreRowModel(),
         // Server-side pagination: do not paginate again client-side
         manualPagination: true,
-        onPaginationChange: setPagination,
+        onPaginationChange: (change) =>
+            goTo(typeof change === "function" ? change(pagination) : change),
         onSortingChange: setSorting,
         getSortedRowModel: getSortedRowModel(),
         onColumnFiltersChange: setColumnFilters,
@@ -295,23 +310,9 @@ export function DataTable<TData, TValue>({
         return table.getAllFlatColumns().find((column) => column.id === id)
     }, [table])
 
-    // Sync pagination and filters to URL
+    // Sync the filters of a table that filters its own rows to the URL
     React.useEffect(() => {
         const params = new URLSearchParams(searchParams.toString())
-
-        // Defaults stay out of the URL. Writing them meant every arrival from a
-        // plain link navigated once more just to say page=1, and each of those
-        // navigations re-renders the page and refetches its data.
-        if (pagination.pageIndex > 0) {
-            params.set("page", String(pagination.pageIndex + 1))
-        } else {
-            params.delete("page")
-        }
-        if (pagination.pageSize !== DEFAULT_PAGE_SIZE) {
-            params.set("pageSize", String(pagination.pageSize))
-        } else {
-            params.delete("pageSize")
-        }
 
         // Sync name filter — owned by the debounced effect when the server searches
         if (!serverSearch) {
@@ -337,15 +338,24 @@ export function DataTable<TData, TValue>({
         // render on the server.
         const next = params.toString()
         if (next === searchParams.toString()) return
+        params.delete("page") // a narrower list starts at the first page
         if (statusTab && !params.has("status")) params.set("status", statusTab)
         const query = params.toString()
         startTransition(() => router.replace(query ? `?${query}` : pathname))
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pagination.pageIndex, pagination.pageSize, columnFilters, showTypeFilter, serverSearch])
+    }, [columnFilters, showTypeFilter, serverSearch])
 
     const total = totalCount ?? data.length
     const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize))
     const firstRow = total === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1
+    // Answering the only request on the last page, or an old link, can leave the
+    // list on a page that no longer exists: go to the last one that does.
+    const pastEnd =
+        loadedData !== null && totalCount !== undefined && pagination.pageIndex >= pageCount
+    React.useEffect(() => {
+        if (pastEnd) goTo({ pageIndex: pageCount - 1, pageSize })
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- goTo reads the URL of this render
+    }, [pastEnd, pageCount, pageSize])
     const lastRow = total === 0 ? 0 : Math.min(firstRow + (data.length || 0) - 1, total)
 
     const searchValue = serverSearch
@@ -358,8 +368,11 @@ export function DataTable<TData, TValue>({
     // from the URL that stays true until the navigation lands, so a click
     // pushed the same URL twice and the page rendered (and fetched) twice.
     // Selecting optimistically makes the focus call see the tab as selected.
-    // No reset needed: every caller remounts the table via `key` on status.
+    // Dropped when loading ends: closing a panel can call the change off.
     const [pendingStatus, setPendingStatus] = React.useState<string | null>(null)
+    React.useEffect(() => {
+        if (!isPending) setPendingStatus(null)
+    }, [isPending])
     const selectedStatus = pendingStatus ?? (activeStatus || "all")
     const activeFilters = filters.filter((filter) =>
         filter.kind === "dateRange"
@@ -409,11 +422,6 @@ export function DataTable<TData, TValue>({
     const changeSearch = (value: string) => {
         if (serverSearch) {
             setSearch(value)
-            // A term typed on page 3 would otherwise land on an empty page of a
-            // shorter result set.
-            setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }
-            )
             return
         }
         getTableColumn("name")?.setFilterValue(value)
@@ -422,13 +430,13 @@ export function DataTable<TData, TValue>({
     const clearFilters = () => {
         setSearch("")
         setColumnFilters([])
-        setPagination((current) => ({ pageIndex: 0, pageSize: current.pageSize }))
         // Kept: the tab the table sits in, on a member's or company's page, and
         // the status tab of a list that chooses its own.
         const kept = new URLSearchParams()
         const tab = searchParams.get("tab")
         if (tab) kept.set("tab", tab)
         if (statusTab) kept.set("status", statusTab)
+        if (pageSize !== DEFAULT_PAGE_SIZE) kept.set("pageSize", String(pageSize))
         const query = kept.toString()
         // A bare URL, rather than deleting keys one by one: the effects that
         // write the query back cannot then restore a filter mid-navigation.
@@ -694,9 +702,11 @@ export function DataTable<TData, TValue>({
                                 <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:block")}>
                                     <div className="flex flex-col items-center justify-center gap-3">
                                         <div className="text-sm text-muted-foreground">
-                                            {hasFilters
-                                                ? "No rows match these filters."
-                                                : emptyText}
+                                            {pastEnd && total > 0
+                                                ? "Loading the last page..."
+                                                : hasFilters
+                                                  ? "No rows match these filters."
+                                                  : emptyText}
                                         </div>
                                         {hasFilters && (
                                             <Button variant="outline" size="sm" onClick={clearFilters}>
@@ -714,7 +724,7 @@ export function DataTable<TData, TValue>({
                     sit together rather than at opposite corners of the screen. */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm text-muted-foreground">
                     <div className="whitespace-nowrap">
-                        Showing {firstRow}–{lastRow} of {total}
+                        {pastEnd ? "Loading the last page..." : `Showing ${firstRow}–${lastRow} of ${total}`}
                     </div>
 
                     {/* The nav is w-full by default, which pushed the count and
@@ -782,7 +792,7 @@ export function DataTable<TData, TValue>({
                             onChange={(event) =>
                                 // Page 3 of ten-row pages does not exist once the
                                 // rows per page grows, so start over at the top.
-                                setPagination({
+                                goTo({
                                     pageIndex: 0,
                                     pageSize: Number(event.target.value),
                                 })

@@ -16,7 +16,7 @@ export function ResourceTypeTable({ data, totalCount }: Readonly<ResourceTypeTab
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResourceType, setEditingResourceType] = useState<ResourceTypeDto | null>(null)
     
-const handleEdit = (resourceType: ResourceTypeDto) => {
+    const handleEdit = (resourceType: ResourceTypeDto) => {
         setEditingResourceType(resourceType)
         setIsDrawerOpen(true)
     }

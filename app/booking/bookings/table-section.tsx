@@ -59,7 +59,7 @@ export async function BookingTableSection({
       timeZone={timeZone}
       stats={stats}
       tab={tab}
-      waiting={q || source || resourceId || params.from || to ? undefined : waiting}
+      waiting={q || source || resourceId || params.from || to || createdFrom || createdTo ? undefined : waiting}
       activeSource={source}
       activeResourceId={resourceId}
       activeFrom={firstParam(params.from)}

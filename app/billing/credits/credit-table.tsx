@@ -39,6 +39,8 @@ export function CreditTable({
         columns={columns}
         data={data}
         totalCount={totalCount}
+        serverSearch
+        searchPlaceholder="Find a member or company"
       />
       <EditCreditForm
         key={editingCredit?.id || "none"}

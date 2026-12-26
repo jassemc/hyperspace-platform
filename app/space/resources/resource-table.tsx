@@ -22,7 +22,7 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
     const [detailsResource, setDetailsResource] = useState<ResourceDto | null>(null)
 
-const handleEdit = (resource: ResourceDto) => {
+    const handleEdit = (resource: ResourceDto) => {
         setEditingResource(resource)
         setIsDrawerOpen(true)
     }

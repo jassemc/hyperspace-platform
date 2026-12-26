@@ -28,3 +28,12 @@ export function bookingWhen(
     time: `${formatTimeOfDay(startsAt, timeZone)} to ${sameDay ? end : `${shortDay(endsAt, timeZone, now)}, ${end}`}`,
   }
 }
+
+/** How long it lasts, as "1h 30m". */
+export function bookingDuration({ startsAt, endsAt }: Readonly<{ startsAt: string; endsAt: string }>): string {
+  const minutes = Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return `${rest}m`
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`
+}

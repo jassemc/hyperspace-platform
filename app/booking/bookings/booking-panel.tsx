@@ -13,14 +13,16 @@ import { BookingActions } from "./booking-actions"
 import { bookingPrice } from "./booking-price"
 import { BookingSections } from "./booking-sections"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS } from "./booking-status"
-import { bookingWhen } from "./booking-when"
+import { bookingDuration, bookingWhen } from "./booking-when"
 
 export const customerOf = (booking: BookingDto) =>
   booking.member?.fullName ?? booking.company?.name ?? "No customer"
 
 /** The room's whole day, so an answer never needs the calendar. */
 function RoomDay({ booking, day }: Readonly<{ booking: BookingDto; day: Board }>) {
-  const blocks = day.rooms.find((room) => room.id === booking.resourceId)?.blocks ?? []
+  const blocks = day.rooms.find((room) => room.id === booking.resourceId)?.blocks
+  // The calendar leaves out a room that can no longer be booked: unknown, not free.
+  if (!blocks) return <p className="pt-4">The day of this room is not available.</p>
   const others = blocks.filter((block) => block.id !== booking.id).length
   const at = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), day.timeZone)
   return (
@@ -64,6 +66,7 @@ export function BookingPanel({
   timeZone,
   inSheet = false,
   focusOnOpen,
+  checking,
   onEdit,
   onClose,
 }: Readonly<{
@@ -73,6 +76,8 @@ export function BookingPanel({
   inSheet?: boolean
   /** Opened by a click on this page, so reading goes on here. */
   focusOnOpen: boolean
+  /** Being read again after the list changed. */
+  checking: boolean
   onEdit: (booking: BookingDto) => void
   onClose: () => void
 }>) {
@@ -98,6 +103,7 @@ export function BookingPanel({
   }, [focusOnOpen, inSheet, focusHeading])
 
   const loaded = data === "failed" ? null : data
+  const room = loaded?.details.resource
   const { day, time } = bookingWhen(booking, timeZone)
   const { price, estimate, note } = bookingPrice(booking)
   const title = (
@@ -141,8 +147,19 @@ export function BookingPanel({
         <dl className="pt-4">
           <Row label="Time">
             {day}, {time}
+            <span className="block text-sm font-normal">{bookingDuration(booking)}</span>
           </Row>
-          <Row label="Room">{booking.resource.name}</Row>
+          <Row label="Room">
+            {booking.resource.name}
+            {room && (
+              <span className="block text-sm font-normal">
+                {room.resourceType?.name ?? "Room"}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}
+              </span>
+            )}
+            {room && room.amenities.length > 0 && (
+              <span className="block text-sm font-normal">{room.amenities.map((a) => a.name).join(", ")}</span>
+            )}
+          </Row>
           <Row label="Price">
             {price}
             {estimate && (
@@ -171,7 +188,7 @@ export function BookingPanel({
           </Row>
         </dl>
         <div className="flex flex-wrap gap-2.5 pt-3">
-          <BookingActions booking={booking} onBlue onEdit={() => onEdit(booking)} onDone={focusHeading} />
+          <BookingActions booking={booking} onBlue disabled={checking} onEdit={() => onEdit(booking)} onDone={focusHeading} />
         </div>
       </div>
       <div className="space-y-5 px-5 py-5">

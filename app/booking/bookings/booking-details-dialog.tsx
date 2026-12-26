@@ -25,19 +25,9 @@ import {
 import { getIconFromFontAwesome } from "@/lib/icon-utils"
 import { BookingActions } from "./booking-actions"
 import { BookingSections } from "./booking-sections"
+import { bookingDuration } from "./booking-when"
 import { getBookingDetailsAction, type BookingDetails } from "./actions"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_CLASSES, BOOKING_STATUS_LABELS } from "./booking-status"
-
-/** Minutes between two instants, rendered as "1h 30m". */
-function duration(startsAt: string, endsAt: string): string {
-  const minutes = Math.round(
-    (new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000
-  )
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  if (hours === 0) return `${rest}m`
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`
-}
 
 /** Type · seats, as the subtitle under the title. */
 function RoomFacts({ resource }: Readonly<{ resource: ResourceDto }>) {
@@ -138,13 +128,13 @@ export function BookingDetailsDialog({
                 {formatTimeOfDay(booking.endsAt, timeZone)}
                 <span className="ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium">
                   <Clock className="h-3 w-3" />
-                  {duration(booking.startsAt, booking.endsAt)}
+                  {bookingDuration(booking)}
                 </span>
               </HeroValue>
             </Hero>
           ) : (
             <Hero
-              hint={`to ${formatDateTime(booking.endsAt, timeZone)} · ${duration(booking.startsAt, booking.endsAt)}`}
+              hint={`to ${formatDateTime(booking.endsAt, timeZone)} · ${bookingDuration(booking)}`}
             >
               <HeroValue className="text-lg">{formatDateTime(booking.startsAt, timeZone)}</HeroValue>
             </Hero>

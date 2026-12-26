@@ -16,6 +16,7 @@ export function BookingActions({
   onEdit,
   onDone,
   onBlue = false,
+  disabled = false,
 }: Readonly<{
   booking: BookingDto
   onEdit?: () => void
@@ -23,11 +24,13 @@ export function BookingActions({
   onDone: () => void
   /** On the panel's blue ground. */
   onBlue?: boolean
+  /** The booking is being read again, so what can be done may change. */
+  disabled?: boolean
 }>) {
   const { label, pending, canConfirm, canCancel, canMarkNoShow, confirm, cancel, markNoShow } =
     useBookingMutations(booking)
   const [asking, setAsking] = useState<Question | null>(null)
-  const busy = pending !== null
+  const busy = disabled || pending !== null
   const quiet = onBlue ? "sky" : "outline"
 
   const answer = async (saved: Promise<boolean>) => {

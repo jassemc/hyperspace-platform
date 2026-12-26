@@ -96,7 +96,9 @@ export function BookingTable({
   const [dialogBooking, setDialogBooking] = useState<BookingDto | null>(null)
   const selected = useSelectedBooking(data, tab)
   const wide = useWideScreen()
-  // A booking opened by a click here takes the focus and gives it back.
+  // A booking opened from here or from the search takes the focus; one the
+  // page was loaded with does not.
+  const [loadedWith] = useState(selected.id)
   const [clicked, setClicked] = useState<string | null>(null)
   const closePanel = () => {
     const id = selected.id
@@ -197,7 +199,8 @@ export function BookingTable({
         booking={selected.booking}
         timeZone={timeZone}
         inSheet={wide === false}
-        focusOnOpen={clicked === selected.booking.id}
+        focusOnOpen={clicked === selected.booking.id || selected.booking.id !== loadedWith}
+        checking={selected.checking}
         onEdit={handleEdit}
         onClose={closePanel}
       />
@@ -232,7 +235,7 @@ export function BookingTable({
         stacked
         aside={
           selected.id && wide ? (
-            <aside aria-label="Booking" className="w-96 shrink-0 pr-4">
+            <aside aria-label="Booking" className="sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto pr-4">
               {panel}
             </aside>
           ) : undefined

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bookingWhen } from "./booking-when"
+import { bookingDuration, bookingWhen } from "./booking-when"
 
 const tz = "Africa/Tunis"
 const now = new Date("2026-12-26T10:00:00.000Z")
@@ -27,5 +27,14 @@ describe("bookingWhen", () => {
     expect(
       bookingWhen({ startsAt: "2026-12-28T17:00:00.000Z", endsAt: "2026-12-28T23:00:00.000Z" }, tz, now).time,
     ).toBe("18:00 to 00:00")
+  })
+})
+
+describe("bookingDuration", () => {
+  it("gives hours and minutes, and leaves out what is zero", () => {
+    const from = "2026-12-28T12:00:00.000Z"
+    expect(bookingDuration({ startsAt: from, endsAt: "2026-12-28T13:30:00.000Z" })).toBe("1h 30m")
+    expect(bookingDuration({ startsAt: from, endsAt: "2026-12-28T14:00:00.000Z" })).toBe("2h")
+    expect(bookingDuration({ startsAt: from, endsAt: "2026-12-28T12:45:00.000Z" })).toBe("45m")
   })
 })

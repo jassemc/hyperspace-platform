@@ -101,6 +101,8 @@ export function DiscountTable({
         columns={columns}
         data={data}
         totalCount={totalCount}
+        serverSearch
+        searchPlaceholder="Find a code"
         filters={filters}
         inlineFilters
         showStatusTabs
