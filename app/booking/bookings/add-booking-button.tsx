@@ -11,6 +11,7 @@ export function AddBookingButton({
   lookups,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<{
   /** Fetched by the page so opening the dialog issues no requests. */
   lookups: BookingLookups
@@ -21,6 +22,8 @@ export function AddBookingButton({
   defaultMemberId?: string
   /** Opened from a company's page: the customer starts on the company. */
   defaultCompanyId?: string
+  /** Their name, which the first hundred names may lack. */
+  defaultCustomerName?: string
 }>) {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -28,7 +31,7 @@ export function AddBookingButton({
     <>
       <Button onClick={() => setIsOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Booking
+        New booking
       </Button>
       {isOpen && (
         <BookingFormDialog
@@ -40,7 +43,7 @@ export function AddBookingButton({
           timeZone={timeZone}
           prefill={
             defaultMemberId || defaultCompanyId
-              ? { memberId: defaultMemberId, companyId: defaultCompanyId }
+              ? { memberId: defaultMemberId, companyId: defaultCompanyId, customerName: defaultCustomerName }
               : undefined
           }
         />

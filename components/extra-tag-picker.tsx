@@ -51,7 +51,7 @@ export function ExtraTagPicker({
             disabled={disabled}
             onClick={() => toggle(extra.id)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors",
+              "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1 transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               "disabled:cursor-not-allowed disabled:opacity-50",
               selected
@@ -61,7 +61,7 @@ export function ExtraTagPicker({
           >
             {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
             <span>{extra.name}</span>
-            <span className={cn("text-xs", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+            <span className={cn("text-sm", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
               +{formatPriceHt(extra.priceHt)}
             </span>
           </button>

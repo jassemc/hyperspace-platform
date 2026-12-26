@@ -44,7 +44,7 @@ export async function BookingsTab({
           <h2 className="text-lg font-semibold">Bookings</h2>
           <p className="text-sm text-muted-foreground">Booked for {company.name}, newest first.</p>
         </div>
-        <AddBookingButton lookups={lookups} timeZone={timeZone} defaultCompanyId={company.id} />
+        <AddBookingButton lookups={lookups} timeZone={timeZone} defaultCompanyId={company.id} defaultCustomerName={company.name} />
       </div>
       <BookingTable
         data={results}
@@ -56,7 +56,7 @@ export async function BookingsTab({
         activeStatus={status}
         hideCustomer
         showFilters={false}
-        defaultCompanyId={company.id}
+        defaultCompanyId={company.id} defaultCustomerName={company.name}
       />
     </div>
   )

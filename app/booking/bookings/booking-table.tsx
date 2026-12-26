@@ -56,6 +56,8 @@ interface BookingTableProps {
   /** Forwarded to the create dialog so the customer starts on them. */
   defaultMemberId?: string
   defaultCompanyId?: string
+  /** Their name, which the first hundred names may lack. */
+  defaultCustomerName?: string
 }
 
 export function BookingTable({
@@ -79,6 +81,7 @@ export function BookingTable({
   showFilters = true,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<BookingTableProps>) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [editingBooking, setEditingBooking] = useState<BookingDto | null>(null)
@@ -287,7 +290,7 @@ export function BookingTable({
           timeZone={timeZone}
           prefill={
             defaultMemberId || defaultCompanyId
-              ? { memberId: defaultMemberId, companyId: defaultCompanyId }
+              ? { memberId: defaultMemberId, companyId: defaultCompanyId, customerName: defaultCustomerName }
               : undefined
           }
         />
