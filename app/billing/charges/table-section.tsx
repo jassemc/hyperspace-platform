@@ -1,6 +1,6 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
-import { getListCharges, getListMembers, getListCompanies } from "@/lib/service"
-import type { ChargeDto, ChargeKind, CompanyDto, MemberDto } from "@/lib/service/HsService"
+import { getListCharges } from "@/lib/service"
+import type { ChargeDto, ChargeKind } from "@/lib/service/HsService"
 import {
   asEnum,
   firstParam,
@@ -18,7 +18,7 @@ export async function ChargeTableSection({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
 
-  let results: ChargeDto[] = []
+  let results: ChargeDto[] | null = null
   let total = 0
 
   try {
@@ -39,31 +39,10 @@ export async function ChargeTableSection({
     console.warn("Failed to load charges", error)
   }
 
-  const memberNames: Record<string, string> = {}
-  const companyNames: Record<string, string> = {}
-
-  try {
-    const [members, companies] = await Promise.all([
-      getListMembers({ limit: 100, offset: 0, sort: "ASC" }),
-      getListCompanies({ limit: 100, offset: 0, sort: "ASC" }),
-    ])
-    for (const member of (members?.results ?? []) as MemberDto[]) {
-      memberNames[member.id] = member.fullName
-    }
-    for (const company of (companies?.results ?? []) as CompanyDto[]) {
-      companyNames[company.id] = company.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load charge lookups", error)
-  }
-
   return (
     <ChargeTable
       data={results}
       totalCount={total}
-      memberNames={memberNames}
-      companyNames={companyNames}
     />
   )
 }

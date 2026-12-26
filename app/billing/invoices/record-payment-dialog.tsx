@@ -30,6 +30,7 @@ const PAYMENT_PROBLEMS: Record<string, string> = {
   invoice_not_issued: "Issue this invoice before recording a payment on it.",
   invoice_void: "This invoice was voided; it can no longer take a payment.",
   invoice_already_paid: "This invoice is already fully paid.",
+  payment_exceeds_balance: "This is more than what is left to pay. Reload to see the current amount.",
 }
 
 export interface InvoiceToPay {
@@ -52,6 +53,15 @@ export function RecordPaymentDialog({
   const [method, setMethod] = useState<PaymentMethod>("virement")
   const [reference, setReference] = useState("")
 
+  /** Closed, so nobody records it a second time without looking. */
+  const unsure = () => {
+    toast.error(`Could not confirm the payment on ${invoice.label}. Check the invoice before you try again.`, {
+      duration: 15_000,
+    })
+    onClose()
+    router.refresh()
+  }
+
   const submit = async () => {
     setPending(true)
     try {
@@ -67,9 +77,13 @@ export function RecordPaymentDialog({
         // Left open, a second click would record the same payment again.
         onClose()
         router.refresh()
+      } else if (result.unsure) {
+        unsure()
       } else {
         toast.error(PAYMENT_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "Failed to record payment")
       }
+    } catch {
+      unsure()
     } finally {
       setPending(false)
     }

@@ -1,14 +1,14 @@
 "use client"
 
+import { LOAD_FAILED } from "@/app/today/section"
 import { DataTable } from "@/components/data-table"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 
 interface ChargeTableProps {
-  data: ChargeDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: ChargeDto[] | null
   totalCount?: number
-  memberNames?: Record<string, string>
-  companyNames?: Record<string, string>
   /** Member page: every row is theirs. */
   hideCustomer?: boolean
 }
@@ -16,11 +16,11 @@ interface ChargeTableProps {
 export function ChargeTable({
   data,
   totalCount,
-  memberNames = {},
-  companyNames = {},
   hideCustomer = false,
 }: Readonly<ChargeTableProps>) {
-  const columns = createColumns({ memberNames, companyNames, hideCustomer })
+  const columns = createColumns({ hideCustomer })
+
+  if (!data) return <p className="px-4 text-destructive">{LOAD_FAILED}</p>
 
   return (
     <DataTable

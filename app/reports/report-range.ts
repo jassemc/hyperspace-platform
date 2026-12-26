@@ -24,3 +24,14 @@ export function monthYear(month: string): string {
     new Date(`${month}-01T00:00:00Z`),
   )
 }
+
+/** Every month a range touches, as the API names them, oldest first. */
+export function monthsIn({ from, to }: DateRange): string[] {
+  const [year, month] = from.split("-").map(Number)
+  const months: string[] = []
+  for (let i = 0; ; i++) {
+    const name = day(new Date(Date.UTC(year, month - 1 + i, 1))).slice(0, 7)
+    if (name > to.slice(0, 7)) return months
+    months.push(name)
+  }
+}

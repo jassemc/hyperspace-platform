@@ -18,9 +18,7 @@ export async function SectionCards() {
           label: "Ready to invoice",
           value: formatPriceHt(stats?.uninvoicedHt),
           icon: CoinsIcon,
-          footer: stats
-            ? `${stats.uninvoicedCount} ${stats.uninvoicedCount === 1 ? "charge" : "charges"} not on an invoice, before tax`
-            : "Not on an invoice, before tax",
+          footer: "Not on an invoice yet, before tax",
         },
       ]}
     />

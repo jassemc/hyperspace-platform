@@ -13,7 +13,7 @@ interface SummaryTableProps {
     subtitle?: string
     headers: string[]
     /** Absent when they could not be loaded. */
-    rows: string[][] | undefined
+    rows: string[][] | null | undefined
     emptyMessage: string
 }
 
@@ -36,7 +36,7 @@ export function SummaryTable({
                 {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
             </div>
 
-            {rows === undefined ? (
+            {!rows ? (
                 <p className="text-destructive">{LOAD_FAILED}</p>
             ) : (
                 <div className="w-full overflow-x-auto rounded-md border">

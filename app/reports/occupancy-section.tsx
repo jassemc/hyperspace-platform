@@ -27,14 +27,14 @@ export async function OccupancySection() {
   return (
     <SummaryTable
       title="People in the space"
-      subtitle={`The last ${DAYS} days, latest first.${buckets ? ` At the busiest, ${percent(peak)} of the hot desks.` : ""}`}
+      subtitle={`The last ${DAYS} days, latest first.${peak > 0 ? ` At the busiest, ${percent(peak)} of the hot desks.` : ""}`}
       emptyMessage={`No check-ins in the last ${DAYS} days.`}
       headers={["Day", "Most at once", "Hot desks", "Share", "Check-ins"]}
       rows={buckets?.toReversed().map((bucket) => [
         formatDayLabel(bucket.bucket, "UTC"),
         String(bucket.concurrent),
         String(bucket.capacity),
-        percent(bucket.occupancyRate),
+        bucket.capacity > 0 ? percent(bucket.occupancyRate) : "-",
         String(bucket.totalCheckins ?? 0),
       ])}
     />

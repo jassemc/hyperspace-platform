@@ -18,7 +18,7 @@ export async function InvoiceTableSection({
   const { limit, offset, q } = pageQuery(params)
   const { tab, filter } = invoiceTab(firstParam(params.status))
 
-  let results: InvoiceDto[] = []
+  let results: InvoiceDto[] | null = null
   let total = 0
 
   try {

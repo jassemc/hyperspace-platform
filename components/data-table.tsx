@@ -187,6 +187,15 @@ export function DataTable<TData, TValue>({
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(initialFilters)
     const [search, setSearch] = React.useState(searchParams.get("name") ?? "")
     const isInitialMount = React.useRef(true)
+    // The search this table last put in the URL. Any other value came from
+    // outside, from Back or a menu link, and the box follows it.
+    const urlSearch = searchParams.get("name") ?? ""
+    const ownSearch = React.useRef(urlSearch)
+    React.useEffect(() => {
+        if (urlSearch === ownSearch.current) return
+        ownSearch.current = urlSearch
+        setSearch(urlSearch)
+    }, [urlSearch])
 
     // One request per pause in typing, not per keystroke.
     React.useEffect(() => {
@@ -202,6 +211,7 @@ export function DataTable<TData, TValue>({
                 params.delete("name")
             }
             params.delete("page") // absent means the first page
+            ownSearch.current = search
             startTransition(() => router.replace(`?${params.toString()}`))
         }, 300)
 
@@ -371,9 +381,11 @@ export function DataTable<TData, TValue>({
         setSearch("")
         setColumnFilters([])
         setPagination((current) => ({ pageIndex: 0, pageSize: current.pageSize }))
+        // Only the tab the table sits in is kept, on a member's or company's page.
+        const tab = searchParams.get("tab")
         // A bare URL, rather than deleting keys one by one: the effects that
         // write the query back cannot then restore a filter mid-navigation.
-        startTransition(() => router.replace(pathname))
+        startTransition(() => router.replace(tab ? `?tab=${encodeURIComponent(tab)}` : pathname))
     }
 
     return (

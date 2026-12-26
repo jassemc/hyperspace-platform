@@ -54,7 +54,7 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
         )}
       </Figure>
       <Figure title="Ready to invoice" href="/billing/charges?uninvoiced=true" amount={charges?.uninvoicedHt} className="bg-accent">
-        {charges?.uninvoicedCount} {charges?.uninvoicedCount === 1 ? "charge" : "charges"}, before tax
+        Before tax, not on an invoice yet
       </Figure>
     </div>
   )
