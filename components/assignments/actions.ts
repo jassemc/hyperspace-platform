@@ -28,9 +28,9 @@ export async function createAssignmentAction(
     const membershipId = text(formData, "membershipId")
     const startsAt = text(formData, "startsAt")
 
-    if (!resourceId) return { success: false, error: "Select a resource" }
-    if (!membershipId) return { success: false, error: "Select a membership" }
-    if (!startsAt) return { success: false, error: "Start date is required" }
+    if (!resourceId) return { success: false, error: "Choose a room." }
+    if (!membershipId) return { success: false, error: "Choose a membership." }
+    if (!startsAt) return { success: false, error: "Choose a first day." }
 
     const data: CreateAssignmentDto = {
       resourceId,
@@ -45,7 +45,7 @@ export async function createAssignmentAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to create assignment")
+    return problem(error, "The room could not be given.")
   }
 }
 
@@ -58,14 +58,14 @@ export async function endAssignmentAction(
     const id = text(formData, "id")
     const endsAt = text(formData, "endsAt")
 
-    if (!id) return { success: false, error: "Assignment ID is required" }
-    if (!endsAt) return { success: false, error: "An end date is required" }
+    if (!id) return { success: false, error: "This could not be found. Reload the page." }
+    if (!endsAt) return { success: false, error: "Choose a day." }
 
     await endAssignment(id, { endsAt })
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to end assignment")
+    return problem(error, "This could not be saved.")
   }
 }
 
@@ -79,14 +79,14 @@ export async function relocateAssignmentAction(
     const resourceId = text(formData, "resourceId")
     const effectiveDate = text(formData, "effectiveDate")
 
-    if (!id) return { success: false, error: "Assignment ID is required" }
-    if (!resourceId) return { success: false, error: "Select a destination resource" }
-    if (!effectiveDate) return { success: false, error: "An effective date is required" }
+    if (!id) return { success: false, error: "This could not be found. Reload the page." }
+    if (!resourceId) return { success: false, error: "Choose a room." }
+    if (!effectiveDate) return { success: false, error: "Choose a first day." }
 
     await relocateAssignment(id, { resourceId, effectiveDate })
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to relocate assignment")
+    return problem(error, "The move could not be saved.")
   }
 }

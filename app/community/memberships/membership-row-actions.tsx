@@ -88,10 +88,10 @@ export function MembershipRowActions({
             <Edit />
             Edit
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={assignHint !== null} title={assignHint ?? "Allocate a resource for a period"} onSelect={() => setAssignOpen(true)}>
+          <DropdownMenuItem disabled={assignHint !== null} title={assignHint ?? "Give a room or desk for a while"} onSelect={() => setAssignOpen(true)}>
             <Armchair />
             <span className="flex flex-col">
-              <span>Assign resource</span>
+              <span>Give a room or desk</span>
               {assignHint && <span className="text-xs text-muted-foreground">{assignHint}</span>}
             </span>
           </DropdownMenuItem>
@@ -164,7 +164,6 @@ export function MembershipRowActions({
           than needing an effect to clear them for the next row. */}
       {pauseOpen && (
         <PauseMembershipDialog
-          open={pauseOpen}
           onOpenChange={setPauseOpen}
           pending={pending === "pause"}
           onConfirm={async (fields) => {
@@ -175,7 +174,6 @@ export function MembershipRowActions({
 
       {resumeOpen && (
         <ResumeMembershipAlert
-          open={resumeOpen}
           onOpenChange={setResumeOpen}
           label={label}
           pending={pending === "resume"}

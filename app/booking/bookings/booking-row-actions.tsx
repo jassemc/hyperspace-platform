@@ -116,7 +116,6 @@ export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<Booki
           would survive into the next row's dialog. */}
       {confirmOpen && (
         <ConfirmBookingDialog
-          open={confirmOpen}
           onOpenChange={setConfirmOpen}
           booking={booking}
           pending={pending === "confirm"}

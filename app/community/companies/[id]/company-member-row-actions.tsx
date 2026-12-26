@@ -20,9 +20,8 @@ interface CompanyMemberRowActionsProps {
 }
 
 /**
- * One "⋯" trigger per row; the actions live in a dropdown. Reassign and
- * Detach both open the same dialog — the table owns it, because that dialog
- * loads the company list before it can render.
+ * One "⋯" trigger per row; the actions live in a dropdown. Moving and
+ * taking out both open the same dialog — the table owns it.
  */
 export function CompanyMemberRowActions({
   member,
@@ -52,17 +51,16 @@ export function CompanyMemberRowActions({
           Edit
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem title="Move to another company" onSelect={() => onReassign(member)}>
+        <DropdownMenuItem onSelect={() => onReassign(member)}>
           <ArrowLeftRight />
-          Reassign
+          Move to another company
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
-          title="Make this member solo"
           onSelect={() => onDetach(member)}
         >
           <UserMinus />
-          Detach
+          Take out of the company
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -107,13 +107,13 @@ export function AssignmentsSection({
 
   const counterpart = (assignment: AssignmentDto) =>
     anchor.kind === "membership"
-      ? resourceNames[assignment.resourceId] ?? "Unknown resource"
+      ? resourceNames[assignment.resourceId] ?? "Unknown room"
       : membershipNames[assignment.membershipId] ?? "Unknown membership"
 
   return (
     <>
       <Section
-        title="Assignments"
+        title={anchor.kind === "membership" ? "Rooms and desks" : "Who has it"}
         aside={
           <Button
             variant="outline"
@@ -124,21 +124,21 @@ export function AssignmentsSection({
             onClick={() => setFormOpen(true)}
           >
             {!onPage && <Plus className="mr-1 h-3.5 w-3.5" />}
-            {anchor.kind === "membership" ? "Assign resource" : "Assign membership"}
+            {anchor.kind === "membership" ? "Give a room or desk" : "Give to a membership"}
           </Button>
         }
       >
         {failed ? (
           <p className={onPage ? "py-2 text-destructive" : "text-xs text-destructive"}>
-            Could not load the assignments. Reload to try again.
+            This could not be loaded. Reload to try again.
           </p>
         ) : loading || assignments === null ? (
           <Skeleton className="h-10 w-full" />
         ) : assignments.length === 0 ? (
           <p className={onPage ? "py-2 text-muted-foreground" : "text-xs text-muted-foreground"}>
             {anchor.kind === "membership"
-              ? "No resource is assigned to this membership."
-              : "No membership is assigned to this resource."}
+              ? "No room or desk of their own."
+              : "Nobody has it."}
           </p>
         ) : (
           <div className={onPage ? undefined : "rounded-lg border text-sm"}>
@@ -183,7 +183,7 @@ export function AssignmentsSection({
                     <div className="flex items-center gap-2">
                       <AssignmentActionButtons
                         assignmentId={assignment.id}
-                        resourceName={resourceNames[assignment.resourceId] ?? "this resource"}
+                        resourceName={resourceNames[assignment.resourceId] ?? "this room"}
                         resources={resources.filter((resource) => resource.id !== assignment.resourceId)}
                         onChanged={refetch}
                       />

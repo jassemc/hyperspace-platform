@@ -24,7 +24,7 @@ function PopoverContent({
 }: React.ComponentProps<typeof PopoverPrimitive.Content> & {
   /**
    * false renders the content in place instead of portalling to body.
-   * Needed inside a vaul drawer: its modal mode makes the body
+   * Needed inside a dialog: its modal mode makes the body
    * pointer-inert, so a body-portalled calendar renders but swallows
    * every click. Radix positions fine without the portal.
    */

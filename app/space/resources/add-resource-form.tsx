@@ -1,25 +1,24 @@
 "use client"
 
-import { useState, useEffect, useActionState, useRef } from "react"
-import { useFormStatus } from "react-dom"
+import { useCallback, useState } from "react"
+import { RATE_INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
+import { Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { chooseFirst } from "@/components/form/missing"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
+import { TickList } from "@/components/form/tick-list"
+import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import { X } from "lucide-react"
-import { getListResourceTypes, getListLocations, getListAmenities, getListResourceRates, getListPlans } from "@/lib/service"
-import type { ResourceTypeDto, ResourceDto, ListResourceTypesParams, LocationDto, AmenityDto, ResourceRateDto, PlanDto } from "@/lib/service/HsService"
-import { ResourceImage } from "./resource-image"
+import type { ActionState } from "@/lib/action-state"
+import { formatPriceHt } from "@/lib/format"
+import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
+import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
+import { toWallClock, wallClockToUtcMs } from "@/lib/slots"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createResourceAction, updateResourceAction } from "./actions"
-import { toast } from "sonner"
+import { ResourceImage } from "./resource-image"
 
 interface AddResourceFormProps {
   isOpen: boolean
@@ -27,535 +26,253 @@ interface AddResourceFormProps {
   editingResource?: ResourceDto | null
 }
 
-interface AvailabilityRow {
-  startDate: string
-  endDate: string
+const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
+const loadLocations = () => getListLocations(PAGE)
+const loadTypes = () => getListResourceTypes(PAGE)
+const loadAmenities = () => getListAmenities(PAGE)
+const loadPlans = () => getListPlans({ ...PAGE, status: "active" })
+
+const amenityOption = ({ id, name }: AmenityDto) => ({ value: id, label: name })
+const rateOption = (rate: ResourceRateDto) => ({
+  value: rate.id,
+  label: rate.name,
+  detail: `${formatPriceHt(rate.priceHt)} ${RATE_INTERVAL_LABELS[rate.intervalType].toLowerCase()}${rate.isWeekendRate ? ", weekends" : ""}`,
+})
+
+export function AddResourceForm(props: Readonly<AddResourceFormProps>) {
+  return props.isOpen ? <ResourceForm {...props} /> : null
 }
 
-/** ISO date-time from the API -> value a datetime-local input accepts. */
-function toInputValue(iso?: string | null): string {
-  if (!iso) return ""
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ""
-  const pad = (value: number) => String(value).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFormProps>) {
+  const [name, setName] = useState(room?.name ?? "")
+  const [chosenLocationId, setLocationId] = useState(room?.locationId ?? "")
+  const [typeId, setTypeId] = useState(room?.resourceTypeId ?? "")
+  const [capacity, setCapacity] = useState(String(room?.capacity ?? 1))
+  const [rateIds, setRateIds] = useState(() => (room?.rates ?? []).map(({ id }) => id))
+  const [amenityIds, setAmenityIds] = useState(() => (room?.amenities ?? []).map(({ id }) => id))
+  const [planIds, setPlanIds] = useState(room?.targetPlanIds ?? [])
+  const locations = useList<LocationDto>(loadLocations)
+  const types = useList<ResourceTypeDto>(loadTypes)
+  const amenities = useList<AmenityDto>(loadAmenities)
+  const plans = useList<PlanDto>(loadPlans)
+  const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
+  const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: room ? updateResourceAction : createResourceAction,
+    done: room ? "Room saved" : "Room added",
+    problems: { availability_periods_invalid: "The times it can be used overlap, or one ends before it starts." },
+    fallback: "The room could not be saved.",
+    onClose,
+  })
 
-function toggleId(ids: string[], id: string): string[] {
-  return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
-}
+  // A closed location takes no new rooms. With one left there is nothing to ask.
+  const open = locations.items?.filter(({ id, active }) => active || id === room?.locationId)
+  const only = open?.length === 1 ? open[0] : null
+  const locationId = chosenLocationId || only?.id || ""
+  const askLocation = !only || locationId !== only.id
+  const timeZone = locations.items?.find(({ id }) => id === locationId)?.timezone ?? DEFAULT_TIMEZONE
+  // A rate belongs to one room type, so the old ones are not offered for a new type.
+  const ownRates = typeId === room?.resourceTypeId ? (room.rates ?? []).map(rateOption) : []
+  const offeredRates = [...(rates.items?.map(rateOption) ?? []), ...ownRates]
+  const usedRates = new Set(offeredRates.filter(({ value }) => rateIds.includes(value)).map(({ value }) => value)).size
+  const type = types.items?.find(({ id }) => id === typeId)
 
-function SubmitButton({ editingResource }: Readonly<{ editingResource?: ResourceDto | null }>) {
-  const { pending } = useFormStatus()
-  
-  const getButtonText = () => {
-    if (pending) {
-      return editingResource ? "Updating..." : "Creating..."
-    }
-    return editingResource ? "Update" : "Create Resource"
-  }
-  
   return (
-    <Button type="submit" disabled={pending} className="flex-1">
-      {getButtonText()}
-    </Button>
+    <FormDialog
+      title={room ? "Edit room" : "New room"}
+      description="A room, a desk or anything else people use in the space."
+      onClose={onClose}
+      onSubmit={save}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Name", value: name.trim(), empty: "No name yet" },
+              { label: "Type", value: type?.name ?? room?.resourceType?.name },
+              { label: "People", value: Number(capacity) > 0 && String(Number(capacity)) },
+              { label: "Rates", value: usedRates > 0 && String(usedRates), empty: "None" },
+            ]}
+          />
+          <SaveBlock
+            label={room ? "Save changes" : "Add room"}
+            pending={pending}
+            missing={chooseFirst([!typeId && "a room type", !locationId && "a location"])}
+            error={error}
+          />
+        </>
+      }
+    >
+      {room && <input type="hidden" name="id" value={room.id} />}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          name="name"
+          label="Name"
+          placeholder="Carthage"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={255}
+          required
+          data-autofocus
+        />
+        <SelectField
+          name="resourceTypeId"
+          label="Room type"
+          value={typeId}
+          onChange={(event) => setTypeId(event.target.value)}
+          hint={types.failed ? "The room types could not be loaded. Close the form and open it again." : null}
+        >
+          <option value="">{types.items || types.failed ? "Choose a room type" : "Loading…"}</option>
+          {room && !types.items?.some(({ id }) => id === room.resourceTypeId) && (
+            <option value={room.resourceTypeId}>{room.resourceType?.name ?? "The type it has now"}</option>
+          )}
+          {types.items?.map(({ id, name: label }) => (
+            <option key={id} value={id}>{label}</option>
+          ))}
+        </SelectField>
+        <TextField
+          name="capacity"
+          label="How many people"
+          type="number"
+          inputMode="numeric"
+          min="1"
+          step="1"
+          value={capacity}
+          onChange={(event) => setCapacity(event.target.value)}
+          required
+        />
+        {askLocation ? (
+          <SelectField
+            name="locationId"
+            label="Location"
+            value={locationId}
+            onChange={(event) => setLocationId(event.target.value)}
+            hint={locations.failed ? "The locations could not be loaded. Close the form and open it again." : null}
+          >
+            <option value="">{locations.items || locations.failed ? "Choose a location" : "Loading…"}</option>
+            {room && !locations.items?.some(({ id }) => id === room.locationId) && <option value={room.locationId}>The location it has now</option>}
+            {open?.map(({ id, name: label }) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
+          </SelectField>
+        ) : (
+          <input type="hidden" name="locationId" value={locationId} />
+        )}
+      </div>
+
+      <Field id="description" label="Description" hint="The website shows it with the room.">
+        <TextArea id="description" name="description" defaultValue={room?.description ?? ""} maxLength={2000} />
+      </Field>
+
+      {typeId ? (
+        <TickList
+          label="Rates"
+          hint="What people can pay for it."
+          name="rateIds"
+          options={rates.items?.map(rateOption) ?? null}
+          own={ownRates}
+          failed={rates.failed}
+          empty="This room type has no rates yet. Add them under Money."
+          value={rateIds}
+          onChange={setRateIds}
+        />
+      ) : (
+        <div>
+          <p className="text-lg font-bold">Rates</p>
+          <p className="mt-1 text-sm text-muted-foreground">Choose a room type to see its rates.</p>
+        </div>
+      )}
+
+      <TickList
+        label="What it has"
+        name="amenityIds"
+        options={amenities.items?.map(amenityOption) ?? null}
+        own={room?.amenities?.map(amenityOption)}
+        failed={amenities.failed}
+        empty="There are no amenities yet. Add them under Set up."
+        value={amenityIds}
+        onChange={setAmenityIds}
+      />
+
+      <TickList
+        label="Comes with these plans"
+        hint="The website shows the room with them, and you can give it to someone on one of them. Nothing is given out by itself."
+        name="targetPlanIds"
+        options={plans.items?.map(({ id, name: label, category }) => ({ value: id, label, detail: category?.name })) ?? null}
+        // An archived plan is refused, so only a list that is not there keeps the old ticks.
+        own={plans.items ? undefined : room?.targetPlanIds.map((id) => ({ value: id, label: plans.failed ? "A plan ticked before" : "…" }))}
+        failed={plans.failed}
+        empty="There are no plans yet. Add them under Spaces."
+        value={planIds}
+        onChange={setPlanIds}
+      />
+
+      <UseTimes start={room?.availability ?? []} timeZone={timeZone} />
+
+      {room && <ResourceImage resourceId={room.id} imageUrl={room.imageUrl} />}
+    </FormDialog>
   )
 }
 
-export function AddResourceForm({ isOpen, onClose, editingResource }: Readonly<AddResourceFormProps>) {
-  const [locations, setLocations] = useState<LocationDto[]>([])
-  const [resourceTypes, setResourceTypes] = useState<ResourceTypeDto[]>([])
-  const [isLoadingLocations, setIsLoadingLocations] = useState(false)
-  const [isLoadingTypes, setIsLoadingTypes] = useState(false)
-  const [selectedLocation, setSelectedLocation] = useState("")
-  const [selectedType, setSelectedType] = useState("")
-  const [amenities, setAmenities] = useState<AmenityDto[]>([])
-  const [isLoadingAmenities, setIsLoadingAmenities] = useState(false)
-  const [selectedAmenityIds, setSelectedAmenityIds] = useState<string[]>([])
-  const [rates, setRates] = useState<ResourceRateDto[]>([])
-  const [isLoadingRates, setIsLoadingRates] = useState(false)
-  const [selectedRateIds, setSelectedRateIds] = useState<string[]>([])
-  const [availability, setAvailability] = useState<AvailabilityRow[]>([])
-  const [plans, setPlans] = useState<PlanDto[]>([])
-  const [isLoadingPlans, setIsLoadingPlans] = useState(false)
-  const [selectedPlanIds, setSelectedPlanIds] = useState<string[]>([])
-
-  const [createState, createFormAction] = useActionState(createResourceAction, {})
-  const [updateState, updateFormAction] = useActionState(updateResourceAction, {})
-
-  // Prevent duplicate toasts in StrictMode and across re-renders
-  const createNotifiedRef = useRef(false)
-  const updateNotifiedRef = useRef(false)
-
-  // Reset notification guards when the drawer opens
-  useEffect(() => {
-    if (isOpen) {
-      createNotifiedRef.current = false
-      updateNotifiedRef.current = false
-    }
-  }, [isOpen])
-
-  // Close drawer and toast on successful action; toast errors when present (create)
-  useEffect(() => {
-    if (createState.success && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.success("Resource created")
-      onClose()
-    } else if (createState.error && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.error(createState.error)
-    }
-  }, [createState.success, createState.error, onClose])
-
-  // Close drawer and toast on successful action; toast errors when present (update)
-  useEffect(() => {
-    if (updateState.success && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.success("Resource updated")
-      onClose()
-    } else if (updateState.error && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.error(updateState.error)
-    }
-  }, [updateState.success, updateState.error, onClose])
-
-  // Reset form state when drawer opens/closes or editing resource changes
-  useEffect(() => {
-    if (isOpen) {
-      // Set selected type and location when drawer opens for editing
-      setSelectedType(editingResource?.resourceTypeId || "")
-      setSelectedLocation(editingResource?.locationId || "")
-      setSelectedAmenityIds((editingResource?.amenities ?? []).map((amenity) => amenity.id))
-      setSelectedRateIds((editingResource?.rates ?? []).map((rate) => rate.id))
-      setSelectedPlanIds(editingResource?.targetPlanIds ?? [])
-      setAvailability(
-        (editingResource?.availability ?? []).map((period) => ({
-          startDate: toInputValue(period.startDate),
-          endDate: toInputValue(period.endDate),
-        }))
-      )
-    } else {
-      // Reset states when drawer closes
-      setResourceTypes([])
-      setSelectedType("")
-      setLocations([])
-      setSelectedLocation("")
-      setAmenities([])
-      setSelectedAmenityIds([])
-      setRates([])
-      setSelectedRateIds([])
-      setPlans([])
-      setSelectedPlanIds([])
-      setAvailability([])
-    }
-  }, [isOpen, editingResource])
-
-  // Fetch locations, resource types and amenities when drawer opens
-  useEffect(() => {
-    if (isOpen) {
-      fetchLocations()
-      fetchResourceTypes()
-      fetchAmenities()
-      fetchPlans()
-    }
-  }, [isOpen])
-
-  // Rates attach only to resources of their exact type, so reload on type change.
-  useEffect(() => {
-    if (!isOpen) return
-    if (!selectedType) {
-      setRates([])
-      setSelectedRateIds([])
-      return
-    }
-    fetchRates(selectedType)
-  }, [isOpen, selectedType])
-
-  const fetchLocations = async () => {
-    setIsLoadingLocations(true)
-    try {
-      const response = await getListLocations({
-        limit: 100,
-        offset: 0,
-        sort: "ASC"
-      })
-      const results = response.results || []
-      setLocations(results)
-      // With a single location there is nothing to choose, so lock it in.
-      if (results.length === 1) {
-        setSelectedLocation(results[0].id)
-      }
-    } catch (err) {
-      console.error("Failed to fetch locations:", err)
-    } finally {
-      setIsLoadingLocations(false)
-    }
-  }
-
-  const fetchResourceTypes = async () => {
-    setIsLoadingTypes(true)
-    try {
-      const query: ListResourceTypesParams = {
-        limit: 100,
-        offset: 0,
-        sort: "ASC"
-      }
-      const response = await getListResourceTypes(query)
-      setResourceTypes(response.results || [])
-    } catch (err) {
-      console.error("Failed to fetch resource types:", err)
-    } finally {
-      setIsLoadingTypes(false)
-    }
-  }
-
-  const fetchAmenities = async () => {
-    setIsLoadingAmenities(true)
-    try {
-      const response = await getListAmenities({ limit: 100, offset: 0, sort: "ASC" })
-      setAmenities((response.results ?? []) as AmenityDto[])
-    } catch (err) {
-      console.error("Failed to fetch amenities:", err)
-    } finally {
-      setIsLoadingAmenities(false)
-    }
-  }
-
-  const fetchPlans = async () => {
-    setIsLoadingPlans(true)
-    try {
-      const response = await getListPlans({ limit: 100, offset: 0, sort: "ASC" })
-      setPlans((response.results ?? []) as PlanDto[])
-    } catch (err) {
-      console.error("Failed to fetch plans:", err)
-    } finally {
-      setIsLoadingPlans(false)
-    }
-  }
-
-  const fetchRates = async (resourceTypeId: string) => {
-    setIsLoadingRates(true)
-    try {
-      const response = await getListResourceRates({ limit: 100, offset: 0, sort: "ASC", resourceTypeId })
-      const results = (response.results ?? []) as ResourceRateDto[]
-      setRates(results)
-      // Drop any rate that does not belong to the newly selected type.
-      setSelectedRateIds((previous) => previous.filter((id) => results.some((rate) => rate.id === id)))
-    } catch (err) {
-      console.error("Failed to fetch resource rates:", err)
-    } finally {
-      setIsLoadingRates(false)
-    }
-  }
-
-  const addAvailabilityRow = () => {
-    setAvailability((previous) => [...previous, { startDate: "", endDate: "" }])
-  }
-
-  const updateAvailabilityRow = (index: number, patch: Partial<AvailabilityRow>) => {
-    setAvailability((previous) =>
-      previous.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row))
-    )
-  }
-
-  const removeAvailabilityRow = (index: number) => {
-    setAvailability((previous) => previous.filter((_, rowIndex) => rowIndex !== index))
-  }
-
-  const currentState = editingResource ? updateState : createState
-  const formAction = editingResource ? updateFormAction : createFormAction
-
-  // Only one location to pick from: preselect it and take the choice away.
-  const isLocationLocked = locations.length === 1 && selectedLocation !== ""
+/** When it can be used at all. Posts `availability` as instants: the server's own clock is in another zone. */
+function UseTimes({ start, timeZone }: Readonly<{ start: AvailabilityPeriodDto[]; timeZone: string }>) {
+  const [periods, setPeriods] = useState<AvailabilityPeriodDto[]>(start)
+  const change = (index: number, patch: Partial<AvailabilityPeriodDto>) =>
+    setPeriods(periods.map((period, at) => (at === index ? { ...period, ...patch } : period)))
+  const local = (instant: string | null | undefined) => (instant ? toWallClock(instant, timeZone) : "")
+  const instant = (typed: string) =>
+    typed ? new Date(wallClockToUtcMs(typed.slice(0, 10), typed.slice(11, 16), timeZone)).toISOString() : ""
 
   return (
-    <Drawer open={isOpen} onOpenChange={onClose} direction="right">
-      <DrawerContent className="h-full w-[400px] ml-auto">
-        <div className="flex h-full flex-col">
-          {/* Close button at the very top */}
-          <div className="flex justify-end p-4 pb-0">
-            <DrawerClose asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DrawerClose>
+    <fieldset className="min-w-0">
+      <legend className="text-lg font-bold">When it can be used</legend>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {periods.length === 0 ? "Always, within the opening hours." : "Only in these times, within the opening hours."}
+      </p>
+      <input type="hidden" name="availability" value={JSON.stringify(periods)} />
+      <div className="mt-2 grid gap-4">
+        {periods.map((period, index) => (
+          <div key={index} className="grid items-end gap-4 rounded-lg border p-3.5 sm:grid-cols-[1fr_1fr_auto]">
+            <Field id={`availableFrom-${index}`} label="From">
+              <Input
+                id={`availableFrom-${index}`}
+                type="datetime-local"
+                required
+                value={local(period.startDate)}
+                onChange={(event) => change(index, { startDate: instant(event.target.value) })}
+                className="h-11 md:text-base"
+              />
+            </Field>
+            <Field id={`availableTo-${index}`} label="Until, if it ends">
+              <Input
+                id={`availableTo-${index}`}
+                type="datetime-local"
+                min={local(period.startDate)}
+                value={local(period.endDate)}
+                onChange={(event) => change(index, { endDate: instant(event.target.value) || null })}
+                className="h-11 md:text-base"
+              />
+            </Field>
+            <Button
+              type="button"
+              variant="ghost"
+              size="touch"
+              className="justify-self-start text-destructive"
+              onClick={() => setPeriods(periods.filter((_, at) => at !== index))}
+            >
+              Remove
+            </Button>
           </div>
-          
-          <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>{editingResource ? "Edit Resource" : "Add New Resource"}</DrawerTitle>
-            <DrawerDescription>
-              {editingResource ? "Update the resource details." : "Create a new resource for your space."}
-            </DrawerDescription>
-          </DrawerHeader>
-          
-          <form key={editingResource?.id || 'create'} action={formAction} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-              {editingResource && (
-                <input type="hidden" name="id" value={editingResource.id} />
-              )}
-              <div className="space-y-6">
-                <div className="grid gap-2">
-                  <Label htmlFor="locationId">Location</Label>
-                  {/* A disabled select is not submitted, so carry the locked value separately. */}
-                  {isLocationLocked && (
-                    <input type="hidden" name="locationId" value={selectedLocation} />
-                  )}
-                  <select
-                    id="locationId"
-                    name="locationId"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={selectedLocation}
-                    onChange={(e) => setSelectedLocation(e.target.value)}
-                    required
-                    disabled={isLoadingLocations || isLocationLocked}
-                  >
-                    <option value="">{isLoadingLocations ? "Loading locations..." : "Select location"}</option>
-                    {locations.map((location) => (
-                      <option key={location.id} value={location.id}>
-                        {location.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="name">Name</Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    placeholder="Resource name"
-                    defaultValue={editingResource?.name || ""}
-                    required
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Input
-                    id="description"
-                    name="description"
-                    placeholder="Resource description"
-                    defaultValue={editingResource?.description || ""}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="resourceTypeId">Type</Label>
-                  <select
-                    id="resourceTypeId"
-                    name="resourceTypeId"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={selectedType}
-                    onChange={(e) => setSelectedType(e.target.value)}
-                    required
-                    disabled={isLoadingTypes}
-                  >
-                    <option value="">{isLoadingTypes ? "Loading types..." : "Select resource type"}</option>
-                    {resourceTypes.map((type) => (
-                      <option key={type.id} value={type.id}>
-                        {type.name} ({type.slug})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="capacity">Capacity</Label>
-                  <Input
-                    id="capacity"
-                    name="capacity"
-                    type="number"
-                    min="1"
-                    placeholder="Number of people"
-                    defaultValue={editingResource?.capacity || 1}
-                    required
-                  />
-                </div>
-
-                <div className="grid gap-2">
-                  <Label>Amenities</Label>
-                  {(() => {
-                    if (isLoadingAmenities) {
-                      return <p className="text-sm text-muted-foreground">Loading amenities...</p>
-                    }
-                    if (amenities.length === 0) {
-                      return <p className="text-sm text-muted-foreground">No amenities available.</p>
-                    }
-                    return (
-                      <div className="grid gap-2 rounded-md border border-input p-3">
-                        {amenities.map((amenity) => (
-                          <label key={amenity.id} className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              name="amenityIds"
-                              value={amenity.id}
-                              checked={selectedAmenityIds.includes(amenity.id)}
-                              onChange={() =>
-                                setSelectedAmenityIds((previous) => toggleId(previous, amenity.id))
-                              }
-                              className="h-4 w-4 rounded border-input"
-                            />
-                            <span>{amenity.name}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )
-                  })()}
-                </div>
-
-                <div className="grid gap-2">
-                  <Label>Rates</Label>
-                  {(() => {
-                    if (!selectedType) {
-                      return <p className="text-sm text-muted-foreground">Select a resource type to see its rates.</p>
-                    }
-                    if (isLoadingRates) {
-                      return <p className="text-sm text-muted-foreground">Loading rates...</p>
-                    }
-                    if (rates.length === 0) {
-                      return <p className="text-sm text-muted-foreground">No rates defined for this type.</p>
-                    }
-                    return (
-                      <div className="grid gap-2 rounded-md border border-input p-3">
-                        {rates.map((rate) => (
-                          <label key={rate.id} className="flex items-start gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              name="rateIds"
-                              value={rate.id}
-                              checked={selectedRateIds.includes(rate.id)}
-                              onChange={() =>
-                                setSelectedRateIds((previous) => toggleId(previous, rate.id))
-                              }
-                              className="mt-0.5 h-4 w-4 rounded border-input"
-                            />
-                            <span>
-                              {rate.name}
-                              <span className="block text-xs text-muted-foreground">
-                                {rate.priceHt} TND / {rate.intervalType.replaceAll("_", " ")}
-                                {rate.isWeekendRate ? " (weekend)" : ""}
-                              </span>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    )
-                  })()}
-                </div>
-
-                <div className="grid gap-2">
-                  <Label>Sold under</Label>
-                  {(() => {
-                    if (isLoadingPlans) {
-                      return <p className="text-sm text-muted-foreground">Loading plans...</p>
-                    }
-                    if (plans.length === 0) {
-                      return <p className="text-sm text-muted-foreground">No plans defined yet.</p>
-                    }
-                    return (
-                      <div className="grid gap-2 rounded-md border border-input p-3">
-                        {plans.map((plan) => (
-                          <label key={plan.id} className="flex items-start gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              name="targetPlanIds"
-                              value={plan.id}
-                              checked={selectedPlanIds.includes(plan.id)}
-                              onChange={() =>
-                                setSelectedPlanIds((previous) => toggleId(previous, plan.id))
-                              }
-                              className="mt-0.5 h-4 w-4 rounded border-input"
-                            />
-                            <span>
-                              {plan.name}
-                              {plan.category?.name && (
-                                <span className="block text-xs text-muted-foreground">
-                                  {plan.category.name}
-                                </span>
-                              )}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    )
-                  })()}
-                  <p className="text-xs text-muted-foreground">
-                    Drives the public catalog and per-plan availability counts. A link only —
-                    nothing is assigned automatically.
-                  </p>
-                </div>
-
-                {/* The photo has its own endpoint and needs an existing resource. */}
-                {editingResource && (
-                  <ResourceImage
-                    resourceId={editingResource.id}
-                    imageUrl={editingResource.imageUrl}
-                  />
-                )}
-
-                <div className="grid gap-2">
-                  <Label>Availability</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Periods the resource can be booked. Leave empty for always available;
-                    leave an end date empty for indefinite.
-                  </p>
-                  {availability.map((row, index) => (
-                    // Rows are positional: the action pairs start/end by index.
-                    <div key={index} className="grid gap-2 rounded-md border border-input p-3">
-                      <div className="grid gap-1">
-                        <Label htmlFor={`availabilityStart-${index}`} className="text-xs">From</Label>
-                        <Input
-                          id={`availabilityStart-${index}`}
-                          name="availabilityStart"
-                          type="datetime-local"
-                          value={row.startDate}
-                          onChange={(e) => updateAvailabilityRow(index, { startDate: e.target.value })}
-                        />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor={`availabilityEnd-${index}`} className="text-xs">Until</Label>
-                        <Input
-                          id={`availabilityEnd-${index}`}
-                          name="availabilityEnd"
-                          type="datetime-local"
-                          value={row.endDate}
-                          onChange={(e) => updateAvailabilityRow(index, { endDate: e.target.value })}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="justify-self-start text-destructive"
-                        onClick={() => removeAvailabilityRow(index)}
-                      >
-                        Remove period
-                      </Button>
-                    </div>
-                  ))}
-                  <Button type="button" variant="outline" size="sm" onClick={addAvailabilityRow}>
-                    Add period
-                  </Button>
-                </div>
-
-                {currentState.error && (
-                  <div className="text-sm text-red-600">
-                    {currentState.error}
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
-              <div className="flex gap-3">
-                <SubmitButton editingResource={editingResource} />
-                <DrawerClose asChild>
-                  <Button variant="outline" className="flex-1">
-                    Cancel
-                  </Button>
-                </DrawerClose>
-              </div>
-            </DrawerFooter>
-          </form>
-        </div>
-      </DrawerContent>
-    </Drawer>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="touch"
+          className="justify-self-start"
+          onClick={() => setPeriods([...periods, { startDate: "", endDate: null }])}
+        >
+          {periods.length === 0 ? "Limit the time" : "Add another time"}
+        </Button>
+      </div>
+    </fieldset>
   )
 }

@@ -1,13 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import {
-  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { NativeSelect } from "@/components/ui/native-select"
+import { CheckField, SelectField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { SaveBlock } from "@/components/form/summary"
 import { getListDiscounts, getResource } from "@/lib/service"
 import type { BookingDto, BookingFreeReason, DiscountDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
@@ -20,8 +16,7 @@ import { liveFirstByCode } from "./discount-lookup"
  * partner's request usually is. Pre-ticked when the company is tagged
  * `partner`, which is the only hint the row carries.
  */
-export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onConfirm, partnerTagged }: Readonly<{
-  open: boolean
+export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm, partnerTagged }: Readonly<{
   onOpenChange: (open: boolean) => void
   booking: BookingDto
   pending: boolean
@@ -33,6 +28,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
   const [discounts, setDiscounts] = useState<DiscountDto[]>([])
   const [discountId, setDiscountId] = useState("")
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   // Kept alongside `discounts` (both set by the same fetch below) so the
   // requested-code note can explain a rate mismatch, not just quote it.
   const [resourceRateIds, setResourceRateIds] = useState<Set<string>>(new Set())
@@ -75,7 +71,10 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
           : undefined
         setDiscountId(requested?.id ?? "")
       })
-      .catch((error) => console.error("Failed to load discount options", error))
+      .catch((error) => {
+        console.error("Failed to load discount options", error)
+        if (!cancelled) setFailed(true)
+      })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
@@ -94,7 +93,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
   useEffect(() => {
     setRequestedDiscountDetails(null)
     const code = booking.requestedDiscountCode
-    if (!code || loading || discounts.some((discount) => discount.code === code)) return
+    if (!code || loading || failed || discounts.some((discount) => discount.code === code)) return
     let cancelled = false
     getListDiscounts({ q: code, limit: 5, offset: 0, sort: "ASC" })
       .then((page) => {
@@ -106,7 +105,7 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
     return () => {
       cancelled = true
     }
-  }, [booking.requestedDiscountCode, discounts, loading])
+  }, [booking.requestedDiscountCode, discounts, loading, failed])
 
   // What to tell staff about the requested code when it is neither a real
   // option above nor resolvable at all — built at render time so it always
@@ -118,85 +117,74 @@ export function ConfirmBookingDialog({ open, onOpenChange, booking, pending, onC
     !discounts.some((discount) => discount.code === booking.requestedDiscountCode)
   ) {
     if (requestedDiscountDetails === "not_found") {
-      requestedNote = `Requested code ${booking.requestedDiscountCode} is unknown`
+      requestedNote = `They gave the code ${booking.requestedDiscountCode}, which does not exist.`
     } else if (requestedDiscountDetails) {
       const ineligibleReason = discountIneligibilityReason(requestedDiscountDetails, resourceRateIds)
       requestedNote = ineligibleReason
-        ? `Requested code ${booking.requestedDiscountCode} can't be applied here — ${ineligibleReason}`
+        ? `They gave the code ${booking.requestedDiscountCode}, which cannot be used here: ${ineligibleReason}.`
         : null
     }
   }
 
+  const hint = () => {
+    if (failed) {
+      return booking.requestedDiscountCode
+        ? `The discounts could not be loaded. They gave the code ${booking.requestedDiscountCode}: close this and try again to use it.`
+        : "The discounts could not be loaded. Close this and try again to give one."
+    }
+    return loading ? null : requestedNote
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Confirm this booking?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {customer ? `${customer}'s booking` : "This booking"} of {booking.resource.name} will be confirmed, and priced unless marked free.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 rounded border-input" checked={isFree} onChange={(e) => setIsFree(e.target.checked)} />
-          Free booking (no credits, no charges)
-        </label>
-        {isFree && (
-          <div className="grid gap-2">
-            <Label htmlFor="confirmFreeReason">Reason</Label>
-            <NativeSelect id="confirmFreeReason" value={reason} onChange={(e) => setReason(e.target.value as BookingFreeReason)}>
-              {Object.entries(FREE_REASON_LABELS).map(([value, text]) => (
-                <option key={value} value={value}>{text}</option>
-              ))}
-            </NativeSelect>
-          </div>
-        )}
-        {!isFree && (
-          <div className="grid gap-2">
-            <Label htmlFor="confirmDiscountId">Discount</Label>
-            <NativeSelect
-              id="confirmDiscountId"
-              value={discountId}
-              onChange={(e) => setDiscountId(e.target.value)}
-              disabled={loading}
-            >
-              <option value="">No discount</option>
-              {discounts.map((discount) => {
-                const isRequested = discount.code === booking.requestedDiscountCode
-                return (
-                  <option key={discount.id} value={discount.id}>
-                    {discount.code} — {formatDiscountValue(discount)}
-                    {isRequested ? " — requested by the visitor" : ""}
-                  </option>
-                )
-              })}
-            </NativeSelect>
-            {/* The requested code named a discount that either doesn't
-                exist or exists but can't be used here — say which, and
-                why, rather than leaving staff to guess why it isn't in the
-                list above. */}
-            {!loading && requestedNote && (
-              <p className="text-xs text-muted-foreground">{requestedNote}</p>
-            )}
-          </div>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Not yet</AlertDialogCancel>
-          <Button
-            disabled={pending}
-            onClick={() =>
-              onConfirm({
-                ...(isFree ? { isFree, freeReason: reason } : { isFree: false }),
-                // A free confirm stores no discount snapshot regardless
-                // (spec 2026-08-29: "not free") — dropped here too, so the
-                // request matches what the hidden select shows.
-                ...(!isFree && discountId ? { discountId } : {}),
-              })
-            }
-          >
-            {pending ? "Confirming..." : isFree ? "Confirm as free" : "Confirm"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <FormDialog
+      small
+      title="Confirm this booking?"
+      description={`${customer ? `${customer} gets` : "They get"} ${booking.resource.name}, and it is charged unless it is free.`}
+      onClose={() => onOpenChange(false)}
+      onSubmit={() =>
+        onConfirm({
+          ...(isFree ? { isFree, freeReason: reason } : { isFree: false }),
+          // A free booking keeps no discount, so none is sent.
+          ...(!isFree && discountId ? { discountId } : {}),
+        })
+      }
+      aside={
+        <SaveBlock
+          label={isFree ? "Confirm as free" : "Confirm booking"}
+          pending={pending}
+          pendingLabel="Confirming…"
+          // Confirmed before they are here, a code they were promised would be lost.
+          missing={loading && !isFree ? "Loading the discounts…" : null}
+          error={null}
+        />
+      }
+    >
+      <CheckField name="isFree" checked={isFree} onChange={(event) => setIsFree(event.target.checked)}>
+        It is free: no charge and no credits used
+      </CheckField>
+      {isFree ? (
+        <SelectField name="freeReason" label="Why is it free" value={reason} onChange={(event) => setReason(event.target.value as BookingFreeReason)}>
+          {Object.entries(FREE_REASON_LABELS).map(([value, text]) => (
+            <option key={value} value={value}>{text}</option>
+          ))}
+        </SelectField>
+      ) : (
+        <SelectField
+          name="discountId"
+          label="Discount"
+          value={discountId}
+          onChange={(event) => setDiscountId(event.target.value)}
+          disabled={loading || failed}
+          hint={hint()}
+        >
+          <option value="">{loading ? "Loading…" : "No discount"}</option>
+          {discounts.map((discount) => (
+            <option key={discount.id} value={discount.id}>
+              {`${discount.code}, ${formatDiscountValue(discount)}${discount.code === booking.requestedDiscountCode ? ", the code they gave" : ""}`}
+            </option>
+          ))}
+        </SelectField>
+      )}
+    </FormDialog>
   )
 }

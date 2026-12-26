@@ -87,7 +87,6 @@ export function BookingActions({
       {/* Mounted only while open: it seeds its choices from the booking once, on mount. */}
       {asking === "confirm" && (
         <ConfirmBookingDialog
-          open
           onOpenChange={close}
           booking={booking}
           pending={pending === "confirm"}

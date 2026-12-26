@@ -12,7 +12,7 @@ export function AddAmenityButton() {
     <>
       <Button onClick={() => setIsDrawerOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Amenity
+        New amenity
       </Button>
       {isDrawerOpen && (
         <AddAmenityForm isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />

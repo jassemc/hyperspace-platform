@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { problem } from "@/lib/action-state"
+import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import type {
   CreateOpportunityDto,
@@ -14,24 +14,8 @@ import type {
   UpdateOpportunityDto,
 } from "@/lib/service/HsService"
 
-export type ActionState = {
-  success?: boolean
-  error?: string
-  /** Success detail worth showing, when "done" alone is too thin. */
-  message?: string
-}
-
-function text(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" && value.trim() ? value.trim() : undefined
-}
-
-function num(formData: FormData, field: string): number | undefined {
-  const raw = text(formData, field)
-  if (raw === undefined) return undefined
-  const value = Number(raw)
-  return Number.isFinite(value) ? value : undefined
-}
+/** Whether the new membership also got its room. */
+export type OnboardState = ActionState & { roomGiven?: boolean }
 
 /**
  * An update distinguishes "leave it" from "empty it": a field the form never
@@ -43,11 +27,6 @@ function clearable<T>(formData: FormData, field: string, value: T | undefined) {
   return formData.has(field) ? null : undefined
 }
 
-/**
- * The drawer posts the chosen add-ons as a JSON snapshot (id, name, price,
- * VAT) because the opportunity stores them by value, the way a website plan
- * request does. Absent = leave whatever the opportunity already carries.
- */
 /** Open opportunities feed member status, so both tags move together. */
 function revalidate() {
   revalidatePath("/today")
@@ -56,6 +35,11 @@ function revalidate() {
   revalidateTag("stats:members")
 }
 
+/**
+ * The form posts the chosen extras as JSON (id, name, price, VAT): the
+ * opportunity stores them by value, as a website request does. Absent leaves
+ * what it already has.
+ */
 function requestedExtras(formData: FormData): RequestedExtraDto[] | undefined {
   const raw = text(formData, "requestedExtras")
   if (raw === undefined) return undefined
@@ -112,8 +96,8 @@ export async function createOpportunityAction(
   try {
     const fields = opportunityFields(formData)
 
-    if (!fields.memberId) return { success: false, error: "Select a member" }
-    if (!fields.interest) return { success: false, error: "Select what they are interested in" }
+    if (!fields.memberId) return { success: false, error: "Choose a member." }
+    if (!fields.interest) return { success: false, error: "Choose what they are interested in." }
 
     const data: CreateOpportunityDto = {
       ...fields,
@@ -137,10 +121,7 @@ export async function createOpportunityAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to create opportunity",
-    }
+    return problem(error, "The opportunity could not be saved.")
   }
 }
 
@@ -150,7 +131,7 @@ export async function updateOpportunityAction(
 ): Promise<ActionState> {
   try {
     const id = text(formData, "id")
-    if (!id) return { success: false, error: "Opportunity ID is required" }
+    if (!id) return { success: false, error: "The opportunity is missing. Reload the page." }
 
     const data: UpdateOpportunityDto = opportunityFields(formData)
 
@@ -158,10 +139,7 @@ export async function updateOpportunityAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to update opportunity",
-    }
+    return problem(error, "The opportunity could not be saved.")
   }
 }
 
@@ -170,80 +148,41 @@ export async function updateOpportunityAction(
  * starts. Anything else about the deal is changed by updating the opportunity
  * first — the endpoint refuses fields that would contradict it.
  */
-export async function onboardLeadAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function onboardLeadAction(prevState: OnboardState, formData: FormData): Promise<OnboardState> {
   try {
     const opportunityId = text(formData, "opportunityId")
     const startsAt = text(formData, "startsAt")
-    // The form always submits a codeMode when a code was requested (a
-    // hidden field covers the no-request case too); "replace" is only a
-    // fallback for a request that predates that field, or bypasses the form.
-    const codeMode = text(formData, "codeMode") ?? "replace"
+    if (!opportunityId) return { success: false, error: "The opportunity is missing. Reload the page." }
+    if (!startsAt) return { success: false, error: "Choose a first day." }
 
-    if (!opportunityId) return { success: false, error: "Opportunity is required" }
-    if (!startsAt) return { success: false, error: "Start date is required" }
-
-    // keep = the visitor's requested code, verbatim; offer = the public
-    // offer live when the website quoted the lead (backend #51 — both
-    // travel in the hidden discountCode field); replace = what staff
-    // typed; drop = explicitly null, clearing it rather than leaving it
-    // unset.
-    let discountCode: string | null | undefined
-    if (codeMode === "keep" || codeMode === "offer")
-      discountCode = text(formData, "discountCode")
-    else if (codeMode === "replace") discountCode = text(formData, "discountCodeInput")
-    else if (codeMode === "drop") discountCode = null
-
-    // #91 (R-09): the dialog's own copy promised the space was held,
-    // but nothing assigned it — staff had to open the membership row
-    // afterwards, and meanwhile the office read as free on the public
-    // catalogue and could be requested by someone else.
-    //
-    // POST /onboarding assigns from day one when the OPPORTUNITY names a
-    // space; it takes no resource of its own ("to change what is sold,
-    // PATCH the opportunity first"). So the drawer's picker writes the
-    // choice onto the opportunity first, and the conversion then holds
-    // it in its own transaction — which is what the copy always claimed.
-    const requestedResourceId = text(formData, "requestedResourceId")
-    const previousResourceId = text(formData, "previousResourceId")
-    if ((requestedResourceId ?? "") !== (previousResourceId ?? "")) {
-      await updateOpportunity(opportunityId, {
-        requestedResourceId: requestedResourceId ?? null,
-      })
+    // The API gives the room the opportunity names, and takes none of its own,
+    // so a changed choice is written there first.
+    const requestedResourceId = text(formData, "requestedResourceId") ?? null
+    if (requestedResourceId !== (text(formData, "previousResourceId") ?? null)) {
+      await updateOpportunity(opportunityId, { requestedResourceId })
     }
 
     const result = (await onboardLead({
       opportunityId,
       startsAt,
       endsAt: text(formData, "endsAt"),
-      discountCode,
+      // null is no discount; left out, the API would use the code on the opportunity.
+      discountCode: text(formData, "discountCode") ?? null,
     })) as OnboardingResultDto
 
     revalidate()
     revalidatePath("/community/memberships")
     revalidatePath("/space/resources")
-    // Onboarding turns the lead into a membership, moving company figures too.
     revalidateTag("stats:memberships")
-
-    return {
-      success: true,
-      message: result?.assignment
-        ? "Membership created and the space assigned"
-        : "Membership created — assign a space when one is chosen",
-    }
+    return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to convert this opportunity",
-    }
+    return problem(error, "The membership could not be created.")
   }
 }
 
 /**
- * The convert drawer's live preview (backend #56): what converting this
- * lead would charge, with the code as the drawer currently has it. A
+ * The convert form's live price (backend #56): what converting this
+ * lead would charge, with the code as the form has it now. A
  * refusal (unknown or ineligible code, closed lead) comes back as text,
  * not a thrown error — a thrown server-action error reaches the browser
  * stripped of its message in production, and the reason is the point.
@@ -256,6 +195,6 @@ export async function quoteOnboardingAction(
   } catch (error) {
     // The bare RFC 9457 detail ("Discount code "X" does not exist"), not
     // the client's "Status Code 422: …" message.
-    return { error: problem(error, "Could not price this conversion").error }
+    return { error: problem(error, "The price could not be worked out.").error }
   }
 }

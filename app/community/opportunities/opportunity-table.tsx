@@ -12,7 +12,6 @@ import { createColumns } from "./columns"
 import { AddOpportunityForm } from "./add-opportunity-form"
 import { ConvertLeadForm } from "./convert-lead-form"
 import { OpportunityDetailsDialog } from "./opportunity-details-dialog"
-import { useOpportunityOptions, type ConvertContext } from "./use-opportunity-options"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -80,46 +79,21 @@ export function OpportunityTable({
       ],
     },
   ]
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
-  const [convertContext, setConvertContext] = useState<ConvertContext | null>(null)
   const [detailsOpportunity, setDetailsOpportunity] = useState<OpportunityDto | null>(null)
-  const { options, loading, loadOptions, loadConvert } = useOpportunityOptions()
 
-  // Its plan, space and add-ons load first; the drawer opens already filled in.
-  const handleEdit = async (opportunity: OpportunityDto) => {
-    if (!(await loadOptions("edit", opportunity))) return
-    setEditingOpportunity(opportunity)
-    setIsDrawerOpen(true)
-  }
-
-  const handleConvert = async (opportunity: OpportunityDto) => {
-    const context = await loadConvert(opportunity)
-    if (!context) return
-    setConvertContext(context)
-    setConvertingOpportunity(opportunity)
-  }
-
-  const handleClose = () => {
-    setIsDrawerOpen(false)
-    setEditingOpportunity(null)
-  }
-
-  // Handing over to a drawer: the details dialog closes first, so the two are
-  // never stacked, and only reopens if the caller goes back to it.
-  const handOff = (run: (opportunity: OpportunityDto) => Promise<void>) => {
-    const opportunity = detailsOpportunity
-    if (!opportunity) return
+  // The details close first, so the two dialogs are never stacked.
+  const handOff = (open: (opportunity: OpportunityDto) => void) => {
+    if (!detailsOpportunity) return
     setDetailsOpportunity(null)
-    void run(opportunity)
+    open(detailsOpportunity)
   }
 
   const columns = createColumns({
     onDetails: setDetailsOpportunity,
-    onEdit: handleEdit,
-    onConvert: handleConvert,
-    loading,
+    onEdit: setEditingOpportunity,
+    onConvert: setConvertingOpportunity,
   })
 
   return (
@@ -152,29 +126,22 @@ export function OpportunityTable({
           onOpenChange={(next) => {
             if (!next) setDetailsOpportunity(null)
           }}
-          onEdit={() => handOff(handleEdit)}
-          onConvert={() => handOff(handleConvert)}
-          busy={loading !== null}
+          onEdit={() => handOff(setEditingOpportunity)}
+          onConvert={() => handOff(setConvertingOpportunity)}
         />
       )}
-      {isDrawerOpen && (
+      {editingOpportunity && (
         <AddOpportunityForm
-          key={editingOpportunity?.id || "create"}
-          isOpen={isDrawerOpen}
-          onClose={handleClose}
-          options={options}
+          key={editingOpportunity.id}
+          isOpen
+          onClose={() => setEditingOpportunity(null)}
           editingOpportunity={editingOpportunity}
         />
       )}
-      {convertingOpportunity && convertContext && (
+      {convertingOpportunity && (
         <ConvertLeadForm
           key={convertingOpportunity.id}
-          isOpen={true}
-          onClose={() => {
-            setConvertingOpportunity(null)
-            setConvertContext(null)
-          }}
-          context={convertContext}
+          onClose={() => setConvertingOpportunity(null)}
           opportunity={convertingOpportunity}
         />
       )}

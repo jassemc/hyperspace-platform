@@ -62,7 +62,6 @@ export function RequestAnswer({
       </div>
       {asking === "confirm" && (
         <ConfirmBookingDialog
-          open
           onOpenChange={(open) => !open && ask(null)}
           booking={booking}
           pending={pending === "confirm"}

@@ -12,7 +12,7 @@ export function AddPlanCategoryButton() {
     <>
       <Button onClick={() => setIsDrawerOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Category
+        New category
       </Button>
       {isDrawerOpen && (
         <AddPlanCategoryForm isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />

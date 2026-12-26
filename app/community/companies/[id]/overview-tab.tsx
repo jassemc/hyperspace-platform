@@ -88,7 +88,7 @@ function People({ company, total }: Readonly<{ company: CompanyDetailsDto; total
     >
       {total > 0 && <p className="text-muted-foreground">{company.members.active} active</p>}
       {people.length === 0 ? (
-        <Nothing>Nobody is attached to this company yet.</Nothing>
+        <Nothing>Nobody belongs to this company yet.</Nothing>
       ) : (
         <RecordRows>
           {people.map((member) => {

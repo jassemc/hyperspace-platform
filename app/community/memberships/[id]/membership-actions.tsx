@@ -60,7 +60,6 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
       />
       {open === "pause" && (
         <PauseMembershipDialog
-          open
           onOpenChange={toggle}
           pending={pending === "pause"}
           onConfirm={(fields) => closeWhen(pause(fields))}
@@ -68,7 +67,6 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
       )}
       {open === "resume" && (
         <ResumeMembershipAlert
-          open
           onOpenChange={toggle}
           label={label}
           pending={pending === "resume"}

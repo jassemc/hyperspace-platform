@@ -1,215 +1,65 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { createResource, updateResource, uploadResourceImage, deleteResourceImage } from "@/lib/service"
-import type { AvailabilityPeriodDto, CreateResourceDto, UpdateResourceDto } from "@/lib/service/HsService"
+import type { AvailabilityPeriodDto, UpdateResourceDto } from "@/lib/service/HsService"
 
-
-type ApiErrorProperty = {
-  name?: string
-  message?: string
-  title?: string
-}
-
-type ApiErrorViolation = {
-  field?: string
-  message?: string
-}
-
-type ApiErrorData = {
-  detail?: string
-  properties?: ApiErrorProperty[]
-  violations?: ApiErrorViolation[]
-}
-
-function getApiErrorData(error: unknown): ApiErrorData | undefined {
-  if (typeof error === "object" && error !== null && "error" in error) {
-    return (error as { error?: ApiErrorData }).error
-  }
-  return undefined
-}
-
-export type ActionState = {
-  success?: boolean
-  error?: string
-  fieldErrors?: Record<string, string[]>
-}
-
-function idList(formData: FormData, field: string): string[] {
-  return formData
-    .getAll(field)
-    .map((value) => String(value).trim())
-    .filter(Boolean)
-}
-
-/**
- * Availability rows are submitted as index-aligned start/end pairs. An empty
- * start drops the row; an empty end means "indefinite".
- */
-function availabilityPeriods(formData: FormData): AvailabilityPeriodDto[] {
-  const starts = formData.getAll("availabilityStart").map((value) => String(value))
-  const ends = formData.getAll("availabilityEnd").map((value) => String(value))
-
-  return starts.reduce<AvailabilityPeriodDto[]>((periods, start, index) => {
-    if (!start.trim()) return periods
-    const end = ends[index]?.trim()
-    periods.push({
-      startDate: new Date(start).toISOString(),
-      endDate: end ? new Date(end).toISOString() : null,
-    })
-    return periods
-  }, [])
-}
-
-export async function createResourceAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+/** Posted as instants, worked out in the zone of the location. */
+function availability(formData: FormData): AvailabilityPeriodDto[] | undefined {
   try {
-    const locationId = formData.get("locationId") as string
-    const resourceTypeId = formData.get("resourceTypeId") as string
-    const name = formData.get("name") as string
-    const description = formData.get("description") as string
-    const capacityStr = formData.get("capacity") as string
-
-    if (!locationId?.trim()) {
-      return { 
-        success: false,
-        error: "Location is required"
-      }
-    }
-
-    if (!resourceTypeId?.trim()) {
-      return { 
-        success: false,
-        error: "Resource type is required"
-      }
-    }
-
-    if (!name?.trim()) {
-      return { 
-        success: false,
-        error: "Resource name is required"
-      }
-    }
-
-    const capacity = Number(capacityStr)
-    if (isNaN(capacity) || capacity < 1) {
-      return { 
-        success: false,
-        error: "Capacity must be a number greater than 0"
-      }
-    }
-
-    const data: CreateResourceDto = {
-      locationId: locationId.trim(),
-      resourceTypeId: resourceTypeId.trim(),
-      name: name.trim(),
-      description: description?.trim() || undefined,
-      capacity,
-      amenityIds: idList(formData, "amenityIds"),
-      rateIds: idList(formData, "rateIds"),
-      // Link only — nothing is auto-assigned; this drives the public catalog.
-      targetPlanIds: idList(formData, "targetPlanIds"),
-      availability: availabilityPeriods(formData),
-    }
-
-    console.log("Creating resource with data:", JSON.stringify(data, null, 2))
-
-    await createResource(data)
-    revalidatePath("/space/resources")
-    return { success: true }
-  } catch (error) {
-    console.error("Create resource error:", error)
-
-    let errorMessage = "Failed to create resource"
-
-    if (error instanceof Error) {
-      errorMessage = error.message
-
-      const errorData = getApiErrorData(error)
-      console.error("API error data:", JSON.stringify(errorData, null, 2))
-
-      if (errorData?.properties && Array.isArray(errorData.properties)) {
-        const details = errorData.properties
-          .map((p) => `${p.name || 'Field'}: ${p.message || p.title}`)
-          .join(", ")
-        errorMessage = details || errorData.detail || errorMessage
-      } else if (errorData?.violations) {
-        const violations = errorData.violations
-          .map((v) => `${v.field || 'Field'}: ${v.message}`)
-          .join(", ")
-        errorMessage = violations || errorMessage
-      } else if (errorData?.detail) {
-        errorMessage = errorData.detail
-      }
-    }
-
-    console.error("Error details:", { error, errorMessage })
-    return {
-      success: false,
-      error: errorMessage
-    }
+    const periods = JSON.parse(text(formData, "availability") ?? "") as AvailabilityPeriodDto[]
+    return periods.filter(({ startDate }) => startDate).map(({ startDate, endDate }) => ({ startDate, endDate: endDate || null }))
+  } catch {
+    return undefined
   }
 }
 
-export async function updateResourceAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+/** What is ticked becomes the whole new set. */
+const ticked = (formData: FormData) => ({
+  amenityIds: textList(formData, "amenityIds"),
+  rateIds: textList(formData, "rateIds"),
+  targetPlanIds: textList(formData, "targetPlanIds"),
+  availability: availability(formData),
+})
+
+export async function createResourceAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const id = formData.get("id") as string
+    const locationId = text(formData, "locationId")
+    const resourceTypeId = text(formData, "resourceTypeId")
+    const name = text(formData, "name")
+    const capacity = num(formData, "capacity")
+    if (!locationId) return { success: false, error: "Choose a location." }
+    if (!resourceTypeId) return { success: false, error: "Choose a room type." }
+    if (!name) return { success: false, error: "Give it a name." }
+    if (!capacity || capacity < 1) return { success: false, error: "Enter how many people fit, at least 1." }
 
-    if (!id) {
-      return {
-        success: false,
-        error: "Resource ID is required"
-      }
-    }
-
-    const resourceTypeId = (formData.get("resourceTypeId") as string)?.trim() || undefined
-    const locationId = (formData.get("locationId") as string)?.trim() || undefined
-
-    const data: UpdateResourceDto = {
-      name: formData.get("name") as string || undefined,
-      description: formData.get("description") as string || undefined,
-      capacity: Number(formData.get("capacity")) || undefined,
-      resourceTypeId,
-      locationId,
-      // Full-replace semantics: what the form submits becomes the new set.
-      amenityIds: idList(formData, "amenityIds"),
-      rateIds: idList(formData, "rateIds"),
-      targetPlanIds: idList(formData, "targetPlanIds"),
-      availability: availabilityPeriods(formData),
-    }
-
-    await updateResource(id, data)
+    await createResource({ locationId, resourceTypeId, name, capacity, description: text(formData, "description"), ...ticked(formData) })
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
-    console.error("Update resource error:", error)
+    return problem(error, "The room could not be saved.")
+  }
+}
 
-    let errorMessage = "Failed to update resource"
+export async function updateResourceAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The room is missing. Reload the page." }
 
-    if (error instanceof Error) {
-      errorMessage = error.message
-
-      const errorData = getApiErrorData(error)
-      if (errorData?.violations) {
-        const violations = errorData.violations
-          .map((v) => `${v.field || 'Field'}: ${v.message}`)
-          .join(", ")
-        errorMessage = violations || errorMessage
-      } else if (errorData?.detail) {
-        errorMessage = errorData.detail
-      }
+    const data = {
+      name: text(formData, "name"),
+      description: textOrNull(formData, "description"),
+      capacity: num(formData, "capacity"),
+      resourceTypeId: text(formData, "resourceTypeId"),
+      locationId: text(formData, "locationId"),
+      ...ticked(formData),
     }
-
-    console.error("Error details:", { error, errorMessage })
-    return {
-      success: false,
-      error: errorMessage
-    }
+    await updateResource(id, data as UpdateResourceDto)
+    revalidatePath("/space/resources")
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The room could not be saved.")
   }
 }
 
@@ -234,10 +84,7 @@ export async function setResourceActiveAction(
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to update the resource",
-    }
+    return problem(error, "Failed to update the resource")
   }
 }
 
@@ -263,10 +110,7 @@ export async function uploadResourceImageAction(
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to upload the image",
-    }
+    return problem(error, "Failed to upload the image")
   }
 }
 
@@ -282,9 +126,6 @@ export async function deleteResourceImageAction(
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to remove the image",
-    }
+    return problem(error, "Failed to remove the image")
   }
 }

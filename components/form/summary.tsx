@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -68,9 +68,29 @@ export function SaveBlock({
   missing?: string | null
   error: string | null
 }>) {
+  const block = useRef<HTMLDivElement>(null)
+  // A refusal is about what was sent, so it goes once anything is changed.
+  const [changed, setChanged] = useState(false)
+  useEffect(() => {
+    const form = block.current?.closest("form")
+    if (!error || !form) return
+    setChanged(false)
+    const change = (event: Event) => {
+      const target = event.target as Element
+      const answered = event.type === "input" || target.closest("button, [role=option]")
+      if (answered && !block.current?.contains(target)) setChanged(true)
+    }
+    form.addEventListener("input", change)
+    form.addEventListener("click", change)
+    return () => {
+      form.removeEventListener("input", change)
+      form.removeEventListener("click", change)
+    }
+  }, [error])
+
   return (
-    <div className="lg:mt-auto">
-      {error && (
+    <div ref={block} className="lg:mt-auto">
+      {error && !changed && (
         <p role="alert" className="mb-3 text-sm font-semibold text-destructive">
           {error}
         </p>

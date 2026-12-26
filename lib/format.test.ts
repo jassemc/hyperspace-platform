@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatRelativeTime } from "./format"
+import { formatRelativeTime, nextDay } from "./format"
 
 /**
  * #87 (O-01): "which website requests came in over the weekend" is the
@@ -47,5 +47,12 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime(null, now)).toBe("-")
     expect(formatRelativeTime(undefined, now)).toBe("-")
     expect(formatRelativeTime("not a date", now)).toBe("-")
+  })
+})
+
+describe("nextDay", () => {
+  it("crosses the end of a month and a year", () => {
+    expect(nextDay("2027-02-28")).toBe("2027-03-01")
+    expect(nextDay("2026-12-31")).toBe("2027-01-01")
   })
 })

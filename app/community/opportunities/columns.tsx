@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage } from "@/lib/service/HsService"
 import { formatDate, formatDateTime, formatPriceHt } from "@/lib/format"
-import type { OptionsLoading } from "./use-opportunity-options"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { OpportunityRowActions } from "./opportunity-row-actions"
 import {
@@ -23,15 +22,12 @@ interface ColumnsProps {
   onDetails: (opportunity: OpportunityDto) => void
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
-  /** The row and the button waiting on data, if any. */
-  loading?: OptionsLoading | null
 }
 
 export const createColumns = ({
   onDetails,
   onEdit,
   onConvert,
-  loading = null,
 }: ColumnsProps): ColumnDef<OpportunityDto>[] => [
   {
     id: "member",
@@ -210,7 +206,6 @@ export const createColumns = ({
         onDetails={onDetails}
         onEdit={onEdit}
         onConvert={onConvert}
-        loading={loading}
       />
     ),
   },

@@ -1,6 +1,6 @@
 "use client"
 
-import type { FormEvent, ReactNode, Ref } from "react"
+import { useState, type FormEvent, type ReactNode, type Ref } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
@@ -29,6 +29,8 @@ export function FormDialog({
   aside: ReactNode
   children: ReactNode
 }>) {
+  // Forms are opened without a trigger of their own, so they hand focus back themselves.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     // A dialog opened from inside another form must not submit that one too.
@@ -40,6 +42,10 @@ export function FormDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         {...(description ? {} : { "aria-describedby": undefined })}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          opener?.focus()
+        }}
         onOpenAutoFocus={(event) => {
           const dialog = event.currentTarget as HTMLElement
           event.preventDefault()

@@ -44,7 +44,7 @@ interface DateFieldProps {
   clearable?: boolean
   /** Blocks picking and clearing; the value is still posted. */
   disabled?: boolean
-  /** Render the calendar in place — required inside a vaul drawer; see
+  /** Render the calendar in place — required inside a dialog; see
    *  PopoverContent's portalled prop. */
   portalled?: boolean
   /** "touch" matches the 44 px fields of the forms. */

@@ -3,7 +3,6 @@
 import { useRef, useState } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
 import { Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
@@ -34,10 +33,10 @@ export function ResourceImage({ resourceId, imageUrl }: Readonly<ResourceImagePr
 
       const result = await uploadResourceImageAction({}, formData)
       if (result.success) {
-        toast.success("Image updated")
+        toast.success("Photo saved")
         router.refresh()
       } else {
-        toast.error(result.error ?? "Failed to upload the image")
+        toast.error(result.error ?? "The photo could not be saved.")
       }
     } finally {
       setPending(null)
@@ -53,10 +52,10 @@ export function ResourceImage({ resourceId, imageUrl }: Readonly<ResourceImagePr
 
       const result = await deleteResourceImageAction({}, formData)
       if (result.success) {
-        toast.success("Image removed")
+        toast.success("Photo removed")
         router.refresh()
       } else {
-        toast.error(result.error ?? "Failed to remove the image")
+        toast.error(result.error ?? "The photo could not be removed.")
       }
     } finally {
       setPending(null)
@@ -65,22 +64,23 @@ export function ResourceImage({ resourceId, imageUrl }: Readonly<ResourceImagePr
 
   return (
     <div className="grid gap-2">
-      <Label>Catalog photo</Label>
+      <p className="text-lg font-bold">Photo</p>
+      <p className="text-sm text-muted-foreground">The website shows it. It is saved right away, in JPG or PNG.</p>
 
       {imageUrl ? (
-        <div className="relative h-36 w-full overflow-hidden rounded-md border">
+        <div className="relative h-48 w-full max-w-md overflow-hidden rounded-md border">
           {/* Served from the public bucket, so the host is not known at build time. */}
           <Image
             src={imageUrl}
-            alt="Resource photo"
+            alt="The room"
             fill
             unoptimized
             className="object-cover"
-            sizes="360px"
+            sizes="448px"
           />
         </div>
       ) : (
-        <div className="flex h-36 w-full items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+        <div className="flex h-36 w-full max-w-md items-center justify-center rounded-lg border border-dashed text-muted-foreground">
           No photo yet
         </div>
       )}
@@ -97,32 +97,28 @@ export function ResourceImage({ resourceId, imageUrl }: Readonly<ResourceImagePr
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="touch"
           disabled={pending !== null}
           onClick={() => inputRef.current?.click()}
         >
           <Upload className="mr-2 h-4 w-4" />
-          {pending === "upload" ? "Uploading..." : imageUrl ? "Replace" : "Upload"}
+          {pending === "upload" ? "Uploading…" : imageUrl ? "Replace photo" : "Add a photo"}
         </Button>
 
         {imageUrl && (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="touch"
             className="text-destructive"
             disabled={pending !== null}
             onClick={onRemove}
           >
             <Trash2 className="mr-2 h-4 w-4" />
-            {pending === "delete" ? "Removing..." : "Remove"}
+            {pending === "delete" ? "Removing…" : "Remove photo"}
           </Button>
         )}
       </div>
-
-      <p className="text-xs text-muted-foreground">
-        jpg or png. Uploading replaces the current photo immediately.
-      </p>
     </div>
   )
 }

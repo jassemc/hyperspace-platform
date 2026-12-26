@@ -54,7 +54,6 @@ export function OpportunityDetailsDialog({
   onOpenChange,
   onEdit,
   onConvert,
-  busy = false,
 }: Readonly<{
   opportunity: OpportunityDto
   open: boolean
@@ -63,8 +62,6 @@ export function OpportunityDetailsDialog({
   onEdit?: () => void
   /** Renders the footer's Convert button when provided. */
   onConvert?: () => void
-  /** Another drawer is already loading; the footer must not start a second. */
-  busy?: boolean
 }>) {
   const planId = apiString(opportunity.requestedPlanId)
   const [plan, setPlan] = useState<PlanDto | null>(null)
@@ -256,15 +253,15 @@ export function OpportunityDetailsDialog({
 
         <DetailsFooter>
           {onEdit && (
-            <Button variant="outline" size="sm" onClick={onEdit} disabled={busy}>
+            <Button variant="outline" size="sm" onClick={onEdit}>
               <Pencil className="mr-1.5 h-4 w-4" />
               Edit
             </Button>
           )}
           {onConvert && (
-            <Button size="sm" onClick={onConvert} disabled={busy || closed || !planId}>
+            <Button size="sm" onClick={onConvert} disabled={closed || !planId}>
               <UserPlus className="mr-1.5 h-4 w-4" />
-              Convert
+              Turn into a membership
             </Button>
           )}
         </DetailsFooter>

@@ -12,7 +12,7 @@ export function AddResourceTypeButton() {
     <>
       <Button onClick={() => setIsDrawerOpen(true)}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Resource Type
+        New room type
       </Button>
       {isDrawerOpen && (
         <AddResourceTypeForm

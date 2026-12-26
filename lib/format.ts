@@ -76,6 +76,13 @@ export function businessToday(timeZone: string = DEFAULT_TIMEZONE): string {
     return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
 }
 
+/** The day after a `YYYY-MM-DD` day. */
+export function nextDay(day: string): string {
+    const date = new Date(`${day}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + 1)
+    return date.toISOString().slice(0, 10)
+}
+
 /** @deprecated Named for one region; use businessToday(). */
 export const todayInTunis = businessToday
 

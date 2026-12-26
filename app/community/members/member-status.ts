@@ -32,7 +32,7 @@ export const MEMBER_STATUS_TABS = MEMBER_STATUS_VALUES.map((value) => ({
 
 /** The values PUT /members/:id/status accepts. */
 export const MEMBER_STATUS_OVERRIDE_OPTIONS: { value: MemberStatusUpdate; label: string; hint: string }[] = [
-    { value: "auto", label: "Automatic", hint: "Derive from membership activity" },
-    { value: "former", label: "Former", hint: "Pin as a past member" },
-    { value: "contact", label: "Contact", hint: "Pin as a non-member contact" },
+    { value: "auto", label: "Automatic", hint: "Follows their memberships, bookings and visits" },
+    { value: "former", label: "Former", hint: "Stays a past member, whatever they do" },
+    { value: "contact", label: "Contact", hint: "Stays someone you know, not a member" },
 ]

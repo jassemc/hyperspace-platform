@@ -24,7 +24,7 @@ export function useFormSave<S extends SaveState>({
 }: {
   action: (previous: S, data: FormData) => Promise<S>
   /** Said once it is saved. */
-  done: string
+  done: string | ((state: S) => string)
   /** What a refusal means here, by the API's name for it. */
   problems?: Record<string, string>
   fallback: string
@@ -34,7 +34,11 @@ export function useFormSave<S extends SaveState>({
     // A lost connection rejects, which would take the whole page down with the form.
     async (previous: S, data: FormData): Promise<S> => {
       try {
-        return await action(previous as S, data)
+        const next = await action(previous as S, data)
+        // Said here, not in the effect: a save can redraw the row that holds the
+        // form, and then the form is gone before it hears of its own answer.
+        if (next.success) toast.success(typeof done === "function" ? done(next) : done)
+        return next
       } catch (error) {
         console.error("The form could not be sent", error)
         return { error: "No answer came back, so this may or may not be saved. Check the list before you try again." } as S
@@ -48,10 +52,8 @@ export function useFormSave<S extends SaveState>({
   useEffect(() => {
     if (state === last.current) return
     last.current = state
-    if (!state.success) return
-    toast.success(done)
-    onClose()
-  }, [state, done, onClose])
+    if (state.success) onClose()
+  }, [state, onClose])
 
   const refused = Boolean(state.error) || Boolean(state.problemType)
   const error = refused && !pending ? (state.problemType && problems[state.problemType]) || state.error || fallback : null

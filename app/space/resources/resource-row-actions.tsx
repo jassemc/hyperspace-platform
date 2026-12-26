@@ -80,13 +80,13 @@ export function ResourceRowActions({ resource, onDetails, onEdit }: Readonly<Res
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!resource.active}
-            title={resource.active ? "Allocate this resource to a membership" : "Archived resources cannot be assigned"}
+            title={resource.active ? "Give it to a membership" : "It is archived. Restore it first."}
             onSelect={() => setAssignOpen(true)}
           >
             <Armchair />
             <span className="flex flex-col">
-              <span>Assign membership</span>
-              {!resource.active && <span className="text-xs text-muted-foreground">Archived resources cannot be assigned</span>}
+              <span>Give to a membership</span>
+              {!resource.active && <span className="text-xs text-muted-foreground">It is archived. Restore it first.</span>}
             </span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />

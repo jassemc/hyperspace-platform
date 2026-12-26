@@ -1,175 +1,125 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import { toast } from "sonner"
 import { useRouter } from "next/navigation"
-import {
-  AlertDialog,
-  AlertDialogTrigger,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog"
+import { DayField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { ListPicker } from "@/components/form/list-picker"
+import { chooseFirst } from "@/components/form/missing"
+import type { PickerOption } from "@/components/form/search-picker"
+import { SaveBlock } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import { Button } from "@/components/ui/button"
+import type { ActionState } from "@/lib/action-state"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { endAssignmentAction, relocateAssignmentAction } from "./actions"
+import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 
 interface AssignmentActionButtonsProps {
   assignmentId: string
   resourceName: string
+  /** The other rooms, to move to. */
   resources: ResourceDto[]
-  /** Fired after a successful end or relocate so an inline list can refetch. */
+  /** Fired after a successful end or move so an inline list can refetch. */
   onChanged?: () => void
 }
 
-export function AssignmentActionButtons({
-  assignmentId,
-  resourceName,
-  resources,
-  onChanged,
-}: Readonly<AssignmentActionButtonsProps>) {
-  const router = useRouter()
-  const [pending, setPending] = useState<"end" | "relocate" | null>(null)
-  const [endsAt, setEndsAt] = useState("")
-  const [targetResourceId, setTargetResourceId] = useState("")
-  const [effectiveDate, setEffectiveDate] = useState("")
+type FormProps = Readonly<AssignmentActionButtonsProps & { onClose: () => void }>
 
-  const submitEnd = async () => {
-    setPending("end")
-    try {
-      const formData = new FormData()
-      formData.set("id", assignmentId)
-      formData.set("endsAt", endsAt)
-      const result = await endAssignmentAction({}, formData)
-      if (result.success) {
-        toast.success("Assignment ended")
-        onChanged?.()
-        router.refresh()
-      } else {
-        toast.error(result.error ?? "Failed to end assignment")
-      }
-    } finally {
-      setPending(null)
-    }
-  }
-
-  const submitRelocate = async () => {
-    setPending("relocate")
-    try {
-      const formData = new FormData()
-      formData.set("id", assignmentId)
-      formData.set("resourceId", targetResourceId)
-      formData.set("effectiveDate", effectiveDate)
-      const result = await relocateAssignmentAction({}, formData)
-      if (result.success) {
-        toast.success("Assignment relocated")
-        onChanged?.()
-        router.refresh()
-      } else {
-        toast.error(result.error ?? "Failed to relocate assignment")
-      }
-    } finally {
-      setPending(null)
-    }
-  }
+export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsProps>) {
+  const [open, setOpen] = useState<"move" | "end" | null>(null)
+  const close = () => setOpen(null)
 
   return (
     <>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="outline" size="sm" title="Relocate to another resource">
-            Relocate
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Relocate assignment</AlertDialogTitle>
-            <AlertDialogDescription>
-              Closes the assignment on {resourceName} and opens one on the destination from the
-              effective date.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="grid gap-3 py-2">
-            <div className="grid gap-2">
-              <Label htmlFor={`target-${assignmentId}`}>Destination resource</Label>
-              <select
-                id={`target-${assignmentId}`}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={targetResourceId}
-                onChange={(e) => setTargetResourceId(e.target.value)}
-              >
-                <option value="">Select resource</option>
-                {resources.map((resource) => (
-                  <option key={resource.id} value={resource.id}>
-                    {resource.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`effective-${assignmentId}`}>Effective date</Label>
-              <DateField
-                id={`effective-${assignmentId}`}
-                name="effectiveDate"
-                value={effectiveDate}
-                onChange={setEffectiveDate}
-                portalled={false}
-              />
-            </div>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending !== null}>Cancel</AlertDialogCancel>
-            <Button
-              disabled={pending !== null || !targetResourceId || !effectiveDate}
-              onClick={submitRelocate}
-            >
-              {pending === "relocate" ? "Relocating..." : "Relocate"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            title="End assignment"
-            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950 dark:border-red-800"
-          >
-            End
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>End this assignment?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The end date is exclusive — the last active day is the day before it.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="grid gap-2 py-2">
-            <Label htmlFor={`ends-${assignmentId}`}>End date</Label>
-            <DateField
-              id={`ends-${assignmentId}`}
-              name="endsAt"
-              value={endsAt}
-              onChange={setEndsAt}
-              portalled={false}
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending !== null}>Keep it</AlertDialogCancel>
-            <Button variant="destructive" disabled={pending !== null || !endsAt} onClick={submitEnd}>
-              {pending === "end" ? "Ending..." : "End assignment"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Button variant="outline" size="sm" onClick={() => setOpen("move")}>
+        Move
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setOpen("end")}>
+        Give back
+      </Button>
+      {open === "move" && <MoveForm {...props} onClose={close} />}
+      {open === "end" && <EndForm {...props} onClose={close} />}
     </>
+  )
+}
+
+function MoveForm({ assignmentId, resourceName, resources, onChanged, onClose }: FormProps) {
+  const router = useRouter()
+  const [room, setRoom] = useState<PickerOption | null>(null)
+  const [day, setDay] = useState("")
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: relocateAssignmentAction,
+    done: "Moved to the other room",
+    problems: ASSIGNMENT_PROBLEMS,
+    fallback: "The move could not be saved.",
+    onClose: () => {
+      onClose()
+      onChanged?.()
+      router.refresh()
+    },
+  })
+  const options = resources
+    .filter(({ active, resourceType }) => active && resourceType?.canAssign)
+    .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" }))
+
+  return (
+    <FormDialog
+      small
+      title="Move to another room"
+      description={`They keep ${resourceName} until then.`}
+      onClose={onClose}
+      onSubmit={save}
+      aside={<SaveBlock label="Move" pending={pending} missing={chooseFirst([!room && "a room", !day && "a first day"])} error={error} />}
+    >
+      <input type="hidden" name="id" value={assignmentId} />
+      <ListPicker
+        label="New room"
+        placeholder="Name of a room or desk"
+        name="resourceId"
+        options={options}
+        failed={false}
+        empty="There is no other room to give."
+        value={room}
+        onChange={setRoom}
+      />
+      <DayField label="First day in the new room" name="effectiveDate" value={day} onChange={setDay} className="sm:max-w-xs" />
+    </FormDialog>
+  )
+}
+
+function EndForm({ assignmentId, resourceName, onChanged, onClose }: FormProps) {
+  const router = useRouter()
+  const [day, setDay] = useState("")
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: endAssignmentAction,
+    done: `${resourceName} given back`,
+    problems: ASSIGNMENT_PROBLEMS,
+    fallback: "This could not be saved.",
+    onClose: () => {
+      onClose()
+      onChanged?.()
+      router.refresh()
+    },
+  })
+
+  return (
+    <FormDialog
+      small
+      title={`Give back ${resourceName}`}
+      onClose={onClose}
+      onSubmit={save}
+      aside={<SaveBlock label="Give back" pending={pending} missing={chooseFirst([!day && "a day"])} error={error} />}
+    >
+      <input type="hidden" name="id" value={assignmentId} />
+      <DayField
+        label="Free again on"
+        hint="They have it up to and including the day before."
+        name="endsAt"
+        value={day}
+        onChange={setDay}
+        className="sm:max-w-xs"
+      />
+    </FormDialog>
   )
 }
