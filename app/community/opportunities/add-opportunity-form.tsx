@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useActionState, useRef, useState } from "react"
+import { useActionState, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
@@ -25,15 +25,19 @@ import type {
 import type { OpportunityOptions } from "./use-opportunity-options"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
-import { createOpportunityAction, updateOpportunityAction } from "./actions"
+import {
+  createOpportunityAction,
+  updateOpportunityAction,
+} from "./actions"
 import { benefitLabel } from "@/lib/benefits"
+import { endAfterStartChange } from "./requested-dates"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
   OPPORTUNITY_STAGE_EDITABLE_VALUES,
   OPPORTUNITY_STAGE_LABELS,
 } from "./opportunity-meta"
-import { toast } from "sonner"
+import { useActionToast } from "./use-action-toast"
 
 interface AddOpportunityFormProps {
   isOpen: boolean
@@ -83,41 +87,16 @@ export function AddOpportunityForm({
   const [quotedPrice, setQuotedPrice] = useState(
     apiNumber(editingOpportunity?.requestedPlanPriceHt)?.toString() ?? ""
   )
-  // The day they asked for; DateField is controlled and posts it hidden.
+  // The days they asked for; DateField is controlled and posts them hidden.
   const [requestedDate, setRequestedDate] = useState(
     apiString(editingOpportunity?.requestedDate) ?? ""
   )
+  const [requestedEndDate, setRequestedEndDate] = useState(
+    apiString(editingOpportunity?.requestedEndDate) ?? ""
+  )
 
-  const createNotifiedRef = useRef(false)
-  const updateNotifiedRef = useRef(false)
-
-  useEffect(() => {
-    if (!isOpen) return
-    createNotifiedRef.current = false
-    updateNotifiedRef.current = false
-  }, [isOpen])
-
-  useEffect(() => {
-    if (createState.success && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.success("Lead created")
-      onClose()
-    } else if (createState.error && !createNotifiedRef.current) {
-      createNotifiedRef.current = true
-      toast.error(createState.error)
-    }
-  }, [createState.success, createState.error, onClose])
-
-  useEffect(() => {
-    if (updateState.success && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.success("Lead updated")
-      onClose()
-    } else if (updateState.error && !updateNotifiedRef.current) {
-      updateNotifiedRef.current = true
-      toast.error(updateState.error)
-    }
-  }, [updateState.success, updateState.error, onClose])
+  useActionToast(createState, "Lead created", onClose)
+  useActionToast(updateState, "Lead updated", onClose)
 
   const currentState = editingOpportunity ? updateState : createState
   const formAction = editingOpportunity ? updateFormAction : createFormAction
@@ -371,14 +350,17 @@ export function AddOpportunityForm({
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="requestedDate">Requested date</Label>
+                  <Label htmlFor="requestedDate">Requested start date</Label>
                   {/* In place, not portalled: inside the vaul drawer a portalled
                       calendar renders but eats every click (see convert-lead-form). */}
                   <DateField
                     id="requestedDate"
                     name="requestedDate"
                     value={requestedDate}
-                    onChange={setRequestedDate}
+                    onChange={(start) => {
+                      setRequestedDate(start)
+                      setRequestedEndDate(endAfterStartChange(start, requestedEndDate))
+                    }}
                     placeholder="No date"
                     clearable
                     portalled={false}
@@ -386,6 +368,26 @@ export function AddOpportunityForm({
                   <p className="text-xs text-muted-foreground">
                     The day they asked for — a trial day, a meeting, a move-in. A wish
                     to confirm, not a booking.
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="requestedEndDate">Requested end date (optional)</Label>
+                  <DateField
+                    id="requestedEndDate"
+                    name="requestedEndDate"
+                    value={requestedEndDate}
+                    onChange={setRequestedEndDate}
+                    min={requestedDate}
+                    placeholder="No date"
+                    disabled={!requestedDate}
+                    clearable
+                    portalled={false}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {requestedDate
+                      ? "The last day of the stay, included. Leave empty if there is no end date yet. For a single day, choose the same day."
+                      : "Choose a start date first."}
                   </p>
                 </div>
 

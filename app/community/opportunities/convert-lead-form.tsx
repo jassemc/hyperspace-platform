@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useRef, useState } from "react"
+import { useActionState, useEffect, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,16 +21,21 @@ import type {
   OpportunityDto,
   ResourceDto,
 } from "@/lib/service/HsService"
-import { apiNumber } from "@/lib/api-value"
+import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt, todayInTunis } from "@/lib/format"
 import { getListResources } from "@/lib/service"
 import { onboardLeadAction, quoteOnboardingAction } from "./actions"
 import { benefitLabel } from "@/lib/benefits"
 import {
+  endAfterStartChange,
+  formatRequestedDates,
+  onboardingDates,
+} from "./requested-dates"
+import {
   OPPORTUNITY_INTEREST_LABELS,
 } from "./opportunity-meta"
 import type { ConvertContext } from "./use-opportunity-options"
-import { toast } from "sonner"
+import { useActionToast } from "./use-action-toast"
 
 interface ConvertLeadFormProps {
   isOpen: boolean
@@ -52,6 +57,17 @@ function SubmitButton({ disabled }: Readonly<{ disabled: boolean }>) {
       {pending ? "Converting..." : "Convert to membership"}
     </Button>
   )
+}
+
+/**
+ * React resets a form once its action returns, refused or not, which moves the
+ * controlled select and radios off their state and changes what a retry
+ * submits. A native listener: React ignores its own onReset during a commit.
+ */
+function keepValuesOnReset(form: HTMLFormElement | null) {
+  const cancel = (event: Event) => event.preventDefault()
+  form?.addEventListener("reset", cancel)
+  return () => form?.removeEventListener("reset", cancel)
 }
 
 function Row({
@@ -77,8 +93,16 @@ export function ConvertLeadForm({
   opportunity,
 }: Readonly<ConvertLeadFormProps>) {
   const [state, formAction] = useActionState(onboardLeadAction, {})
-  const [startsAt, setStartsAt] = useState(todayInTunis())
-  const [endsAt, setEndsAt] = useState("")
+  // The days they asked for are a wish: the form starts from them, staff can
+  // change them, and the opportunity keeps what was asked.
+  const requestedStart = apiString(opportunity.requestedDate)
+  const requestedEnd = apiString(opportunity.requestedEndDate)
+  // Once on mount, so it stays in step with the fields past midnight.
+  const [initialDates] = useState(() =>
+    onboardingDates(requestedStart, requestedEnd, todayInTunis())
+  )
+  const [startsAt, setStartsAt] = useState(initialDates.startsAt)
+  const [endsAt, setEndsAt] = useState(initialDates.endsAt)
   // The visitor's own code and the public offer live when the website
   // quoted the lead arrive separately (backend #51); staff pick which one
   // the membership gets. The visitor's code wins by default when both are
@@ -89,18 +113,7 @@ export function ConvertLeadForm({
     visitorCode ? "keep" : offerCode ? "offer" : "replace"
   )
   const [typedCode, setTypedCode] = useState("")
-  const notifiedRef = useRef(false)
-
-  useEffect(() => {
-    if (state.success && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.success(state.message ?? "Lead converted")
-      onClose()
-    } else if (state.error && !notifiedRef.current) {
-      notifiedRef.current = true
-      toast.error(state.error)
-    }
-  }, [state.success, state.error, state.message, onClose])
+  useActionToast(state, state.message ?? "Lead converted", onClose)
 
   // Named by the row itself; only the plan's benefits needed fetching.
   const plan = context.plan
@@ -245,11 +258,14 @@ export function ConvertLeadForm({
             </DrawerDescription>
           </DrawerHeader>
 
-          <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+          <form ref={keepValuesOnReset} action={formAction} className="flex min-h-0 flex-1 flex-col">
             <input type="hidden" name="opportunityId" value={opportunity.id} />
             {/* What the opportunity already names, so the action patches
                 only when the choice actually changed (#91). */}
             <input type="hidden" name="previousResourceId" value={resource?.id ?? ""} />
+            {/* Posted from state, not from the select: the select is disabled
+                while spaces load, and absent when the list cannot be read. */}
+            <input type="hidden" name="requestedResourceId" value={spaceId} />
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
               <div className="space-y-6">
@@ -275,7 +291,6 @@ export function ConvertLeadForm({
                     ) : (
                       <select
                         aria-label="Space"
-                        name="requestedResourceId"
                         className="h-8 rounded-md border border-input bg-background px-2 text-sm"
                         value={spaceId}
                         onChange={(event) => setSpaceId(event.target.value)}
@@ -485,7 +500,10 @@ export function ConvertLeadForm({
                     id="startsAt"
                     name="startsAt"
                     value={startsAt}
-                    onChange={setStartsAt}
+                    onChange={(start) => {
+                      setStartsAt(start)
+                      setEndsAt(endAfterStartChange(start, endsAt))
+                    }}
                     required
                     // In place, not portalled: the vaul drawer's modal
                     // mode makes the body pointer-inert, so a portalled
@@ -493,6 +511,13 @@ export function ConvertLeadForm({
                     // fields read as "not editable".
                     portalled={false}
                   />
+                  {initialDates.adjusted && (
+                    <p className="text-xs text-muted-foreground">
+                      Requested: {formatRequestedDates(requestedStart, requestedEnd)}.
+                      {startsAt === initialDates.startsAt &&
+                        " The start has passed, so this begins today."}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid gap-2">

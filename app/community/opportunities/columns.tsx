@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage } from "@/lib/service/HsService"
-import { formatCalendarDate, formatDate, formatPriceHt } from "@/lib/format"
+import { formatDate, formatDateTime, formatPriceHt } from "@/lib/format"
 import type { OptionsLoading } from "./use-opportunity-options"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { OpportunityRowActions } from "./opportunity-row-actions"
@@ -14,6 +14,9 @@ import {
   opportunityValue,
   valueBreakdown,
 } from "./opportunity-meta"
+import { formatRequestedDates } from "./requested-dates"
+import { differentContact } from "./request-contact"
+import { BOOKING_STATUS_LABELS } from "@/app/booking/bookings/booking-status"
 
 interface ColumnsProps {
   onDetails: (opportunity: OpportunityDto) => void
@@ -40,11 +43,17 @@ export const createColumns = ({
       if (!member?.fullName) {
         return <span className="text-muted-foreground">Unknown</span>
       }
+      const typedName = differentContact(row.original).name
       return (
         <div className="flex flex-col">
           <span>{member.fullName}</span>
           {member.email && (
             <span className="text-xs text-muted-foreground">{member.email}</span>
+          )}
+          {typedName && (
+            <span className="text-xs text-muted-foreground">
+              Requested as {typedName}
+            </span>
           )}
         </div>
       )
@@ -54,11 +63,44 @@ export const createColumns = ({
     id: "requested",
     header: "Requested",
     cell: ({ row }) => {
-      const { requestedPlan, requestedResource } = row.original
-      // The day the visitor asked for — a trial day, a meeting, a move-in.
-      const requestedDate = apiString(row.original.requestedDate)
+      const { requestedPlan, requestedResource, booking } = row.original
+      // The days the visitor asked for — a trial day, a meeting, a whole stay.
+      const requestedDates = formatRequestedDates(
+        apiString(row.original.requestedDate),
+        apiString(row.original.requestedEndDate)
+      )
+      // A booking request already holds a space and a time: show those.
+      if (booking) {
+        // A cancelled or missed booking must not read like a live one.
+        const live = booking.status === "pending" || booking.status === "confirmed"
+        return (
+          <div className="flex flex-col">
+            {requestedPlan && <span>{requestedPlan.name}</span>}
+            {requestedResource && (
+              <span className="text-xs text-muted-foreground">
+                {requestedResource.name}
+              </span>
+            )}
+            {requestedDates && (
+              <span className="text-xs text-muted-foreground">
+                {requestedDates}
+              </span>
+            )}
+            <span>{booking.resourceName}</span>
+            <span className="text-xs text-muted-foreground">
+              {formatDateTime(booking.startsAt, booking.timezone)} –{" "}
+              {formatDateTime(booking.endsAt, booking.timezone)}
+            </span>
+            {!live && (
+              <span className="text-xs text-destructive">
+                {BOOKING_STATUS_LABELS[booking.status]}
+              </span>
+            )}
+          </div>
+        )
+      }
       const hasPlanOrSpace = Boolean(requestedPlan || requestedResource)
-      if (!hasPlanOrSpace && !requestedDate) {
+      if (!hasPlanOrSpace && !requestedDates) {
         return <span className="text-muted-foreground">-</span>
       }
       // Same shape whether or not a plan was asked for: the plan line
@@ -71,9 +113,9 @@ export const createColumns = ({
               {requestedResource?.name ?? "Space to assign"}
             </span>
           )}
-          {requestedDate && (
+          {requestedDates && (
             <span className="text-xs text-muted-foreground">
-              {formatCalendarDate(requestedDate)}
+              {requestedDates}
             </span>
           )}
         </div>

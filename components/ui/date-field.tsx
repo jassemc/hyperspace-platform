@@ -42,6 +42,8 @@ interface DateFieldProps {
   placeholder?: string
   required?: boolean
   clearable?: boolean
+  /** Blocks picking and clearing; the value is still posted. */
+  disabled?: boolean
   /** Render the calendar in place — required inside a vaul drawer; see
    *  PopoverContent's portalled prop. */
   portalled?: boolean
@@ -58,6 +60,7 @@ export function DateField({
   placeholder = "Pick a date",
   required = false,
   clearable = false,
+  disabled = false,
   portalled = true,
   "aria-label": ariaLabel,
 }: Readonly<DateFieldProps>) {
@@ -76,6 +79,7 @@ export function DateField({
             type="button"
             aria-label={ariaLabel}
             variant="outline"
+            disabled={disabled}
             className={cn(
               "h-9 flex-1 justify-start font-normal",
               !selected && "text-muted-foreground"
@@ -127,6 +131,7 @@ export function DateField({
           variant="ghost"
           size="icon"
           className="h-9 w-9 text-muted-foreground"
+          disabled={disabled}
           onClick={() => onChange("")}
         >
           <X className="h-4 w-4" />
