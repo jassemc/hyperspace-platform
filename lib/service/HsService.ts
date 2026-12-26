@@ -2894,184 +2894,6 @@ export interface AvailabilityDto {
   bookings: Array<BookedSlotDto>;
 }
 
-export interface MemberMembershipsSummaryDto {
-  /** @example 3 */
-  total: number;
-  /**
-   * Memberships whose derived status is active today.
-   * @example 1
-   */
-  active: number;
-  /** Newest five by creation. */
-  items: Array<MembershipDto>;
-}
-
-export interface MemberBookingsSummaryDto {
-  /**
-   * Confirmed bookings starting from now.
-   * @example 2
-   */
-  upcoming: number;
-  /** Next five upcoming, soonest first. */
-  items: Array<BookingDto>;
-}
-
-export interface MemberCheckinsSummaryDto {
-  /** @example 40 */
-  total: number;
-  /** The open check-in when the member is on site right now. */
-  onSite?: CheckinDto | null;
-  /** Last five, newest first. */
-  items: Array<CheckinDto>;
-}
-
-export interface MemberCreditsSummaryDto {
-  /** Per-membership balances, as `GET /credits/balances?memberId=` returns them. */
-  balances: Array<MembershipCreditBalancesDto>;
-  /** Last five ledger rows, newest first. */
-  recent: Array<CreditTransactionDto>;
-}
-
-export interface MemberChargesSummaryDto {
-  /** @example 12 */
-  total: number;
-  /**
-   * Charges not yet on an invoice.
-   * @example 2
-   */
-  uninvoiced: number;
-  /** Latest five uninvoiced charges. */
-  items: Array<ChargeDto>;
-}
-
-export interface MemberInvoicesSummaryDto {
-  /** @example 9 */
-  total: number;
-  /**
-   * Issued (sent) and not yet paid.
-   * @example 1
-   */
-  open: number;
-  /**
-   * Σ (totalTtc − paid) over open invoices, in TND.
-   * @example 120.5
-   */
-  outstandingTtc: number;
-  /** Latest five open invoices. */
-  items: Array<InvoiceDto>;
-}
-
-export interface MemberDetailsDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "Mohamed Ali May" */
-  fullName: string;
-  email?: string | null;
-  phone?: string | null;
-  /** @format uuid */
-  companyId?: string | null;
-  company?: MemberCompanyDto | null;
-  /** True if this member receives their company's invoices. */
-  isBillingPerson: boolean;
-  /** True if this member is their company's contact person. */
-  isContactPerson: boolean;
-  segment?: MemberSegment | null;
-  /**
-   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
-   * open opportunities; with none, the company's `drop-in`, else `lead`.
-   */
-  status: MemberStatus;
-  /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
-  statusOverride?: MemberStatusOverride | null;
-  notes?: string | null;
-  tags: Array<string>;
-  metadata: Record<string, any>;
-  memberships: MemberMembershipsSummaryDto;
-  bookings: MemberBookingsSummaryDto;
-  checkins: MemberCheckinsSummaryDto;
-  credits: MemberCreditsSummaryDto;
-  charges: MemberChargesSummaryDto;
-  invoices: MemberInvoicesSummaryDto;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
-export interface CompanyMembersSummaryDto {
-  /** @example 8 */
-  total: number;
-  /**
-   * Members whose derived status is active.
-   * @example 6
-   */
-  active: number;
-  /** Newest five by creation. */
-  items: Array<MemberDto>;
-}
-
-export interface CompanyDetailsDto {
-  /**
-   * Unique identifier
-   * @format uuid
-   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
-   */
-  id: string;
-  /** @example "Acme Consulting SARL" */
-  name: string;
-  /**
-   * Tunisian matricule fiscal.
-   * @example "1234567/A/M/000"
-   */
-  taxId?: string | null;
-  /** @example "2026-08-01" */
-  startDate?: string | null;
-  billingName?: string | null;
-  registrationNumber?: string | null;
-  billingAddress?: AddressDto | null;
-  email?: string | null;
-  phone?: string | null;
-  description?: string | null;
-  website?: string | null;
-  /**
-   * DERIVED status (OfficeRnD vocabulary) — computed from membership,
-   * charge and opportunity data, never stored, never manually set.
-   */
-  status: CompanyStatus;
-  tags: Array<string>;
-  metadata: Record<string, any>;
-  members: CompanyMembersSummaryDto;
-  memberships: MemberMembershipsSummaryDto;
-  bookings: MemberBookingsSummaryDto;
-  credits: MemberCreditsSummaryDto;
-  charges: MemberChargesSummaryDto;
-  invoices: MemberInvoicesSummaryDto;
-  /**
-   * The date of creation of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  createdAt: string;
-  /**
-   * The date of the last update of the resource
-   * @format date-time
-   * @example "2025-05-25T10:03:33.169Z"
-   */
-  updatedAt: string;
-}
-
 export interface OpportunityMemberDto {
   /** @format uuid */
   id: string;
@@ -3389,6 +3211,184 @@ export interface UpdateOpportunityDto {
    * @example "2026-09-30"
    */
   requestedEndDate?: string | null;
+}
+
+export interface MemberMembershipsSummaryDto {
+  /** @example 3 */
+  total: number;
+  /**
+   * Memberships whose derived status is active today.
+   * @example 1
+   */
+  active: number;
+  /** Newest five by creation. */
+  items: Array<MembershipDto>;
+}
+
+export interface MemberBookingsSummaryDto {
+  /**
+   * Confirmed bookings starting from now.
+   * @example 2
+   */
+  upcoming: number;
+  /** Next five upcoming, soonest first. */
+  items: Array<BookingDto>;
+}
+
+export interface MemberCheckinsSummaryDto {
+  /** @example 40 */
+  total: number;
+  /** The open check-in when the member is on site right now. */
+  onSite?: CheckinDto | null;
+  /** Last five, newest first. */
+  items: Array<CheckinDto>;
+}
+
+export interface MemberCreditsSummaryDto {
+  /** Per-membership balances, as `GET /credits/balances?memberId=` returns them. */
+  balances: Array<MembershipCreditBalancesDto>;
+  /** Last five ledger rows, newest first. */
+  recent: Array<CreditTransactionDto>;
+}
+
+export interface MemberChargesSummaryDto {
+  /** @example 12 */
+  total: number;
+  /**
+   * Charges not yet on an invoice.
+   * @example 2
+   */
+  uninvoiced: number;
+  /** Latest five uninvoiced charges. */
+  items: Array<ChargeDto>;
+}
+
+export interface MemberInvoicesSummaryDto {
+  /** @example 9 */
+  total: number;
+  /**
+   * Issued (sent) and not yet paid.
+   * @example 1
+   */
+  open: number;
+  /**
+   * Σ (totalTtc − paid) over open invoices, in TND.
+   * @example 120.5
+   */
+  outstandingTtc: number;
+  /** Latest five open invoices. */
+  items: Array<InvoiceDto>;
+}
+
+export interface MemberDetailsDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Mohamed Ali May" */
+  fullName: string;
+  email?: string | null;
+  phone?: string | null;
+  /** @format uuid */
+  companyId?: string | null;
+  company?: MemberCompanyDto | null;
+  /** True if this member receives their company's invoices. */
+  isBillingPerson: boolean;
+  /** True if this member is their company's contact person. */
+  isContactPerson: boolean;
+  segment?: MemberSegment | null;
+  /**
+   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+   * open opportunities; with none, the company's `drop-in`, else `lead`.
+   */
+  status: MemberStatus;
+  /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
+  statusOverride?: MemberStatusOverride | null;
+  notes?: string | null;
+  tags: Array<string>;
+  metadata: Record<string, any>;
+  memberships: MemberMembershipsSummaryDto;
+  bookings: MemberBookingsSummaryDto;
+  checkins: MemberCheckinsSummaryDto;
+  credits: MemberCreditsSummaryDto;
+  charges: MemberChargesSummaryDto;
+  invoices: MemberInvoicesSummaryDto;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CompanyMembersSummaryDto {
+  /** @example 8 */
+  total: number;
+  /**
+   * Members whose derived status is active.
+   * @example 6
+   */
+  active: number;
+  /** Newest five by creation. */
+  items: Array<MemberDto>;
+}
+
+export interface CompanyDetailsDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Acme Consulting SARL" */
+  name: string;
+  /**
+   * Tunisian matricule fiscal.
+   * @example "1234567/A/M/000"
+   */
+  taxId?: string | null;
+  /** @example "2026-08-01" */
+  startDate?: string | null;
+  billingName?: string | null;
+  registrationNumber?: string | null;
+  billingAddress?: AddressDto | null;
+  email?: string | null;
+  phone?: string | null;
+  description?: string | null;
+  website?: string | null;
+  /**
+   * DERIVED status (OfficeRnD vocabulary) — computed from membership,
+   * charge and opportunity data, never stored, never manually set.
+   */
+  status: CompanyStatus;
+  tags: Array<string>;
+  metadata: Record<string, any>;
+  members: CompanyMembersSummaryDto;
+  memberships: MemberMembershipsSummaryDto;
+  bookings: MemberBookingsSummaryDto;
+  credits: MemberCreditsSummaryDto;
+  charges: MemberChargesSummaryDto;
+  invoices: MemberInvoicesSummaryDto;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
 }
 
 export interface OnboardingResultDto {
@@ -4758,6 +4758,11 @@ export interface ListOpportunitiesParams {
    * @example "2026-08-08T00:00:00Z"
    */
   createdTo?: string;
+  /**
+   * true → only `new` leads whose website booking still waits for an answer;
+   * false → every other lead. Omit for both.
+   */
+  awaitingBooking?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -4789,6 +4794,8 @@ export interface OpportunityStatsParams {
    * @example "2026-08-08T00:00:00Z"
    */
   createdTo?: string;
+  /** As on the list: true → only leads waiting behind their booking, false → the others. */
+  awaitingBooking?: boolean;
 }
 
 export interface AnalyticsOccupancyParams {
@@ -8040,7 +8047,7 @@ export namespace Api {
   }
 
   /**
-   * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. Optional body { isFree, freeReason } confirms a partner request as complimentary.
+   * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary.
    * @tags Bookings
    * @name ConfirmBooking
    * @summary Staff confirmation of website booking requests.
@@ -8110,7 +8117,7 @@ export namespace Api {
   }
 
   /**
- * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+ * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
  * @tags CRM
  * @name ListOpportunities
  * @summary List opportunities
@@ -8165,6 +8172,11 @@ export namespace Api {
        * @example "2026-08-08T00:00:00Z"
        */
       createdTo?: string;
+      /**
+       * true → only `new` leads whose website booking still waits for an answer;
+       * false → every other lead. Omit for both.
+       */
+      awaitingBooking?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -8200,7 +8212,7 @@ export namespace Api {
   }
 
   /**
-   * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+   * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId, awaitingBooking and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
    * @tags CRM
    * @name OpportunityStats
    * @summary Pipeline totals
@@ -8243,6 +8255,8 @@ export namespace Api {
        * @example "2026-08-08T00:00:00Z"
        */
       createdTo?: string;
+      /** As on the list: true → only leads waiting behind their booking, false → the others. */
+      awaitingBooking?: boolean;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -11976,7 +11990,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. Optional body { isFree, freeReason } confirms a partner request as complimentary.
+     * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary.
      *
      * @tags Bookings
      * @name ConfirmBooking
@@ -12031,7 +12045,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+ * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
  *
  * @tags CRM
  * @name ListOpportunities
@@ -12094,7 +12108,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+     * @description What the filters above the list need, in one request: per stage, how many leads and what they are worth, and every source present in the data with its count. Totals, the open/won/lost split and the pipeline all follow from the stage rows. Accepts the same filters as the list (q, stage, interest, source, memberId, awaitingBooking and the created range), so the numbers match the rows on screen. Every stage is present, zero included; sources are those that exist, busiest first; and byWeek carries the last eight weeks of leads opened, won and lost, always all eight so a quiet week reads as zero rather than going missing. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
      *
      * @tags CRM
      * @name OpportunityStats

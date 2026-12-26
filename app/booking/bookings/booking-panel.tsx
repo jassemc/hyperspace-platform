@@ -83,19 +83,19 @@ export function BookingPanel({
 }>) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [data, setData] = useState<BookingPanelData | "failed" | null>(null)
-  const { id, resourceId, memberId, companyId, startsAt, updatedAt } = booking
+  const { id, resourceId, memberId, companyId, startsAt, source, updatedAt } = booking
 
   // Again after every change, which can move the time or use credits.
   useEffect(() => {
     let stale = false
-    getBookingPanelAction({ id, resourceId, memberId, companyId, startsAt }, timeZone).then(
+    getBookingPanelAction({ id, resourceId, memberId, companyId, startsAt, source }, timeZone).then(
       (loaded) => !stale && setData(loaded),
       () => !stale && setData("failed"),
     )
     return () => {
       stale = true
     }
-  }, [id, resourceId, memberId, companyId, startsAt, updatedAt, timeZone])
+  }, [id, resourceId, memberId, companyId, startsAt, source, updatedAt, timeZone])
 
   const focusHeading = useCallback(() => heading.current?.focus(), [])
   useEffect(() => {
@@ -104,6 +104,7 @@ export function BookingPanel({
 
   const loaded = data === "failed" ? null : data
   const room = loaded?.details.resource
+  const typed = loaded?.typed
   const { day, time } = bookingWhen(booking, timeZone)
   const { price, estimate, note } = bookingPrice(booking)
   const title = (
@@ -179,11 +180,20 @@ export function BookingPanel({
             ) : (
               "None given"
             )}
+            {typed?.phone && (
+              <span className="block text-sm font-normal">
+                With this request:{" "}
+                <a href={`tel:${typed.phone.replace(/\s+/g, "")}`} className="font-bold underline underline-offset-3">
+                  {typed.phone}
+                </a>
+              </span>
+            )}
           </Row>
           <Row label="Requested">
             {formatRelativeTime(booking.createdAt)}
             <span className="block text-sm font-normal">
               {BOOKING_SOURCE_LABELS[booking.source] ?? booking.source}
+              {typed?.name && `, as ${typed.name}`}
             </span>
           </Row>
         </dl>

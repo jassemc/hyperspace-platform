@@ -22,7 +22,8 @@ export async function AlsoWaiting() {
   const [leadPage, charges, overduePage, memberships] = await Promise.all([
     loadOrNull(
       "new opportunities",
-      getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new" }),
+      // A lead whose booking waits for an answer is the request above, not a second entry.
+      getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new", awaitingBooking: false }),
     ),
     loadOrNull(
       "uninvoiced charges",
@@ -66,7 +67,7 @@ export async function AlsoWaiting() {
                 {lead.member.fullName}
               </Link>
             }
-            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}. Wrote ${formatRelativeTime(lead.createdAt)}.`}
+            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}. Wrote ${formatRelativeTime(lead.createdAt)}.${lead.booking?.status === "cancelled" ? " The booking was cancelled." : ""}`}
             action={<MarkContacted id={lead.id} name={lead.member.fullName} />}
           />
         ))}

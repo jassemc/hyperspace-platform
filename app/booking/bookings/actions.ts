@@ -13,6 +13,7 @@ import {
   getBookingCalendar,
   getCompany,
   getListCredits,
+  getListOpportunities,
   getMember,
 } from "@/lib/service"
 import type {
@@ -21,9 +22,11 @@ import type {
   ConfirmBookingDto,
   CreateBookingDto,
   CreditTransactionDto,
+  OpportunityDto,
   ResourceDto,
   UpdateBookingDto,
 } from "@/lib/service/HsService"
+import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
 import { loadOrNull } from "@/lib/auth/load-or-null"
@@ -101,6 +104,9 @@ function revalidate() {
   revalidateTag("stats:bookings")
   // Member status considers booking charges.
   revalidateTag("stats:members")
+  // Answering a website request wins its lead or brings it back.
+  revalidatePath("/community/opportunities")
+  revalidateTag("stats:opportunities")
 }
 
 function bookingPayload(formData: FormData): CreateBookingDto | { error: string } {
@@ -352,11 +358,16 @@ export type BookingPanelData = {
   phone: string | null | undefined
   /** The booked room on the day the booking starts; null when it could not be loaded. */
   day: Board | null
+  /**
+   * What the website request typed where it differs from the member's record.
+   * It is kept on the lead, which is not listed while the booking waits.
+   */
+  typed: { name: string | null; phone: string | null } | null
 }
 
 /** Everything the panel shows beyond the row itself. Each part fails on its own. */
 export async function getBookingPanelAction(
-  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt">,
+  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source">,
   timeZone: string
 ): Promise<BookingPanelData> {
   const date = dayKey(booking.startsAt, timeZone)
@@ -366,7 +377,7 @@ export async function getBookingPanelAction(
       ? getCompany(booking.companyId)
       : Promise.resolve({ phone: null })
 
-  const [details, reached, calendar] = await Promise.all([
+  const [details, reached, calendar, leads] = await Promise.all([
     getBookingDetailsAction(booking.id, booking.resourceId),
     loadOrNull("the customer's phone number", customer as Promise<{ phone?: string | null }>),
     loadOrNull(
@@ -376,11 +387,20 @@ export async function getBookingPanelAction(
         resourceIds: booking.resourceId,
       }) as Promise<BookingCalendarDto>
     ),
+    booking.source === "public" && booking.memberId
+      ? loadOrNull(
+          "the website request",
+          getListOpportunities({ memberId: booking.memberId, limit: 100, offset: 0, sort: "DESC" })
+        )
+      : null,
   ])
+  const lead =
+    leads && pageResult<OpportunityDto>(leads).results.find((one) => one.booking?.id === booking.id)
 
   return {
     details,
     phone: reached === null ? undefined : reached.phone || null,
     day: calendar && buildBoard(calendar, date),
+    typed: lead ? differentContact(lead) : null,
   }
 }

@@ -1,3 +1,4 @@
+import { loadOrNull } from "@/lib/auth/load-or-null"
 import { loadPage } from "@/lib/load-page"
 import { getListOpportunities } from "@/lib/service"
 import type {
@@ -9,6 +10,7 @@ import {
   asEnum,
   firstParam,
   pageQuery,
+  pageResult,
   resolveSearchParams,
   type SearchParamsInput,
 } from "@/lib/search-params"
@@ -18,6 +20,7 @@ import {
   OPPORTUNITY_STAGE_VALUES,
 } from "./opportunity-meta"
 import { opportunityStats } from "./stats"
+import { WaitingInBookings } from "./waiting-in-bookings"
 
 export async function OpportunityTableSection({
   searchParams,
@@ -37,27 +40,38 @@ export async function OpportunityTableSection({
   const createdFrom = firstParam(params.createdFrom)
   const createdTo = firstParam(params.createdTo)
 
-  const [{ results, total }, stats] = await Promise.all([
+  const filters = { q, interest, source, createdFrom, createdTo }
+  const [{ results, total }, stats, waiting] = await Promise.all([
     loadPage<OpportunityDto>(
       "opportunities",
-      getListOpportunities({ limit, offset, sort: "DESC", q, stage, interest, source, createdFrom, createdTo }),
+      getListOpportunities({ limit, offset, sort: "DESC", stage, awaitingBooking: false, ...filters }),
     ),
     // One grouped read behind the tab counts and the source options, narrowed
     // by the same search, interest and dates as the rows, so the counts always
     // describe the rows on screen.
-    opportunityStats(q, interest, createdFrom, createdTo),
+    opportunityStats(q, interest, createdFrom, createdTo, "listed"),
+    // Only new leads wait behind a booking, so the other tabs miss none.
+    stage && stage !== "new"
+      ? null
+      : loadOrNull(
+          "requests waiting in Bookings",
+          getListOpportunities({ limit: 1, offset: 0, sort: "DESC", awaitingBooking: true, ...filters }),
+        ),
   ])
 
   return (
-    <OpportunityTable
-      data={results}
-      totalCount={total}
-      activeStage={stage}
-      activeInterest={interest}
-      activeSource={source}
-      activeCreatedFrom={createdFrom}
-      activeCreatedTo={createdTo}
-      stats={stats}
-    />
+    <>
+      <WaitingInBookings count={waiting ? pageResult(waiting).total : 0} />
+      <OpportunityTable
+        data={results}
+        totalCount={total}
+        activeStage={stage}
+        activeInterest={interest}
+        activeSource={source}
+        activeCreatedFrom={createdFrom}
+        activeCreatedTo={createdTo}
+        stats={stats}
+      />
+    </>
   )
 }

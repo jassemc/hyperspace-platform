@@ -6,7 +6,7 @@ import { CoinsIcon, SparklesIcon, TrophyIcon, UsersIcon } from "lucide-react"
 import { OPPORTUNITY_STAGE_LABELS, opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 
 export async function LeadCards() {
-  const stats = await opportunityStats(undefined, undefined, undefined, undefined)
+  const stats = await opportunityStats(undefined, undefined, undefined, undefined, undefined)
 
   const totals = opportunityTotals(stats)
   // Unknown is not zero: without stats every figure is a dash.
