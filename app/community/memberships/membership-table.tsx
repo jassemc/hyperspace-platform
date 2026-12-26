@@ -10,12 +10,12 @@ import type {
 } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 import { MembershipFormDialog } from "./membership-form-dialog"
-import { MembershipDetailsDialog } from "./membership-details-dialog"
 import { MEMBERSHIP_STATUS_TABS } from "./membership-status"
 import { membershipTotals } from "./totals"
 
 interface MembershipTableProps {
-  data: MembershipDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: MembershipDto[] | null
   totalCount?: number
   stats?: MembershipStatsDto | null
   // The full, unfiltered-by-plan `byPlan` list, so the Plan select keeps
@@ -43,7 +43,6 @@ export function MembershipTable({
 }: Readonly<MembershipTableProps>) {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingMembership, setEditingMembership] = useState<MembershipDto | null>(null)
-  const [detailsMembership, setDetailsMembership] = useState<MembershipDto | null>(null)
 
   const handleEdit = (membership: MembershipDto) => {
     setEditingMembership(membership)
@@ -55,16 +54,7 @@ export function MembershipTable({
     setEditingMembership(null)
   }
 
-  // Handing over from the details dialog: it closes first, so the two are
-  // never stacked, and only reopens if the caller goes back to it.
-  const handOff = (run: (membership: MembershipDto) => void) => {
-    const membership = detailsMembership
-    if (!membership) return
-    setDetailsMembership(null)
-    run(membership)
-  }
-
-  const columns = createColumns({ onDetails: setDetailsMembership, onEdit: handleEdit, hideCustomer })
+  const columns = createColumns({ onEdit: handleEdit, hideCustomer })
 
   const totals = membershipTotals(stats ?? null)
 
@@ -88,7 +78,7 @@ export function MembershipTable({
         key={`${activeStatus ?? "all"}-${activePlanId ?? "any"}`}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         filters={showPlanFilter ? filters : []}
         showStatusTabs={true}
         statusTabOptions={MEMBERSHIP_STATUS_TABS.map((tab) => ({
@@ -107,17 +97,6 @@ export function MembershipTable({
           onClose={handleClose}
           editingMembership={editingMembership}
           defaultMemberId={defaultMemberId}
-        />
-      )}
-      {detailsMembership && (
-        <MembershipDetailsDialog
-          key={detailsMembership.id}
-          membership={detailsMembership}
-          open
-          onOpenChange={(next) => {
-            if (!next) setDetailsMembership(null)
-          }}
-          onEdit={() => handOff(handleEdit)}
         />
       )}
     </>

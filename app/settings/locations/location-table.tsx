@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddLocationForm } from "./add-location-form"
 
 interface LocationTableProps {
-  data: LocationDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: LocationDto[] | null
   totalCount?: number
 }
 
@@ -32,7 +33,7 @@ export function LocationTable({ data, totalCount }: Readonly<LocationTableProps>
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <AddLocationForm
         key={editingLocation?.id || "create"}

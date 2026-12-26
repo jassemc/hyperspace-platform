@@ -53,6 +53,7 @@ export async function checkInAction(
     }
 
     await checkIn(data)
+    revalidatePath("/today")
     revalidatePath("/booking/checkins")
     revalidatePath(MEMBER_ROUTE_PATTERN, "page")
     return { success: true }
@@ -73,6 +74,7 @@ export async function checkOutAction(
     if (!id) return { success: false, error: "Check-in ID is required" }
 
     await checkOut(id)
+    revalidatePath("/today")
     revalidatePath("/booking/checkins")
     revalidatePath(MEMBER_ROUTE_PATTERN, "page")
     return { success: true }

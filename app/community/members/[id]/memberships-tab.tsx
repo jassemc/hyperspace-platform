@@ -39,7 +39,7 @@ export async function MembershipsTab({
   ])
   const { results, total } = response
     ? pageResult<MembershipDto>(response)
-    : { results: [], total: 0 }
+    : { results: null, total: 0 }
 
   return (
     <div className="w-full">

@@ -1,11 +1,13 @@
 "use client"
 
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { MembershipDto, MembershipStatus } from "@/lib/service/HsService"
 import { ArrowUpDown } from "lucide-react"
 import { formatDate, formatPriceHt } from "@/lib/format"
+import { membershipPath } from "./[id]/membership-route"
 import { MEMBERSHIP_STATUS_CLASSES, MEMBERSHIP_STATUS_LABELS } from "./membership-status"
 import { MembershipRowActions } from "./membership-row-actions"
 import { membershipValue, valueBreakdown } from "./membership-value"
@@ -13,12 +15,10 @@ import { membershipValue, valueBreakdown } from "./membership-value"
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
-  onDetails: (membership: MembershipDto) => void
   onEdit: (membership: MembershipDto) => void
 }
 
 export const createColumns = ({
-  onDetails,
   onEdit,
   hideCustomer = false,
 }: ColumnsProps): ColumnDef<MembershipDto>[] => {
@@ -36,7 +36,9 @@ export const createColumns = ({
       const planName = membership.plan?.name
       return (
         <div className="flex flex-col">
-          <span>{membership.name}</span>
+          <RowLink href={membershipPath(membership.id)}>
+            {membership.name}
+          </RowLink>
           {planName && <span className="text-xs text-muted-foreground">{planName}</span>}
         </div>
       )
@@ -86,7 +88,7 @@ export const createColumns = ({
       </Button>
     ),
     cell: ({ row }) => {
-      // Shared with the details dialog, so the two cannot disagree.
+      // Shared with the membership page, so the two cannot disagree.
       const value = membershipValue(row.original)
       if (value.planListHt === null) {
         return <span className="text-muted-foreground">-</span>
@@ -140,7 +142,7 @@ export const createColumns = ({
     id: "actions",
     header: "Actions",
     cell: ({ row }) => (
-      <MembershipRowActions membership={row.original} onDetails={onDetails} onEdit={onEdit} />
+      <MembershipRowActions membership={row.original} onEdit={onEdit} />
     ),
   },
   ]

@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Ban, Check, Edit, Eye, MoreHorizontal, UserX } from "lucide-react"
 import type { BookingDto } from "@/lib/service/HsService"
-import { BookingDetailsDialog } from "./booking-details-dialog"
 import { CancelBookingAlert } from "./cancel-booking-alert"
 import { ConfirmBookingDialog } from "./confirm-booking-dialog"
 import { MarkNoShowAlert } from "./mark-no-show-alert"
@@ -19,17 +18,17 @@ import { useBookingMutations } from "./use-booking-mutations"
 
 interface BookingRowActionsProps {
   booking: BookingDto
-  timeZone: string
-  onEdit: (booking: BookingDto) => void
+  onDetails: () => void
+  onEdit: () => void
 }
 
 /**
- * One "⋯" trigger per row; the actions live in a dropdown. The details and
- * cancel dialogs are controlled from here rather than nested in menu items,
+ * One "⋯" trigger per row; the actions live in a dropdown. The question
+ * dialogs are controlled from here rather than nested in menu items,
  * because the menu unmounts its content on close and would take an inline
  * dialog down with it.
  */
-export function BookingRowActions({ booking, timeZone, onEdit }: Readonly<BookingRowActionsProps>) {
+export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<BookingRowActionsProps>) {
   const {
     label,
     pending,
@@ -41,12 +40,11 @@ export function BookingRowActions({ booking, timeZone, onEdit }: Readonly<Bookin
     cancel,
     markNoShow,
   } = useBookingMutations(booking)
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [noShowOpen, setNoShowOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const confirmHint = canConfirm ? undefined : "Only pending bookings can be confirmed"
+  const confirmHint = canConfirm ? undefined : "Only a waiting booking can be confirmed"
   const cancelHint = canCancel
     ? undefined
     : booking.status === "no_show"
@@ -60,17 +58,17 @@ export function BookingRowActions({ booking, timeZone, onEdit }: Readonly<Bookin
           once the dialog closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={pending !== null}>
+          <Button variant="ghost" size="icon" className="size-11" disabled={pending !== null}>
             <MoreHorizontal className="h-4 w-4" />
             <span className="sr-only">Open actions for {label}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+          <DropdownMenuItem onSelect={onDetails}>
             <Eye />
             Details
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onEdit(booking)}>
+          <DropdownMenuItem onSelect={onEdit}>
             <Edit />
             Edit
           </DropdownMenuItem>
@@ -96,21 +94,10 @@ export function BookingRowActions({ booking, timeZone, onEdit }: Readonly<Bookin
             title={cancelHint}
           >
             <Ban />
-            Cancel booking
+            {canConfirm ? "Decline" : "Cancel booking"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <BookingDetailsDialog
-        booking={booking}
-        timeZone={timeZone}
-        open={detailsOpen}
-        onOpenChange={setDetailsOpen}
-        onEdit={() => {
-          setDetailsOpen(false)
-          onEdit(booking)
-        }}
-      />
 
       <CancelBookingAlert
         open={cancelOpen}

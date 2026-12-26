@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage } from "@/lib/service/HsService"
@@ -41,12 +42,12 @@ export const createColumns = ({
     cell: ({ row }) => {
       const member = row.original.member
       if (!member?.fullName) {
-        return <span className="text-muted-foreground">Unknown</span>
+        return <RowButton onClick={() => onDetails(row.original)}>Unknown</RowButton>
       }
       const typedName = differentContact(row.original).name
       return (
         <div className="flex flex-col">
-          <span>{member.fullName}</span>
+          <RowButton onClick={() => onDetails(row.original)}>{member.fullName}</RowButton>
           {member.email && (
             <span className="text-xs text-muted-foreground">{member.email}</span>
           )}

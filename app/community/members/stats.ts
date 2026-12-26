@@ -4,8 +4,8 @@ import { firstParam, pageQuery } from "@/lib/search-params"
 import { cachedStats } from "@/lib/cached-stats"
 
 /**
- * The tabs and the summary cards both want these counts. Memoised per
- * request, so rendering them side by side asks the API once — but only
+ * The list's tabs and Reports both want these counts. Memoised per
+ * request, so asking twice costs one request — but only
  * because the signature is positional primitives, not an options object.
  * React's cache() keys primitive arguments by value (a Map, SameValueZero)
  * and object/function arguments by reference (a WeakMap). Two call sites
@@ -30,10 +30,7 @@ export const memberStats = cachedStats(
 )
 
 /**
- * Shared by the cards and the table so the two derive identical arguments:
- * `memberStats` is a cache() keyed by positional primitives, so both call
- * sites must land on the same values for `q`/created bounds to
- * hit one cache entry instead of firing the request twice.
+ * What the list's search and filters narrow the counts by.
  *
  * The created bounds are ISO instants, not day strings: the client
  * converts the picked day into the pair in the reader's own zone, since a

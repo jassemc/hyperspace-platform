@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { AmenityDto } from "@/lib/service/HsService"
@@ -19,6 +20,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<AmenityDto>[]
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
+    cell: ({ row }) => <RowButton onClick={() => onEdit(row.original)}>{row.original.name}</RowButton>,
   },
   {
     accessorKey: "slug",

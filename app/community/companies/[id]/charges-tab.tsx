@@ -20,7 +20,7 @@ export async function ChargesTab({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
 
-  let results: ChargeDto[] = []
+  let results: ChargeDto[] | null = null
   let total = 0
   try {
     const response = await getListCharges({
@@ -52,7 +52,6 @@ export async function ChargesTab({
       <ChargeTable
         data={results}
         totalCount={total}
-        companyNames={{ [company.id]: company.name }}
         hideCustomer
       />
     </div>

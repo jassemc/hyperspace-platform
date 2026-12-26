@@ -21,7 +21,8 @@ import { archiveDiscountAction } from "./actions"
 import { DISCOUNT_KIND_LABELS } from "./discount-meta"
 
 interface DiscountTableProps {
-  data: DiscountDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: DiscountDto[] | null
   totalCount?: number
   planNames?: Record<string, string>
   rateNames?: Record<string, string>
@@ -99,7 +100,9 @@ export function DiscountTable({
         key={`${activeKind ?? "all"}-${activeStatus ?? "all"}`}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
+        serverSearch
+        searchPlaceholder="Find a code"
         filters={filters}
         inlineFilters
         showStatusTabs

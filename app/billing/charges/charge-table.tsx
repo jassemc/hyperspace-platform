@@ -5,10 +5,9 @@ import type { ChargeDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 
 interface ChargeTableProps {
-  data: ChargeDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: ChargeDto[] | null
   totalCount?: number
-  memberNames?: Record<string, string>
-  companyNames?: Record<string, string>
   /** Member page: every row is theirs. */
   hideCustomer?: boolean
 }
@@ -16,17 +15,17 @@ interface ChargeTableProps {
 export function ChargeTable({
   data,
   totalCount,
-  memberNames = {},
-  companyNames = {},
   hideCustomer = false,
 }: Readonly<ChargeTableProps>) {
-  const columns = createColumns({ memberNames, companyNames, hideCustomer })
+  const columns = createColumns({ hideCustomer })
 
   return (
     <DataTable
       columns={columns}
       data={data}
-      totalCount={typeof totalCount === "number" ? totalCount : undefined}
+      serverSearch
+      searchPlaceholder={hideCustomer ? "Find a charge" : "Find a charge or customer"}
+      totalCount={totalCount}
     />
   )
 }

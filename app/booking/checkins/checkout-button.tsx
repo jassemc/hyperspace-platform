@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { LogOut } from "lucide-react"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { checkOutAction } from "./actions"
@@ -36,14 +35,12 @@ export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButto
   return (
     <Button
       variant="outline"
-      size="sm"
-      title="Check out"
+      size="touch"
       disabled={pending}
       onClick={onCheckout}
-      className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 border-orange-200 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-950 dark:border-orange-800"
+      aria-label={`Check out ${memberName}`}
     >
-      <LogOut className="h-4 w-4" />
-      <span className="sr-only">Check out</span>
+      Check out
     </Button>
   )
 }

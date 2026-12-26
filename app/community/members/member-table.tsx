@@ -9,7 +9,8 @@ import { MEMBER_STATUS_TABS } from "./member-status"
 import { memberTotals } from "./totals"
 
 interface MemberTableProps {
-  data: MemberDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: MemberDto[] | null
   totalCount?: number
   stats?: MemberStatsDto | null
   activeStatus?: MemberStatus
@@ -67,7 +68,7 @@ export function MemberTable({
         key={`${activeStatus ?? "all"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         filters={filters}
         showStatusTabs={true}
         statusTabOptions={MEMBER_STATUS_TABS.map((tab) => ({

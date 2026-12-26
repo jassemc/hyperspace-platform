@@ -25,7 +25,7 @@ export function AddOpportunityButton() {
         ) : (
           <Plus className="mr-2 h-4 w-4" />
         )}
-        {isLoading ? "Loading..." : "Add Opportunity"}
+        {isLoading ? "Loading..." : "Add lead"}
       </Button>
       {isDrawerOpen && (
         <AddOpportunityForm

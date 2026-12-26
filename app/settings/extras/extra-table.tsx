@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddExtraForm } from "./add-extra-form"
 
 interface ExtraTableProps {
-  data: ExtraDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: ExtraDto[] | null
   totalCount?: number
 }
 
@@ -32,7 +33,7 @@ export function ExtraTable({ data, totalCount }: Readonly<ExtraTableProps>) {
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <AddExtraForm
         key={editingExtra?.id || "create"}

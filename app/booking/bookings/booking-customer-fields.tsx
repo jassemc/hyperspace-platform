@@ -52,6 +52,14 @@ interface BookingCustomerFieldsProps {
   defaultMemberId?: string
   /** Opened from a company's page: customer type starts on Company, select on it. */
   defaultCompanyId?: string
+  /** Their name: the lists hold the first 100 only, and they may not be among them. */
+  defaultCustomerName?: string
+}
+
+/** The names as options, led by the default customer when the list lacks them. */
+function withDefault(names: Record<string, string>, id?: string, name?: string): [string, string][] {
+  const options = Object.entries(names)
+  return id && name && !(id in names) ? [[id, name], ...options] : options
 }
 
 /**
@@ -81,6 +89,7 @@ export function BookingCustomerFields({
   requestedDiscountCode = null,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<BookingCustomerFieldsProps>) {
   const [resources, setResources] = useState<ResourceDto[]>(seedResources ?? [])
   const [memberNames, setMemberNames] = useState<Record<string, string>>(() =>
@@ -354,7 +363,7 @@ export function BookingCustomerFields({
                 required
               >
                 <option value="">Select member</option>
-                {Object.entries(memberNames).map(([id, name]) => (
+                {withDefault(memberNames, defaultMemberId, defaultCustomerName).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
@@ -372,7 +381,7 @@ export function BookingCustomerFields({
                 required
               >
                 <option value="">Select company</option>
-                {Object.entries(companyNames).map(([id, name]) => (
+                {withDefault(companyNames, defaultCompanyId, defaultCustomerName).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>

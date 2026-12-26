@@ -5,6 +5,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "getMe",
+      path: "/api/v1/users/me",
+      functionName: "getMe",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(MeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "listLocations",
       path: "/api/v1/locations",
       functionName: "getListLocations",
@@ -707,6 +720,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "chargeStats",
+      path: "/api/v1/charges/stats",
+      functionName: "getChargeStats",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ChargeStatsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "listInvoices",
       path: "/api/v1/invoices",
       functionName: "getListInvoices",
@@ -728,6 +754,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "CreateInvoiceDto" },
       responseType: "(InvoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "invoiceStats",
+      path: "/api/v1/invoices/stats",
+      functionName: "getInvoiceStats",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(InvoiceStatsDto)",
     },
 
     {
@@ -806,6 +845,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "CreatePaymentDto" },
       responseType: "(RecordPaymentResultDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "paymentStats",
+      path: "/api/v1/payments/stats",
+      functionName: "getPaymentStats",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "PaymentStatsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(PaymentStatsDto)",
     },
 
     {

@@ -13,6 +13,11 @@ const PRICE_FORMAT = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 3,
 })
 
+/** The number alone, for figures that set the currency apart. */
+export function formatAmount(value: number): string {
+    return PRICE_FORMAT.format(value)
+}
+
 /** Price excluding VAT, e.g. `240 TND`. */
 export function formatPriceHt(value: number | null | undefined): string {
     if (value === null || value === undefined || Number.isNaN(value)) return "-"

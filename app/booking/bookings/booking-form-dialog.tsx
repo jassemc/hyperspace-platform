@@ -49,6 +49,8 @@ interface BookingFormDialogProps {
     /** Read off the calendar payload so the select never flashes blank. */
     resourceName?: string
     memberId?: string
+    /** The option to show while the customer is not among the names loaded. */
+    customerName?: string
     companyId?: string
   }
   /** Zone every wall-clock string in this form is written in. */
@@ -376,6 +378,7 @@ export function BookingFormDialog({
             prefillResourceName={prefill?.resourceName}
             defaultMemberId={prefill?.memberId}
             defaultCompanyId={prefill?.companyId}
+            defaultCustomerName={prefill?.customerName}
             disabled={Boolean(editingBooking)}
             onExtrasChange={invalidateQuote}
             initialExtraIds={(editingBooking?.extras ?? []).map((extra) => extra.extraId)}

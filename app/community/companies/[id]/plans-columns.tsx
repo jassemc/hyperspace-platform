@@ -1,30 +1,34 @@
 "use client"
 
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { MembershipDto, MembershipStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { formatDate } from "@/lib/format"
 import { MEMBERSHIP_STATUS_CLASSES, MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
+import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { MembershipRowActions } from "@/app/community/memberships/membership-row-actions"
 import type { MembershipActions } from "@/app/community/memberships/use-membership-mutations"
 
 interface ColumnsProps {
   companyId: string
-  onDetails: (membership: MembershipDto) => void
   onEdit: (membership: MembershipDto) => void
   actions?: MembershipActions
 }
 
 export const createPlanColumns = ({
   companyId,
-  onDetails,
   onEdit,
   actions,
 }: ColumnsProps): ColumnDef<MembershipDto>[] => [
   {
     id: "name",
     header: "Plan",
-    cell: ({ row }) => <span className="font-medium">{row.original.plan.name || "Unknown plan"}</span>,
+    cell: ({ row }) => (
+      <RowLink href={membershipPath(row.original.id)}>
+        {row.original.plan.name || "Unknown plan"}
+      </RowLink>
+    ),
   },
   {
     id: "subscriber",
@@ -86,7 +90,6 @@ export const createPlanColumns = ({
     cell: ({ row }) => (
       <MembershipRowActions
         membership={row.original}
-        onDetails={onDetails}
         onEdit={onEdit}
         actions={actions}
         companyId={companyId}

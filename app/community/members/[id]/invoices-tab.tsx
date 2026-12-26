@@ -1,8 +1,7 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListInvoices } from "@/lib/service"
-import type { InvoiceDto, InvoiceStatus, MemberDetailsDto } from "@/lib/service/HsService"
+import type { InvoiceDto, MemberDetailsDto } from "@/lib/service/HsService"
 import {
-  asEnum,
   firstParam,
   pageQuery,
   pageResult,
@@ -11,7 +10,7 @@ import {
 } from "@/lib/search-params"
 import { InvoiceTable } from "@/app/billing/invoices/invoice-table"
 import { AddInvoiceButton } from "@/app/billing/invoices/add-invoice-button"
-import { INVOICE_STATUS_VALUES } from "@/app/billing/invoices/invoice-status"
+import { invoiceTab } from "@/app/billing/invoices/invoice-status"
 
 export async function InvoicesTab({
   member,
@@ -19,9 +18,9 @@ export async function InvoicesTab({
 }: Readonly<{ member: MemberDetailsDto; searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
-  const status = asEnum<InvoiceStatus>(firstParam(params.status), INVOICE_STATUS_VALUES)
+  const { tab, filter } = invoiceTab(firstParam(params.status))
 
-  let results: InvoiceDto[] = []
+  let results: InvoiceDto[] | null = null
   let total = 0
   try {
     const response = await getListInvoices({
@@ -29,7 +28,7 @@ export async function InvoicesTab({
       offset,
       sort: "DESC",
       q,
-      status,
+      ...filter,
       memberId: member.id,
     })
     ;({ results, total } = pageResult<InvoiceDto>(response))
@@ -52,8 +51,7 @@ export async function InvoicesTab({
       <InvoiceTable
         data={results}
         totalCount={total}
-        memberNames={{ [member.id]: member.fullName }}
-        activeStatus={status}
+        activeStatus={tab}
         hideCustomer
       />
     </div>

@@ -1,60 +1,54 @@
 import { describe, expect, it } from "vitest"
-import { navigationConfig } from "./navigation-config"
+import { existsSync } from "node:fs"
+import { activeUrl, navigation, phoneTabs } from "./navigation-config"
 
-type Entry = { title: string; url: string }
+const entries = navigation.flatMap((group) => group.items)
 
-/** Every leaf and branch in the sidebar, flattened. */
-function allEntries(): Entry[] {
-  const out: Entry[] = []
-  for (const group of navigationConfig.navMain) {
-    out.push({ title: group.title, url: group.url })
-    for (const sub of group.subMenus ?? []) {
-      out.push({ title: sub.title, url: sub.url })
-      for (const item of sub.items ?? []) {
-        out.push({ title: item.title, url: item.url })
-      }
-    }
-  }
-  return out
-}
-
-/**
- * #74 (S-10): twenty sidebar entries pointed at "#". New staff click
- * every item on day one, and twenty dead links hide the real pages among
- * decoys — the tool reads as unfinished. This test is the lint rule the
- * ticket asked for: a placeholder cannot come back unnoticed.
- */
-describe("navigationConfig", () => {
-  it("has no placeholder destinations", () => {
-    const dead = allEntries().filter((entry) => entry.url === "#")
-
-    expect(dead.map((entry) => entry.title)).toEqual([])
+describe("navigation", () => {
+  it("lists what the spec names, in order", () => {
+    expect(navigation.map((group) => [group.title, group.items.map((item) => item.title)])).toEqual([
+      [undefined, ["Today", "Bookings", "Check-ins", "Leads"]],
+      ["People", ["Members", "Companies", "Memberships"]],
+      ["Money", ["Invoices", "Charges", "Credits", "Reports"]],
+      [
+        "Set up",
+        [
+          "Rooms and desks",
+          "Resource types",
+          "Plans",
+          "Plan categories",
+          "Rates",
+          "Extras",
+          "Discounts",
+          "Amenities",
+          "Location",
+        ],
+      ],
+    ])
   })
 
-  it("points every entry at an absolute app route", () => {
-    const bad = allEntries().filter(
-      (entry) => !entry.url.startsWith("/") || entry.url.trim() !== entry.url,
-    )
+  // #74 (S-10): twenty entries once pointed at "#". A dead link cannot come back unnoticed.
+  it("points every entry at a page that exists", () => {
+    const dead = [...entries, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
 
-    expect(bad.map((entry) => `${entry.title} -> ${entry.url}`)).toEqual([])
+    expect(dead).toEqual([])
+  })
+})
+
+describe("admin entries", () => {
+  it("are Reports and nothing else", () => {
+    expect(entries.filter((item) => item.adminOnly).map((item) => item.title)).toEqual(["Reports"])
+  })
+})
+
+describe("activeUrl", () => {
+  it("marks a list and the pages under it", () => {
+    expect(activeUrl("/community/members")).toBe("/community/members")
+    expect(activeUrl("/community/members/42")).toBe("/community/members")
   })
 
-  it("still exposes the sections staff actually use", () => {
-    const urls = allEntries().map((entry) => entry.url)
-
-    // A regression here would mean the cleanup above went too far.
-    for (const route of [
-      "/community/members",
-      "/community/companies",
-      "/community/opportunities",
-      "/space/resources",
-      "/billing/invoices",
-      "/booking/bookings",
-      "/booking/checkins",
-      "/settings/locations",
-      "/settings/resource-types",
-    ]) {
-      expect(urls).toContain(route)
-    }
+  it("does not take one entry for another that starts with the same letters", () => {
+    expect(activeUrl("/community/memberships")).toBe("/community/memberships")
+    expect(activeUrl("/space/planning")).toBeUndefined()
   })
 })

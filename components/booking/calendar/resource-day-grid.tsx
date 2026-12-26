@@ -25,12 +25,11 @@ const SLOT_MIN = 30
 const MIN_BLOCK_W = 18
 
 /**
- * Visible stacked lanes for concurrent blocks. The exclusion
- * constraint is scoped to confirmed bookings, so several pending
- * requests legitimately compete for one slot — this is the only surface
- * that shows them doing it, so they must not render on top of one
- * another. Capped at three so a pathological pile-up doesn't crush the
- * row; the rest fold into one "+N" indicator in the last lane.
+ * Visible stacked lanes for concurrent blocks. A waiting request holds its
+ * slot like a confirmed booking does, so two live blocks should not meet; the
+ * lanes keep a no-show, or an older row from before that rule, readable beside
+ * the booking that shares its time. Capped at three so a pile-up doesn't crush
+ * the row; the rest fold into one "+N" indicator in the last lane.
  */
 const MAX_LANES = 3
 
@@ -410,9 +409,8 @@ function RoomRow({
         ))}
 
         {/* Bookings, laid out in stacked lanes. Pending is drawn
-            differently because it does NOT hold the slot — several may
-            legitimately overlap, and lanes are what let staff see them
-            competing instead of one silently hiding the rest. */}
+            differently because it still needs an answer. Lanes keep
+            bookings that share a time from hiding one another. */}
         {laneItems.map((item) =>
           isOverflowItem(item) ? (
             <OverflowChip
@@ -482,8 +480,8 @@ function BlockChip({
   // time range, bold title, customer as the subtitle. Split lanes are
   // ~40px each: one truncating line, the title attribute carries the
   // rest. Confirmed cards are borderless soft fills per the reference;
-  // pending keeps its dashed border, which is load-bearing (it does not
-  // hold the slot).
+  // pending keeps its dashed border, which is load-bearing (it still
+  // needs an answer).
   const roomy = lanes === 1
   return (
     <button
@@ -503,7 +501,7 @@ function BlockChip({
         <>
           <p className="truncate text-[11px] tabular-nums opacity-70">
             {formatTimeOfDay(block.startsAt, tz)}–{formatTimeOfDay(block.endsAt, tz)}
-            {pending ? " · pending" : ""}
+            {pending ? ", waiting" : ""}
           </p>
           <p className="truncate text-sm font-semibold">
             {block.title || block.customerName || "Untitled"}

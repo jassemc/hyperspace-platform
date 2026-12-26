@@ -3,6 +3,11 @@ export type SearchParamsInput =
     | Record<string, string | string[] | undefined>
     | undefined
 
+/** What Next hands a list page. */
+export interface ListPageProps {
+    searchParams?: Promise<Record<string, string | string[] | undefined>>
+}
+
 /** Next gives repeated query keys as arrays; list pages only ever want the first. */
 export function firstParam(value: string | string[] | undefined): string | undefined {
     return Array.isArray(value) ? value[0] : value

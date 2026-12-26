@@ -1,15 +1,15 @@
 import { Suspense } from "react"
-import Link from "next/link"
-import { notFound } from "next/navigation"
 import { getCompany } from "@/lib/service"
 import type { CompanyDetailsDto } from "@/lib/service/HsService"
-import { Button } from "@/components/ui/button"
-import { ArrowLeft } from "lucide-react"
+import { splitName } from "@/components/record/account"
+import { RecordFailed, RecordHeader } from "@/components/record/record-header"
+import { loadRecord } from "@/lib/auth/load-or-null"
 import { TableSkeleton } from "@/components/table-skeleton"
 import { firstParam } from "@/lib/search-params"
 import { resolveCompanyTab } from "./company-route"
 import { CompanyTabs, type CompanyTabCounts } from "./company-tabs"
-import { CompanyHeader } from "./company-header"
+import { COMPANY_STATUS_LABELS } from "../company-status"
+import { CompanyActions } from "./company-actions"
 import { OverviewTab } from "./overview-tab"
 import { MembersTab } from "./members-tab"
 import { MembershipsTab } from "./memberships-tab"
@@ -30,13 +30,9 @@ export default async function CompanyDetailsPage({
   const activeTab = resolveCompanyTab(firstParam(resolvedSearchParams?.tab))
 
   // One request: the company row plus every Overview block.
-  let company: CompanyDetailsDto
-  try {
-    company = (await getCompany(id)) as CompanyDetailsDto
-  } catch (error) {
-    console.warn(`Failed to load company ${id}`, error)
-    notFound()
-  }
+  const company = await loadRecord("company", getCompany(id) as Promise<CompanyDetailsDto>)
+  if (!company) return <RecordFailed what="company" />
+  const [first, rest] = splitName(company.name)
 
   const counts: CompanyTabCounts = {
     members: company.members.total,
@@ -48,17 +44,12 @@ export default async function CompanyDetailsPage({
   }
 
   return (
-    <div className="w-full py-6">
-      <div className="px-4">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2 text-muted-foreground">
-          <Link href="/community/companies">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to companies
-          </Link>
-        </Button>
-      </div>
-
-      <CompanyHeader company={company} />
+    <div className="w-full">
+      <RecordHeader title={first} light={rest} actions={<CompanyActions company={company} />}>
+        <p>
+          {COMPANY_STATUS_LABELS[company.status] ?? company.status}.{company.phone && ` Phone ${company.phone}`}
+        </p>
+      </RecordHeader>
 
       <div className="min-w-0">
         <CompanyTabs activeTab={activeTab} counts={counts}>

@@ -10,7 +10,8 @@ import { ReassignMemberDialog } from "./reassign-member-dialog"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 
 interface CompanyMembersTableProps {
-  data: MemberDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: MemberDto[] | null
   totalCount?: number
   companyId: string
 }
@@ -50,7 +51,7 @@ export function CompanyMembersTable({
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       {isFormOpen && (
         <MemberFormDialog

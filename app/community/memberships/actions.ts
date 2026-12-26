@@ -21,7 +21,9 @@ import { type ActionState, problem, text, clearableText, num } from "@/lib/actio
 
 
 function revalidate() {
+  revalidatePath("/today")
   revalidatePath("/community/memberships")
+  revalidatePath("/community/memberships/[id]", "page")
   revalidatePath("/community/members")
   revalidatePath("/community/companies")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
@@ -29,7 +31,6 @@ function revalidate() {
   revalidateTag("stats:memberships")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
-  revalidateTag("stats:companies")
 }
 
 export async function createMembershipAction(

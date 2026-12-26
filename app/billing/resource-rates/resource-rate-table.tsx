@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddResourceRateForm } from "./add-resource-rate-form"
 
 interface ResourceRateTableProps {
-  data: ResourceRateDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: ResourceRateDto[] | null
   totalCount?: number
   resourceTypeNames?: Record<string, string>
   activeResourceTypeId?: string
@@ -41,7 +42,7 @@ export function ResourceRateTable({
         key={activeResourceTypeId ?? "all"}
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
       />
       <AddResourceRateForm
         key={editingRate?.id || "create"}

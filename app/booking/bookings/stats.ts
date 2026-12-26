@@ -3,8 +3,8 @@ import type { BookingSource, BookingStatsDto } from "@/lib/service/HsService"
 import { cachedStats } from "@/lib/cached-stats"
 
 /**
- * The tabs and the summary cards both want these counts. Memoised per
- * request, so rendering them side by side asks the API once — but only
+ * The list's tabs and Reports both want these counts. Memoised per
+ * request, so asking twice costs one request — but only
  * because the signature is positional primitives, not an options object.
  * React's cache() keys primitive arguments by value (a Map, SameValueZero)
  * and object/function arguments by reference (a WeakMap). Two call sites

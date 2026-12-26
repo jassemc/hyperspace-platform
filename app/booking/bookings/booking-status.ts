@@ -1,17 +1,17 @@
 import type { BookingSource, BookingStatus } from "@/lib/service/HsService"
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
-    pending: "Pending",
+    pending: "Waiting",
     confirmed: "Confirmed",
     cancelled: "Cancelled",
     no_show: "No show",
 }
 
 export const BOOKING_STATUS_CLASSES: Record<BookingStatus, string> = {
-    pending: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-    confirmed: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    no_show: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+    pending: "bg-waiting text-foreground",
+    confirmed: "bg-tint text-foreground",
+    cancelled: "bg-slate-200 text-foreground",
+    no_show: "bg-slate-200 text-foreground",
 }
 
 export const BOOKING_STATUS_VALUES = Object.keys(BOOKING_STATUS_LABELS) as BookingStatus[]
@@ -20,6 +20,13 @@ export const BOOKING_STATUS_TABS = BOOKING_STATUS_VALUES.map((value) => ({
     value,
     label: BOOKING_STATUS_LABELS[value],
 }))
+
+/** The Bookings page also has one for what is confirmed and not over yet. */
+export const BOOKING_PAGE_TABS = [
+    BOOKING_STATUS_TABS[0],
+    { value: "upcoming", label: "Upcoming" },
+    ...BOOKING_STATUS_TABS.slice(1),
+]
 
 export const BOOKING_SOURCE_LABELS: Record<BookingSource, string> = {
     portal: "Member portal",
@@ -39,10 +46,8 @@ export const BOOKING_SOURCE_VALUES = Object.keys(
  * used to hardcode; nothing in globals.css ever issued that green.
  *
  * Pending keeps a DASHED border, and that is not decoration: a pending
- * request does not hold the slot (the exclusion constraint is scoped to
- * confirmed rows), which is why several may legitimately overlap and why
- * the grids lane them side by side. Encoding that in hue alone would
- * lose it for anyone who cannot separate the two.
+ * request holds the slot but still needs an answer. Encoding that in hue
+ * alone would lose it for anyone who cannot separate the two.
  */
 export const BOOKING_BLOCK_STYLES: Record<BookingStatus, string> = {
     confirmed: "border-primary/30 bg-primary/10 text-foreground",

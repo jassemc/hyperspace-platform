@@ -2,20 +2,24 @@
 
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
-import type { CheckinDto } from "@/lib/service/HsService"
-import { formatEnumLabel } from "@/lib/format"
+import type { CheckinDto, CheckinMethod } from "@/lib/service/HsService"
+import { memberPath } from "@/app/community/members/[id]/member-route"
+import { RowLink } from "@/components/row-link"
+import { formatDateTime, formatEnumLabel } from "@/lib/format"
 import { CheckoutButton } from "./checkout-button"
+
+const METHOD_LABELS: Record<CheckinMethod, string> = { qr: "QR code", manual: "Front desk" }
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideMember?: boolean
   locationNames?: Record<string, string>
+  timeZone: string
 }
 
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return "-"
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString()
+/** Names a time once its column heading is gone. */
+function StackedLabel({ children }: Readonly<{ children: string }>) {
+  return <span className="hidden text-muted-foreground @max-2xl:inline">{children} </span>
 }
 
 /** Minutes between check-in and check-out, or since check-in when still open. */
@@ -31,6 +35,7 @@ function duration(checkin: CheckinDto): string {
 export const createColumns = ({
   locationNames = {},
   hideMember = false,
+  timeZone,
 }: ColumnsProps): ColumnDef<CheckinDto>[] => {
   const columns: ColumnDef<CheckinDto>[] = [
   {
@@ -40,15 +45,21 @@ export const createColumns = ({
     // first 100 — every recently created member once the base passes
     // 100 — showed as "Unknown".
     accessorFn: (checkin) => checkin.member?.fullName ?? "",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     header: "Member",
     cell: ({ row }) => {
-      const value = row.getValue<string>("member")
-      return value ? <span>{value}</span> : <span className="text-muted-foreground">Unknown</span>
+      const { memberId, member } = row.original
+      return (
+        <RowLink href={memberPath(memberId)} className="text-base">
+          {member?.fullName || "Unknown member"}
+        </RowLink>
+      )
     },
   },
   {
     id: "location",
     accessorFn: (checkin) => locationNames[checkin.locationId] ?? "",
+    meta: { stacked: "col-start-1 row-start-3" },
     header: "Location",
     cell: ({ row }) => {
       const value = row.getValue<string>("location")
@@ -57,19 +68,21 @@ export const createColumns = ({
   },
   {
     accessorKey: "checkedInAt",
+    meta: { stacked: "col-start-1 row-start-2" },
     header: "Checked in",
-    cell: ({ row }) => <span>{formatDateTime(row.getValue<string>("checkedInAt"))}</span>,
+    cell: ({ row }) => <span><StackedLabel>In</StackedLabel>{formatDateTime(row.original.checkedInAt, timeZone)}</span>,
   },
   {
     accessorKey: "checkedOutAt",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     header: "Checked out",
     cell: ({ row }) => {
       const value = row.getValue<string | null>("checkedOutAt")
       return value ? (
-        <span>{formatDateTime(value)}</span>
+        <span><StackedLabel>Out</StackedLabel>{formatDateTime(value, timeZone)}</span>
       ) : (
-        <Badge variant="secondary" className="border-0 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-          On site
+        <Badge variant="secondary" className="border-0 bg-tint text-foreground">
+          Here now
         </Badge>
       )
     },
@@ -77,11 +90,13 @@ export const createColumns = ({
   {
     id: "duration",
     accessorFn: duration,
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
     header: "Duration",
     cell: ({ row }) => <span className="tabular-nums">{row.getValue<string>("duration")}</span>,
   },
   {
     accessorKey: "entitlementUsed",
+    meta: { stacked: "col-start-1 row-start-4" },
     header: "Entitlement",
     cell: ({ row }) => (
       <Badge variant="outline" className="font-normal capitalize">
@@ -91,16 +106,18 @@ export const createColumns = ({
   },
   {
     accessorKey: "method",
+    meta: { stacked: "col-start-2 row-start-4 justify-self-end" },
     header: "Method",
-    cell: ({ row }) => <span className="uppercase text-xs">{row.getValue<string>("method")}</span>,
+    cell: ({ row }) => <span>{METHOD_LABELS[row.original.method]}</span>,
   },
   {
     id: "actions",
+    meta: { stacked: "col-start-2 row-start-1 justify-self-end" },
     header: "Actions",
     cell: ({ row }) => {
       const checkin = row.original
       // Only an open interval can be closed.
-      if (checkin.checkedOutAt) return <span className="text-muted-foreground">-</span>
+      if (checkin.checkedOutAt) return <span className="text-muted-foreground @max-2xl:hidden">-</span>
       return (
         <CheckoutButton
           checkinId={checkin.id}

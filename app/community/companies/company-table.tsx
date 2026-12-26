@@ -7,7 +7,8 @@ import type { CompanyDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 
 interface CompanyTableProps {
-  data: CompanyDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: CompanyDto[] | null
   totalCount?: number
 }
 
@@ -34,7 +35,7 @@ export function CompanyTable({ data, totalCount }: Readonly<CompanyTableProps>) 
       <DataTable
         columns={columns}
         data={data}
-        totalCount={typeof totalCount === "number" ? totalCount : undefined}
+        totalCount={totalCount}
         serverSearch
         searchPlaceholder="Search companies..."
       />

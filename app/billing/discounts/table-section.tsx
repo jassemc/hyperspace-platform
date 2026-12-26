@@ -1,75 +1,27 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadNames, loadPage } from "@/lib/load-page"
+import { asEnum, firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListDiscounts, getListPlans, getListResourceRates } from "@/lib/service"
-import type {
-  DiscountDto,
-  DiscountKind,
-  DiscountStatus,
-  ListDiscountsParams,
-  PlanDto,
-  ResourceRateDto,
-} from "@/lib/service/HsService"
+import type { DiscountDto, DiscountKind, DiscountStatus } from "@/lib/service/HsService"
+import { DISCOUNT_KIND_LABELS } from "./discount-meta"
 import { DiscountTable } from "./discount-table"
 
-type DiscountsPage = { results?: DiscountDto[]; meta?: { totalItems?: number } }
-
-function firstParam(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value
-}
+const KINDS = Object.keys(DISCOUNT_KIND_LABELS) as DiscountKind[]
+const STATUSES: DiscountStatus[] = ["active", "archived"]
 
 export async function DiscountTableSection({
   searchParams,
-}: Readonly<{
-  searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>
-}>) {
-  const resolvedSearchParams = searchParams instanceof Promise ? await searchParams : searchParams
+}: Readonly<{ searchParams?: SearchParamsInput }>) {
+  const params = await resolveSearchParams(searchParams)
+  const { limit, offset, q } = pageQuery(params)
+  const kind = asEnum(firstParam(params.kind), KINDS)
+  const status = asEnum(firstParam(params.status), STATUSES)
 
-  const page = Number(firstParam(resolvedSearchParams?.page)) || 1
-  const pageSize = Number(firstParam(resolvedSearchParams?.pageSize)) || 10
-  const kind = firstParam(resolvedSearchParams?.kind) as DiscountKind | undefined
-  const status = firstParam(resolvedSearchParams?.status) as DiscountStatus | undefined
-
-  const query: ListDiscountsParams = {
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
-    sort: "ASC",
-    kind: kind || undefined,
-    status: status || undefined,
-  }
-
-  let results: DiscountDto[] = []
-  let total = 0
-
-  try {
-    const response = (await getListDiscounts(query)) as DiscountsPage
-    results = response.results ?? []
-    total = response.meta?.totalItems ?? results.length
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load discounts", error)
-  }
-
-  // Discounts carry only ids, so resolve plan and rate names for the table.
-  const planNames: Record<string, string> = {}
-  try {
-    const plansResponse = await getListPlans({ limit: 100, offset: 0, sort: "ASC" })
-    for (const plan of (plansResponse?.results ?? []) as PlanDto[]) {
-      planNames[plan.id] = plan.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load plans", error)
-  }
-
-  const rateNames: Record<string, string> = {}
-  try {
-    const ratesResponse = await getListResourceRates({ limit: 100, offset: 0, sort: "ASC" })
-    for (const rate of (ratesResponse?.results ?? []) as ResourceRateDto[]) {
-      rateNames[rate.id] = rate.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load resource rates", error)
-  }
+  const [{ results, total }, planNames, rateNames] = await Promise.all([
+    loadPage<DiscountDto>("discounts", getListDiscounts({ limit, offset, sort: "ASC", q, kind, status })),
+    // Discounts carry only the ids of what they apply to.
+    loadNames("plans", getListPlans({ limit: 100, offset: 0, sort: "ASC" })),
+    loadNames("rates", getListResourceRates({ limit: 100, offset: 0, sort: "ASC" })),
+  ])
 
   return (
     <DiscountTable

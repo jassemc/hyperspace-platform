@@ -1,13 +1,8 @@
-import { escalateAuthError } from "@/lib/auth/api-auth"
+import { loadNames, loadPage } from "@/lib/load-page"
+import { primaryTimeZone } from "@/lib/locations"
+import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListCheckins, getListLocations } from "@/lib/service"
-import type { CheckinDto, LocationDto } from "@/lib/service/HsService"
-import {
-  firstParam,
-  pageQuery,
-  pageResult,
-  resolveSearchParams,
-  type SearchParamsInput,
-} from "@/lib/search-params"
+import type { CheckinDto } from "@/lib/service/HsService"
 import { CheckinTable } from "./checkin-table"
 
 export async function CheckinTableSection({
@@ -15,45 +10,35 @@ export async function CheckinTableSection({
 }: Readonly<{ searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
+  const hereNow = firstParam(params.status) === "open"
 
-  let results: CheckinDto[] = []
-  let total = 0
-
-  try {
-    const response = await getListCheckins({
-      limit,
-      offset,
-      sort: "DESC",
-      q,
-      from: firstParam(params.from),
-      to: firstParam(params.to),
-      memberId: firstParam(params.memberId),
-    })
-    ;({ results, total } = pageResult<CheckinDto>(response))
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load check-ins", error)
-  }
-
-  // The member's name travels on the check-in itself (#85); only the
-  // location still needs resolving, and locations are few.
-  const locationNames: Record<string, string> = {}
-
-  try {
-    const locations = await getListLocations({ limit: 100, offset: 0, sort: "ASC" })
-    for (const location of (locations?.results ?? []) as LocationDto[]) {
-      locationNames[location.id] = location.name
-    }
-  } catch (error) {
-    escalateAuthError(error)
-    console.warn("Failed to load check-in lookups", error)
-  }
+  const [{ results, total }, locationNames, timeZone] = await Promise.all([
+    loadPage<CheckinDto>(
+      "check-ins",
+      getListCheckins({
+        limit,
+        offset,
+        sort: "DESC",
+        q,
+        from: firstParam(params.from),
+        to: firstParam(params.to),
+        memberId: firstParam(params.memberId),
+        open: hereNow || undefined,
+      }),
+    ),
+    loadNames("locations", getListLocations({ limit: 100, offset: 0, sort: "ASC" })),
+    primaryTimeZone(),
+  ])
 
   return (
     <CheckinTable
+      // Remount on tab change so pagination is re-read from the URL.
+      key={hereNow ? "open" : "all"}
       data={results}
       totalCount={total}
       locationNames={locationNames}
+      timeZone={timeZone}
+      showTabs
     />
   )
 }

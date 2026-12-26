@@ -5,11 +5,15 @@ import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Section } from "@/components/details-dialog-parts"
+import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { Section as DialogSection } from "@/components/details-dialog-parts"
+import { lastDay, longDate } from "@/components/record/account"
+import { RecordSection } from "@/components/record/record-section"
 import { Plus } from "lucide-react"
 import { getListAssignments, getListMemberships, getListResources } from "@/lib/service"
 import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
-import { formatDate } from "@/lib/format"
+import { businessToday } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { AssignmentActionButtons } from "./assignment-actions-buttons"
 import { AssignmentFormDialog, type AssignmentAnchor } from "./assignment-form-dialog"
 
@@ -21,7 +25,7 @@ export function isAssignmentActive(assignment: AssignmentDto): boolean {
 
 interface AssignmentsSectionProps {
   anchor: AssignmentAnchor
-  /** The owning dialog is open; the list fetches only then. */
+  /** What holds this is on screen; the list fetches only then. */
   open: boolean
   /** Hides the "Assign" button with this reason, e.g. a membership that is not active. */
   assignBlocker?: string | null
@@ -46,6 +50,7 @@ export function AssignmentsSection({
   const [resources, setResources] = useState<ResourceDto[]>([])
   const [membershipNames, setMembershipNames] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [localCreateOpen, setLocalCreateOpen] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -60,6 +65,7 @@ export function AssignmentsSection({
     if (!open) return
     let cancelled = false
     setLoading(true)
+    setFailed(false)
 
     const filter = anchor.kind === "membership" ? { membershipId: anchorId } : { resourceId: anchorId }
     // Resources are needed either way: for the resource name on each row and
@@ -82,7 +88,7 @@ export function AssignmentsSection({
         }
       })
       .catch(() => {
-        if (!cancelled) setAssignments([])
+        if (!cancelled) setFailed(true)
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -92,6 +98,10 @@ export function AssignmentsSection({
     }
   }, [open, anchor.kind, anchorId, version])
 
+  // A membership has a page, a resource a dialog; each has its own headings.
+  const onPage = anchor.kind === "membership"
+  const Section = onPage ? RecordSection : DialogSection
+  const today = businessToday()
   const resourceNames: Record<string, string> = {}
   for (const resource of resources) resourceNames[resource.id] = resource.name
 
@@ -107,42 +117,49 @@ export function AssignmentsSection({
         aside={
           <Button
             variant="outline"
-            size="sm"
-            className="h-7"
+            size={onPage ? "touch" : "sm"}
+            className={onPage ? undefined : "h-7"}
             disabled={Boolean(assignBlocker)}
             title={assignBlocker ?? undefined}
             onClick={() => setFormOpen(true)}
           >
-            <Plus className="mr-1 h-3.5 w-3.5" />
+            {!onPage && <Plus className="mr-1 h-3.5 w-3.5" />}
             {anchor.kind === "membership" ? "Assign resource" : "Assign membership"}
           </Button>
         }
       >
-        {loading || assignments === null ? (
+        {failed ? (
+          <p className={onPage ? "py-2 text-destructive" : "text-xs text-destructive"}>
+            Could not load the assignments. Reload to try again.
+          </p>
+        ) : loading || assignments === null ? (
           <Skeleton className="h-10 w-full" />
         ) : assignments.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className={onPage ? "py-2 text-muted-foreground" : "text-xs text-muted-foreground"}>
             {anchor.kind === "membership"
               ? "No resource is assigned to this membership."
               : "No membership is assigned to this resource."}
           </p>
         ) : (
-          <div className="rounded-lg border text-sm">
+          <div className={onPage ? undefined : "rounded-lg border text-sm"}>
             {assignments.map((assignment) => {
               const active = isAssignmentActive(assignment)
               return (
                 <div
                   key={assignment.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 last:border-b-0"
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-2 border-b",
+                    onPage ? "py-3" : "px-3 py-2 last:border-b-0",
+                  )}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {anchor.kind === "resource" ? (
-                        <Link href={`/community/memberships?q=${encodeURIComponent(counterpart(assignment))}`} className="text-primary hover:underline">
+                        <Link href={membershipPath(assignment.membershipId)} prefetch={false} className="text-primary hover:underline">
                           {counterpart(assignment)}
                         </Link>
                       ) : (
-                        <span>{counterpart(assignment)}</span>
+                        <span className="font-bold">{counterpart(assignment)}</span>
                       )}
                       <Badge
                         variant="secondary"
@@ -155,11 +172,12 @@ export function AssignmentsSection({
                         {active ? "Active" : "Ended"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(assignment.startsAt)} →{" "}
-                      {assignment.endsAt ? formatDate(assignment.endsAt) : "open-ended"}
+                    <p className={cn("text-muted-foreground", !onPage && "text-xs")}>
+                      {`From ${longDate(assignment.startsAt, today)}${
+                        assignment.endsAt ? ` to ${longDate(lastDay(assignment.endsAt), today)}` : ", no end date"
+                      }`}
                     </p>
-                    {assignment.notes && <p className="text-xs text-muted-foreground">{assignment.notes}</p>}
+                    {assignment.notes && <p className={cn("text-muted-foreground", !onPage && "text-xs")}>{assignment.notes}</p>}
                   </div>
                   {active && (
                     <div className="flex items-center gap-2">

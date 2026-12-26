@@ -1,0 +1,51 @@
+import { Suspense, type ReactNode } from "react"
+import { isAdmin } from "@/lib/auth/role"
+import { getAuthenticatedUser } from "@/lib/auth/user"
+import { cn } from "@/lib/utils"
+import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
+import { MainNav, PhoneNav } from "./main-nav"
+import { TopBar } from "./top-bar"
+
+/** Menu, top bar and page, the same around every section. */
+export async function StaffShell({
+  children,
+  flush = false,
+}: Readonly<{
+  children: ReactNode
+  /** The page draws to the edges itself. */
+  flush?: boolean
+}>) {
+  const user = await getAuthenticatedUser()
+  const nav = {
+    user,
+    // Not awaited: a slow answer must not hold back the page.
+    admin: isAdmin(),
+    badges: {
+      "/booking/bookings": (
+        <Suspense fallback={null}>
+          <PendingBookingsBadge />
+        </Suspense>
+      ),
+      "/community/opportunities": (
+        <Suspense fallback={null}>
+          <NewLeadsBadge />
+        </Suspense>
+      ),
+    },
+  }
+
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
+        <MainNav {...nav} />
+      </aside>
+      {/* min-w-0: without it a wide child, such as the booking calendar's
+          24-hour track, stretches the page instead of scrolling inside it. */}
+      <div className="flex min-w-0 flex-1 flex-col pb-14 md:pb-0">
+        <TopBar />
+        <main className={cn("flex-1", !flush && "md:px-4")}>{children}</main>
+      </div>
+      <PhoneNav {...nav} />
+    </div>
+  )
+}

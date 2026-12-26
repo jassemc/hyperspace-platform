@@ -1,21 +1,20 @@
 "use client"
 
+import { companyPath } from "@/app/community/companies/[id]/company-route"
+import { memberPath } from "@/app/community/members/[id]/member-route"
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { formatDate, formatEnumLabel, formatPriceHt, formatVatRate } from "@/lib/format"
-import { apiName, apiString } from "@/lib/api-value"
+import { apiString } from "@/lib/api-value"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
-  memberNames?: Record<string, string>
-  companyNames?: Record<string, string>
 }
 
 export const createColumns = ({
-  memberNames = {},
-  companyNames = {},
   hideCustomer = false,
 }: ColumnsProps): ColumnDef<ChargeDto>[] => {
   const columns: ColumnDef<ChargeDto>[] = [
@@ -27,12 +26,13 @@ export const createColumns = ({
   {
     id: "customer",
     // A charge belongs to a member XOR a company.
-    accessorFn: (charge) =>
-      apiName(charge.companyId, companyNames) ?? apiName(charge.memberId, memberNames) ?? "",
+    accessorFn: (charge) => charge.company?.name ?? charge.member?.fullName ?? "",
     header: "Customer",
     cell: ({ row }) => {
-      const value = row.getValue<string>("customer")
-      return value ? <span>{value}</span> : <span className="text-muted-foreground">-</span>
+      const { company, member } = row.original
+      if (company) return <RowLink href={companyPath(company.id)}>{company.name}</RowLink>
+      if (member) return <RowLink href={memberPath(member.id)}>{member.fullName}</RowLink>
+      return <span className="text-muted-foreground">-</span>
     },
   },
   {

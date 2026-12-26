@@ -50,6 +50,7 @@ function clearable<T>(formData: FormData, field: string, value: T | undefined) {
  */
 /** Open opportunities feed member status, so both tags move together. */
 function revalidate() {
+  revalidatePath("/today")
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
   revalidateTag("stats:members")
@@ -138,7 +139,7 @@ export async function createOpportunityAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to create opportunity",
+      error: error instanceof Error ? error.message : "Failed to create lead",
     }
   }
 }
@@ -159,7 +160,7 @@ export async function updateOpportunityAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to update opportunity",
+      error: error instanceof Error ? error.message : "Failed to update lead",
     }
   }
 }
@@ -225,7 +226,6 @@ export async function onboardLeadAction(
     revalidatePath("/space/resources")
     // Onboarding turns the lead into a membership, moving company figures too.
     revalidateTag("stats:memberships")
-    revalidateTag("stats:companies")
 
     return {
       success: true,

@@ -1,5 +1,6 @@
 "use client"
 
+import { RowButton } from "@/components/row-link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -44,6 +45,7 @@ export const createColumns = ({ onDetails, onEdit, resourceTypeNames = {} }: Col
                 <ArrowUpDown className="ml-2 h-4 w-4" />
             </Button>
         ),
+        cell: ({ row }) => <RowButton onClick={() => onDetails(row.original)}>{row.original.name}</RowButton>,
     },
     {
         id: "type",

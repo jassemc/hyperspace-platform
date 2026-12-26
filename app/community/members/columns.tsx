@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { MemberDto, MemberStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -31,12 +31,11 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
         <div className="flex flex-col">
           {/* The name opens the member page — the row's most common action,
               one click instead of a trip through the "⋯" menu. */}
-          <Link
+          <RowLink
             href={memberPath(member.id)}
-            className="rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {member.fullName}
-          </Link>
+          </RowLink>
           {member.segment && (
             <span className="text-xs capitalize text-muted-foreground">
               {formatEnumLabel(member.segment)}

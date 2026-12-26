@@ -6,16 +6,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --color-waiting: var(--waiting);
+  --color-tint: var(--tint);
+  --color-finished: var(--finished);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -43,38 +37,44 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 :root {
-  --radius: 0.65rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.58 0.20 259);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: rgba(116 152 230 / 8%);
-  --secondary-foreground: oklch(0.54 0.21 263);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: rgba(116 152 230 / 8%);
-  --accent-foreground: oklch(0.54 0.21 263);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.58 0.20 259);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.58 0.20 259);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: rgba(116 152 230 / 8%);
-  --sidebar-accent-foreground: oklch(0.54 0.21 263);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.58 0.20 259);
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf2fb;
+  --secondary-foreground: #0f172a;
+  --muted: #eaf2fb;
+  --muted-foreground: #475569;
+  --accent: #eaf2fb;
+  --accent-foreground: #0f172a;
+  --destructive: #b91c1c;
+  --border: #dbe4ef;
+  --input: #94a3b8;
+  --ring: #0f172a;
+  --chart-1: #2563eb;
+  --chart-2: #0f172a;
+  --chart-3: #6f97f1;
+  --chart-4: #475569;
+  --chart-5: #a9c3f8;
+  /* Waiting for staff, and the current time. Nothing else is yellow. */
+  --waiting: #fde68a;
+  /* Hexagons, and the fill behind a confirmed status. */
+  --tint: #dbe8fd;
+  /* A booking that is over, on the blue board. */
+  --finished: #a9c3f8;
+  /* What the shell takes from the viewport's height: top bar, and on a phone the bottom bar. */
+  --shell-chrome: 8.5rem;
+}
+
+@media (width >= 48rem) {
+  :root {
+    --shell-chrome: 5rem;
+  }
 }
 
 .dark {
@@ -101,14 +101,6 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.379 0.146 265.522);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.488 0.243 264.376);
 }
 
 
@@ -118,5 +110,10 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
   }
 }

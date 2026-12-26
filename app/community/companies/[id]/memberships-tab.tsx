@@ -26,7 +26,7 @@ export async function MembershipsTab({
   const { limit, offset, q } = pageQuery(params)
   const status = asEnum<MembershipStatus>(firstParam(params.status), MEMBERSHIP_STATUS_VALUES)
 
-  let results: MembershipDto[] = []
+  let results: MembershipDto[] | null = null
   let total = 0
 
   const [response, stats] = await Promise.all([

@@ -7,7 +7,8 @@ import { createColumns } from "./columns"
 import { AddPlanForm } from "./add-plan-form"
 
 interface PlanTableProps {
-  data: PlanDto[]
+  /** Null when they could not be loaded, which must not read as none. */
+  data: PlanDto[] | null
   totalCount?: number
 }
 
@@ -29,7 +30,7 @@ export function PlanTable({ data, totalCount }: Readonly<PlanTableProps>) {
 
   return (
     <>
-      <DataTable columns={columns} data={data} totalCount={typeof totalCount === "number" ? totalCount : undefined} />
+      <DataTable columns={columns} data={data} totalCount={totalCount} />
       <AddPlanForm key={editingPlan?.id || "create"} isOpen={isDrawerOpen} onClose={handleClose} editingPlan={editingPlan} />
     </>
   )

@@ -23,7 +23,7 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
 
 const BOOKING_PROBLEMS: Record<string, string> = {
   booking_conflict: "That slot was just taken, or someone changed this booking at the same moment. Reload and try again.",
-  booking_not_pending: "This booking is no longer pending. Reload to see its current state.",
+  booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
   booking_already_cancelled: "This booking is already cancelled.",
   discount_code_invalid:
     "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",

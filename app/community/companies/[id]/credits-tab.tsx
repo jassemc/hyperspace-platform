@@ -39,7 +39,7 @@ export async function CreditsTab({
   ])
   const { results, total } = response
     ? pageResult<CreditTransactionDto>(response)
-    : { results: [], total: 0 }
+    : { results: null, total: 0 }
 
   const resourceTypeNames: Record<string, string> = {}
   for (const type of (types?.results ?? []) as ResourceTypeDto[]) {

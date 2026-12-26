@@ -55,7 +55,7 @@ function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: Op
 
   const getButtonText = () => {
     if (pending) return editingOpportunity ? "Updating..." : "Creating..."
-    return editingOpportunity ? "Update" : "Create Opportunity"
+    return editingOpportunity ? "Update" : "Create lead"
   }
 
   return (
@@ -95,8 +95,8 @@ export function AddOpportunityForm({
     apiString(editingOpportunity?.requestedEndDate) ?? ""
   )
 
-  useActionToast(createState, "Opportunity created", onClose)
-  useActionToast(updateState, "Opportunity updated", onClose)
+  useActionToast(createState, "Lead created", onClose)
+  useActionToast(updateState, "Lead updated", onClose)
 
   const currentState = editingOpportunity ? updateState : createState
   const formAction = editingOpportunity ? updateFormAction : createFormAction
@@ -145,7 +145,7 @@ export function AddOpportunityForm({
 
           <DrawerHeader className="px-6 pb-4">
             <DrawerTitle>
-              {editingOpportunity ? "Edit Opportunity" : "Add New Opportunity"}
+              {editingOpportunity ? "Edit lead" : "Add lead"}
             </DrawerTitle>
             <DrawerDescription>
               {editingOpportunity

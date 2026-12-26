@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { createInvoice, recordPayment, voidInvoice } from "@/lib/service"
+import { mayBeSaved } from "./payment-problem"
 import type { CreateInvoiceDto, CreatePaymentDto, PaymentMethod } from "@/lib/service/HsService"
 
 export type ActionState = {
@@ -11,6 +12,8 @@ export type ActionState = {
   error?: string
   /** RFC 9457 `type`, e.g. "invoice_not_issued". */
   problemType?: string
+  /** The payment may have been recorded all the same. */
+  unsure?: boolean
 }
 
 function text(formData: FormData, field: string): string | undefined {
@@ -26,6 +29,7 @@ function num(formData: FormData, field: string): number | undefined {
 }
 
 function revalidate() {
+  revalidatePath("/today")
   revalidatePath("/billing/invoices")
   revalidatePath("/billing/charges")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
@@ -97,6 +101,7 @@ export async function recordPaymentAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to record payment",
+      unsure: mayBeSaved(error),
       problemType: (error as { error?: { type?: string } })?.error?.type,
     }
   }

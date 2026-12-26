@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -12,6 +13,7 @@ import {
 import { Armchair, Ban, Edit, Eye, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
+import { membershipPath } from "./[id]/membership-route"
 import { CancelMembershipAlert } from "./cancel-membership-alert"
 import { PauseMembershipDialog } from "./pause-membership-dialog"
 import { RenewMembershipAlert } from "./renew-membership-alert"
@@ -21,7 +23,6 @@ import { assignBlocker, useMembershipMutations } from "./use-membership-mutation
 
 interface MembershipRowActionsProps {
   membership: MembershipDto
-  onDetails: (membership: MembershipDto) => void
   onEdit: (membership: MembershipDto) => void
   actions?: MembershipActions
   companyId?: string
@@ -35,7 +36,6 @@ interface MembershipRowActionsProps {
  */
 export function MembershipRowActions({
   membership,
-  onDetails,
   onEdit,
   actions,
   companyId,
@@ -78,9 +78,11 @@ export function MembershipRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => onDetails(membership)}>
-            <Eye />
-            Details
+          <DropdownMenuItem asChild>
+            <Link href={membershipPath(membership.id)} prefetch={false}>
+              <Eye />
+              Details
+            </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onEdit(membership)}>
             <Edit />

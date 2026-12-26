@@ -1,5 +1,6 @@
 "use client"
 
+import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
@@ -7,20 +8,16 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { FileText, Download } from "lucide-react"
 import { formatDate, formatPriceHt } from "@/lib/format"
-import { apiName } from "@/lib/api-value"
 import { INVOICE_STATUS_CLASSES, INVOICE_STATUS_LABELS } from "./invoice-status"
+import { leftToPay } from "./left-to-pay"
 import { InvoiceActionButtons } from "./invoice-actions-buttons"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
-  memberNames?: Record<string, string>
-  companyNames?: Record<string, string>
 }
 
 export const createColumns = ({
-  memberNames = {},
-  companyNames = {},
   hideCustomer = false,
 }: ColumnsProps): ColumnDef<InvoiceDto>[] => {
   const columns: ColumnDef<InvoiceDto>[] = [
@@ -28,19 +25,17 @@ export const createColumns = ({
     accessorKey: "number",
     header: "Number",
     cell: ({ row }) => (
-      <Link
+      <RowLink
         href={`/billing/invoices/${row.original.id}`}
-        className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs underline-offset-4 hover:underline"
       >
-        {row.getValue<string>("number")}
-      </Link>
+        {row.original.number ?? "Draft invoice"}
+      </RowLink>
     ),
   },
   {
     id: "billedTo",
     // An invoice is billed to a member XOR a company.
-    accessorFn: (invoice) =>
-      apiName(invoice.companyId, companyNames) ?? apiName(invoice.memberId, memberNames) ?? "",
+    accessorFn: (invoice) => invoice.companyName ?? invoice.memberName ?? "",
     header: "Billed to",
     cell: ({ row }) => {
       const value = row.getValue<string>("billedTo")
@@ -80,7 +75,7 @@ export const createColumns = ({
     header: "Paid",
     cell: ({ row }) => {
       const invoice = row.original
-      const outstanding = invoice.totalTtc - invoice.paid
+      const outstanding = leftToPay(invoice)
       return (
         <div className="flex flex-col">
           <span>{formatPriceHt(invoice.paid)}</span>
@@ -114,7 +109,7 @@ export const createColumns = ({
     header: "Actions",
     cell: ({ row }) => {
       const invoice = row.original
-      const outstanding = Math.max(0, invoice.totalTtc - invoice.paid)
+      const outstanding = leftToPay(invoice)
       return (
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" asChild title="Open and print">

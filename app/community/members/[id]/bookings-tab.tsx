@@ -35,7 +35,7 @@ export async function BookingsTab({
     bookingLookups().catch(() => empty),
     primaryTimeZone().catch(() => "UTC"),
   ])
-  const { results, total } = response ? pageResult<BookingDto>(response) : { results: [], total: 0 }
+  const { results, total } = response ? pageResult<BookingDto>(response) : { results: null, total: 0 }
 
   return (
     <div className="w-full">

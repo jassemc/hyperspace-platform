@@ -1,20 +1,12 @@
-import { Suspense } from "react"
+import { ListPage } from "@/components/list-page"
+import type { ListPageProps } from "@/lib/search-params"
 import { AddResourceTypeButton } from "./add-resource-type-button"
-import { TableSkeleton } from "./table-skeleton"
 import { ResourceTypeTableSection } from "./table-section"
 
-export default async function SpaceResourceTypesPage({ searchParams }: Readonly<{ searchParams?: Promise<Record<string, string | string[] | undefined>> }>) {
-    const resolvedSearchParams = await searchParams
-    return (
-        <div className="w-full py-6">
-            <div className="flex items-center justify-between py-4 px-4 mb-8">
-                <h1 className="text-4xl font-semibold">Resource Types</h1>
-                <AddResourceTypeButton />
-            </div>
-            <Suspense fallback={<TableSkeleton rows={10} />}>
-                <ResourceTypeTableSection searchParams={resolvedSearchParams} />
-            </Suspense>
-        </div>
-    )
+export default function SpaceResourceTypesPage({ searchParams }: Readonly<ListPageProps>) {
+  return (
+    <ListPage title="Resource types" action={<AddResourceTypeButton />}>
+      <ResourceTypeTableSection searchParams={searchParams} />
+    </ListPage>
+  )
 }
-
