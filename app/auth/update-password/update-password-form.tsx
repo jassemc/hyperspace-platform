@@ -1,12 +1,12 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { PasswordField } from "@/components/form/password-field"
-import { SaveBlock } from "@/components/form/summary"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { signInProblem } from "@/lib/auth/sign-in-problem"
 import { createClient } from "@/lib/supabase/client"
-import { AuthHeading } from "../auth-heading"
+import { AuthCard, AuthError } from "../auth-card"
 import { BrokenLink } from "../broken-link"
 
 /**
@@ -51,23 +51,28 @@ export function UpdatePasswordForm() {
   }
 
   return (
-    <>
-      <AuthHeading title="Choose a new password">
-        {email ? (
-          <p>
-            For <b className="font-bold wrap-anywhere text-foreground">{email}</b>
-          </p>
-        ) : (
-          <Skeleton className="h-7 w-56" />
-        )}
-      </AuthHeading>
-      {email && (
-        <form method="post" onSubmit={save} className="grid gap-5">
-          <input type="email" autoComplete="username" value={email} readOnly hidden />
-          <PasswordField id="password" label="New password" autoComplete="new-password" autoFocus required value={password} onChange={(event) => setPassword(event.target.value)} />
-          <SaveBlock label="Save and go to Today" pending={pending} error={error} />
-        </form>
-      )}
-    </>
+    <AuthCard title="Reset Your Password" description="Please enter your new password below.">
+      <form method="post" onSubmit={save} className="flex flex-col gap-6">
+        {/* Tells the browser whose password it keeps. */}
+        <input type="email" autoComplete="username" value={email ?? ""} readOnly hidden />
+        <div className="grid gap-2">
+          <Label htmlFor="password">New password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="New password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        <AuthError>{error}</AuthError>
+        {/* Waits until the link has been checked. */}
+        <Button type="submit" className="w-full" disabled={!email || pending}>
+          {pending ? "Saving..." : "Save new password"}
+        </Button>
+      </form>
+    </AuthCard>
   )
 }

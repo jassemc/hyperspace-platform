@@ -2,13 +2,12 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
-import { Field } from "@/components/form/fields"
-import { SaveBlock } from "@/components/form/summary"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { signInProblem } from "@/lib/auth/sign-in-problem"
 import { createClient } from "@/lib/supabase/client"
-import { AuthHeading, textLink } from "../auth-heading"
+import { AuthCard, AuthError } from "../auth-card"
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("")
@@ -29,51 +28,44 @@ export function ForgotPasswordForm() {
     else setSent(true)
   }
 
-  const back = (
-    <Link href="/auth/login" className={textLink}>
-      Back to log in
-    </Link>
-  )
-
   if (sent) {
     return (
-      <div role="status" className="grid">
-        <AuthHeading title="Look in your email">
-          <p>
-            If <b className="font-bold wrap-anywhere text-foreground">{email.trim()}</b> has an account, a link is on its way.
-          </p>
-          <p>Open it on this device and in this browser. It works once, and only for a short time.</p>
-          <p>Nothing after a few minutes? Look in the spam folder.</p>
-        </AuthHeading>
-        <Button type="button" variant="outline" size="touch" className="justify-self-start" onClick={() => setSent(false)}>
-          Use another email
-        </Button>
-        <div className="mt-3">{back}</div>
-      </div>
+      <AuthCard title="Check Your Email" description="Password reset instructions sent">
+        <p role="status" className="text-sm text-muted-foreground">
+          If you registered using your email and password, you will receive a password reset email. Open its link in this browser.
+        </p>
+      </AuthCard>
     )
   }
 
   return (
-    <>
-      <AuthHeading title="Forgot your password?">
-        <p>We send you a link to choose a new one.</p>
-      </AuthHeading>
-      <form method="post" onSubmit={send} className="grid gap-5">
-        <Field id="email" label="Email">
-          <Input
-            id="email"
-            type="email"
-            autoComplete="username"
-            autoFocus
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="h-11 md:text-base"
-          />
-        </Field>
-        <SaveBlock label="Send the link" pending={pending} pendingLabel="Sending…" error={error} />
-        {back}
+    <AuthCard title="Reset Your Password" description="Type in your email and we'll send you a link to reset your password">
+      <form method="post" onSubmit={send}>
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-2">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              placeholder="m@example.com"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <AuthError>{error}</AuthError>
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? "Sending..." : "Send reset email"}
+          </Button>
+        </div>
+        <div className="mt-4 text-center text-sm">
+          Already have an account?{" "}
+          <Link href="/auth/login" className="underline underline-offset-4">
+            Login
+          </Link>
+        </div>
       </form>
-    </>
+    </AuthCard>
   )
 }

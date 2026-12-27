@@ -2,12 +2,12 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
-import { Field } from "@/components/form/fields"
-import { PasswordField } from "@/components/form/password-field"
-import { SaveBlock } from "@/components/form/summary"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { signInProblem } from "@/lib/auth/sign-in-problem"
 import { createClient } from "@/lib/supabase/client"
+import { AuthCard, AuthError } from "../auth-card"
 
 export function LoginForm({ next }: Readonly<{ next: string }>) {
   const [email, setEmail] = useState("")
@@ -32,30 +32,42 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
   }
 
   return (
-    <form method="post" onSubmit={logIn} className="grid gap-5">
-      <Field id="email" label="Email">
-        <Input
-          id="email"
-          type="email"
-          autoComplete="username"
-          autoFocus
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className="h-11 md:text-base"
-        />
-      </Field>
-      <div className="relative">
-        <PasswordField id="password" label="Password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-        {/* Beside the label, but after the password for the keyboard. */}
-        <Link
-          href="/auth/forgot-password"
-          className="absolute -top-1.5 right-0 inline-flex min-h-9 items-center text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
-        >
-          Forgot your password?
-        </Link>
-      </div>
-      <SaveBlock label="Log in" pending={pending} pendingLabel="Logging in…" error={error} />
-    </form>
+    <AuthCard title="Login" description="Enter your email below to login to your account">
+      {/* No field has a name, so a page still loading can never put the password in the address bar. */}
+      <form method="post" onSubmit={logIn} className="flex flex-col gap-6">
+        <div className="grid gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="username"
+            placeholder="m@example.com"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <div className="flex items-center">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/auth/forgot-password" className="ml-auto inline-block text-sm underline-offset-4 hover:underline">
+              Forgot your password?
+            </Link>
+          </div>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        <AuthError>{error}</AuthError>
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending ? "Logging in..." : "Login"}
+        </Button>
+      </form>
+    </AuthCard>
   )
 }
