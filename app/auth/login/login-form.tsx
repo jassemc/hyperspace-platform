@@ -8,6 +8,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { Input } from "@/components/ui/input"
 import { signInProblem } from "@/lib/auth/sign-in-problem"
 import { createClient } from "@/lib/supabase/client"
+import { tellSpacewalker } from "./mood"
 
 interface Wrong {
   email?: string | null
@@ -31,10 +32,12 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
     setWrong(found)
     if (found.email || found.password) {
       setError(null)
+      tellSpacewalker("wrong")
       event.currentTarget.querySelector<HTMLInputElement>(found.email ? "#email" : "#password")?.focus()
       return
     }
     setPending(true)
+    tellSpacewalker("trying")
     setError(null)
     const { error } = await createClient()
       .auth.signInWithPassword({ email: email.trim(), password })
@@ -42,6 +45,7 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
     if (error) {
       setError(signInProblem(error))
       setPending(false)
+      tellSpacewalker("wrong")
       return
     }
     // A full load: nothing the last person saw is kept, and the button waits for it.
