@@ -43,6 +43,22 @@
       opacity: 0;
     }
   }
+
+  --animate-meteor: meteor 1.4s ease-in both;
+  @keyframes meteor {
+    0% {
+      transform: scaleX(0.2);
+      opacity: 0;
+    }
+    25%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(var(--fall));
+      opacity: 0;
+    }
+  }
 }
 :root {
   --radius: 0.5rem;

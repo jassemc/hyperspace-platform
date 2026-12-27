@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 
 /** Kept to the edges, clear of the form. Some need a wide or a tall screen for that. */
@@ -18,7 +19,14 @@ const STARS = [
   { left: "92%", top: "68%", size: 10, bright: true, beside: true },
 ]
 
-/** A few stars behind the login form. They light up one after the other, once, and then stay as they are. */
+/** They burn out above the form. The last one is gone 5 seconds after the page opens. */
+const METEORS = [
+  { right: "8%", top: "2%", tail: 120, fall: 260, delay: 1 },
+  { right: "48%", top: "1%", tail: 90, fall: 200, delay: 2.3 },
+  { right: "22%", top: "6%", tail: 140, fall: 240, delay: 3.5 },
+]
+
+/** The sky behind the login form: stars light up one after the other, three meteors pass, and then it is still. */
 export function Stars() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
@@ -39,6 +47,17 @@ export function Stars() {
           <path d="M5 0Q5.6 4.4 10 5Q5.6 5.6 5 10Q4.4 5.6 0 5Q4.4 4.4 5 0Z" />
         </svg>
       ))}
+      <div className="absolute inset-0 overflow-hidden motion-reduce:hidden">
+        {METEORS.map(({ right, top, tail, fall, delay }) => (
+          <span key={right} className="absolute rotate-[150deg]" style={{ right, top }}>
+            <span
+              data-meteor
+              className="block h-0.5 animate-meteor rounded-full bg-linear-to-r from-transparent to-primary/80"
+              style={{ width: tail, "--fall": `${fall}px`, animationDelay: `${delay}s` } as CSSProperties}
+            />
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
