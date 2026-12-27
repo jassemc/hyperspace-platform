@@ -30,7 +30,8 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
             <h1 className="text-center text-3xl font-bold tracking-tight text-balance md:text-4xl">
-              Welcome back,{" "}
+              Welcome back, {/* Two lines wherever one would leave the astronaut no room. */}
+              <br className="md:hidden lg:block xl:hidden" />
               <span className="relative inline-block">
                 spacewalker
                 <Spacewalker />
