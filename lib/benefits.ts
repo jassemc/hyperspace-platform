@@ -35,6 +35,12 @@ const CREDIT_UNITS: Record<string, [one: string, many: string]> = {
     coin: ["coin", "coins"],
 }
 
+/** "2 room hours" */
+export function creditText(creditType: string, amount: number): string {
+    const unit = CREDIT_UNITS[creditType]?.[amount === 1 ? 0 : 1] ?? formatEnumLabel(creditType)
+    return `${amount} ${unit}`
+}
+
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** Reads as "8 room hours with every payment (Meeting Room)", or just "Locker". */
@@ -46,9 +52,8 @@ export function benefitLabel(benefit: LabelledBenefit): string {
     const amount = apiNumber(benefit.amount)
     const days = apiNumber(benefit.expiresAfterDays)
     const place = apiString(benefit.resourceTypeName)
-    const unit = CREDIT_UNITS[benefit.benefitType]?.[amount === 1 ? 0 : 1] ?? type
     return [
-        amount === null ? sentence(unit) : `${amount} ${unit}`,
+        amount === null ? sentence(CREDIT_UNITS[benefit.benefitType]?.[1] ?? type) : creditText(benefit.benefitType, amount),
         benefit.renewal === "per_cycle" && " with every payment",
         benefit.renewal === "once" && ", given once",
         days !== null && `, valid for ${days} ${days === 1 ? "day" : "days"}`,

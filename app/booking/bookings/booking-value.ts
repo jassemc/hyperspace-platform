@@ -1,5 +1,4 @@
 import type { BookingDiscountDto, BookingDto, QuoteExtraDto } from "@/lib/service/HsService"
-import { formatPriceHt } from "@/lib/format"
 
 /**
  * Pure: safe to import from client components. One definition of what a
@@ -91,29 +90,4 @@ export function bookingValue(booking: BookingDto): BookingValue {
     discount,
     discountPending,
   }
-}
-
-/**
- * Says what the figure is made of, so a total nobody recognises can be traced
- * back to the list price, what the discount took off and the extras on top.
- * Null when the total is just the room and there is nothing to explain.
- */
-export function valueBreakdown({
-  roomListHt,
-  discountHt,
-  creditCovered,
-  extras,
-  extrasHt,
-  discount,
-}: BookingValue): string | null {
-  if (extras.length === 0 && !discount) return null
-
-  const room = creditCovered ? "room on credits" : formatPriceHt(roomListHt)
-  const off =
-    discount && discountHt !== 0 ? ` − ${formatPriceHt(-discountHt)} (${discount.code})` : ""
-  const addOns =
-    extras.length > 0
-      ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatPriceHt(extrasHt)})`
-      : ""
-  return `${room}${off}${addOns}`
 }

@@ -1,21 +1,30 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { DayStrip, PanelHead, PanelNote, PanelRow, PhoneLink } from "@/components/beside/panel"
+import { DayStrip, PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, PhoneLink } from "@/components/beside/panel"
 import type { PanelPlace } from "@/components/beside/use-beside"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Board } from "@/app/today/board"
 import type { BookingDto } from "@/lib/service/HsService"
-import { formatRelativeTime } from "@/lib/format"
+import { creditText } from "@/lib/benefits"
+import { formatDateTime, formatRelativeTime } from "@/lib/format"
 import { getBookingPanelAction, type BookingPanelData } from "./actions"
 import { BookingActions } from "./booking-actions"
 import { bookingPrice } from "./booking-price"
-import { BookingSections } from "./booking-sections"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS } from "./booking-status"
 import { bookingDuration, bookingWhen } from "./booking-when"
 
 export const customerOf = (booking: BookingDto) =>
   booking.member?.fullName ?? booking.company?.name ?? "No customer"
+
+const customerPage = ({ member, company }: BookingDto) =>
+  member ? `/community/members/${member.id}` : company ? `/community/companies/${company.id}` : undefined
+
+/** Whether the code the customer typed is used; nothing when the price already names it. */
+function askedCode({ requestedDiscountCode: code, discount, isFree, status }: BookingDto) {
+  if (!code || isFree || discount?.code === code) return null
+  return { code, state: status === "pending" ? "Not decided yet" : "Not used" }
+}
 
 /** The room's whole day, so an answer never needs the calendar. */
 function RoomDay({ booking, day }: Readonly<{ booking: BookingDto; day: Board }>) {
@@ -69,87 +78,108 @@ export function BookingPanel({
   const room = loaded?.details.resource
   const typed = loaded?.typed
   const { day, time } = bookingWhen(booking, timeZone)
-  const { price, estimate, note } = bookingPrice(booking)
+  const { price, estimate, lines } = bookingPrice(booking)
+  const asked = askedCode(booking)
+  const credits = loaded?.details.credits ?? []
 
   return (
-    <>
-      <PanelHead
-        {...place}
-        noun="booking"
-        heading={heading}
-        badge={BOOKING_STATUS_LABELS[booking.status]}
-        waiting={booking.status === "pending"}
-        title={customerOf(booking)}
-        below={booking.title}
-      >
-        {data === null ? (
-          <Skeleton className="mt-4 h-20 bg-white/15" />
-        ) : loaded?.day ? (
-          <RoomDay booking={booking} day={loaded.day} />
-        ) : (
-          <p className="pt-4">Could not load the room&apos;s day.</p>
-        )}
-        <dl className="pt-4">
-          <PanelRow label="Time">
-            {day}, {time}
-            <PanelNote>{bookingDuration(booking)}</PanelNote>
-          </PanelRow>
-          <PanelRow label="Room">
-            {booking.resource.name}
-            {room && (
-              <PanelNote>
-                {room.resourceType?.name ?? "Room"}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}
-              </PanelNote>
-            )}
-            {room && room.amenities.length > 0 && (
-              <PanelNote>{room.amenities.map((a) => a.name).join(", ")}</PanelNote>
-            )}
-          </PanelRow>
-          <PanelRow label="Price">
-            {price}
-            {estimate && (
-              <PanelNote>Estimate. The discount applies when you confirm.</PanelNote>
-            )}
-            {note && <PanelNote>{note}</PanelNote>}
-          </PanelRow>
-          <PanelRow label="Phone">
-            {data === null ? (
-              "Loading..."
-            ) : loaded?.phone === undefined ? (
-              "Could not load"
-            ) : loaded.phone ? (
-              <PhoneLink phone={loaded.phone} />
-            ) : (
-              "None given"
-            )}
-            {typed?.phone && (
-              <PanelNote>
-                With this request:{" "}
-                <PhoneLink phone={typed.phone} />
-              </PanelNote>
-            )}
-          </PanelRow>
-          <PanelRow label="Requested">
-            {formatRelativeTime(booking.createdAt)}
+    <PanelHead
+      {...place}
+      noun="booking"
+      heading={heading}
+      badge={BOOKING_STATUS_LABELS[booking.status]}
+      waiting={booking.status === "pending"}
+      title={customerOf(booking)}
+      href={customerPage(booking)}
+      below={booking.title}
+    >
+      {data === null ? (
+        <Skeleton className="mt-4 h-20 bg-white/15" />
+      ) : loaded?.day ? (
+        <RoomDay booking={booking} day={loaded.day} />
+      ) : (
+        <p className="pt-4">Could not load the room&apos;s day.</p>
+      )}
+      <dl className="pt-4">
+        <PanelRow label="Time">
+          {day}, {time}
+          <PanelNote>{bookingDuration(booking)}</PanelNote>
+        </PanelRow>
+        <PanelRow label="Room">
+          {booking.resource.name}
+          {room && (
             <PanelNote>
-              {BOOKING_SOURCE_LABELS[booking.source] ?? booking.source}
-              {typed?.name && `, as ${typed.name}`}
-              {typed?.company && `, for ${typed.company}`}
+              {room.resourceType?.name ?? "Room"}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}
             </PanelNote>
+          )}
+          {room && room.amenities.length > 0 && (
+            <PanelNote>{room.amenities.map((a) => a.name).join(", ")}</PanelNote>
+          )}
+        </PanelRow>
+        <PanelRow label={price.endsWith("TND") ? "Price before VAT" : "Price"}>
+          {price}
+          {estimate && (
+            <PanelNote>Estimate. The discount applies when you confirm.</PanelNote>
+          )}
+          {lines.map((line) => (
+            <PanelNote key={line}>{line}</PanelNote>
+          ))}
+        </PanelRow>
+        {asked && (
+          <PanelRow label="Their code">
+            {asked.code}
+            <PanelNote>{asked.state}</PanelNote>
           </PanelRow>
-        </dl>
-        <div className="flex flex-wrap gap-2.5 pt-3">
-          <BookingActions booking={booking} disabled={checking} onEdit={onEdit && (() => onEdit(booking))} onDone={() => heading.current?.focus()} />
-        </div>
-      </PanelHead>
-      <div className="space-y-5 px-5 py-5">
-        {(data === "failed" || loaded?.details.error) && (
-          <p className="text-destructive">Some details could not be loaded. Reload to try again.</p>
         )}
-        {data !== "failed" && (
-          <BookingSections booking={booking} details={loaded?.details ?? null} timeZone={timeZone} />
+        {credits.length > 0 && (
+          <PanelRow label="Credits used">
+            {credits.map((credit) => (
+              <span key={credit.id} className="block">
+                {creditText(credit.creditType, Math.abs(credit.delta))}
+                {credit.expiresAt && <PanelNote>Expires {formatDateTime(credit.expiresAt, timeZone)}</PanelNote>}
+              </span>
+            ))}
+          </PanelRow>
         )}
+        <PanelRow label="Phone">
+          {data === null ? (
+            "Loading..."
+          ) : loaded?.phone === undefined ? (
+            "Could not load"
+          ) : loaded.phone ? (
+            <PhoneLink phone={loaded.phone} />
+          ) : (
+            "None given"
+          )}
+          {typed?.phone && (
+            <PanelNote>
+              With this request:{" "}
+              <PhoneLink phone={typed.phone} />
+            </PanelNote>
+          )}
+        </PanelRow>
+        <PanelRow label="Requested">
+          {formatRelativeTime(booking.createdAt)}
+          <PanelNote>
+            {BOOKING_SOURCE_LABELS[booking.source] ?? booking.source}
+            {typed?.name && `, as ${typed.name}`}
+            {typed?.company && `, for ${typed.company}`}
+          </PanelNote>
+          <PanelNote>{formatDateTime(booking.createdAt, timeZone)}</PanelNote>
+        </PanelRow>
+        {booking.notes && <PanelText label="Notes">{booking.notes}</PanelText>}
+      </dl>
+      {(data === "failed" || loaded?.details.error) && (
+        <p role="alert" className="border-t border-white/30 py-2.5 font-bold">
+          Some details could not be loaded. Reload to try again.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2.5 pt-3">
+        <BookingActions booking={booking} disabled={checking} onEdit={onEdit && (() => onEdit(booking))} onDone={() => heading.current?.focus()} />
       </div>
-    </>
+      <PanelFoot id={booking.id} noun="booking">
+        Updated {formatDateTime(booking.updatedAt, timeZone)}
+      </PanelFoot>
+    </PanelHead>
   )
 }

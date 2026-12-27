@@ -4,23 +4,23 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { BOOKING_STATUS_LABELS } from "@/app/booking/bookings/booking-status"
 import { bookingWhen } from "@/app/booking/bookings/booking-when"
-import { PanelHead, PanelNote, PanelRow, panelLink, PhoneLink } from "@/components/beside/panel"
+import { PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, panelLink, PhoneLink } from "@/components/beside/panel"
 import type { PanelPlace } from "@/components/beside/use-beside"
-import { BenefitList, ExtrasTable, MetaLine, Notes, Party, Section } from "@/components/details-parts"
 import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
-import { Skeleton } from "@/components/ui/skeleton"
 import { apiString } from "@/lib/api-value"
+import { benefitLabel } from "@/lib/benefits"
 import { formatDate, formatPriceHt, formatRelativeTime } from "@/lib/format"
 import { getPlan } from "@/lib/service"
 import type { OpportunityDto, OpportunityStage, PlanDto } from "@/lib/service/HsService"
+import { cn } from "@/lib/utils"
 import {
   conversionBlocker,
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_STAGE_EDITABLE_VALUES,
   OPPORTUNITY_STAGE_LABELS,
   opportunityValue,
-  valueBreakdown,
+  valueLines,
 } from "./opportunity-meta"
 import { differentContact } from "./request-contact"
 import { formatRequestedDates } from "./requested-dates"
@@ -40,9 +40,13 @@ function PlanBenefits({ planId }: Readonly<{ planId: string }>) {
     }
   }, [planId])
 
-  if (plan === undefined) return <Skeleton className="h-10 w-full" />
-  if (plan === null) return <p className="text-destructive">Could not load what the plan includes.</p>
-  return <BenefitList benefits={plan.benefits ?? []} emptyText="Nothing beyond the plan itself." />
+  const benefits = plan?.benefits ?? []
+  if (plan && benefits.length === 0) return null
+  return (
+    <PanelText label="The plan includes">
+      {plan === undefined ? "Loading..." : plan === null ? "Could not load" : benefits.map(benefitLabel).join("\n")}
+    </PanelText>
+  )
 }
 
 export function OpportunityPanel({
@@ -70,7 +74,6 @@ export function OpportunityPanel({
   const dates = formatRequestedDates(apiString(opportunity.requestedDate), apiString(opportunity.requestedEndDate))
   const source = apiString(opportunity.source)
   const value = opportunityValue(opportunity)
-  const breakdown = valueBreakdown(value)
   const theirCode = apiString(opportunity.requestedDiscountCode)
   const offerCode = apiString(opportunity.publicOfferCode)
   const blocker = conversionBlocker(opportunity)
@@ -82,137 +85,113 @@ export function OpportunityPanel({
   }
 
   return (
-    <>
-      <PanelHead
-        {...place}
-        noun="opportunity"
-        heading={heading}
-        badge={OPPORTUNITY_STAGE_LABELS[stage]}
-        waiting={stage === "new"}
-        title={name}
-        below={
-          <>
-            {OPPORTUNITY_INTEREST_LABELS[opportunity.interest] ?? opportunity.interest}, came in{" "}
-            {formatRelativeTime(opportunity.createdAt)}
-            {typed.name && `, as ${typed.name}`}
-          </>
-        }
-      >
-        <dl className="pt-4">
-          <PanelRow label="Phone">
-            {phone ? <PhoneLink phone={phone} /> : "None given"}
-            {typed.phone && (
-              <PanelNote>
-                With this request: <PhoneLink phone={typed.phone} />
-              </PanelNote>
-            )}
-          </PanelRow>
-          <PanelRow label="Email">
-            {member?.email ? (
-              <a href={`mailto:${member.email}`} className={panelLink}>
-                {member.email}
-              </a>
-            ) : (
-              "None given"
-            )}
-          </PanelRow>
-          {typed.company && <PanelRow label="Company">{typed.company}</PanelRow>}
-          <PanelRow label="Wants">
-            {requestedPlan ? requestedPlan.name : (requestedResource?.name ?? dates ?? "No plan yet")}
-            {requestedPlan && requestedResource && <PanelNote>{requestedResource.name}</PanelNote>}
-            {dates && (requestedPlan || requestedResource) && <PanelNote>{dates}</PanelNote>}
-          </PanelRow>
-          {booking && slot && (
-            <PanelRow label="Booking">
-              <Link href={`/booking/bookings?booking=${booking.id}`} prefetch={false} className={panelLink}>
-                {booking.resourceName}
-              </Link>
-              <PanelNote>
-                {slot.day}, {slot.time}
-              </PanelNote>
-              <PanelNote>{BOOKING_STATUS_LABELS[booking.status]}</PanelNote>
-            </PanelRow>
+    <PanelHead
+      {...place}
+      noun="opportunity"
+      heading={heading}
+      // Won comes from a membership, never from here.
+      badge={
+        stage === "won" ? (
+          OPPORTUNITY_STAGE_LABELS.won
+        ) : (
+          <div className="text-foreground">
+            <NativeSelect
+              aria-label="Stage"
+              className={cn("h-11 w-40 font-bold md:text-base", stage === "new" ? "bg-waiting" : "bg-white")}
+              value={stage}
+              disabled={busy}
+              onChange={(event) => moveTo(event.target.value as OpportunityStage)}
+            >
+              {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
+                <option key={option} value={option}>
+                  {OPPORTUNITY_STAGE_LABELS[option]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        )
+      }
+      title={name}
+      href={member ? `/community/members/${member.id}` : undefined}
+      below={OPPORTUNITY_INTEREST_LABELS[opportunity.interest] ?? opportunity.interest}
+    >
+      <dl className="pt-4">
+        <PanelRow label="Phone">
+          {phone ? <PhoneLink phone={phone} /> : "None given"}
+          {typed.phone && (
+            <PanelNote>
+              With this request: <PhoneLink phone={typed.phone} />
+            </PanelNote>
           )}
-          <PanelRow label="Worth">
-            {value.total === null ? "No price yet" : formatPriceHt(value.total)}
-            {breakdown && (value.extras.length > 0 || value.discountHt > 0) && <PanelNote>{breakdown}</PanelNote>}
+        </PanelRow>
+        <PanelRow label="Email">
+          {member?.email ? (
+            <a href={`mailto:${member.email}`} className={panelLink}>
+              {member.email}
+            </a>
+          ) : (
+            "None given"
+          )}
+        </PanelRow>
+        {typed.company && <PanelRow label="Company">{typed.company}</PanelRow>}
+        <PanelRow label="Wants">
+          {requestedPlan ? requestedPlan.name : (requestedResource?.name ?? dates ?? "No plan yet")}
+          {requestedPlan && requestedResource && <PanelNote>{requestedResource.name}</PanelNote>}
+          {dates && (requestedPlan || requestedResource) && <PanelNote>{dates}</PanelNote>}
+        </PanelRow>
+        {booking && slot && (
+          <PanelRow label="Booking">
+            <Link href={`/booking/bookings?booking=${booking.id}`} prefetch={false} className={panelLink}>
+              {booking.resourceName}
+            </Link>
+            <PanelNote>
+              {slot.day}, {slot.time}
+            </PanelNote>
+            <PanelNote>{BOOKING_STATUS_LABELS[booking.status]}</PanelNote>
           </PanelRow>
-          {theirCode && <PanelRow label="Their code">{theirCode}</PanelRow>}
-          {offerCode && offerCode !== value.discountCode && <PanelRow label="Website offer">{offerCode}</PanelRow>}
-          {/* Won comes from a membership, never from here. */}
-          {stage !== "won" && (
-            <div className="flex items-center justify-between gap-4 border-t border-white/30 py-2.5">
-              <dt>
-                <label htmlFor="opportunity-stage">Stage</label>
-              </dt>
-              <dd className="w-40 text-foreground">
-                <NativeSelect
-                  id="opportunity-stage"
-                  className="h-11 bg-white font-bold md:text-base"
-                  value={stage}
-                  disabled={busy}
-                  onChange={(event) => moveTo(event.target.value as OpportunityStage)}
-                >
-                  {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
-                    <option key={option} value={option}>
-                      {OPPORTUNITY_STAGE_LABELS[option]}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </dd>
-            </div>
-          )}
-        </dl>
-        <div className="flex flex-wrap gap-2.5 pt-3">
-          {stage === "new" && (
-            <Button variant="waiting" size="touch" disabled={busy} onClick={markContacted}>
-              Mark contacted
-            </Button>
-          )}
-          {!blocker && (
-            <Button variant="sky" size="touch" disabled={busy} onClick={() => onConvert(opportunity)}>
-              Turn into a membership
-            </Button>
-          )}
-          <Button variant="sky" size="touch" disabled={busy} onClick={() => onEdit(opportunity)}>
-            Edit
-          </Button>
-        </div>
-        {!planId && !opportunity.closedAt && (
-          <p className="pt-3 text-sm">Add a plan to turn this into a membership.</p>
         )}
-      </PanelHead>
-      <div className="space-y-5 px-5 py-5">
-        {notes && (
-          <Section title="Notes">
-            <Notes>{notes}</Notes>
-          </Section>
-        )}
-        {member && (
-          <Section title="Customer">
-            <Party kind="member" id={member.id} name={member.fullName} />
-          </Section>
-        )}
-        {value.extras.length > 0 && (
-          <Section title="Extras">
-            <ExtrasTable extras={value.extras.map((extra) => ({ ...extra, id: extra.extraId }))} />
-          </Section>
-        )}
-        {planId && (
-          <Section title="Included with this plan">
-            <PlanBenefits key={planId} planId={planId} />
-          </Section>
-        )}
-        {/* No time zone: an opportunity has no location, so these are dates. */}
-        <MetaLine id={opportunity.id} label="Opportunity">
-          <span>
-            Came in {formatDate(opportunity.createdAt)}
+        <PanelRow label={value.total === null ? "Worth" : "Worth before VAT"}>
+          {value.total === null ? "No price yet" : formatPriceHt(value.total)}
+          {valueLines(value).map((line) => (
+            <PanelNote key={line}>{line}</PanelNote>
+          ))}
+        </PanelRow>
+        {theirCode && theirCode !== value.discountCode && <PanelRow label="Their code">{theirCode}</PanelRow>}
+        {offerCode && offerCode !== value.discountCode && <PanelRow label="Website offer">{offerCode}</PanelRow>}
+        <PanelRow label="Came in">
+          {formatRelativeTime(opportunity.createdAt)}
+          <PanelNote>
+            {formatDate(opportunity.createdAt)}
             {source && ` from ${source}`}
-          </span>
-          <span>Updated {formatDate(opportunity.updatedAt)}</span>
-          {opportunity.closedAt && <span>Closed {formatDate(opportunity.closedAt)}</span>}
-        </MetaLine>
+            {typed.name && `, as ${typed.name}`}
+          </PanelNote>
+        </PanelRow>
+        {opportunity.closedAt && <PanelRow label="Closed">{formatDate(opportunity.closedAt)}</PanelRow>}
+        {planId && <PlanBenefits key={planId} planId={planId} />}
+        {notes && <PanelText label="Notes">{notes}</PanelText>}
+      </dl>
+      <div className="flex flex-wrap gap-2.5 pt-3">
+        {stage === "new" && (
+          <Button variant="waiting" size="touch" disabled={busy} onClick={markContacted}>
+            Mark contacted
+          </Button>
+        )}
+        {!blocker && (
+          <Button variant="sky" size="touch" disabled={busy} onClick={() => onConvert(opportunity)}>
+            Turn into a membership
+          </Button>
+        )}
+        <Button variant="sky" size="touch" disabled={busy} onClick={() => onEdit(opportunity)}>
+          Edit
+        </Button>
       </div>
-    </>
+      {!planId && !opportunity.closedAt && (
+        <p className="pt-3 text-sm">Add a plan to turn this into a membership.</p>
+      )}
+      {/* No time zone: an opportunity has no location, so these are dates. */}
+      <PanelFoot id={opportunity.id} noun="opportunity">
+        Updated {formatDate(opportunity.updatedAt)}
+      </PanelFoot>
+    </PanelHead>
   )
 }

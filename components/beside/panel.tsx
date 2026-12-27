@@ -1,9 +1,11 @@
 "use client"
 
 import { useEffect, type ReactNode, type RefObject } from "react"
-import { X } from "lucide-react"
+import Link from "next/link"
+import { Copy, X } from "lucide-react"
 import { SheetTitle } from "@/components/ui/sheet"
 import type { Board } from "@/app/today/board"
+import { copyText } from "@/lib/copy-text"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -12,6 +14,7 @@ export function PanelHead({
   badge,
   waiting = false,
   title,
+  href,
   below,
   noun,
   heading,
@@ -20,10 +23,13 @@ export function PanelHead({
   onClose,
   children,
 }: Readonly<{
-  badge: string
+  /** How it stands: a word, or the control that changes it. */
+  badge: ReactNode
   /** Yellow: staff have to answer it. */
   waiting?: boolean
   title: string
+  /** The page of who or what it is. */
+  href?: string
   below?: ReactNode
   noun: string
   heading: RefObject<HTMLHeadingElement | null>
@@ -38,15 +44,25 @@ export function PanelHead({
 
   const name = (
     <h2 ref={heading} tabIndex={-1} className="text-[1.75rem] leading-tight font-extrabold tracking-tight text-white outline-none wrap-anywhere">
-      {title}
+      {href ? (
+        <Link href={href} prefetch={false} className={cn(panelLink, "decoration-white/50 decoration-2 hover:decoration-white")}>
+          {title}
+        </Link>
+      ) : (
+        title
+      )}
     </h2>
   )
   return (
     <div className={cn("bg-primary p-5 text-primary-foreground", !inSheet && "rounded-xl")}>
       <div className="flex min-h-8 items-start justify-between gap-3 pb-2">
-        <span className={cn("rounded-md px-2 py-0.5 font-bold text-foreground", waiting ? "bg-waiting" : "bg-white")}>
-          {badge}
-        </span>
+        {typeof badge === "string" ? (
+          <span className={cn("rounded-md px-2 py-0.5 font-bold text-foreground", waiting ? "bg-waiting" : "bg-white")}>
+            {badge}
+          </span>
+        ) : (
+          badge
+        )}
         {!inSheet && (
           <button
             type="button"
@@ -71,6 +87,33 @@ export function PanelRow({ label, children }: Readonly<{ label: string; children
       <dt>{label}</dt>
       <dd className="min-w-0 text-right font-bold tabular-nums wrap-anywhere">{children}</dd>
     </div>
+  )
+}
+
+/** A row with more to read than fits beside its label. */
+export function PanelText({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="border-t border-white/30 py-2.5">
+      <dt>{label}</dt>
+      <dd className="whitespace-pre-wrap pt-0.5 font-bold wrap-anywhere">{children}</dd>
+    </div>
+  )
+}
+
+/** The last, quiet line: when it changed, and its id for support. */
+export function PanelFoot({ id, noun, children }: Readonly<{ id: string; noun: string; children: ReactNode }>) {
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-x-3 pt-3 text-sm">
+      <span>{children}</span>
+      <button
+        type="button"
+        onClick={() => copyText(id, `The ${noun} ID`)}
+        className={cn("inline-flex min-h-9 cursor-pointer items-center gap-1.5", panelLink)}
+      >
+        <Copy aria-hidden className="size-3.5" />
+        Copy ID
+      </button>
+    </p>
   )
 }
 

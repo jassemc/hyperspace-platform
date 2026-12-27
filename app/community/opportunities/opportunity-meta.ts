@@ -115,26 +115,17 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
 }
 
 /**
- * Says what the figure is made of, so a total nobody recognises can be traced
- * back to the plan fee, the add-ons that make it up, and the offer taken off.
+ * What the figure is made of, so a total nobody recognises can be traced back
+ * to the plan fee, the extras and the offer taken off. Empty when it is just
+ * one amount.
  */
-export function valueBreakdown({
-    planFee,
-    extras,
-    extrasTotal,
-    discountHt,
-    discountCode,
-}: OpportunityValue): string | null {
-    if (planFee === null) return null
-    const addOns =
-        extras.length > 0
-            ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatPriceHt(extrasTotal)})`
-            : ""
-    const offer =
-        discountHt > 0
-            ? ` − ${formatPriceHt(discountHt)}${discountCode ? ` (${discountCode})` : " offer"}`
-            : ""
-    return `${formatPriceHt(planFee)} plan${addOns}${offer}`
+export function valueLines({ planFee, extras, discountHt, discountCode }: OpportunityValue): string[] {
+    if (extras.length === 0 && discountHt === 0) return []
+    return [
+        ...(planFee === null ? [] : [`Plan ${formatPriceHt(planFee)}`]),
+        ...extras.map(({ name, priceHt }) => `${name} ${formatPriceHt(priceHt)}`),
+        ...(discountHt > 0 ? [`${discountCode ?? "Offer"} −${formatPriceHt(discountHt)}`] : []),
+    ]
 }
 
 /** Won is money made, lost is money gone; neither is still in play. */

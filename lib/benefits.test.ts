@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { benefitLabel, sortBenefits } from "./benefits"
+import { creditText, benefitLabel, sortBenefits } from "./benefits"
 
 const credit = (over: object) => ({ benefitKind: "credit", benefitType: "half_day", amount: 20, renewal: "per_cycle", ...over })
 
@@ -42,4 +42,10 @@ describe("sortBenefits", () => {
     expect(sortBenefits(benefits).map(benefitLabel)).toEqual(sorted)
     expect(sortBenefits(benefits.toReversed()).map(benefitLabel)).toEqual(sorted)
   })
+})
+
+it("creditText counts credits in words", () => {
+  expect(creditText("room_hour", 2)).toBe("2 room hours")
+  expect(creditText("room_hour", 1)).toBe("1 room hour")
+  expect(creditText("printing", 3)).toBe("3 printing")
 })
