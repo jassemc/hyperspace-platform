@@ -1,8 +1,6 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
 import { PasswordField } from "@/components/form/password-field"
 import { SaveBlock } from "@/components/form/summary"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -30,7 +28,6 @@ export function UpdatePasswordForm() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const router = useRouter()
 
   useEffect(() => {
     whose().then(setEmail, () => setEmail(null))
@@ -50,9 +47,7 @@ export function UpdatePasswordForm() {
       setPending(false)
       return
     }
-    toast.success("New password saved")
-    router.replace("/today")
-    router.refresh()
+    window.location.replace("/today")
   }
 
   return (

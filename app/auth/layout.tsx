@@ -1,21 +1,21 @@
 import type { ReactNode } from "react"
 import Image from "next/image"
-import { hexagon } from "@/components/hexagon"
 import { Logo } from "@/components/logo"
-import { cn } from "@/lib/utils"
 
-/** Everything before the menu: one question on the left, the space itself on the right. */
+/** Everything before the menu: one question in a card, beside a photo of the space. */
 export default function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col px-5 py-6 md:px-10 md:py-8">
-        <Logo />
-        <main className="mx-auto flex w-full max-w-md flex-1 flex-col pt-12 pb-10 md:justify-center md:pt-0">{children}</main>
-      </div>
-      <div aria-hidden="true" className="hidden place-items-center overflow-hidden bg-primary p-10 lg:grid">
-        <div className={cn("relative aspect-[0.866] w-full max-w-[min(34rem,72svh)]", hexagon)}>
-          <Image src="/login.jpg" alt="" fill priority sizes="(min-width: 64rem) 34rem, 1px" className="object-cover object-[4%_50%]" />
+      <div className="flex flex-col gap-4 p-5 md:p-10">
+        <div className="flex justify-center md:justify-start">
+          <Logo />
         </div>
+        <main className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">{children}</div>
+        </main>
+      </div>
+      <div className="relative hidden bg-muted lg:block">
+        <Image src="/login.jpg" alt="" fill priority sizes="(min-width: 64rem) 50vw, 1px" className="object-cover object-[12%_50%]" />
       </div>
     </div>
   )

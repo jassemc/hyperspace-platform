@@ -21,9 +21,11 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
 
   return (
     <>
-      <AuthHeading title="Log in" />
+      <AuthHeading title="Log in">
+        <p>Enter your email and password to open the staff app.</p>
+      </AuthHeading>
       {expired && (
-        <p role="status" className="-mt-2 mb-6 rounded-lg bg-waiting px-4 py-3 font-semibold">
+        <p role="status" className="mb-6 rounded-lg bg-waiting px-4 py-3 font-semibold">
           You were logged out because some time has passed. Log in again to go on.
         </p>
       )}

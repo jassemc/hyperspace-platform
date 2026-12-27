@@ -1,11 +1,10 @@
 import type { ReactNode } from "react"
-import { PageTitle } from "@/components/page-title"
 
 export function AuthHeading({ title, children }: Readonly<{ title: string; children?: ReactNode }>) {
   return (
-    <div className="mb-8 grid gap-4">
-      <PageTitle>{title}</PageTitle>
-      {children && <div className="grid gap-3 text-lg text-muted-foreground">{children}</div>}
+    <div className="mb-6 grid gap-2">
+      <h1 className="text-2xl font-bold">{title}</h1>
+      {children && <div className="grid gap-3 text-muted-foreground">{children}</div>}
     </div>
   )
 }
