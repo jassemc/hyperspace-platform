@@ -90,8 +90,7 @@ export function MembershipAssignments({ membership }: Readonly<{ membership: Mem
     <AssignmentsSection
       // Cancelling or moving the end date ends assignments too, so load them again.
       key={`${membership.updatedAt} ${membership.status} ${membership.endsAt} ${membership.cancelledAt}`}
-      anchor={{ kind: "membership", membership }}
-      open
+      membership={membership}
       assignBlocker={assignBlocker(membership)}
     />
   )

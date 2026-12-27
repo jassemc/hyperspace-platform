@@ -57,7 +57,7 @@ export function DayBoard<Room extends BoardRoom>({
   const follows = Boolean(onBook)
   useEffect(() => {
     const el = scroller.current
-    const block = follows && currentId ? el?.querySelector<HTMLElement>(`[data-booking="${currentId}"]`) : null
+    const block = follows && currentId ? el?.querySelector<HTMLElement>(`[data-opens="${currentId}"]`) : null
     if (!el || !block) return
     const view = el.getBoundingClientRect()
     const box = block.getBoundingClientRect()
@@ -156,7 +156,7 @@ export function DayBoard<Room extends BoardRoom>({
                     title={label}
                     aria-label={label}
                     aria-pressed={block.waiting || onBook ? block.id === currentId : undefined}
-                    data-booking={block.id}
+                    data-opens={block.id}
                     onClick={() => onOpen(block)}
                     className={cn(
                       "absolute top-1 h-13 cursor-pointer overflow-hidden rounded-md py-1 text-left text-foreground focus-visible:outline-3 focus-visible:outline-white",

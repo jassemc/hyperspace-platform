@@ -20,12 +20,13 @@ export function ComingUp({
   timeZone,
   allHref,
 }: Readonly<{ confirmed: Block; waiting: Block | null; today: string; timeZone: string; allHref: string }>) {
-  const { openBooking, bookingDialog } = useOpenBooking()
   const bookings = [...confirmed.results, ...(waiting?.results ?? [])]
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
     .slice(0, 5)
   const total = confirmed.total + (waiting?.total ?? 0)
-  if (bookings.length === 0) return null
+  const { openBooking, bookingSheet } = useOpenBooking({ rows: bookings, version: confirmed, timeZone })
+  // The last one cancelled stays open to read.
+  if (bookings.length === 0) return bookingSheet
 
   return (
     <RecordSection
@@ -51,7 +52,7 @@ export function ComingUp({
           )
         })}
       </RecordRows>
-      {bookingDialog}
+      {bookingSheet}
     </RecordSection>
   )
 }

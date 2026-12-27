@@ -12,7 +12,7 @@ import type {
   ResourceDto,
 } from "@/lib/service/HsService"
 import type { BookingTab } from "./list-view"
-import { BookingDetailsDialog } from "./booking-details-dialog"
+import { useOpenBooking } from "@/components/shell/open-booking"
 import { useSelectedBooking } from "./use-selected-booking"
 import { useBookingBeside } from "./use-booking-beside"
 import { createColumns } from "./columns"
@@ -91,12 +91,12 @@ export function BookingTable({
     setEditingBooking(null)
   }
 
-  const [dialogBooking, setDialogBooking] = useState<BookingDto | null>(null)
+  const over = useOpenBooking({ rows: data, timeZone, onEdit: handleEdit })
   const selected = useSelectedBooking({ rows: data, tab, enabled: Boolean(tab) })
   const beside = useBookingBeside({ selected, timeZone, onEdit: handleEdit })
 
   const columns = createColumns({
-    onOpen: tab ? (booking) => beside.open(booking.id) : setDialogBooking,
+    onOpen: ({ id }) => (tab ? beside.open(id) : over.openBooking(id)),
     hrefFor: tab ? selected.hrefFor : undefined,
     onEdit: handleEdit,
     timeZone,
@@ -196,18 +196,7 @@ export function BookingTable({
         selectedRow={tab ? (booking) => booking.id === selected.id : undefined}
       />
       {beside.sheet}
-      {dialogBooking && (
-        <BookingDetailsDialog
-          booking={dialogBooking}
-          timeZone={timeZone}
-          open
-          onOpenChange={(open) => !open && setDialogBooking(null)}
-          onEdit={() => {
-            setDialogBooking(null)
-            handleEdit(dialogBooking)
-          }}
-        />
-      )}
+      {over.bookingSheet}
       {/* Mounted only while open, like add-booking-button.tsx and the
           calendar: the form's children fetch their lookups (members,
           companies, availability) in mount effects, so a permanently

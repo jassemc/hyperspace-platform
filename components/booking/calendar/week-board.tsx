@@ -114,7 +114,7 @@ function WeekBlock({
   return (
     <button
       type="button"
-      data-booking={block.id}
+      data-opens={block.id}
       title={`${block.name}, ${block.waiting ? "waiting, " : ""}${time}`}
       aria-pressed={current}
       onClick={() => onOpen(block.id)}

@@ -3,7 +3,7 @@ import { formatPriceHt } from "@/lib/format"
 
 /**
  * Pure: safe to import from client components. One definition of what a
- * booking costs, so the table cell and the details dialog cannot drift apart.
+ * booking costs, so the table cell and the panel cannot drift apart.
  *
  * The API stores the room NET of its discount (`priceHt`) and the list
  * price it started from (`roomListHt`), so the amount taken off is the

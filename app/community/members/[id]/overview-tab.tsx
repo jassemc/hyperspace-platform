@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
-import { CopyId } from "@/components/details-dialog-parts"
+import { CopyId } from "@/components/details-parts"
 import { creditsLeft, longDate } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems, NextBookingItem, ToPayItem } from "@/components/record/account-band"
 import { currentPlan, waitingBookings } from "@/components/record/customer-now"

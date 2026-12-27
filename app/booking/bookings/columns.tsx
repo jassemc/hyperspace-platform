@@ -1,8 +1,7 @@
 "use client"
 
-import type { MouseEvent } from "react"
 import type { ColumnDef } from "@tanstack/react-table"
-import { RowButton, RowLink } from "@/components/row-link"
+import { RowButton, RowOpener } from "@/components/row-link"
 import type { BookingDto } from "@/lib/service/HsService"
 import { formatEnumLabel } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -20,10 +19,6 @@ interface ColumnsProps {
   onEdit: (booking: BookingDto) => void
   timeZone: string
 }
-
-/** A new tab or window is the browser's to open. */
-const opensElsewhere = (event: MouseEvent) =>
-  event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 
 export const createColumns = ({
   onOpen,
@@ -45,17 +40,9 @@ export const createColumns = ({
       return (
         <div className="flex flex-col items-start text-base">
           {hrefFor ? (
-            <RowLink
-              href={hrefFor(booking.id)}
-              data-booking={booking.id}
-              onClick={(event) => {
-                if (opensElsewhere(event)) return
-                event.preventDefault()
-                onOpen(booking)
-              }}
-            >
+            <RowOpener id={booking.id} href={hrefFor(booking.id)} onOpen={() => onOpen(booking)}>
               {name}
-            </RowLink>
+            </RowOpener>
           ) : (
             <RowButton onClick={() => onOpen(booking)}>{name}</RowButton>
           )}

@@ -33,7 +33,7 @@ export function RoomsBoard({
   const now = useNow() || renderedAt
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [answering, setAnswering] = useState<BookingDto | null>(null)
-  const { openBooking, bookingDialog } = useOpenBooking()
+  const { openBooking, bookingSheet } = useOpenBooking({ version: board, timeZone })
   const current = currentRequest(requests, pickedId, answering)
 
   const open = (block: BoardBlock) => {
@@ -92,7 +92,7 @@ export function RoomsBoard({
           {board ? <NextList board={board} now={now} onOpen={open} /> : <p className="pt-2 text-destructive">{LOAD_FAILED}</p>}
         </section>
       </div>
-      {bookingDialog}
+      {bookingSheet}
     </>
   )
 }

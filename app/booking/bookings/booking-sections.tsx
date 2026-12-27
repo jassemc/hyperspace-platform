@@ -12,7 +12,7 @@ import {
   Section,
   Term,
   Terms,
-} from "@/components/details-dialog-parts"
+} from "@/components/details-parts"
 import type { BookingDto, CreditTransactionDto } from "@/lib/service/HsService"
 import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
@@ -36,8 +36,8 @@ function CreditRows({
               <span className="block capitalize text-foreground">{formatEnumLabel(c.creditType)}</span>
               <span className="block text-xs">
                 {formatDateTime(c.occurredAt, timeZone)}
-                {c.expiresAt && ` · expires ${formatDateTime(c.expiresAt, timeZone)}`}
-                {c.reason && ` · ${c.reason}`}
+                {c.expiresAt && `, expires ${formatDateTime(c.expiresAt, timeZone)}`}
+                {c.reason && `, ${c.reason}`}
               </span>
             </span>
           }
@@ -49,7 +49,7 @@ function CreditRows({
   )
 }
 
-/** Who booked, what comes with it and what it costs: the same in the dialog and beside the list. */
+/** Who booked, what comes with it and what it costs: under the blue head. */
 export function BookingSections({
   booking,
   details,
@@ -72,7 +72,6 @@ export function BookingSections({
             kind="member"
             id={booking.member.id}
             name={booking.member.fullName}
-            email={booking.member.email}
           />
         ) : booking.company ? (
           <Party kind="company" id={booking.company.id} name={booking.company.name} />
@@ -109,7 +108,7 @@ export function BookingSections({
               label="Complimentary"
               value={
                 booking.freeReason
-                  ? `${FREE_REASON_LABELS[booking.freeReason]} — nothing charged`
+                  ? `${FREE_REASON_LABELS[booking.freeReason]}, nothing charged`
                   : "Nothing charged"
               }
             />

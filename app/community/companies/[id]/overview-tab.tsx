@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { MEMBER_STATUS_LABELS } from "@/app/community/members/member-status"
-import { CopyId } from "@/components/details-dialog-parts"
+import { CopyId } from "@/components/details-parts"
 import { creditsLeft, longDate } from "@/components/record/account"
 import { AccountBand, CreditItems, NextBookingItem, ToPayItem } from "@/components/record/account-band"
 import { currentPlan, waitingBookings } from "@/components/record/customer-now"

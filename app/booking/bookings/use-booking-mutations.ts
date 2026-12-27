@@ -46,7 +46,7 @@ function messageFor(result: { error?: string; problemType?: string }, fallback: 
 
 /**
  * Confirm / cancel / no-show for one booking, shared by the row menu and
- * the details dialog so the two cannot drift. Resolves to true on success
+ * the panel so the two cannot drift. Resolves to true on success
  * so a caller can close whatever it had open.
  */
 export function useBookingMutations(booking: BookingDto) {

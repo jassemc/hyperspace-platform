@@ -45,11 +45,15 @@ export function formatEnumLabel(value: string): string {
     return value.replaceAll("-", " ").replaceAll("_", " ")
 }
 
+/** "11 Jan 2027", the same in every browser and on the server. */
+const shortDate = (date: Date) =>
+    date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+
 /** Short date for table cells; `-` when the value is missing or unparseable. */
 export function formatDate(value: string | null | undefined): string {
     if (!value) return "-"
     const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString()
+    return Number.isNaN(date.getTime()) ? "-" : shortDate(date)
 }
 
 /**
@@ -61,7 +65,7 @@ export function formatCalendarDate(value: string | null | undefined): string {
     if (!value) return "-"
     const [year, month, day] = value.slice(0, 10).split("-").map(Number)
     if (!year || !month || !day) return "-"
-    return new Date(year, month - 1, day).toLocaleDateString()
+    return shortDate(new Date(year, month - 1, day))
 }
 
 /**

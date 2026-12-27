@@ -18,13 +18,14 @@ export const OPPORTUNITY_STAGE_LABELS: Record<OpportunityStage, string> = {
     lost: "Lost",
 }
 
+/** Yellow only for the one that waits on staff; the word says the rest. */
 export const OPPORTUNITY_STAGE_CLASSES: Record<OpportunityStage, string> = {
-    new: "bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200",
-    contacted: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    tour: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    quote: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    won: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    lost: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+    new: "bg-waiting text-foreground",
+    contacted: "bg-tint text-foreground",
+    tour: "bg-tint text-foreground",
+    quote: "bg-tint text-foreground",
+    won: "bg-primary text-primary-foreground",
+    lost: "bg-slate-200 text-foreground",
 }
 
 export const OPPORTUNITY_STAGE_VALUES = Object.keys(OPPORTUNITY_STAGE_LABELS) as OpportunityStage[]
@@ -73,8 +74,8 @@ export interface OpportunityValue {
 }
 
 /**
- * One definition of what a lead is worth, so the table cell and the details
- * dialog cannot drift apart. The API's own `expectedValue` wins when it has
+ * One definition of what a lead is worth, so the list and the
+ * panel cannot drift apart. The API's own `expectedValue` wins when it has
  * one; otherwise it is the quoted plan fee plus the add-ons billing with it.
  *
  * A website lead's expectedValue is net of the public offer that was live
@@ -202,4 +203,14 @@ export function opportunityTotals(
             : null,
         countFor: (stage) => counts.get(stage) ?? 0,
     }
+}
+
+/** Why it cannot be turned into a membership yet, or null when it can. */
+export function conversionBlocker(
+    opportunity: Pick<OpportunityDto, "closedAt" | "stage" | "requestedPlanId">
+): string | null {
+    if (opportunity.stage === "won") return "Already won."
+    if (opportunity.closedAt) return "It is closed. Set it back to an open stage first."
+    if (!apiString(opportunity.requestedPlanId)) return "Add a plan first."
+    return null
 }

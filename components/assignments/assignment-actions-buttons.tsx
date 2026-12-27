@@ -32,10 +32,10 @@ export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsP
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen("move")}>
+      <Button variant="outline" size="touch" onClick={() => setOpen("move")}>
         Move
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setOpen("end")}>
+      <Button variant="outline" size="touch" onClick={() => setOpen("end")}>
         Give back
       </Button>
       {open === "move" && <MoveForm {...props} onClose={close} />}

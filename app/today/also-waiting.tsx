@@ -63,7 +63,11 @@ export async function AlsoWaiting() {
           <Row
             key={lead.id}
             title={
-              <Link href={`/community/members/${lead.memberId}`} prefetch={false} className="hover:underline">
+              <Link
+                href={`/community/opportunities?status=new&opportunity=${lead.id}`}
+                prefetch={false}
+                className="hover:underline"
+              >
                 {lead.member.fullName}
               </Link>
             }

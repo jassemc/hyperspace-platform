@@ -92,7 +92,7 @@ export function MonthBoard({
                         <li key={block.id}>
                           <button
                             type="button"
-                            data-booking={block.id}
+                            data-opens={block.id}
                             title={label}
                             aria-label={label}
                             aria-pressed={block.id === currentId}

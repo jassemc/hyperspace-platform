@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { useAddressRecord } from "@/components/beside/use-address-record"
+import { useBeside } from "@/components/beside/use-beside"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   OpportunityDto,
@@ -8,16 +10,19 @@ import type {
   OpportunityStage,
   OpportunityStatsDto,
 } from "@/lib/service/HsService"
+import { openOpportunityAction } from "./actions"
 import { createColumns } from "./columns"
 import { AddOpportunityForm } from "./add-opportunity-form"
 import { ConvertLeadForm } from "./convert-lead-form"
-import { OpportunityDetailsDialog } from "./opportunity-details-dialog"
+import { OpportunityPanel } from "./opportunity-panel"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
   OPPORTUNITY_STAGE_TABS,
   opportunityTotals,
 } from "./opportunity-meta"
+
+const loadOpportunity = (id: string, known: OpportunityDto | null) => openOpportunityAction(id, known?.memberId)
 
 interface OpportunityTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -81,17 +86,24 @@ export function OpportunityTable({
   ]
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
-  const [detailsOpportunity, setDetailsOpportunity] = useState<OpportunityDto | null>(null)
-
-  // The details close first, so the two dialogs are never stacked.
-  const handOff = (open: (opportunity: OpportunityDto) => void) => {
-    if (!detailsOpportunity) return
-    setDetailsOpportunity(null)
-    open(detailsOpportunity)
-  }
+  const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
+  const beside = useBeside({
+    selected,
+    noun: "opportunity",
+    render: (opportunity, place) => (
+      <OpportunityPanel
+        key={opportunity.id}
+        opportunity={opportunity}
+        onEdit={setEditingOpportunity}
+        onConvert={setConvertingOpportunity}
+        {...place}
+      />
+    ),
+  })
 
   const columns = createColumns({
-    onDetails: setDetailsOpportunity,
+    hrefFor: selected.hrefFor,
+    onDetails: ({ id }) => beside.open(id),
     onEdit: setEditingOpportunity,
     onConvert: setConvertingOpportunity,
   })
@@ -116,20 +128,12 @@ export function OpportunityTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        searchPlaceholder="Search by member..."
+        searchPlaceholder="Find a customer"
+        stacked
+        aside={beside.aside}
+        selectedRow={(opportunity) => opportunity.id === selected.id}
       />
-      {detailsOpportunity && (
-        <OpportunityDetailsDialog
-          key={detailsOpportunity.id}
-          opportunity={detailsOpportunity}
-          open={true}
-          onOpenChange={(next) => {
-            if (!next) setDetailsOpportunity(null)
-          }}
-          onEdit={() => handOff(setEditingOpportunity)}
-          onConvert={() => handOff(setConvertingOpportunity)}
-        />
-      )}
+      {beside.sheet}
       {editingOpportunity && (
         <AddOpportunityForm
           key={editingOpportunity.id}

@@ -332,7 +332,7 @@ export type BookingDetails = {
 
 /**
  * The booking row only carries `resource: { id, name }` and nothing
- * about credits, so the details dialog fetches both on open. The two
+ * about credits, so the panel fetches both on open. The two
  * reads are independent and fail independently — a missing photo must
  * not hide the credit ledger and vice versa.
  */

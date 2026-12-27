@@ -3,6 +3,7 @@
 import { RowButton } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { ResourceTypeDto } from "@/lib/service/HsService"
+import { formatDate } from "@/lib/format"
 import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowUpDown, Edit } from "lucide-react"
 import { getIconFromFontAwesome } from "@/lib/icon-utils"
@@ -45,11 +46,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<ResourceTypeD
     {
         accessorKey: "createdAt",
         header: "Created",
-        cell: ({ row }) => {
-            const value = row.getValue<string>("createdAt")
-            const date = value ? new Date(value) : null
-            return <span>{date ? date.toLocaleDateString() : "-"}</span>
-        },
+        cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
     },
     {
         id: "actions",

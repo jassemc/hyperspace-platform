@@ -2,11 +2,10 @@ import type { ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { OpportunityDto } from "@/lib/service/HsService"
-import { formatDateTime } from "@/lib/format"
 import { createColumns } from "./columns"
 import { formatRequestedDates } from "./requested-dates"
 
-const columns = createColumns({ onDetails: () => {}, onEdit: () => {}, onConvert: () => {} })
+const columns = createColumns({ hrefFor: (id) => `?opportunity=${id}`, onDetails: () => {}, onEdit: () => {}, onConvert: () => {} })
 
 const render = (columnId: "member" | "requested", opportunity: Partial<OpportunityDto>) => {
   const cell = columns.find((column) => column.id === columnId)!.cell as (context: {
@@ -33,19 +32,15 @@ const booking = {
   timezone,
 }
 
-describe("Requested cell", () => {
-  it("shows the booked space and its times in the booking's zone", () => {
-    const html = render("requested", { booking })
+describe("Wants cell", () => {
+  it("shows the booked room and its times in the booking's zone", () => {
+    const html = render("requested", { interest: "meeting_room", booking })
 
     expect(html).toContain("Meeting Room")
-    expect(html).toContain("1 Mar 2027, 23:00")
-    expect(html).toContain("2 Mar 2027, 01:00")
-    expect(html).toContain(formatDateTime(booking.startsAt, timezone))
-    expect(html).not.toContain("No plan")
-    expect(html).not.toContain(">-<")
+    expect(html).toMatch(/Mon 1 Mar( 2027)?, 23:00 to Tue 2 Mar( 2027)?, 01:00/)
   })
 
-  it("shows the space and dates staff added beside the booking", () => {
+  it("shows the room and dates staff added beside the booking", () => {
     const html = render("requested", {
       booking,
       requestedPlan: { id: "p1", name: "Monthly", priceHt: 200 },
@@ -54,19 +49,11 @@ describe("Requested cell", () => {
       requestedEndDate: "2027-04-30",
     } as Partial<OpportunityDto>)
 
+    expect(html).toContain("Monthly")
     expect(html).toContain("Open Space")
     expect(html).toContain(formatRequestedDates("2027-04-05", "2027-04-30"))
     // The request reads together; the booking follows with its own times.
     expect(html.indexOf("Open Space")).toBeLessThan(html.indexOf("Meeting Room"))
-  })
-
-  it("adds nothing to a lead that only has a booking", () => {
-    expect(render("requested", { booking })).toBe(
-      '<div class="flex flex-col"><span>Meeting Room</span>' +
-        '<span class="text-xs text-muted-foreground">' +
-        `${formatDateTime(booking.startsAt, timezone)} – ` +
-        `${formatDateTime(booking.endsAt, timezone)}</span></div>`
-    )
   })
 
   it.each([
@@ -79,40 +66,21 @@ describe("Requested cell", () => {
   it.each(["pending", "confirmed"] as const)("adds no status to a %s booking", (status) => {
     const html = render("requested", { booking: { ...booking, status } })
 
-    expect(html).not.toContain("Pending")
+    expect(html).not.toContain("Waiting")
     expect(html).not.toContain("Confirmed")
   })
 
-  it("keeps the plan beside a booking staff added a plan to", () => {
-    const html = render("requested", {
-      booking,
-      requestedPlan: { id: "p1", name: "Monthly", priceHt: 200 },
-    } as Partial<OpportunityDto>)
-
-    expect(html).toContain("Monthly")
-    expect(html).toContain("Meeting Room")
-  })
-
-  it("shows a plan lead as before", () => {
-    const html = render("requested", {
-      requestedPlan: { id: "p1", name: "Monthly", priceHt: 200 },
-    } as Partial<OpportunityDto>)
-
-    expect(html).toContain("Monthly")
-    expect(html).toContain("Space to assign")
-  })
-
-  it("shows a dash when nothing was asked for", () => {
-    expect(render("requested", { booking: null })).toContain(">-<")
+  it("falls back to the interest when nothing was asked for", () => {
+    expect(render("requested", { interest: "private_office", booking: null })).toContain("Private office")
   })
 })
 
-describe("Member cell", () => {
-  it("shows the typed name under the email when it differs", () => {
+describe("Customer cell", () => {
+  it("shows the typed name under the name when it differs", () => {
     const html = render("member", { member, contactName: "Leila Ben Ali" })
 
     expect(html).toContain("Requested as Leila Ben Ali")
-    expect(html.indexOf("Requested as")).toBeGreaterThan(html.indexOf(member.email))
+    expect(html.indexOf("Requested as")).toBeGreaterThan(html.indexOf(member.fullName))
   })
 
   it.each(["  sami  ben ali ", null, undefined])("adds nothing for the name %j", (contactName) => {

@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/auth/role"
 import { loadNames, loadPage } from "@/lib/load-page"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListResources, getListResourceTypes } from "@/lib/service"
@@ -14,10 +15,11 @@ export async function ResourceTableSection({
   const statusParam = firstParam(params.status)
   const status = isResourceStatus(statusParam) ? statusParam : undefined
 
-  const [{ results, total }, resourceTypeNames] = await Promise.all([
+  const [{ results, total }, resourceTypeNames, canManage] = await Promise.all([
     loadPage<ResourceDto>("resources", getListResources({ limit, offset, sort: "ASC", q, resourceTypeId, status })),
     // Resources carry only a type id; the API's largest page is 100.
     loadNames("resource types", getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })),
+    isAdmin(),
   ])
 
   return (
@@ -27,6 +29,7 @@ export async function ResourceTableSection({
       resourceTypeNames={resourceTypeNames}
       activeResourceTypeId={resourceTypeId}
       activeStatus={status}
+      canManage={canManage}
     />
   )
 }

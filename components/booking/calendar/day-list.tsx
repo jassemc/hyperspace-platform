@@ -27,7 +27,7 @@ export function BookingLine({
   return (
     <button
       type="button"
-      data-booking={block.id}
+      data-opens={block.id}
       aria-pressed={current}
       onClick={() => onOpen(block.id)}
       className={cn(row, "text-foreground", blockGround(block, now), current && "shadow-[0_0_0_3px_#0f172a]")}

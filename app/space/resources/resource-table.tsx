@@ -3,7 +3,10 @@
 import { useState } from "react"
 import { DataTable } from "@/components/data-table"
 import { AddResourceForm } from "./add-resource-form"
-import { ResourceDetailsDialog } from "./resource-details-dialog"
+import { useAddressRecord } from "@/components/beside/use-address-record"
+import { useBeside } from "@/components/beside/use-beside"
+import { openRoomAction } from "./panel-data"
+import { RoomPanel } from "./room-panel"
 import type { ResourceDto, ResourceStatus } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 import { RESOURCE_STATUS_TABS } from "./resource-status"
@@ -15,12 +18,13 @@ interface ResourceTableProps {
     resourceTypeNames?: Record<string, string>
     activeResourceTypeId?: string
     activeStatus?: ResourceStatus
+    /** Only admins may change or archive a room. */
+    canManage: boolean
 }
 
-export function ResourceTable({ data, totalCount, resourceTypeNames = {}, activeResourceTypeId, activeStatus }: Readonly<ResourceTableProps>) {
+export function ResourceTable({ data, totalCount, resourceTypeNames = {}, activeResourceTypeId, activeStatus, canManage }: Readonly<ResourceTableProps>) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
-    const [detailsResource, setDetailsResource] = useState<ResourceDto | null>(null)
 
     const handleEdit = (resource: ResourceDto) => {
         setEditingResource(resource)
@@ -32,8 +36,19 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
         setEditingResource(null)
     }
 
+    const selected = useAddressRecord({ param: "room", rows: data, load: openRoomAction })
+    const beside = useBeside({
+        selected,
+        noun: "room",
+        render: (room, place) => (
+            <RoomPanel key={room.id} room={room} canManage={canManage} onEdit={handleEdit} {...place} />
+        ),
+    })
+
     const columns = createColumns({
-        onDetails: setDetailsResource,
+        hrefFor: selected.hrefFor,
+        canManage,
+        onDetails: ({ id }) => beside.open(id),
         onEdit: handleEdit,
         resourceTypeNames,
     })
@@ -57,6 +72,9 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
                         options: Object.entries(resourceTypeNames).map(([value, label]) => ({ value, label })),
                     },
                 ]}
+                stacked
+                aside={beside.aside}
+                selectedRow={(room) => room.id === selected.id}
             />
             <AddResourceForm
                 key={editingResource?.id || 'create'}
@@ -64,25 +82,7 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
                 onClose={handleClose}
                 editingResource={editingResource}
             />
-            {detailsResource && (
-                <ResourceDetailsDialog
-                    key={detailsResource.id}
-                    resource={detailsResource}
-                    open
-                    onOpenChange={(next) => {
-                        if (!next) setDetailsResource(null)
-                    }}
-                    // Hand over: the details dialog closes first so the two never stack.
-                    onEdit={() => {
-                        const resource = detailsResource
-                        setDetailsResource(null)
-                        handleEdit(resource)
-                    }}
-                    resourceTypeName={resourceTypeNames[detailsResource.resourceTypeId]}
-                />
-            )}
+            {beside.sheet}
         </>
     )
 }
-
-

@@ -2,12 +2,15 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { allPages } from "@/lib/all-pages"
+import { loadOrNull } from "@/lib/auth/load-or-null"
 import type {
   CreateOpportunityDto,
   MembershipQuoteDto,
   OnboardingQuoteDto,
   OnboardingResultDto,
+  OpportunityDto,
   OpportunityInterest,
   OpportunityStage,
   RequestedExtraDto,
@@ -87,6 +90,18 @@ function opportunityFields(formData: FormData) {
       text(formData, "requestedEndDate")
     ),
   }
+}
+
+/**
+ * One opportunity for the panel. The API reads them only as a list, so it is
+ * looked for among those of the member, or among all of them from a bare link.
+ */
+export async function openOpportunityAction(id: string, memberId?: string): Promise<OpportunityDto | null> {
+  const all = await loadOrNull(
+    "the opportunity",
+    allPages<OpportunityDto>((page) => getListOpportunities({ ...page, sort: "DESC", memberId })),
+  )
+  return all?.find((opportunity) => opportunity.id === id) ?? null
 }
 
 export async function createOpportunityAction(

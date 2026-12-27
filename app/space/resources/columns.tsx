@@ -1,145 +1,136 @@
 "use client"
 
-import { RowButton } from "@/components/row-link"
 import Image from "next/image"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import type { ResourceDto, ResourceStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowUpDown } from "lucide-react"
+import { RowOpener } from "@/components/row-link"
+import { Button } from "@/components/ui/button"
+import type { ResourceDto } from "@/lib/service/HsService"
+import { cn } from "@/lib/utils"
 import { ResourceRowActions } from "./resource-row-actions"
 import { RESOURCE_STATUS_CLASSES, RESOURCE_STATUS_LABELS } from "./resource-status"
 
 interface ColumnsProps {
+  /** Where the room opens beside the list. */
+  hrefFor: (id: string) => string
+  canManage: boolean
   onDetails: (resource: ResourceDto) => void
   onEdit: (resource: ResourceDto) => void
   resourceTypeNames?: Record<string, string>
 }
 
-export const createColumns = ({ onDetails, onEdit, resourceTypeNames = {} }: ColumnsProps): ColumnDef<ResourceDto>[] => [
-    {
-        id: "photo",
-        header: "",
-        enableSorting: false,
-        cell: ({ row }) => {
-            const url = row.original.imageUrl
-            // Served from a public bucket whose host is unknown at build time.
-            if (!url) {
-                return <div className="h-10 w-14 rounded border border-dashed bg-muted/40" />
-            }
-            return (
-                <div className="relative h-10 w-14 overflow-hidden rounded border">
-                    <Image src={url} alt="" fill unoptimized className="object-cover" sizes="56px" />
-                </div>
-            )
-        },
-    },
-    {
-        accessorKey: "name",
-        header: ({ column }) => (
-            <Button
-                variant="ghost"
-                onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-            >
-                Name
-                <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
-        ),
-        cell: ({ row }) => <RowButton onClick={() => onDetails(row.original)}>{row.original.name}</RowButton>,
-    },
-    {
-        id: "type",
-        // Resources reference their type by id only, so resolve the name from the loaded types.
-        accessorFn: (resource) => resourceTypeNames[resource.resourceTypeId] ?? "",
-        header: "Type",
-        cell: ({ row }) => {
-            const value = row.getValue<string>("type")
-            return <span className="capitalize">{value ? value.replaceAll("_", " ") : "-"}</span>
-        },
-    },
-    {
-        accessorKey: "capacity",
-        header: "Capacity",
-        cell: ({ row }) => {
-            const value = row.getValue<number>("capacity")
-            return <span>{value ?? "-"}</span>
-        },
-    },
-    {
-        id: "amenities",
-        accessorFn: (resource) => (resource.amenities ?? []).map((amenity) => amenity.name).join(", "),
-        header: "Amenities",
-        cell: ({ row }) => {
-            const amenities = row.original.amenities ?? []
-            if (amenities.length === 0) return <span className="text-muted-foreground">-</span>
-            return (
-                <div className="flex flex-wrap gap-1">
-                    {amenities.map((amenity) => (
-                        <Badge key={amenity.id} variant="outline" className="font-normal">
-                            {amenity.name}
-                        </Badge>
-                    ))}
-                </div>
-            )
-        },
-    },
-    {
-        id: "rates",
-        accessorFn: (resource) => (resource.rates ?? []).length,
-        header: "Rates",
-        cell: ({ row }) => {
-            const rates = row.original.rates ?? []
-            if (rates.length === 0) return <span className="text-muted-foreground">-</span>
-            return (
-                <span title={rates.map((rate) => rate.name).join(", ")}>
-                    {rates.length} {rates.length === 1 ? "rate" : "rates"}
-                </span>
-            )
-        },
-    },
-    {
-        id: "soldUnder",
-        accessorFn: (resource) => (resource.targetPlanIds ?? []).length,
-        header: "Sold under",
-        cell: ({ row }) => {
-            const count = (row.original.targetPlanIds ?? []).length
-            if (count === 0) return <span className="text-muted-foreground">-</span>
-            return <span>{count} {count === 1 ? "plan" : "plans"}</span>
-        },
-    },
-    {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => {
-            const value = row.getValue<ResourceStatus | undefined>("status")
-            if (!value) return <span className="text-muted-foreground">-</span>
+/** Said in the panel; a narrow list has no room for it. */
+const wideOnly = "@max-2xl:hidden"
 
-            return (
-                <Badge
-                    variant="secondary"
-                    className={`${RESOURCE_STATUS_CLASSES[value] ?? ""} border-0`}
-                >
-                    {RESOURCE_STATUS_LABELS[value] ?? value.replaceAll("_", " ")}
-                </Badge>
-            )
-        },
+export const createColumns = ({
+  hrefFor,
+  canManage,
+  onDetails,
+  onEdit,
+  resourceTypeNames = {},
+}: ColumnsProps): ColumnDef<ResourceDto>[] => [
+  {
+    id: "photo",
+    header: () => <span className="sr-only">Photo</span>,
+    enableSorting: false,
+    meta: { stacked: wideOnly },
+    cell: ({ row }) => {
+      const url = row.original.imageUrl
+      // Served from a public bucket whose host is unknown at build time.
+      if (!url) return <div className="h-10 w-14 rounded border border-dashed bg-muted/40" />
+      return (
+        <div className="relative h-10 w-14 overflow-hidden rounded border">
+          <Image src={url} alt="" fill unoptimized className="object-cover" sizes="56px" />
+        </div>
+      )
     },
-    {
-        accessorKey: "createdAt",
-        header: "Created",
-        cell: ({ row }) => {
-            const value = row.getValue<string>("createdAt")
-            const date = value ? new Date(value) : null
-            return <span>{date ? date.toLocaleDateString() : "-"}</span>
-        },
+  },
+  {
+    accessorKey: "name",
+    header: ({ column }) => (
+      <Button variant="ghost" className="-ml-3" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Name
+        <ArrowUpDown className="ml-2 h-4 w-4" />
+      </Button>
+    ),
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
+    cell: ({ row }) => {
+      const { id, name, resourceTypeId, resourceType, hidden, active } = row.original
+      const type = resourceTypeNames[resourceTypeId] ?? resourceType?.name
+      return (
+        <div className="flex flex-col items-start text-base">
+          <RowOpener id={id} href={hrefFor(id)} onOpen={() => onDetails(row.original)}>
+            {name}
+          </RowOpener>
+          <span className="text-muted-foreground">
+            {[type, hidden && "hidden", !active && "archived"].filter(Boolean).join(", ")}
+          </span>
+        </div>
+      )
     },
-    {
-        id: "actions",
-        header: "Actions",
-        cell: ({ row }) => (
-            <ResourceRowActions resource={row.original} onDetails={onDetails} onEdit={onEdit} />
-        ),
+  },
+  {
+    accessorKey: "capacity",
+    header: "Seats",
+    meta: { stacked: "col-start-1 row-start-2" },
+    cell: ({ row }) => (
+      <span className="text-base tabular-nums">
+        {row.original.capacity}
+        <span className="@2xl:hidden"> {row.original.capacity === 1 ? "seat" : "seats"}</span>
+      </span>
+    ),
+  },
+  {
+    id: "amenities",
+    accessorFn: (resource) => (resource.amenities ?? []).map((amenity) => amenity.name).join(", "),
+    header: "Comes with",
+    meta: { stacked: wideOnly },
+    cell: ({ row }) => (
+      <span className="line-clamp-2 max-w-72 whitespace-normal">
+        {row.getValue<string>("amenities") || <span className="text-muted-foreground">Nothing listed</span>}
+      </span>
+    ),
+  },
+  {
+    id: "rates",
+    accessorFn: (resource) => (resource.rates ?? []).length,
+    header: "Prices",
+    meta: { stacked: wideOnly },
+    cell: ({ row }) => {
+      const count = row.getValue<number>("rates")
+      return count === 0 ? <span className="text-muted-foreground">None</span> : <span>{count}</span>
     },
+  },
+  {
+    id: "soldUnder",
+    accessorFn: (resource) => (resource.targetPlanIds ?? []).length,
+    header: "In plans",
+    meta: { stacked: wideOnly },
+    cell: ({ row }) => {
+      const count = row.getValue<number>("soldUnder")
+      if (count === 0) return <span className="text-muted-foreground">None</span>
+      return <span>{count}</span>
+    },
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
+    cell: ({ row }) => {
+      const { status } = row.original
+      return (
+        <span className={cn("inline-block rounded-md px-2 py-0.5 text-base font-bold", RESOURCE_STATUS_CLASSES[status])}>
+          {RESOURCE_STATUS_LABELS[status] ?? "Unknown"}
+        </span>
+      )
+    },
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
+    cell: ({ row }) => (
+      <ResourceRowActions resource={row.original} canManage={canManage} onDetails={onDetails} onEdit={onEdit} />
+    ),
+  },
 ]
-
-

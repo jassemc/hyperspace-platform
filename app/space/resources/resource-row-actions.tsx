@@ -19,6 +19,8 @@ import { setResourceActiveAction } from "./actions"
 
 interface ResourceRowActionsProps {
   resource: ResourceDto
+  /** Only admins may change or archive a room. */
+  canManage: boolean
   onDetails: (resource: ResourceDto) => void
   onEdit: (resource: ResourceDto) => void
 }
@@ -40,7 +42,7 @@ export function useResourceArchive(resource: ResourceDto) {
         router.refresh()
         return true
       }
-      toast.error(result.error ?? "Failed to update the resource")
+      toast.error(result.error ?? "The room could not be changed. Try again.")
       return false
     } finally {
       setPending(false)
@@ -51,11 +53,11 @@ export function useResourceArchive(resource: ResourceDto) {
 }
 
 /**
- * One "⋯" trigger per row, same shape as the memberships table. The
+ * One "⋯" trigger per row. The
  * dialogs are controlled from here rather than nested in menu items, since
  * the menu unmounts its content on close.
  */
-export function ResourceRowActions({ resource, onDetails, onEdit }: Readonly<ResourceRowActionsProps>) {
+export function ResourceRowActions({ resource, canManage, onDetails, onEdit }: Readonly<ResourceRowActionsProps>) {
   const { pending, archive, restore } = useResourceArchive(resource)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
@@ -64,7 +66,7 @@ export function ResourceRowActions({ resource, onDetails, onEdit }: Readonly<Res
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={pending}>
+          <Button variant="ghost" size="icon" className="size-11" disabled={pending}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
             <span className="sr-only">Open actions for {resource.name}</span>
           </Button>
@@ -74,34 +76,33 @@ export function ResourceRowActions({ resource, onDetails, onEdit }: Readonly<Res
             <Eye />
             Details
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onEdit(resource)}>
-            <Edit />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!resource.active}
-            title={resource.active ? "Give it to a membership" : "It is archived. Restore it first."}
-            onSelect={() => setAssignOpen(true)}
-          >
-            <Armchair />
-            <span className="flex flex-col">
-              <span>Give to a membership</span>
-              {!resource.active && <span className="text-xs text-muted-foreground">It is archived. Restore it first.</span>}
-            </span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {resource.active ? (
-            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
-              <Archive />
-              Archive
-            </DropdownMenuItem>
-          ) : (
-            // Restoring is harmless, so it goes straight through without a dialog.
-            <DropdownMenuItem onSelect={() => void restore()}>
-              <ArchiveRestore />
-              Restore
+          {canManage && (
+            <DropdownMenuItem onSelect={() => onEdit(resource)}>
+              <Edit />
+              Edit
             </DropdownMenuItem>
           )}
+          {/* Rooms booked by the hour are never one customer's own. */}
+          {resource.active && resource.resourceType?.canAssign && (
+            <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
+              <Armchair />
+              Give to a membership
+            </DropdownMenuItem>
+          )}
+          {canManage && <DropdownMenuSeparator />}
+          {canManage &&
+            (resource.active ? (
+              <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
+                <Archive />
+                Archive
+              </DropdownMenuItem>
+            ) : (
+              // Restoring is harmless, so it goes straight through without a dialog.
+              <DropdownMenuItem onSelect={() => void restore()}>
+                <ArchiveRestore />
+                Restore
+              </DropdownMenuItem>
+            ))}
         </DropdownMenuContent>
       </DropdownMenu>
 
