@@ -1,21 +1,33 @@
 import { cache } from "react"
 import { getListBookings, getListOpportunities } from "@/lib/service"
 import { loadOrNull } from "@/lib/auth/load-or-null"
+import { cachedStats } from "@/lib/cached-stats"
 import { pageResult } from "@/lib/search-params"
 
 const ONE = { limit: 1, offset: 0, sort: "ASC" as const }
 
 const totalOf = (page: unknown) => (page === null ? null : pageResult(page).total)
 
-/** Requests nobody has answered; null when they could not be counted. */
+/** Requests nobody has answered, counted now; null when they could not be counted. */
 export const pendingBookings = cache(async () =>
   totalOf(await loadOrNull("pending booking count", getListBookings({ ...ONE, status: "pending" }))),
 )
 
-/** New leads to write to; one whose booking waits for an answer is counted under Bookings. */
-const newLeads = cache(async () =>
-  totalOf(await loadOrNull("new opportunity count", getListOpportunities({ ...ONE, stage: "new", awaitingBooking: false }))),
+/**
+ * The menu is on every page, so its numbers are kept for a minute and shared by
+ * all staff. A change made here drops them at once, by the tag.
+ */
+const menuBookings = cachedStats<[minute: string], number | null>("stats:bookings", async (params) =>
+  totalOf(await getListBookings({ ...ONE, status: "pending" }, params)),
 )
+
+/** New leads to write to; one whose booking waits for an answer is counted under Bookings. */
+const menuLeads = cachedStats<[minute: string], number | null>("stats:opportunities", async (params) =>
+  totalOf(await getListOpportunities({ ...ONE, stage: "new", awaitingBooking: false }, params)),
+)
+
+/** Part of the key: past its time, the cache would still hand out an old number once more. */
+const thisMinute = () => `menu ${Math.floor(Date.now() / 60_000)}`
 
 function Badge({ count }: Readonly<{ count: number | null }>) {
   if (!count) return null
@@ -28,11 +40,11 @@ function Badge({ count }: Readonly<{ count: number | null }>) {
 }
 
 export async function PendingBookingsBadge() {
-  return <Badge count={await pendingBookings()} />
+  return <Badge count={await menuBookings(thisMinute())} />
 }
 
 export async function NewLeadsBadge() {
-  return <Badge count={await newLeads()} />
+  return <Badge count={await menuLeads(thisMinute())} />
 }
 
 /** The light half of the Bookings heading. */
