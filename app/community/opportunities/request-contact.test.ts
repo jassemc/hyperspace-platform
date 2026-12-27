@@ -44,4 +44,14 @@ describe("differentContact", () => {
     opportunity.member.phone = phone
     expect(differentContact(opportunity).phone).toBe(expected)
   })
+
+  it.each([
+    ["  Acme SARL ", "Acme SARL"],
+    ["   ", null],
+    [null, null],
+    // A backend that does not send it yet.
+    [undefined, null],
+  ])("company %j -> %j", (contactCompany, expected) => {
+    expect(differentContact(lead({ contactCompany })).company).toBe(expected)
+  })
 })

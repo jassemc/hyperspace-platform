@@ -3047,6 +3047,11 @@ export interface OpportunityDto {
    */
   contactPhone: string | null;
   /**
+   * The company typed with a website request. Null when none was typed.
+   * @example "Acme SARL"
+   */
+  contactCompany?: string | null;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"

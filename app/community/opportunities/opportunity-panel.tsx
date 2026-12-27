@@ -116,6 +116,7 @@ export function OpportunityPanel({
               "None given"
             )}
           </PanelRow>
+          {typed.company && <PanelRow label="Company">{typed.company}</PanelRow>}
           <PanelRow label="Wants">
             {requestedPlan ? requestedPlan.name : (requestedResource?.name ?? dates ?? "No plan yet")}
             {requestedPlan && requestedResource && <PanelNote>{requestedResource.name}</PanelNote>}
