@@ -1,4 +1,3 @@
-import { formatCalendarDate } from "@/lib/format"
 import type { ClosedDayDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DAY_LABELS, WEEK_DAYS } from "./location-meta"
 
@@ -54,7 +53,22 @@ export function closedDaysProblem(rows: ClosedDayRow[]): string | null {
   return open ? `Choose the dates of ${open.description.trim() || "the new day off"}, or remove it.` : null
 }
 
-/** "20 Mar 2026" or "20 Mar 2026 to 22 Mar 2026" */
-export function closedDaysText({ from, to }: Pick<ClosedDayRow, "from" | "to">): string {
-  return to && to !== from ? `${formatCalendarDate(from)} to ${formatCalendarDate(to)}` : formatCalendarDate(from)
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+/** "20 March" when it is every year, "11 to 13 January 2027" when it is once. */
+export function closedDaysText({ from, to, yearly }: Pick<ClosedDayRow, "from" | "to" | "yearly">): string {
+  const last = to || from
+  const day = (date: string) => String(Number(date.slice(8, 10)))
+  const month = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1]
+  const year = (date: string) => (yearly ? "" : ` ${date.slice(0, 4)}`)
+  const end = `${day(last)} ${month(last)}${year(last)}`
+  if (from === last) return end
+  if (from.slice(0, 7) === last.slice(0, 7)) return `${day(from)} to ${end}`
+  return `${day(from)} ${month(from)}${year(from) === year(last) ? "" : year(from)} to ${end}`
+}
+
+/** Through the year from January on, then what is only once. */
+export function closedDaysInOrder(rows: ClosedDayRow[]): ClosedDayRow[] {
+  const place = ({ from, yearly }: ClosedDayRow) => (yearly ? `0${from.slice(5)}` : `1${from}`)
+  return rows.toSorted((a, b) => place(a).localeCompare(place(b)))
 }

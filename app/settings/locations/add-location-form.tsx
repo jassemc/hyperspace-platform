@@ -10,13 +10,14 @@ import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { WeekHours } from "@/components/form/week-hours"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import type { ActionState } from "@/lib/action-state"
 import type { LocationDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createLocationAction, updateLocationAction } from "./actions"
 import { daysText } from "./day-groups"
 import { WEEK_DAYS } from "./location-meta"
-import { closedDaysProblem, closedDaysText, hoursProblem, type ClosedDayRow } from "./opening-hours"
+import { closedDaysInOrder, closedDaysProblem, closedDaysText, hoursProblem, type ClosedDayRow } from "./opening-hours"
 
 interface AddLocationFormProps {
   isOpen: boolean
@@ -33,7 +34,9 @@ const number = (value: number | undefined) => (value === undefined || value === 
 function LocationForm({ onClose, editingLocation: location }: Readonly<AddLocationFormProps>) {
   const [hours, setHours] = useState<WeeklyOpeningHoursDto>(() => location?.openingHours ?? {})
   const [closures, setClosures] = useState<ClosedDayRow[]>(() =>
-    (location?.closedDays ?? []).map(({ from, to, description, occurrence }) => ({ from, to, description, yearly: occurrence === "yearly" }))
+    closedDaysInOrder(
+      (location?.closedDays ?? []).map(({ from, to, description, occurrence }) => ({ from, to, description, yearly: occurrence === "yearly" }))
+    )
   )
   const { save, pending, error } = useFormSave<ActionState>({
     action: location ? updateLocationAction : createLocationAction,
@@ -174,23 +177,36 @@ function ClosedDays({
   return (
     <fieldset className="min-w-0">
       <legend className="text-lg font-bold">Holidays and days off</legend>
-      <p className="mt-1 text-sm text-muted-foreground">Nothing can be booked on these days.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Closed on these days every year. A holiday that moves, or a closing for works, can be only once.</p>
       <input type="hidden" name="closedDays" value={JSON.stringify(rows)} />
-      <div className="mt-3 grid gap-3">
+      <div className="mt-3 grid">
         {rows.map((row, index) => {
           const name = row.description.trim() || "Day off"
           const text = row.from ? closedDaysText(row) : "Choose dates"
           return (
-            <div key={index} role="group" aria-label={name} className="rounded-xl border p-3.5">
-              <div className="flex items-end gap-2">
-                <TextField
+            <div key={index} role="group" aria-label={name} className="border-b py-2.5 first:border-t">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[15rem_minmax(0,1fr)_auto]">
+                <button
+                  type="button"
+                  aria-expanded={picking === index}
+                  aria-label={row.from ? `Change the dates: ${text}${row.yearly ? ", every year" : ", only once"}` : text}
+                  onClick={() => setPicking(picking === index ? null : index)}
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 py-1.5 text-left leading-tight font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  <CalendarDays aria-hidden className="size-5 shrink-0 text-primary" />
+                  <span>
+                    {text}
+                    {row.from && !row.yearly && <span className="block text-xs font-normal text-muted-foreground">Only once</span>}
+                  </span>
+                </button>
+                <Input
                   name={`closedDescription-${index}`}
-                  label="Reason"
-                  placeholder="Independence Day"
+                  aria-label="Reason"
+                  placeholder="Reason, like Independence Day"
                   value={row.description}
                   onChange={(event) => change(index, { description: event.target.value })}
                   maxLength={255}
-                  fieldClassName="min-w-0 flex-1"
+                  className="order-last col-span-2 h-11 sm:order-none sm:col-span-1 md:text-base"
                 />
                 <Button
                   type="button"
@@ -203,30 +219,19 @@ function ClosedDays({
                   <X aria-hidden className="size-4" />
                 </Button>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-                <button
-                  type="button"
-                  aria-expanded={picking === index}
-                  aria-label={row.from ? `Change the dates: ${text}` : text}
-                  onClick={() => setPicking(picking === index ? null : index)}
-                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 py-1.5 text-left font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <CalendarDays aria-hidden className="size-5 shrink-0 text-primary" />
-                  {text}
-                </button>
-                <CheckField checked={row.yearly} onChange={(event) => change(index, { yearly: event.target.checked })}>
-                  Every year
-                </CheckField>
-              </div>
               {picking === index && (
                 <DatePanel
                   range={row.from ? { from: row.from, to: row.to || null } : null}
-                  status={!row.from ? "Click the day, or the first of several." : row.to ? text : `${text}. Click a last day if it is longer.`}
+                  status={!row.from ? "Click the day, or the first of several." : `${text}, ${row.yearly ? "every year" : "only once"}.${row.to ? "" : " Click a last day if it is longer."}`}
                   today={today}
                   onPick={({ from, to }) => change(index, { from, to: to ?? "" })}
                   onRemove={() => change(index, { from: "", to: "" })}
                   onClose={() => setPicking(null)}
-                />
+                >
+                  <CheckField checked={!row.yearly} onChange={(event) => change(index, { yearly: !event.target.checked })} className="mt-1 border-t">
+                    Only once, not every year
+                  </CheckField>
+                </DatePanel>
               )}
             </div>
           )
@@ -236,9 +241,9 @@ function ClosedDays({
           type="button"
           variant="outline"
           size="touch"
-          className="justify-self-start"
+          className="mt-3 justify-self-start"
           onClick={() => {
-            onChange([...rows, { from: "", to: "", description: "", yearly: false }])
+            onChange([...rows, { from: "", to: "", description: "", yearly: true }])
             setPicking(rows.length)
           }}
         >

@@ -5,9 +5,10 @@ import { LOAD_FAILED } from "@/app/today/section"
 import { ListHeader } from "@/components/list-page"
 import { useEditing } from "@/components/setup/use-editing"
 import { Button } from "@/components/ui/button"
-import { businessToday, formatCalendarDate } from "@/lib/format"
+import { businessToday } from "@/lib/format"
 import type { LocationDto } from "@/lib/service/HsService"
 import { AddLocationForm } from "./add-location-form"
+import { closedDaysText } from "./opening-hours"
 import { addressLine, comingDaysOff, weekOf } from "./week"
 
 /** There is one location, or a few, so each is shown in full instead of as a row. */
@@ -89,9 +90,8 @@ function Location({ location, onEdit }: Readonly<{ location: LocationDto; onEdit
               <li key={`${from}-${description}`} className="flex flex-wrap justify-between gap-x-6 border-b py-3">
                 <span className="font-bold">{description}</span>
                 <span className="tabular-nums">
-                  {formatCalendarDate(from)}
-                  {to !== from && ` to ${formatCalendarDate(to)}`}
-                  {yearly && <span className="text-muted-foreground">, every year</span>}
+                  {closedDaysText({ from, to, yearly })}
+                  {!yearly && <span className="text-muted-foreground">, only once</span>}
                 </span>
               </li>
             ))}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { nextRange, type DayRange } from "@/components/form/day-range"
 import { RangeCalendar } from "@/components/form/range-calendar"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,7 @@ export function DatePanel({
   onPick,
   onRemove,
   onClose,
+  children,
 }: Readonly<{
   range: DayRange | null
   /** The dates in words, and what can be clicked next. */
@@ -26,6 +27,8 @@ export function DatePanel({
   onPick: (range: DayRange) => void
   onRemove: () => void
   onClose: () => void
+  /** More to say about the dates, under the calendar. */
+  children?: ReactNode
 }>) {
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -62,6 +65,7 @@ export function DatePanel({
       <div className="mt-3">
         <RangeCalendar goesOn={goesOn} range={range} today={today} onPick={(day) => onPick(nextRange(range, day))} />
       </div>
+      {children}
       <div className="mt-2 flex items-center justify-between border-t py-3">
         <Button type="button" variant="ghost" size="touch" className="-ml-1 rounded-full px-2 text-primary" onClick={range ? onRemove : onClose}>
           {range ? "Clear dates" : "Cancel"}
