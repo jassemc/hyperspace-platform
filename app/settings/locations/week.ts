@@ -1,14 +1,14 @@
 import type { ClosedDayDto, LocationDto, TimeWindowDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "./location-meta"
 
-const minutes = (time: string) => {
+export const minutes = (time: string) => {
   const [hours, rest] = time.split(":").map(Number)
   return hours * 60 + rest
 }
-const clock = (at: number) => `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
+export const clock = (at: number) => `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
 
 const inOrder = (windows: TimeWindowDto[] | undefined) => (windows ?? []).toSorted((a, b) => a.open.localeCompare(b.open))
-const hoursText = (windows: TimeWindowDto[] | undefined) =>
+export const hoursText = (windows: TimeWindowDto[] | undefined) =>
   inOrder(windows).map(({ open, close }) => `${open} to ${close}`).join(", ") || "Closed"
 
 export interface WeekRow {

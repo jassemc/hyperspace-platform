@@ -25,7 +25,7 @@ interface AddResourceRateFormProps {
 
 const loadTypes = () => getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })
 const loadExtras = () => getListExtras({ limit: 100, offset: 0, sort: "ASC" })
-const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, detail: formatPriceHt(priceHt) })
+const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, amount: formatPriceHt(priceHt) })
 
 export function AddResourceRateForm(props: Readonly<AddResourceRateFormProps>) {
   return props.isOpen ? <ResourceRateForm {...props} /> : null

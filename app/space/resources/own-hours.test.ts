@@ -13,13 +13,19 @@ describe("ownHoursProblem", () => {
   })
 
   it("refuses a week with no open day", () => {
-    const refusal = "Open at least one day, or use the space's opening hours."
+    const refusal = "Open at least one day, or choose \"Same as the space\"."
     expect(ownHoursProblem({})).toBe(refusal)
     expect(ownHoursProblem({ mon: [] })).toBe(refusal)
   })
 
   it("refuses times that cannot be used", () => {
     expect(ownHoursProblem({ mon: [{ open: "20:00", close: "09:00" }] })).toBe("Monday closes before it opens.")
+  })
+})
+
+describe("ownHoursProblem with an unfinished day", () => {
+  it("names the day, which may not be the one on screen", () => {
+    expect(ownHoursProblem({ mon: [{ open: "09:00", close: "19:00" }], tue: [{ open: "09:00", close: "" }] })).toBe("Fill in the times on Tuesday.")
   })
 })
 

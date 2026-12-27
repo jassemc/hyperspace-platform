@@ -157,7 +157,8 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
                   .map(({ id, name, priceHt, status }) => ({
                     value: id,
                     label: name,
-                    detail: status === "active" ? formatPriceHt(priceHt) : `${formatPriceHt(priceHt)}, no longer sold`,
+                    detail: status === "active" ? undefined : "No longer sold",
+                    amount: formatPriceHt(priceHt),
                   })) ?? null
               }
               own={discount?.planIds.map((id) => ({ value: id, label: plans.items || plans.failed ? "A plan missing from this list" : "…" }))}
@@ -174,13 +175,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
                 rates.items?.map((rate) => ({
                   value: rate.id,
                   label: rate.name,
-                  detail: [
-                    typeName(rate.resourceTypeId),
-                    `${formatPriceHt(rate.priceHt)} ${RATE_INTERVAL_LABELS[rate.intervalType].toLowerCase()}`,
-                    rate.isWeekendRate && "weekends",
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
+                  detail: `${RATE_INTERVAL_LABELS[rate.intervalType]}${rate.isWeekendRate ? ", weekends" : ""}`,
+                  amount: formatPriceHt(rate.priceHt),
+                  group: typeName(rate.resourceTypeId),
                 })) ?? null
               }
               own={discount?.resourceRateIds.map((id) => ({ value: id, label: rates.items || rates.failed ? "A price missing from this list" : "…" }))}

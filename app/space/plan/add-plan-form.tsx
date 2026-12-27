@@ -32,7 +32,7 @@ const loadAmenities = () => getListAmenities(PAGE)
 const loadTypes = () => getListResourceTypes(PAGE)
 const loadExtras = () => getListExtras(PAGE)
 const loadRoomDiscounts = () => getListDiscounts({ ...PAGE, kind: "resource_rate", status: "active" })
-const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, detail: formatPriceHt(priceHt) })
+const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, amount: formatPriceHt(priceHt) })
 
 const KINDS = [
   { value: "recurring" as const, label: "Again and again", detail: "Every month, or every few months." },
