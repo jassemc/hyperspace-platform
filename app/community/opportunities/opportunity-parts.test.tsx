@@ -1,17 +1,12 @@
-import type { ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { OpportunityDto } from "@/lib/service/HsService"
-import { createColumns } from "./columns"
+import { RequestedAs, Wants } from "./opportunity-parts"
 import { formatRequestedDates } from "./requested-dates"
 
-const columns = createColumns({ hrefFor: (id) => `?opportunity=${id}`, onDetails: () => {}, onEdit: () => {}, onConvert: () => {} })
-
-const render = (columnId: "member" | "requested", opportunity: Partial<OpportunityDto>) => {
-  const cell = columns.find((column) => column.id === columnId)!.cell as (context: {
-    row: { original: OpportunityDto }
-  }) => ReactNode
-  return renderToStaticMarkup(<>{cell({ row: { original: opportunity as OpportunityDto } })}</>)
+const render = (part: "member" | "requested", opportunity: Partial<OpportunityDto>) => {
+  const Part = part === "member" ? RequestedAs : Wants
+  return renderToStaticMarkup(<Part opportunity={opportunity as OpportunityDto} />)
 }
 
 const member = {
@@ -32,7 +27,7 @@ const booking = {
   timezone,
 }
 
-describe("Wants cell", () => {
+describe("Wants", () => {
   it("shows the booked room and its times in the booking's zone", () => {
     const html = render("requested", { interest: "meeting_room", booking })
 
@@ -75,12 +70,11 @@ describe("Wants cell", () => {
   })
 })
 
-describe("Customer cell", () => {
-  it("shows the typed name under the name when it differs", () => {
+describe("RequestedAs", () => {
+  it("shows the typed name when it differs", () => {
     const html = render("member", { member, contactName: "Leila Ben Ali" })
 
     expect(html).toContain("Requested as Leila Ben Ali")
-    expect(html.indexOf("Requested as")).toBeGreaterThan(html.indexOf(member.fullName))
   })
 
   it.each(["  sami  ben ali ", null, undefined])("adds nothing for the name %j", (contactName) => {

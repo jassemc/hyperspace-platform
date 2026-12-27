@@ -1,3 +1,4 @@
+import type { PriceTile } from "@/components/cards/parts"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { RATE_INTERVAL_LABELS as INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
 import { formatPriceHt, formatTimeOfDay } from "@/lib/format"
@@ -50,14 +51,6 @@ export function bookingLength(min?: number | null, max?: number | null): string 
 }
 
 const SHORTEST_FIRST: RateIntervalType[] = ["hour", "half_day", "day", "week", "month", "once"]
-
-/** One price of a list: what it is for, and a quieter line about it. */
-export interface PriceTile {
-  id: string
-  label: string
-  price: string
-  note: string | null
-}
 
 /** The prices of a room by length, a weekend price with the normal one it replaces. HT: before VAT. */
 export function priceTiles(rates: ResourceRateDto[]): PriceTile[] {

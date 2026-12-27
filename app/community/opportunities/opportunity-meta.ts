@@ -5,6 +5,7 @@ import type {
     OpportunityStatsDto,
     RequestedExtraDto,
 } from "@/lib/service/HsService"
+import type { PriceTile } from "@/components/cards/parts"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
 import { changeIn } from "@/lib/stats"
@@ -74,8 +75,8 @@ export interface OpportunityValue {
 }
 
 /**
- * One definition of what a lead is worth, so the list and the
- * panel cannot drift apart. The API's own `expectedValue` wins when it has
+ * One definition of what a lead is worth, so the closed
+ * and the open card cannot drift apart. The API's own `expectedValue` wins when it has
  * one; otherwise it is the quoted plan fee plus the add-ons billing with it.
  *
  * A website lead's expectedValue is net of the public offer that was live
@@ -116,15 +117,19 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
 
 /**
  * What the figure is made of, so a total nobody recognises can be traced back
- * to the plan fee, the extras and the offer taken off. Empty when it is just
- * one amount.
+ * to the plan fee, the extras and the offer taken off. Only the total when it
+ * is just one amount, and nothing without a price.
  */
-export function valueLines({ planFee, extras, discountHt, discountCode }: OpportunityValue): string[] {
-    if (extras.length === 0 && discountHt === 0) return []
+export function valueTiles({ planFee, extras, discountHt, discountCode, total }: OpportunityValue): PriceTile[] {
+    if (total === null) return []
+    const tile = (id: string, label: string, price: string): PriceTile => ({ id, label, price: `${price} HT`, note: null })
+    const inTotal = tile("total", "In total", formatPriceHt(total))
+    if (extras.length === 0 && discountHt === 0) return [inTotal]
     return [
-        ...(planFee === null ? [] : [`Plan ${formatPriceHt(planFee)}`]),
-        ...extras.map(({ name, priceHt }) => `${name} ${formatPriceHt(priceHt)}`),
-        ...(discountHt > 0 ? [`${discountCode ?? "Offer"} −${formatPriceHt(discountHt)}`] : []),
+        ...(planFee === null ? [] : [tile("plan", "Plan", formatPriceHt(planFee))]),
+        ...extras.map(({ extraId, name, priceHt }) => tile(`extra-${extraId}`, name, formatPriceHt(priceHt))),
+        ...(discountHt > 0 ? [tile("discount", discountCode ?? "Offer", `−${formatPriceHt(discountHt)}`)] : []),
+        inTotal,
     ]
 }
 

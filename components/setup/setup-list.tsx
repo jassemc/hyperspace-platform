@@ -1,14 +1,14 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus } from "lucide-react"
 import { LOAD_FAILED } from "@/app/today/section"
 import { ListHeader } from "@/components/list-page"
+import { SearchBox } from "@/components/list-search"
 import { RowButton } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { matches } from "./find"
+import { groupCounts, matches } from "./find"
 
 export interface SetupColumn<T> {
   head: string
@@ -32,6 +32,39 @@ export interface SetupTab<T> {
   test: (row: T) => boolean
 }
 
+/** The rows of no group, which have an empty id. */
+const NO_GROUP = "none"
+
+function Pills({
+  label,
+  options,
+  value,
+  onChange,
+}: Readonly<{
+  label: string
+  options: { value: string; label: string; count: number }[]
+  value: string
+  onChange: (value: string) => void
+}>) {
+  return (
+    <div role="group" aria-label={label} className="flex max-w-full gap-2 overflow-x-auto sm:flex-wrap">
+      {options.map((option) => (
+        <Button
+          key={option.value}
+          variant="outline"
+          size="touch"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+          className="shrink-0 shadow-none aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+        >
+          {option.label}
+          <span className="font-normal tabular-nums">{option.count}</span>
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 /** A short list the owner looks after: all of it on one page, with one form for new and old. */
 export function SetupList<T extends { id: string }>({
   title,
@@ -40,15 +73,16 @@ export function SetupList<T extends { id: string }>({
   addLabel,
   onAdd,
   rows,
-  columns,
+  columns = [],
+  card,
+  pinned,
   searchLabel,
   searchText,
   tabs = [],
   groups,
   groupOf,
+  groupFilterLabel,
   emptyText,
-  aside,
-  selectedId,
 }: Readonly<{
   title: string
   /** What the list is for, in one line. */
@@ -59,25 +93,36 @@ export function SetupList<T extends { id: string }>({
   onAdd: () => void
   /** Null when they could not be loaded, which must not read as none. */
   rows: T[] | null
-  /** The first one names the row. */
-  columns: SetupColumn<T>[]
+  /** The first one names the row. Left out by a list that draws cards. */
+  columns?: SetupColumn<T>[]
+  /** Draws each row as a card instead, with the search beside the title. */
+  card?: (row: T) => ReactNode
+  /** What goes on top of the rows shown, e.g. an open card that is not among them. */
+  pinned?: (shown: T[]) => ReactNode
   searchLabel: string
   searchText: (row: T) => string
   /** Shown when they split the list, the first one open. */
   tabs?: SetupTab<T>[]
   groups?: SetupGroup[]
   groupOf?: (row: T) => string
+  /** Names buttons that show one group at a time, e.g. "Category". Without it there are none. */
+  groupFilterLabel?: string
   emptyText: string
-  aside?: ReactNode
-  selectedId?: string | null
 }>) {
   const [typed, setTyped] = useState("")
   const [tabLabel, setTabLabel] = useState(tabs[0]?.label)
+  const [picked, setPicked] = useState("")
   const all = rows ?? []
   const used = tabs.filter(({ test }) => all.some(test))
   // Archiving the last row of a tab takes the tab away with it.
   const tab = used.length > 1 ? (used.find(({ label }) => label === tabLabel) ?? used[0]) : null
-  const shown = all.filter((row) => (!tab || tab.test(row)) && matches(searchText(row), typed))
+  const inTab = tab ? all.filter(tab.test) : all
+  const isFound = (row: T) => matches(searchText(row), typed)
+  const found = inTab.filter(isFound)
+  const picks = groupFilterLabel && groups && groupOf ? groupCounts(groups, inTab, groupOf, isFound) : []
+  // Moving the last row out of a group takes its button away too.
+  const pick = picks.find(({ id }) => (id || NO_GROUP) === picked)
+  const shown = pick ? found.filter((row) => groupOf?.(row) === pick.id) : found
   const searching = typed.trim() !== ""
   const sections = groups
     ? groups
@@ -85,9 +130,13 @@ export function SetupList<T extends { id: string }>({
         .filter(({ group, rows: own }) => own.length > 0 || (group.empty && !searching))
     : [{ group: null, rows: shown }]
 
+  const search = { value: typed, onChange: setTyped, placeholder: searchLabel }
+  const onTop = pinned?.(shown)
+
   return (
     <div className="w-full pt-6 pb-8">
       <ListHeader title={title}>
+        {card && <SearchBox {...search} className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none" />}
         {canManage && (
           <Button size="touch" onClick={onAdd}>
             <Plus />
@@ -101,47 +150,47 @@ export function SetupList<T extends { id: string }>({
       </p>
 
       <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
-        {tab && (
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
-            {used.map(({ label, test }) => (
-              <Button
-                key={label}
-                variant="outline"
-                size="touch"
-                aria-pressed={label === tab.label}
-                onClick={() => setTabLabel(label)}
-                className="shadow-none aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
-              >
-                {label}
-                <span className="font-normal tabular-nums">{all.filter(test).length}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="relative w-full sm:max-w-80">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            className="h-11 pl-9 md:text-base"
+        {picks.length > 1 && (
+          <Pills
+            label={groupFilterLabel ?? ""}
+            options={[{ value: "", label: "All", count: found.length }, ...picks.map(({ id, title: name, count }) => ({ value: id || NO_GROUP, label: name, count }))]}
+            value={pick ? pick.id || NO_GROUP : ""}
+            onChange={setPicked}
           />
-        </div>
+        )}
+        {tab && (
+          <Pills
+            label="Show"
+            options={used.map(({ label, test }) => ({ value: label, label, count: all.filter(test).length }))}
+            value={tab.label}
+            onChange={setTabLabel}
+          />
+        )}
+        {!card && <SearchBox {...search} className="w-full sm:max-w-80" />}
         <p role="status" className="sr-only">
           {searching && `${shown.length} found`}
         </p>
       </div>
 
-      <div className="lg:flex lg:items-start">
-        <div className="@container mx-4 min-w-0 flex-1">
+      <div className="@container mx-4">
+          {onTop && <div className="pb-3">{onTop}</div>}
           {rows === null ? (
             <p className="border-t py-6 text-destructive">{LOAD_FAILED}</p>
           ) : sections.length === 0 || (!groups && shown.length === 0) ? (
             <p className="border-t py-10 text-center text-muted-foreground">
               {searching ? `Nothing here matches “${typed.trim()}”.` : emptyText}
             </p>
+          ) : card ? (
+            sections.map(({ group, rows: own }) => (
+              <section key={group?.id ?? "all"} className="pb-6">
+                {group && !pick && <h2 className="pb-3 text-xl font-extrabold tracking-tight">{group.title}</h2>}
+                <ul className="grid gap-3">
+                  {own.map((row) => (
+                    <li key={row.id}>{card(row)}</li>
+                  ))}
+                </ul>
+              </section>
+            ))
           ) : (
             <table role="table" className="w-full text-base @max-2xl:block">
               <thead role="rowgroup" className="@max-2xl:hidden">
@@ -172,8 +221,7 @@ export function SetupList<T extends { id: string }>({
                     <tr
                       key={row.id}
                       role="row"
-                      aria-current={row.id === selectedId || undefined}
-                      className="border-b aria-[current]:bg-tint @max-2xl:block @max-2xl:py-3"
+                      className="border-b @max-2xl:block @max-2xl:py-3"
                     >
                       {columns.map(({ head, cell, className, actions }, index) => {
                         const content = cell(row)
@@ -200,8 +248,6 @@ export function SetupList<T extends { id: string }>({
               ))}
             </table>
           )}
-        </div>
-        {aside}
       </div>
     </div>
   )

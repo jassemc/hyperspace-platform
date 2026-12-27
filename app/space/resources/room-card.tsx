@@ -1,14 +1,15 @@
 "use client"
 
-import { Suspense, use, useId, type ReactNode } from "react"
-import { ChevronDown, EyeOff } from "lucide-react"
+import { Suspense, use } from "react"
 import { AmenityIcon } from "@/components/amenity-icon"
 import { useNow } from "@/components/booking/calendar/use-now"
+import { HiddenMark } from "@/components/cards/hidden-mark"
+import { FactLines, Zone, type Fact } from "@/components/cards/parts"
+import { FoldCard } from "@/components/cards/fold-card"
 import { useBookingForm } from "@/components/shell/booking-form"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ResourceDto } from "@/lib/service/HsService"
-import { cn } from "@/lib/utils"
-import { priceFact, todayFact, type Fact, type PageFacts } from "./card-facts"
+import { priceFact, todayFact, type PageFacts } from "./card-facts"
 import { ResourceRowActions } from "./resource-row-actions"
 import { RoomDetails } from "./room-details"
 import { DayBar, RoomPhoto, RoomStatus } from "./room-parts"
@@ -28,24 +29,6 @@ function PersonIcon() {
       <circle cx="12" cy="8" r="3.5" />
       <path d="M5 20a7 7 0 0 1 14 0" />
     </svg>
-  )
-}
-
-function Zone({ label, className, children }: Readonly<{ label: string; className?: string; children: ReactNode }>) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      {children}
-    </div>
-  )
-}
-
-function FactLines({ value, note }: Readonly<Fact>) {
-  return (
-    <>
-      <p className="font-bold wrap-anywhere">{value}</p>
-      {note && <p className="text-sm text-muted-foreground">{note}</p>}
-    </>
   )
 }
 
@@ -155,63 +138,44 @@ export function RoomCard({
   /** Being read again, so it may be out of date. */
   busy?: boolean
 }>) {
-  const detailsId = useId()
   const { active, amenities = [], capacity, description, hidden, id, name, resourceType } = room
   const { openForm, loading, bookingForm } = useBookingForm({ resourceId: id, resourceName: name })
   return (
-    <article className={cn("rounded-xl border bg-background text-base", open ? "border-primary" : "hover:border-primary")}>
-      {/* The button of the name covers this part, so a click anywhere on it opens the card. */}
-      <div className="relative grid grid-cols-[5rem_minmax(0,1fr)_auto] gap-x-3 gap-y-3 p-2.5 @2xl:grid-cols-[9rem_minmax(0,1fr)_auto] @4xl:grid-cols-[14rem_minmax(0,1fr)_auto] @2xl:gap-x-5">
-        <div className="relative min-h-20 overflow-hidden rounded-lg @2xl:row-span-2 @2xl:min-h-28">
-          <RoomPhoto room={room} />
-        </div>
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="min-w-0">
-              <button
-                type="button"
-                data-room={id}
-                aria-expanded={open}
-                aria-controls={detailsId}
-                onClick={onToggle}
-                className="cursor-pointer rounded-sm text-left text-xl leading-snug font-bold wrap-anywhere after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-foreground"
-              >
-                {name}
-              </button>
-            </h2>
-            <RoomStatus room={room} />
-          </div>
-          <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+    <>
+      <FoldCard
+        id={id}
+        title={name}
+        open={open}
+        onToggle={onToggle}
+        tag={<RoomStatus room={room} />}
+        media={<RoomPhoto room={room} />}
+        meta={
+          <>
             {typeName ?? resourceType?.name}
             <span className="inline-flex items-center gap-1">
               <PersonIcon />
               <span className="tabular-nums">{capacity}</span>
               <span className="sr-only">{capacity === 1 ? "seat" : "seats"}</span>
             </span>
-            {hidden && (
-              // Above the button that covers the card, so that pointing at it says what it means.
-              <span title="Hidden from the website" className="relative z-10">
-                <EyeOff aria-hidden="true" className="size-4.5" />
-                <span className="sr-only">Hidden from the website</span>
-              </span>
-            )}
-          </p>
-          {open ? (
-            <div className="max-w-prose space-y-1.5">
-              {description && <p className="whitespace-pre-wrap wrap-anywhere">{description}</p>}
-              {hidden && <p className="text-muted-foreground">Hidden from the website and from staff who are not admins.</p>}
-            </div>
-          ) : (
-            // A phone has no room for these until the card is open.
-            <div className="hidden max-w-full space-y-1.5 @2xl:block">
+            {hidden && <HiddenMark />}
+          </>
+        }
+        closed={
+          (description || amenities.length > 0) && (
+            <>
               {description && <p className="line-clamp-1 max-w-prose wrap-anywhere">{description}</p>}
               {amenities.length > 0 && <AmenityLine amenities={amenities} />}
-            </div>
-          )}
-        </div>
-        {/* Open, the rows below say this in full. */}
-        {!open && (
-          <div className="col-span-3 grid gap-x-5 gap-y-2 border-t pt-3 @md:grid-cols-[minmax(0,1fr)_11rem] @4xl:grid-cols-[minmax(0,1fr)_16rem] @2xl:col-span-2 @2xl:col-start-2">
+            </>
+          )
+        }
+        opened={
+          <>
+            {description && <p className="whitespace-pre-wrap wrap-anywhere">{description}</p>}
+            {hidden && <p className="text-muted-foreground">Hidden from the website and from staff who are not admins.</p>}
+          </>
+        }
+        facts={
+          <div className="grid gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_11rem] @4xl:grid-cols-[minmax(0,1fr)_16rem]">
             <Suspense fallback={<Skeleton className="h-14" />}>
               <Now room={room} facts={facts} />
             </Suspense>
@@ -221,29 +185,20 @@ export function RoomCard({
               </Suspense>
             </div>
           </div>
-        )}
-        <div className="col-start-3 row-start-1 flex flex-col items-center @2xl:flex-row @2xl:items-start">
-          <div className="relative z-10">
-            <ResourceRowActions
-              resource={room}
-              canManage={canManage}
-              onBook={active && resourceType?.canBook ? openForm : undefined}
-              onEdit={onEdit}
-              busy={busy || loading}
-            />
-          </div>
-          <span className="grid size-11 place-items-center">
-            <ChevronDown
-              aria-hidden="true"
-              className={cn("size-5 transition-transform motion-reduce:transition-none", open && "rotate-180")}
-            />
-          </span>
-        </div>
-      </div>
-      <div id={detailsId} hidden={!open}>
-        {open && <RoomDetails room={room} facts={facts} />}
-      </div>
+        }
+        menu={
+          <ResourceRowActions
+            resource={room}
+            canManage={canManage}
+            onBook={active && resourceType?.canBook ? openForm : undefined}
+            onEdit={onEdit}
+            busy={busy || loading}
+          />
+        }
+      >
+        <RoomDetails room={room} facts={facts} />
+      </FoldCard>
       {bookingForm}
-    </article>
+    </>
   )
 }

@@ -17,7 +17,7 @@ import type {
   ResourceDto,
 } from "@/lib/service/HsService"
 import { planTiles } from "./card-facts"
-import type { PriceTile } from "./room-facts"
+import type { PriceTile } from "@/components/cards/parts"
 
 /** Older ones only say who was there before, so a few are enough. */
 const OVER_SHOWN = 3

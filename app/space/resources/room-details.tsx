@@ -1,66 +1,21 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Copy } from "lucide-react"
 import { weekLines } from "@/app/settings/locations/week"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { RoomHolders } from "@/components/assignments/room-holders"
+import { cardLink, CardFoot, CardRow, Facts, PriceList } from "@/components/cards/parts"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { Skeleton } from "@/components/ui/skeleton"
-import { copyText } from "@/lib/copy-text"
 import { formatDate, formatTimeOfDay } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { todayFact, type PageFacts } from "./card-facts"
 import { getRoomPanelAction, type RoomPanelData } from "./panel-data"
-import { bookingLength, freeTimes, priceTiles, type PriceTile } from "./room-facts"
+import { bookingLength, freeTimes, priceTiles } from "./room-facts"
 import { AmenityTags } from "./room-parts"
-
-const link = "font-bold text-primary underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
-
-/** One row: its title under the photo, what it says under the name. */
-function Row({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
-  return (
-    <section className="grid gap-x-5 gap-y-2 border-t py-4 @2xl:grid-cols-[9rem_minmax(0,1fr)] @4xl:grid-cols-[14rem_minmax(0,1fr)]">
-      <h3 className="font-bold">{title}</h3>
-      <div className="min-w-0">{children}</div>
-    </section>
-  )
-}
-
-/** Short answers beside each other, each under what it answers. */
-function Facts({ items }: Readonly<{ items: { id: string; label: string; value: string }[] }>) {
-  return (
-    <dl className="grid grid-cols-2 gap-x-5 gap-y-4 @2xl:grid-cols-3 @4xl:grid-cols-4">
-      {items.map(({ id, label, value }) => (
-        <div key={id} className="min-w-0">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="font-bold tabular-nums wrap-anywhere">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/** A price list as on a menu: what it is for, and a dotted line that leads to its price. */
-function PriceList({ prices }: Readonly<{ prices: PriceTile[] }>) {
-  return (
-    <dl className="grid max-w-lg gap-3">
-      {prices.map(({ id, label, price, note }) => (
-        <div key={id} className="grid grid-cols-[auto_minmax(6rem,1fr)] items-baseline">
-          <dt className="min-w-0 font-bold wrap-anywhere">{label}</dt>
-          <dd className="flex items-baseline pl-2 text-lg font-extrabold whitespace-nowrap tabular-nums">
-            <span aria-hidden="true" className="mr-2 min-w-4 flex-1 border-b-2 border-dotted border-input" />
-            {price}
-          </dd>
-          {note && <dd className="col-span-full text-sm text-muted-foreground">{note}</dd>}
-        </div>
-      ))}
-    </dl>
-  )
-}
 
 /** The day drawn hour by hour, with who is in the room. The lists under it say the same. */
 function Timeline({ board, blocks, now }: Readonly<{ board: Board; blocks: BoardBlock[]; now: number }>) {
@@ -117,7 +72,7 @@ function Today({ room, board, open }: Readonly<{ room: ResourceDto; board: Board
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
         <p className="text-lg font-bold">{now > 0 && todayFact({ ...board, blocks }, now).value}</p>
-        <Link href={`/booking/bookings?view=calendar&resourceId=${room.id}`} prefetch={false} className={link}>
+        <Link href={`/booking/bookings?view=calendar&resourceId=${room.id}`} prefetch={false} className={cardLink}>
           See its calendar
         </Link>
       </div>
@@ -220,7 +175,7 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
   ]
 
   return (
-    <div className="px-2.5">
+    <>
       {/* Wider screens have it at the top of the card. */}
       {imageUrl && (
         <div className="relative mb-2.5 aspect-video overflow-hidden rounded-lg @2xl:hidden">
@@ -233,7 +188,7 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
         </p>
       )}
       {canBook && active && (
-        <Row title="Today">
+        <CardRow title="Today">
           {data === null ? (
             <Skeleton className="h-36" />
           ) : loaded?.day ? (
@@ -241,10 +196,10 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
           ) : (
             <p>Could not load today&apos;s bookings.</p>
           )}
-        </Row>
+        </CardRow>
       )}
       {(resourceType?.canAssign || Boolean(holders?.length)) && (
-        <Row title="Who has it">
+        <CardRow title="Who has it">
           {data === null ? (
             <Skeleton className="h-16" />
           ) : !holders ? (
@@ -257,19 +212,19 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
               {loaded && holders.length > 0 && <RoomHolders room={room} holders={holders} today={loaded.today} />}
             </div>
           )}
-        </Row>
+        </CardRow>
       )}
       {canBook && (
-        <Row title="Prices">
+        <CardRow title="Prices">
           {prices.length === 0 ? (
             <p>None set</p>
           ) : (
             <PriceList prices={prices} />
           )}
-        </Row>
+        </CardRow>
       )}
       {room.targetPlanIds.length > 0 && (
-        <Row title="Plans">
+        <CardRow title="Plans">
           {data === null ? (
             <Skeleton className="h-11" />
           ) : !loaded?.plans ? (
@@ -279,30 +234,20 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
           ) : (
             <PriceList prices={loaded.plans} />
           )}
-        </Row>
+        </CardRow>
       )}
       {!canBook && room.targetPlanIds.length === 0 && (
-        <Row title="Price">
+        <CardRow title="Price">
           <p className="font-bold">{room.parentId ? "With its office" : "None set"}</p>
-        </Row>
+        </CardRow>
       )}
       {canBook && (
-        <Row title="Booking rules">
+        <CardRow title="Booking rules">
           <Facts items={rules} />
-        </Row>
+        </CardRow>
       )}
-      <Row title="Comes with">{amenities.length === 0 ? <p>Nothing listed</p> : <AmenityTags amenities={amenities} />}</Row>
-      <p className="flex flex-wrap items-center justify-between gap-x-3 border-t py-2 text-sm text-muted-foreground">
-        Added {formatDate(room.createdAt)}
-        <button
-          type="button"
-          onClick={() => copyText(room.id, "The room ID")}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 underline underline-offset-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
-        >
-          <Copy aria-hidden="true" className="size-3.5" />
-          Copy ID
-        </button>
-      </p>
-    </div>
+      <CardRow title="Comes with">{amenities.length === 0 ? <p>Nothing listed</p> : <AmenityTags amenities={amenities} />}</CardRow>
+      <CardFoot id={room.id} noun="room">Added {formatDate(room.createdAt)}</CardFoot>
+    </>
   )
 }

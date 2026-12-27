@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useAddressRecord } from "@/components/beside/use-address-record"
-import { useBeside } from "@/components/beside/use-beside"
+import { useOpenCards } from "@/components/cards/use-open-cards"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   OpportunityDto,
@@ -11,10 +11,9 @@ import type {
   OpportunityStatsDto,
 } from "@/lib/service/HsService"
 import { openOpportunityAction } from "./actions"
-import { createColumns } from "./columns"
 import { AddOpportunityForm } from "./add-opportunity-form"
 import { ConvertLeadForm } from "./convert-lead-form"
-import { OpportunityPanel } from "./opportunity-panel"
+import { OpportunityCard } from "./opportunity-card"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -87,33 +86,25 @@ export function OpportunityTable({
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
   const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
-  const beside = useBeside({
-    selected,
-    noun: "opportunity",
-    render: (opportunity, place) => (
-      <OpportunityPanel
-        key={opportunity.id}
-        opportunity={opportunity}
-        onEdit={setEditingOpportunity}
-        onConvert={setConvertingOpportunity}
-        {...place}
-      />
-    ),
-  })
-
-  const columns = createColumns({
-    hrefFor: selected.hrefFor,
-    onDetails: ({ id }) => beside.open(id),
-    onEdit: setEditingOpportunity,
-    onConvert: setConvertingOpportunity,
-  })
+  const { cardProps, pinned } = useOpenCards(selected, "opportunity")
+  const card = (opportunity: OpportunityDto) => (
+    <OpportunityCard
+      key={opportunity.id}
+      opportunity={opportunity}
+      onEdit={setEditingOpportunity}
+      onConvert={setConvertingOpportunity}
+      {...cardProps(opportunity.id)}
+    />
+  )
 
   return (
     <>
       {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
         key={`${activeStage ?? "all"}-${activeInterest ?? "any"}-${activeSource ?? "any"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
-        columns={columns}
+        card={card}
+        // One of a link or the search, or one that just left this tab.
+        pinned={pinned(data, card)}
         data={data}
         totalCount={totalCount}
         filters={filters}
@@ -128,12 +119,8 @@ export function OpportunityTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        searchPlaceholder="Find a customer"
-        stacked
-        aside={beside.aside}
-        selectedRow={(opportunity) => opportunity.id === selected.id}
+        searchElsewhere
       />
-      {beside.sheet}
       {editingOpportunity && (
         <AddOpportunityForm
           key={editingOpportunity.id}

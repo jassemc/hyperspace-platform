@@ -3,13 +3,8 @@ import { cycleWords, lastDay, longDate } from "@/components/record/account"
 import type { Board } from "@/app/today/board"
 import { formatPriceHt } from "@/lib/format"
 import type { AssignmentDto, PlanDto, ResourceRateDto } from "@/lib/service/HsService"
-import { priceTiles, roomNow, type PriceTile } from "./room-facts"
-
-/** One thing worth knowing about a room, and a quieter line under it. */
-export interface Fact {
-  value: string
-  note: string | null
-}
+import type { Fact, PriceTile } from "@/components/cards/parts"
+import { priceTiles, roomNow } from "./room-facts"
 
 export type RoomDay = Omit<Board, "hours" | "rooms"> & Pick<Board["rooms"][number], "blocks">
 

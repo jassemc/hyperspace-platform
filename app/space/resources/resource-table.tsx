@@ -1,15 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { DataTable } from "@/components/data-table"
 import { AddResourceForm } from "./add-resource-form"
 import { useAddressRecord } from "@/components/beside/use-address-record"
-import { PanelPending } from "@/components/beside/panel-sheet"
+import { useOpenCards } from "@/components/cards/use-open-cards"
 import { openRoomAction } from "./panel-data"
 import type { ResourceDto } from "@/lib/service/HsService"
 import type { statusTabs } from "./resource-status"
 import type { PageFacts } from "./card-facts"
-import { isRoomOpen, toggleRoom } from "./open-rooms"
 import { RoomCard } from "./room-card"
 
 interface ResourceTableProps {
@@ -41,55 +40,25 @@ export function ResourceTable({ data, facts, totalCount, resourceTypeNames = {},
     }
 
     const selected = useAddressRecord({ param: "room", rows: data, load: openRoomAction })
-    const [others, setOthers] = useState<string[]>([])
-    const openRooms = { others, address: selected.id }
-    const clicked = useRef<string | null>(null)
-    const toggle = (id: string) => {
-        const next = toggleRoom(openRooms, id)
-        clicked.current = next.address
-        setOthers(next.others)
-        if (next.address !== selected.id) selected.select(next.address)
-    }
-
-    // A room opened by a link or the search may be far down the list.
-    const { id: addressId, record } = selected
-    const shown = Boolean(record)
-    useEffect(() => {
-        if (!addressId || !shown || addressId === clicked.current) return
-        clicked.current = addressId
-        const button = document.querySelector<HTMLElement>(`[data-room="${addressId}"]`)
-        button?.closest("article")?.scrollIntoView({ block: "nearest" })
-        button?.focus({ preventScroll: true })
-    }, [addressId, shown])
-
+    const { cardProps, pinned } = useOpenCards(selected, "room")
     const card = (room: ResourceDto) => (
         <RoomCard
             key={room.id}
             room={room}
             facts={facts}
             typeName={resourceTypeNames[room.resourceTypeId]}
-            open={isRoomOpen(openRooms, room.id)}
-            onToggle={() => toggle(room.id)}
             canManage={canManage}
             onEdit={handleEdit}
-            busy={room.id === addressId && selected.checking}
+            {...cardProps(room.id)}
         />
     )
-    const elsewhere = addressId && !data?.some(({ id }) => id === addressId)
 
     return (
         <>
             <DataTable
                 card={card}
                 // The room of a link or the search, when it is not on this page of the list.
-                pinned={
-                    elsewhere &&
-                    (record ? (
-                        card(record)
-                    ) : (
-                        <PanelPending noun="room" failed={record === null} inSheet={false} onClose={() => selected.select(null)} />
-                    ))
-                }
+                pinned={pinned(data, card)}
                 serverSearch
                 data={data}
                 totalCount={totalCount}

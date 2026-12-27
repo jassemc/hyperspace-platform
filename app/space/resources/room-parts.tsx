@@ -1,5 +1,6 @@
 import Image from "next/image"
 import { AmenityIcon } from "@/components/amenity-icon"
+import { StatusTag } from "@/components/cards/parts"
 import { formatTimeOfDay } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
@@ -9,15 +10,9 @@ import { OUT_OF_USE, RESOURCE_STATUS_CLASSES, RESOURCE_STATUS_LABELS } from "./r
 /** How the room stands, as a coloured tag. The word says it too. */
 export function RoomStatus({ room: { active, status } }: Readonly<{ room: Pick<ResourceDto, "active" | "status"> }>) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-sm font-bold",
-        (active && RESOURCE_STATUS_CLASSES[status]) || OUT_OF_USE,
-      )}
-    >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+    <StatusTag className={(active && RESOURCE_STATUS_CLASSES[status]) || OUT_OF_USE}>
       {active ? (RESOURCE_STATUS_LABELS[status] ?? "Unknown") : "Archived"}
-    </span>
+    </StatusTag>
   )
 }
 

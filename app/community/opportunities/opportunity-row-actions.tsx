@@ -8,26 +8,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Edit, Eye, MoreHorizontal, UserPlus } from "lucide-react"
+import { Edit, MoreHorizontal, UserPlus } from "lucide-react"
 import type { OpportunityDto } from "@/lib/service/HsService"
 import { conversionBlocker } from "./opportunity-meta"
 
 interface OpportunityRowActionsProps {
   opportunity: OpportunityDto
-  onDetails: (opportunity: OpportunityDto) => void
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
+  busy?: boolean
 }
 
 /**
- * One "⋯" trigger per row; the actions live in a dropdown, matching the
- * bookings table. The table owns the dialogs, so they outlive the menu.
+ * What can be done with an opportunity, behind one "⋯". The list owns the dialogs, so they outlive the menu.
  */
 export function OpportunityRowActions({
   opportunity,
-  onDetails,
   onEdit,
   onConvert,
+  busy,
 }: Readonly<OpportunityRowActionsProps>) {
   const blocker = conversionBlocker(opportunity)
   const label = opportunity.member?.fullName ?? "this opportunity"
@@ -38,16 +37,12 @@ export function OpportunityRowActions({
     // dialog closes.
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-11">
+        <Button variant="ghost" size="icon" className="size-11" disabled={busy}>
           <MoreHorizontal className="h-4 w-4" />
           <span className="sr-only">Open actions for {label}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onDetails(opportunity)}>
-          <Eye />
-          Details
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onEdit(opportunity)}>
           <Edit />
           Edit
