@@ -12,7 +12,8 @@ export function ListHeader({
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pb-4">
       <PageTitle light={light}>{title}</PageTitle>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      {/* A search box takes the whole line on a phone. */}
+      <div className="flex flex-wrap items-center gap-3 has-[input]:w-full sm:has-[input]:w-auto">{children}</div>
     </div>
   )
 }
@@ -22,27 +23,35 @@ export function ListPage({
   title,
   light,
   action,
+  skeleton = <TableSkeleton />,
   children,
-}: Readonly<{ title: string; light?: ReactNode; action: ReactNode; children: ReactNode }>) {
+}: Readonly<{
+  title: string
+  light?: ReactNode
+  action: ReactNode
+  /** The list before it is loaded, for one that is not a table. */
+  skeleton?: ReactNode
+  children: ReactNode
+}>) {
   return (
     <div className="w-full pt-6 pb-8">
       <ListHeader title={title} light={light}>
         {action}
       </ListHeader>
-      <Suspense fallback={<TableSkeleton />}>{children}</Suspense>
+      <Suspense fallback={skeleton}>{children}</Suspense>
     </div>
   )
 }
 
 /** A list page before its data is in, in the same places. */
-export function ListPageLoading() {
+export function ListPageLoading({ skeleton = <TableSkeleton /> }: Readonly<{ skeleton?: ReactNode }>) {
   return (
     <div className="w-full pt-6 pb-8">
       <div className="flex items-center justify-between gap-6 px-4 pb-4">
         <Skeleton className="h-8 w-56 md:h-12.5" />
         <Skeleton className="h-9 w-32" />
       </div>
-      <TableSkeleton />
+      {skeleton}
     </div>
   )
 }

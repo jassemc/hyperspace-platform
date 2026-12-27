@@ -13,21 +13,27 @@ export const RESOURCE_STATUS_LABELS: Record<ResourceStatus, string> = {
     unavailable: "Unavailable",
 }
 
-/** Pale blue is free, white with a line is taken, grey is out of use. The word says it too. */
+export const OUT_OF_USE = "bg-slate-200 text-slate-700"
+
+/** Green is free, blue is promised to someone, amber is free soon, red is taken, grey is out of use. */
 export const RESOURCE_STATUS_CLASSES: Record<ResourceStatus, string> = {
-    available: "bg-tint text-foreground",
-    reserved: "border border-input bg-background text-foreground",
-    partially_occupied: "border border-input bg-background text-foreground",
-    occupied: "border border-input bg-background text-foreground",
-    unavailable: "bg-slate-200 text-foreground",
+    available: "bg-free-tint text-free",
+    reserved: "bg-later-tint text-later",
+    partially_occupied: "bg-soon-tint text-soon",
+    occupied: "bg-taken-tint text-taken",
+    unavailable: OUT_OF_USE,
 }
 
 export const RESOURCE_STATUS_VALUES = Object.keys(RESOURCE_STATUS_LABELS) as ResourceStatus[]
 
-export const RESOURCE_STATUS_TABS = RESOURCE_STATUS_VALUES.map((value) => ({
-    value,
-    label: RESOURCE_STATUS_LABELS[value],
-}))
+/** A tab for each status, with how many of these rooms are in it. No numbers when the rooms are not known. */
+export function statusTabs(rooms: { status: ResourceStatus }[] | null) {
+    return RESOURCE_STATUS_VALUES.map((value) => ({
+        value,
+        label: RESOURCE_STATUS_LABELS[value],
+        count: rooms?.filter(({ status }) => status === value).length,
+    }))
+}
 
 export function isResourceStatus(value: string | undefined): value is ResourceStatus {
     return !!value && (RESOURCE_STATUS_VALUES as string[]).includes(value)

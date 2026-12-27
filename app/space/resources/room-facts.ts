@@ -1,4 +1,5 @@
 import type { Board, BoardBlock } from "@/app/today/board"
+import { RATE_INTERVAL_LABELS as INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
 import { formatPriceHt, formatTimeOfDay } from "@/lib/format"
 import type { RateIntervalType, ResourceRateDto } from "@/lib/service/HsService"
 
@@ -17,6 +18,24 @@ export function roomNow(
   return next ? `Free until ${time(next.startMs)}` : "Free for the rest of the day"
 }
 
+type Span = Pick<BoardBlock, "startMs" | "endMs">
+
+/** What can still be booked today, from now on: the open hours less the bookings. */
+export function freeTimes(open: Span[], blocks: Span[], now: number, minMinutes = 0): Span[] {
+  const booked = blocks.toSorted((a, b) => a.startMs - b.startMs)
+  return open
+    .flatMap(({ startMs, endMs }) => {
+      const free: Span[] = []
+      let from = Math.max(startMs, now)
+      for (const block of booked) {
+        if (block.startMs > from) free.push({ startMs: from, endMs: Math.min(block.startMs, endMs) })
+        from = Math.max(from, block.endMs)
+      }
+      return [...free, { startMs: from, endMs }]
+    })
+    .filter((span) => span.endMs > span.startMs && span.endMs - span.startMs >= minMinutes * 60_000)
+}
+
 function duration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
@@ -30,15 +49,25 @@ export function bookingLength(min?: number | null, max?: number | null): string 
   return max ? `Up to ${duration(max)}` : null
 }
 
-const PER: Record<RateIntervalType, string> = {
-  once: "once",
-  hour: "per hour",
-  half_day: "per half day",
-  day: "per day",
-  week: "per week",
-  month: "per month",
+const SHORTEST_FIRST: RateIntervalType[] = ["hour", "half_day", "day", "week", "month", "once"]
+
+/** One price of a list: what it is for, and a quieter line about it. */
+export interface PriceTile {
+  id: string
+  label: string
+  price: string
+  note: string | null
 }
 
-export function rateLine({ priceHt, intervalType, isWeekendRate }: ResourceRateDto): string {
-  return `${formatPriceHt(priceHt)} ${PER[intervalType]}${isWeekendRate ? ", weekends" : ""}`
+/** The prices of a room by length, a weekend price with the normal one it replaces. HT: before VAT. */
+export function priceTiles(rates: ResourceRateDto[]): PriceTile[] {
+  const text = ({ priceHt }: ResourceRateDto) => `${formatPriceHt(priceHt)} HT`
+  return SHORTEST_FIRST.flatMap((id) => {
+    const same = rates.filter(({ intervalType }) => intervalType === id)
+    const normal = same.find(({ isWeekendRate }) => !isWeekendRate)
+    const weekend = same.find(({ isWeekendRate }) => isWeekendRate)
+    const label = INTERVAL_LABELS[id]
+    if (normal) return [{ id, label, price: text(normal), note: weekend ? `${text(weekend)} on weekends` : null }]
+    return weekend ? [{ id, label, price: text(weekend), note: "Weekends only" }] : []
+  })
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceRateDto } from "@/lib/service/HsService"
-import { bookingLength, rateLine, roomNow } from "./room-facts"
+import { bookingLength, freeTimes, priceTiles, roomNow } from "./room-facts"
 
 const at = (time: string) => Date.parse(`2026-12-28T${time}:00Z`)
 const block = (from: string, to: string) => ({ startMs: at(from), endMs: at(to) })
@@ -49,18 +49,54 @@ describe("bookingLength", () => {
   })
 })
 
-describe("rateLine", () => {
-  const rate = { name: "Standard", intervalType: "half_day", priceHt: 80, isWeekendRate: false } as ResourceRateDto
+describe("priceTiles", () => {
+  const rate = (intervalType: string, priceHt: number, isWeekendRate = false) =>
+    ({ id: `${intervalType}${isWeekendRate}`, name: "Standard", intervalType, priceHt, isWeekendRate }) as ResourceRateDto
 
-  it("gives the price and what it is for", () => {
-    expect(rateLine(rate)).toMatch(/^80.* per half day$/)
+  it("has one for each length, the shortest first, with the weekend price under the normal one", () => {
+    expect(priceTiles([rate("once", 9), rate("day", 200), rate("hour", 50, true), rate("half_day", 120), rate("hour", 35)])).toEqual([
+      { id: "hour", label: "Per hour", price: "35 TND HT", note: "50 TND HT on weekends" },
+      { id: "half_day", label: "Per half day", price: "120 TND HT", note: null },
+      { id: "day", label: "Per day", price: "200 TND HT", note: null },
+      { id: "once", label: "One-off", price: "9 TND HT", note: null },
+    ])
   })
 
-  it("marks a weekend price", () => {
-    expect(rateLine({ ...rate, isWeekendRate: true })).toMatch(/per half day, weekends$/)
+  it("says so when a length is only sold on weekends", () => {
+    expect(priceTiles([rate("day", 200, true)])).toEqual([
+      { id: "day", label: "Per day", price: "200 TND HT", note: "Weekends only" },
+    ])
+  })
+})
+
+describe("freeTimes", () => {
+  const open = [block("09:00", "18:00")]
+
+  it("lists what is left between the bookings", () => {
+    expect(freeTimes(open, [block("12:00", "13:00"), block("09:30", "11:00")], at("08:00"))).toEqual([
+      block("09:00", "09:30"),
+      block("11:00", "12:00"),
+      block("13:00", "18:00"),
+    ])
   })
 
-  it("does not say per for a price paid once", () => {
-    expect(rateLine({ ...rate, intervalType: "once" })).toMatch(/ once$/)
+  it("starts from now", () => {
+    expect(freeTimes(open, [block("09:30", "11:00")], at("14:20"))).toEqual([block("14:20", "18:00")])
+    expect(freeTimes(open, [], at("18:00"))).toEqual([])
+  })
+
+  it("leaves out the hours it is closed, such as lunch", () => {
+    expect(freeTimes([block("09:00", "13:00"), block("14:00", "18:00")], [block("12:00", "15:00")], at("08:00"))).toEqual([
+      block("09:00", "12:00"),
+      block("15:00", "18:00"),
+    ])
+  })
+
+  it("reads bookings that overlap as one", () => {
+    expect(freeTimes(open, [block("09:00", "12:00"), block("10:00", "11:00")], at("08:00"))).toEqual([block("12:00", "18:00")])
+  })
+
+  it("leaves out what is too short to book", () => {
+    expect(freeTimes(open, [block("09:30", "17:00")], at("08:00"), 60)).toEqual([block("17:00", "18:00")])
   })
 })

@@ -24,6 +24,8 @@ interface AddResourceFormProps {
   isOpen: boolean
   onClose: () => void
   editingResource?: ResourceDto | null
+  /** What a new room starts as: the type of the page it is added from. */
+  startType?: { id: string; name: string }
 }
 
 const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
@@ -44,10 +46,10 @@ export function AddResourceForm(props: Readonly<AddResourceFormProps>) {
   return props.isOpen ? <ResourceForm {...props} /> : null
 }
 
-function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFormProps>) {
+function ResourceForm({ onClose, editingResource: room, startType }: Readonly<AddResourceFormProps>) {
   const [name, setName] = useState(room?.name ?? "")
   const [chosenLocationId, setLocationId] = useState(room?.locationId ?? "")
-  const [typeId, setTypeId] = useState(room?.resourceTypeId ?? "")
+  const [typeId, setTypeId] = useState(room?.resourceTypeId ?? startType?.id ?? "")
   const [capacity, setCapacity] = useState(String(room?.capacity ?? 1))
   const [rateIds, setRateIds] = useState(() => (room?.rates ?? []).map(({ id }) => id))
   const [amenityIds, setAmenityIds] = useState(() => (room?.amenities ?? []).map(({ id }) => id))
@@ -62,9 +64,11 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
   const plans = useList<PlanDto>(loadPlans)
   const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
   const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
+  // A new room goes by the name of its type, which can still be changed in the form.
+  const newName = types.items?.find(({ id }) => id === typeId)?.name ?? (typeId === startType?.id ? startType?.name : undefined)
   const { save, pending, error } = useFormSave<ActionState>({
     action: room ? updateResourceAction : createResourceAction,
-    done: room ? "Room saved" : "Room added",
+    done: room ? "Room saved" : `${newName ?? "Room"} added`,
     problems: { availability_periods_invalid: "Two of the dates it can be used overlap." },
     fallback: "The room could not be saved.",
     onClose,
@@ -116,6 +120,9 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
               <option value="">{types.items || types.failed ? "Choose a room type" : "Loading…"}</option>
               {room && !types.items?.some(({ id }) => id === room.resourceTypeId) && (
                 <option value={room.resourceTypeId}>{room.resourceType?.name ?? "The type it has now"}</option>
+              )}
+              {!room && startType && !types.items?.some(({ id }) => id === startType.id) && (
+                <option value={startType.id}>{startType.name}</option>
               )}
               {types.items?.map(({ id, name: label }) => (
                 <option key={id} value={id}>{label}</option>
@@ -171,7 +178,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
           options={rates.items?.map(rateOption) ?? null}
           own={ownRates}
           failed={rates.failed}
-          empty="This room type has no prices yet. Add them under Set up."
+          empty="This room type has no prices yet. Add them under Billing."
           value={rateIds}
           onChange={setRateIds}
         />
@@ -193,7 +200,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
           options={amenities.items?.map(amenityOption) ?? null}
           own={room?.amenities?.map(amenityOption)}
           failed={amenities.failed}
-          empty="There are no amenities yet. Add them under Set up."
+          empty="There are no amenities yet. Add them under Space."
           value={amenityIds}
           onChange={setAmenityIds}
         />
@@ -212,7 +219,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
           // An archived plan is refused, so only a list that is not there keeps the old ticks.
           own={plans.items ? undefined : room?.targetPlanIds.map((id) => ({ value: id, label: plans.failed ? "A plan ticked before" : "…" }))}
           failed={plans.failed}
-          empty="There are no plans yet. Add them under Set up."
+          empty="There are no plans yet. Add them under Billing."
           value={planIds}
           onChange={setPlanIds}
         />
@@ -253,7 +260,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
   return (
     <FormDialog
       tabs={tabs}
-      title={room ? "Edit room" : "New room"}
+      title={room ? "Edit room" : `New ${newName ?? "room"}`}
       description="A room, a desk or anything else people use in the space."
       onClose={onClose}
       onSubmit={save}
@@ -268,7 +275,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
             ]}
           />
           <SaveBlock
-            label={room ? "Save changes" : "Add room"}
+            label={room ? "Save changes" : `Add ${newName ?? "room"}`}
             pending={pending}
             missing={
               chooseFirst([!typeId && "a room type", !locationId && "a location"]) ??

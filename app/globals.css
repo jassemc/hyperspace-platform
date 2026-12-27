@@ -10,6 +10,14 @@
   --color-waiting: var(--waiting);
   --color-tint: var(--tint);
   --color-finished: var(--finished);
+  --color-free: var(--free);
+  --color-free-tint: var(--free-tint);
+  --color-later: var(--later);
+  --color-later-tint: var(--later-tint);
+  --color-soon: var(--soon);
+  --color-soon-tint: var(--soon-tint);
+  --color-taken: var(--taken);
+  --color-taken-tint: var(--taken-tint);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -91,6 +99,15 @@
   --tint: #dbe8fd;
   /* A booking that is over, on the blue board. */
   --finished: #a9c3f8;
+  /* How a room stands, in the colours of the booking page. */
+  --free: #166534;
+  --free-tint: #dcf3e3;
+  --later: #1d4ed8;
+  --later-tint: #dbe8fd;
+  --soon: #85540a;
+  --soon-tint: #fdeecb;
+  --taken: #a83832;
+  --taken-tint: #fae3e1;
 }
 
 .dark {

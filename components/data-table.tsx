@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table"
 import React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Input } from "@/components/ui/input"
+import { SearchBox } from "@/components/list-search"
 import { NativeSelect } from "@/components/ui/native-select"
 import { LOAD_FAILED } from "@/app/today/section"
 import { cn } from "@/lib/utils"
@@ -37,7 +37,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Loader2, Search, SlidersHorizontal, X } from "lucide-react"
+import { Loader2, SlidersHorizontal } from "lucide-react"
 import { DateRangeFilter } from "@/components/ui/date-range-filter"
 
 declare module "@tanstack/react-table" {
@@ -94,7 +94,15 @@ export interface TableDateRangeFilter {
 export type TableFilter = TableSelectFilter | TableDateRangeFilter
 
 interface DataTableProps<TData, TValue> {
-    columns: ColumnDef<TData, TValue>[]
+    /** Left out by a list that draws cards. */
+    columns?: ColumnDef<TData, TValue>[]
+    /**
+     * Draws each row as a card, one under the other, instead of a table. Such a
+     * list has no "name" column to filter, so it needs `serverSearch`.
+     */
+    card?: (row: TData) => React.ReactNode
+    /** A card over the list, for a record that is not on this page of it. */
+    pinned?: React.ReactNode
     /** Null when the rows could not be loaded, which must not read as none. */
     data: TData[] | null
     totalCount?: number
@@ -122,6 +130,10 @@ interface DataTableProps<TData, TValue> {
      */
     serverSearch?: boolean
     searchPlaceholder?: string
+    /** The page has its own ListSearch, so the list draws none. Needs `serverSearch`. */
+    searchElsewhere?: boolean
+    /** Query params that say which list this is, so "Clear filters" keeps them. */
+    keepParams?: string[]
     /** Rows across every status, for the "All" tab. */
     statusAllCount?: number
     /** Extra dropdown filters, each owning one query param. */
@@ -151,6 +163,7 @@ const statusTabClass =
 
 /** One array for every render: the table recomputes its rows when it changes. */
 const NO_ROWS: unknown[] = []
+const NO_COLUMNS: never[] = []
 
 /** Matches pageQuery() in lib/search-params, which assumes it when absent. */
 const DEFAULT_PAGE_SIZE = 10
@@ -164,7 +177,9 @@ const DEFAULT_STATUS_TAB_OPTIONS: StatusTabOption[] = [
 ]
 
 export function DataTable<TData, TValue>({
-    columns,
+    columns = NO_COLUMNS,
+    card,
+    pinned,
     data: loadedData,
     totalCount,
     showStatusTabs = false,
@@ -176,6 +191,8 @@ export function DataTable<TData, TValue>({
     selectedRow,
     serverSearch = false,
     searchPlaceholder = "Find a name",
+    searchElsewhere = false,
+    keepParams = [],
     statusAllCount,
     filters = [],
     inlineFilters = false,
@@ -411,8 +428,10 @@ export function DataTable<TData, TValue>({
         // Kept: the tab the table sits in, on a member's or company's page, and
         // the status tab of a list that chooses its own.
         const kept = new URLSearchParams()
-        const tab = searchParams.get("tab")
-        if (tab) kept.set("tab", tab)
+        for (const key of ["tab", ...keepParams]) {
+            const value = searchParams.get(key)
+            if (value) kept.set(key, value)
+        }
         if (statusTab) kept.set("status", statusTab)
         if (pageSize !== DEFAULT_PAGE_SIZE) kept.set("pageSize", String(pageSize))
         const query = kept.toString()
@@ -420,6 +439,24 @@ export function DataTable<TData, TValue>({
         // write the query back cannot then restore a filter mid-navigation.
         startTransition(() => router.replace(query ? `?${query}` : pathname))
     }
+
+    const perPage = card ? "Per page" : "Rows per page"
+    const noRows = (
+        <div className="flex flex-col items-center justify-center gap-3">
+            <div className="text-sm text-muted-foreground">
+                {pastEnd && total > 0
+                    ? "Loading the last page..."
+                    : hasFilters
+                      ? card ? "Nothing matches these filters." : "No rows match these filters."
+                      : emptyText}
+            </div>
+            {hasFilters && (
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                    Clear filters
+                </Button>
+            )}
+        </div>
+    )
 
     return (
         <div className="w-full">
@@ -452,25 +489,14 @@ export function DataTable<TData, TValue>({
                     </Tabs>
                 )}
 
-                <div className="relative w-full sm:w-auto sm:max-w-72 sm:flex-1 sm:basis-48">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        placeholder={searchPlaceholder}
+                {!searchElsewhere && (
+                    <SearchBox
                         value={searchValue}
-                        onChange={(event) => changeSearch(event.target.value)}
-                        className="h-11 pl-9 pr-9"
+                        onChange={changeSearch}
+                        placeholder={searchPlaceholder}
+                        className="w-full sm:w-auto sm:max-w-72 sm:flex-1 sm:basis-48"
                     />
-                    {searchValue && (
-                        <button
-                            type="button"
-                            onClick={() => changeSearch("")}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            <X className="h-3.5 w-3.5" />
-                            <span className="sr-only">Clear search</span>
-                        </button>
-                    )}
-                </div>
+                )}
 
                 {filters.length > 0 && inlineFilters && (
                     <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -615,10 +641,22 @@ export function DataTable<TData, TValue>({
                         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     </div>
                 )}
+                {pinned && <div className="pb-3">{pinned}</div>}
                 {loadedData === null ? (
                     <p className="border-t py-6 text-destructive">{LOAD_FAILED}</p>
                 ) : (
                 <>
+                {card ? (
+                    data.length > 0 ? (
+                        <ul className="grid gap-3 pb-4">
+                            {table.getRowModel().rows.map((row) => (
+                                <li key={(row.original as { id?: string }).id ?? row.id}>{card(row.original)}</li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <div className="grid h-40 place-items-center border-t text-center">{noRows}</div>
+                    )
+                ) : (
                 <Table role="table" className={cn(stacked && "@max-2xl:block")}>
                     <TableHeader role="rowgroup" className={cn(stacked && "@max-2xl:hidden")}>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -667,25 +705,13 @@ export function DataTable<TData, TValue>({
                         ) : (
                             <TableRow role="row" className={cn(stacked && "@max-2xl:block")}>
                                 <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:block")}>
-                                    <div className="flex flex-col items-center justify-center gap-3">
-                                        <div className="text-sm text-muted-foreground">
-                                            {pastEnd && total > 0
-                                                ? "Loading the last page..."
-                                                : hasFilters
-                                                  ? "No rows match these filters."
-                                                  : emptyText}
-                                        </div>
-                                        {hasFilters && (
-                                            <Button variant="outline" size="sm" onClick={clearFilters}>
-                                                Clear filters
-                                            </Button>
-                                        )}
-                                    </div>
+                                    {noRows}
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
+                )}
 
                 {/* Range, page and page size answer the same question, so they
                     sit together rather than at opposite corners of the screen. */}
@@ -751,9 +777,9 @@ export function DataTable<TData, TValue>({
                     </Pagination>
 
                     <div className="flex items-center gap-2">
-                        <span className="whitespace-nowrap">Rows per page</span>
+                        <span className="whitespace-nowrap">{perPage}</span>
                         <select
-                            aria-label="Rows per page"
+                            aria-label={perPage}
                             className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs dark:bg-input/30"
                             value={pagination.pageSize}
                             onChange={(event) =>

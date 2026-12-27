@@ -34,7 +34,7 @@ export function RoomHolders({
   return (
     <ul>
       {holders.map(({ assignment, state, customer, plan }) => (
-        <li key={assignment.id} className="border-b py-3 first:pt-0">
+        <li key={assignment.id} className="border-b py-3 first:pt-0 last:border-b-0 last:pb-0">
           <div className="flex items-start justify-between gap-3">
             <Link
               href={membershipPath(assignment.membershipId)}

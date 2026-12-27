@@ -1,12 +1,13 @@
 "use server"
 
-import { rangeFor } from "@/components/booking/calendar/types"
+import { addDays, rangeFor } from "@/components/booking/calendar/types"
 import { assignmentState, type AssignmentState } from "@/components/assignments/assignment-state"
 import { buildBoard, type Board } from "@/app/today/board"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
+import { wallClockToUtcMs } from "@/lib/slots"
 import { getBookingCalendar, getListAssignments, getListPlans, getMembership, getResource } from "@/lib/service"
 import type {
   AssignmentDto,
@@ -15,6 +16,8 @@ import type {
   PlanDto,
   ResourceDto,
 } from "@/lib/service/HsService"
+import { planTiles } from "./card-facts"
+import type { PriceTile } from "./room-facts"
 
 /** Older ones only say who was there before, so a few are enough. */
 const OVER_SHOWN = 3
@@ -31,10 +34,12 @@ export interface RoomPanelData {
   today: string
   /** Null when it could not be loaded, undefined for a room nobody can book. */
   day: Board | null | undefined
+  /** The hours it is open today; the board only knows them in whole hours. */
+  open: { startMs: number; endMs: number }[]
   /** Null when they could not be loaded, which must not read as nobody. */
   holders: RoomHolder[] | null
   /** The plans that come with this room. Null when they could not be loaded. */
-  plans: string[] | null
+  plans: PriceTile[] | null
 }
 
 export async function openRoomAction(id: string): Promise<ResourceDto | null> {
@@ -64,6 +69,18 @@ async function roomHolders(resourceId: string, today: string): Promise<RoomHolde
   )
 }
 
+function openToday({ resources, timezone }: BookingCalendarDto, today: string) {
+  return resources
+    .flatMap(({ days }) => days.filter(({ date }) => date === today))
+    .flatMap(({ windows }) => windows)
+    .map(({ open, close }) => {
+      const startMs = wallClockToUtcMs(today, open, timezone)
+      const endMs = wallClockToUtcMs(today, close, timezone)
+      // Closing at midnight is the start of the next day.
+      return { startMs, endMs: endMs > startMs ? endMs : wallClockToUtcMs(addDays(today, 1), "00:00", timezone) }
+    })
+}
+
 /** What the panel shows beyond the row itself. Each part fails on its own. */
 export async function getRoomPanelAction(
   room: Pick<ResourceDto, "id" | "active" | "targetPlanIds"> & { canBook: boolean },
@@ -88,7 +105,9 @@ export async function getRoomPanelAction(
   return {
     today,
     day: calendar && buildBoard(calendar, today),
+    open: calendar ? openToday(calendar, today) : [],
     holders,
-    plans: plans && plans.filter(({ id }) => room.targetPlanIds.includes(id)).map(({ name }) => name),
+    plans:
+      plans && planTiles(plans.filter(({ id, status }) => status === "active" && room.targetPlanIds.includes(id))),
   }
 }
