@@ -59,7 +59,7 @@ export function RoomsBoard({
           <>
             {board.closed && <p className="font-semibold">Closed today.</p>}
             {board.rooms.length === 0 ? (
-              <p className="font-semibold">No rooms can be booked yet. Add them under Set up.</p>
+              <p className="font-semibold">No rooms can be booked yet. Add them under Space.</p>
             ) : (
               <div className="hidden md:block">
                 <DayBoard board={board} now={now} currentId={current?.id} onOpen={open} />

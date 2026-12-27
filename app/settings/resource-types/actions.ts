@@ -1,7 +1,8 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, problem, text } from "@/lib/action-state"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { createResourceType, updateResourceType } from "@/lib/service"
 import { toSlug } from "@/lib/slug"
 import { TYPE_USES } from "./type-use"
@@ -10,6 +11,7 @@ import { TYPE_USES } from "./type-use"
 const chosenUse = (formData: FormData) => TYPE_USES.find(({ value }) => value === text(formData, "use"))?.flags
 
 function revalidate() {
+  revalidateTag(STATS_CACHE_TAGS.resourceTypes)
   revalidatePath("/settings/resource-types")
   revalidatePath("/space/resources")
 }

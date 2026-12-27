@@ -152,7 +152,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           name="requestedPlanId"
           options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
           failed={plans.failed}
-          empty="No plan is on sale. Plans are added under Set up."
+          empty="No plan is on sale. Plans are added under Billing."
           value={plan}
           onChange={(next) => {
             setPlan(next)

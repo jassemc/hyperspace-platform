@@ -1,29 +1,19 @@
 import { describe, expect, it } from "vitest"
 import { existsSync } from "node:fs"
-import { activeUrl, navigation, phoneTabs } from "./navigation-config"
+import { activeUrl, isOpen, navigation, phoneTabs, roomTypeUrl } from "./navigation-config"
 
 const entries = navigation.flatMap((group) => group.items)
 
 describe("navigation", () => {
   it("lists what the spec names, in order", () => {
     expect(navigation.map((group) => [group.title, group.items.map((item) => item.title)])).toEqual([
-      [undefined, ["Today", "Bookings", "Check-ins", "Opportunities"]],
-      ["People", ["Members", "Companies", "Memberships"]],
-      ["Money", ["Invoices", "Charges", "Credits", "Reports"]],
+      [undefined, ["Today", "Reports"]],
+      ["Operations", ["Bookings", "Check-ins", "Opportunities", "Members", "Companies", "Memberships"]],
       [
-        "Set up",
-        [
-          "Rooms and desks",
-          "Room types",
-          "Room prices",
-          "Plans",
-          "Plan categories",
-          "Extras",
-          "Amenities",
-          "Discounts",
-          "Location",
-        ],
+        "Billing",
+        ["Invoices", "Charges", "Credits", "Plans", "Plan categories", "Room prices", "Extras", "Discounts"],
       ],
+      ["Space", ["Location", "Rooms and desks", "Room types", "Amenities"]],
     ])
   })
 
@@ -47,8 +37,34 @@ describe("activeUrl", () => {
     expect(activeUrl("/community/members/42")).toBe("/community/members")
   })
 
+  it("marks the room type whose rooms are listed, and all rooms without one", () => {
+    expect(activeUrl("/space/resources", "42")).toBe(roomTypeUrl("42"))
+    expect(activeUrl("/space/resources", null)).toBe("/space/resources")
+    expect(activeUrl("/billing/resource-rates", "42")).toBe("/billing/resource-rates")
+  })
+
   it("does not take one entry for another that starts with the same letters", () => {
     expect(activeUrl("/community/memberships")).toBe("/community/memberships")
     expect(activeUrl("/space/planning")).toBeUndefined()
+  })
+})
+
+describe("isOpen", () => {
+  const section = (title: string) => navigation.find((group) => group.title === title)!
+
+  it("starts with the daily work and the section of this page", () => {
+    const open = (active: string) => navigation.filter((group) => group.title && isOpen(group, active, {})).map(({ title }) => title)
+    expect(open("/today")).toEqual(["Operations"])
+    expect(open("/billing/invoices")).toEqual(["Operations", "Billing"])
+    expect(open(roomTypeUrl("42"))).toEqual(["Operations", "Space"])
+  })
+
+  it("follows what was chosen, also for the section of this page", () => {
+    expect(isOpen(section("Space"), "/today", { Space: true })).toBe(true)
+    expect(isOpen(section("Billing"), "/billing/invoices", { Billing: false })).toBe(false)
+  })
+
+  it("never hides the entries above the sections", () => {
+    expect(isOpen(navigation[0], undefined, {})).toBe(true)
   })
 })

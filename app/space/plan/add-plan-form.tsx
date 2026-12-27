@@ -201,7 +201,7 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
         options={extras.items?.map(extraOption) ?? null}
         own={plan?.extras?.map(extraOption)}
         failed={extras.failed}
-        empty="There are no extras yet. Add them under Set up."
+        empty="There are no extras yet. Add them under Billing."
         value={extraIds}
         onChange={setExtraIds}
       />
@@ -220,7 +220,7 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
           }
           own={roomDiscounts.items ? undefined : plan?.rateDiscounts?.map(({ id, code }) => ({ value: id, label: code }))}
           failed={roomDiscounts.failed}
-          empty="There are no room discounts yet. Add them under Set up."
+          empty="There are no room discounts yet. Add them under Billing."
           value={roomDiscountIds}
           onChange={setRoomDiscountIds}
         />

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { rowActions, SetupList, SetupName } from "@/components/setup/setup-list"
 import { useEditing } from "@/components/setup/use-editing"
+import { roomTypeUrl } from "@/lib/navigation-config"
 import type { ResourceTypeDto } from "@/lib/service/HsService"
 import { AddResourceTypeForm } from "./add-resource-type-form"
 import { TYPE_USES, typeUseOf } from "./type-use"
@@ -54,7 +55,7 @@ export function RoomTypeList({
             head: "Rooms and desks",
             cell: ({ id, name }) => (
               <Link
-                href={`/space/resources?resourceTypeId=${id}`}
+                href={roomTypeUrl(id)}
                 prefetch={false}
                 aria-label={`${rooms(id)}: ${name}`}
                 className="tabular-nums underline underline-offset-3 hover:text-primary"

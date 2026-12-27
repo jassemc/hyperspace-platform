@@ -76,7 +76,7 @@ export function IncludesField({
         name="amenities"
         options={amenities.items || amenities.failed ? asTicks(options.amenities) : null}
         failed={amenities.failed}
-        empty="There are no amenities yet. Add them under Set up."
+        empty="There are no amenities yet. Add them under Space."
         value={own(options.amenities)}
         onChange={tick(options.amenities)}
       />

@@ -110,7 +110,7 @@ export function CalendarViews({
               <p className="font-semibold">
                 {state.resourceTypeId
                   ? "No room of this type can be booked."
-                  : "No rooms can be booked yet. Add them under Set up."}
+                  : "No rooms can be booked yet. Add them under Space."}
               </p>
             )
           ) : view === "month" ? (

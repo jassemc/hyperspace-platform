@@ -163,7 +163,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               }
               own={discount?.planIds.map((id) => ({ value: id, label: plans.items || plans.failed ? "A plan missing from this list" : "…" }))}
               failed={plans.failed}
-              empty="There are no plans yet. Add them under Set up."
+              empty="There are no plans yet. Add them under Billing."
               value={planIds}
               onChange={setPlanIds}
             />
@@ -182,7 +182,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               }
               own={discount?.resourceRateIds.map((id) => ({ value: id, label: rates.items || rates.failed ? "A price missing from this list" : "…" }))}
               failed={rates.failed}
-              empty="There are no room prices yet. Add them under Set up."
+              empty="There are no room prices yet. Add them under Billing."
               value={rateIds}
               onChange={setRateIds}
             />

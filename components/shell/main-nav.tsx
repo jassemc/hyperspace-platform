@@ -1,20 +1,23 @@
 "use client"
 
-import { Suspense, use, useEffect, useState, type ReactNode } from "react"
+import { Fragment, Suspense, use, useEffect, useId, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
 import { Logo } from "@/components/logo"
 import { LogoutButton } from "@/components/logout-button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import type { AppUser } from "@/lib/auth/user"
-import { activeUrl, navigation, phoneTabs, type NavGroup } from "@/lib/navigation-config"
+import { activeUrl, isOpen, isWithin, navigation, phoneTabs, roomTypeUrl, ROOMS_URL, type NavGroup, type NavItem } from "@/lib/navigation-config"
 import { cn } from "@/lib/utils"
 import { QuickActions } from "./quick-actions"
+import { useChosenSections } from "./use-chosen-sections"
 
 interface MainNavProps {
   user: AppUser
   admin: Promise<boolean>
+  /** Null when they could not be loaded; the menu then has one entry for all rooms. */
+  roomTypes: Promise<{ id: string; name: string }[] | null>
   /** What waits behind an entry, by its URL. */
   badges: Record<string, ReactNode>
 }
@@ -36,40 +39,74 @@ function AdminOnly({ admin, children }: Readonly<{ admin: Promise<boolean>; chil
   return use(admin) ? children : null
 }
 
+function NavLink({ item, active, badge, className }: Readonly<{ item: NavItem; active?: string; badge?: ReactNode; className?: string }>) {
+  const here = item.url === active
+  return (
+    <Link
+      href={item.url}
+      prefetch={false}
+      aria-current={here ? "page" : undefined}
+      className={cn(row, className, here && "bg-accent font-extrabold")}
+    >
+      {item.title}
+      {badge}
+    </Link>
+  )
+}
+
+/** An entry for each room type, or for all rooms while there is no type to show. */
+function RoomTypeLinks({
+  roomTypes,
+  active,
+  all,
+}: Readonly<Pick<MainNavProps, "roomTypes"> & { active?: string; all: ReactNode }>) {
+  const types = use(roomTypes)
+  if (!types?.length) return all
+  return types.map(({ id, name }) => (
+    <NavLink key={id} item={{ title: name, url: roomTypeUrl(id) }} active={active} className="pl-5" />
+  ))
+}
+
 function Group({
   group,
   active,
   admin,
+  roomTypes,
   badges,
-}: Readonly<{ group: NavGroup; active?: string } & Pick<MainNavProps, "admin" | "badges">>) {
-  const here = group.items.some((item) => item.url === active)
-  const [toggled, setToggled] = useState<boolean | null>(null)
-  const open = !group.collapsed || (toggled ?? here)
+}: Readonly<{ group: NavGroup; active?: string } & Pick<MainNavProps, "admin" | "roomTypes" | "badges">>) {
+  const { chosen, choose } = useChosenSections()
+  const listId = useId()
+  const { title, items } = group
+  const open = isOpen(group, active, chosen)
 
   return (
     <div className="flex flex-col gap-0.5">
-      {group.collapsed ? (
-        <button type="button" className={row} aria-expanded={open} onClick={() => setToggled(!open)}>
-          {group.title}
-          <ChevronDown aria-hidden="true" className={cn("size-4.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+      {title && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => choose(title, !open)}
+          className={cn(row, "cursor-pointer font-bold", !open && isWithin(group, active) && "bg-accent font-extrabold")}
+        >
+          {title}
+          <span className="flex items-center gap-1.5">
+            {/* What waits inside must not go unseen. */}
+            {!open && items.map(({ url }) => <Fragment key={url}>{badges[url]}</Fragment>)}
+            <ChevronDown aria-hidden className={cn("size-4.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+          </span>
         </button>
-      ) : (
-        group.title && <div className="px-2.5 pb-0.5 text-sm text-muted-foreground">{group.title}</div>
       )}
-      {open &&
-        group.items.map((item) => {
-          const link = (
-            <Link
-              key={item.url}
-              href={item.url}
-              prefetch={false}
-              aria-current={item.url === active ? "page" : undefined}
-              className={cn(row, group.collapsed && "pl-5", item.url === active && "bg-accent font-extrabold")}
-            >
-              {item.title}
-              {badges[item.url]}
-            </Link>
-          )
+      <div id={listId} hidden={!open} className={cn("flex-col gap-0.5", open && "flex")}>
+        {items.map((item) => {
+          const link = <NavLink key={item.url} item={item} active={active} badge={badges[item.url]} className={title && "pl-5"} />
+          if (item.url === ROOMS_URL) {
+            return (
+              <Suspense key={item.url} fallback={null}>
+                <RoomTypeLinks roomTypes={roomTypes} active={active} all={link} />
+              </Suspense>
+            )
+          }
           return item.adminOnly ? (
             <Suspense key={item.url} fallback={null}>
               <AdminOnly admin={admin}>{link}</AdminOnly>
@@ -78,19 +115,23 @@ function Group({
             link
           )
         })}
+      </div>
     </div>
   )
 }
 
-export function MainNav({ user, admin, badges }: Readonly<MainNavProps>) {
-  const active = activeUrl(usePathname())
+/** The menu entry of this page; the rooms of one type have an entry of their own. */
+const useActiveUrl = () => activeUrl(usePathname(), useSearchParams().get("resourceTypeId"))
+
+export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProps>) {
+  const active = useActiveUrl()
 
   return (
     <div className="flex min-h-full flex-col gap-5 px-3 py-5.5">
       <HomeLink />
-      <nav aria-label="Main" className="flex flex-col gap-5">
+      <nav aria-label="Main" className="flex flex-col gap-3">
         {navigation.map((group) => (
-          <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} badges={badges} />
+          <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
         ))}
       </nav>
       <div className="mt-auto border-t pt-3">
@@ -107,10 +148,11 @@ export function MainNav({ user, admin, badges }: Readonly<MainNavProps>) {
 /** The bottom bar on a phone. More opens the whole menu. */
 export function PhoneNav(props: Readonly<MainNavProps>) {
   const pathname = usePathname()
-  const active = activeUrl(pathname)
+  const active = useActiveUrl()
   const [open, setOpen] = useState(false)
 
-  useEffect(() => setOpen(false), [pathname])
+  // From one room type to another only the entry changes, not the path.
+  useEffect(() => setOpen(false), [pathname, active])
 
   const tab =
     "flex min-h-14 flex-1 items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"

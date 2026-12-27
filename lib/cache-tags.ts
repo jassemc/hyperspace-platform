@@ -12,6 +12,7 @@ export const STATS_CACHE_TAGS = {
   bookings: "stats:bookings",
   memberships: "stats:memberships",
   companies: "stats:companies",
+  resourceTypes: "stats:resource-types",
 } as const
 
 export type StatsCacheTag = (typeof STATS_CACHE_TAGS)[keyof typeof STATS_CACHE_TAGS]

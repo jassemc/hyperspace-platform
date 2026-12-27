@@ -80,7 +80,7 @@ export function NewMembershipForm({
   const planMessage = () => {
     if (plansFailed) return "The plans could not be loaded. Close the form and open it again."
     if (plans === null) return "Loading the plans…"
-    if (plans.length === 0) return "No plan is on sale. Plans are added under Set up."
+    if (plans.length === 0) return "No plan is on sale. Plans are added under Billing."
     return planOptions.length === 0 ? `No plan called “${planTerm.trim()}”.` : null
   }
 

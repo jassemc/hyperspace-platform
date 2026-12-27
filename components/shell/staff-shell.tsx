@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react"
 import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
+import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
@@ -23,6 +24,7 @@ export async function StaffShell({
   const nav = {
     user,
     admin,
+    roomTypes: roomTypes(),
     badges: {
       "/booking/bookings": (
         <Suspense fallback={null}>

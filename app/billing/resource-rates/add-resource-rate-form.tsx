@@ -123,7 +123,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
         options={extras.items?.map(extraOption) ?? null}
         own={rate?.extras?.map(extraOption)}
         failed={extras.failed}
-        empty="There are no extras yet. Add them under Set up."
+        empty="There are no extras yet. Add them under Billing."
         value={extraIds}
         onChange={setExtraIds}
       />
