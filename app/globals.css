@@ -35,24 +35,6 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-
-  --animate-meteor: meteor 1.2s ease-in both;
-  @keyframes meteor {
-    0% {
-      transform: scaleX(0.2);
-      opacity: 0;
-    }
-    20% {
-      opacity: 1;
-    }
-    65% {
-      opacity: 1;
-    }
-    100% {
-      transform: translateX(var(--fall));
-      opacity: 0;
-    }
-  }
 }
 :root {
   --radius: 0.5rem;
