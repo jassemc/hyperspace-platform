@@ -8,7 +8,6 @@ import { SaveBlock } from "@/components/form/summary"
 import { Input } from "@/components/ui/input"
 import { signInProblem } from "@/lib/auth/sign-in-problem"
 import { createClient } from "@/lib/supabase/client"
-import { AuthCard } from "../auth-card"
 
 interface Wrong {
   email?: string | null
@@ -50,7 +49,7 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
   }
 
   return (
-    <AuthCard title="Log in to the staff app">
+    <>
       {/* No field has a name, so a page still loading can never put the password in the address bar. */}
       <form method="post" noValidate onSubmit={logIn} className="grid gap-5">
         <Field id="email" label="Email" problem={wrong.email}>
@@ -70,7 +69,7 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
             className="h-11 md:text-base"
           />
         </Field>
-        <div className="relative">
+        <div className="grid gap-2">
           <PasswordField
             id="password"
             label="Password"
@@ -83,16 +82,15 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
               setWrong({ ...wrong, password: null })
             }}
           />
-          {/* Beside the label, but after the password for the keyboard. */}
           <Link
             href="/auth/forgot-password"
-            className="absolute -top-1.5 right-0 inline-flex min-h-9 items-center text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
+            className="inline-flex min-h-9 items-center justify-self-end text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
           >
             Forgot your password?
           </Link>
         </div>
         <SaveBlock label="Log in" pending={pending} pendingLabel="Logging in…" error={error} />
       </form>
-    </AuthCard>
+    </>
   )
 }

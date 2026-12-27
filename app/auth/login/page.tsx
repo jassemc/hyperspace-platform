@@ -22,22 +22,29 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-5 md:p-10">
+      <div className="flex flex-col gap-6 p-5 md:p-10">
         <div role="img" aria-label="Hyperspace" className="flex justify-center lg:justify-start">
           <Logo />
         </div>
         <main className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-sm space-y-4">
+          <div className="w-full max-w-md">
+            <h1 className="text-center text-3xl font-bold tracking-tight md:text-4xl">Welcome back</h1>
+            <p className="mt-3 text-center text-muted-foreground">Enter your email and password to access your account.</p>
             {expired && (
-              <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              <p role="status" className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
                 Your session has expired. Please log in again.
               </p>
             )}
-            <LoginForm next={next} />
+            <div className="mt-8 md:mt-10">
+              <LoginForm next={next} />
+            </div>
           </div>
         </main>
+        <footer className="text-center text-sm text-muted-foreground lg:text-left">
+          Copyright © {new Date().getFullYear()} Hyperspace
+        </footer>
       </div>
-      <div className="relative hidden bg-muted lg:block">
+      <div className="relative m-5 hidden overflow-hidden rounded-2xl bg-muted lg:ml-0 lg:block">
         <Image
           src="/login-photo.jpg"
           alt=""
@@ -45,7 +52,7 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
           priority
           // As wide as its half, or wider when the height decides: the photo is 3 by 2.
           sizes="(min-width: 64rem) max(50vw, 150vh), 1px"
-          className="object-cover object-right dark:brightness-[0.2] dark:grayscale"
+          className="object-cover object-right"
         />
       </div>
     </div>
