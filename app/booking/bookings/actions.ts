@@ -362,7 +362,7 @@ export type BookingPanelData = {
    * What the website request typed where it differs from the member's record.
    * It is kept on the lead, which is not listed while the booking waits.
    */
-  typed: { name: string | null; phone: string | null } | null
+  typed: ReturnType<typeof differentContact> | null
 }
 
 /** Everything the panel shows beyond the row itself. Each part fails on its own. */

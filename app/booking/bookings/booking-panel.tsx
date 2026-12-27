@@ -134,6 +134,7 @@ export function BookingPanel({
             <PanelNote>
               {BOOKING_SOURCE_LABELS[booking.source] ?? booking.source}
               {typed?.name && `, as ${typed.name}`}
+              {typed?.company && `, for ${typed.company}`}
             </PanelNote>
           </PanelRow>
         </dl>
