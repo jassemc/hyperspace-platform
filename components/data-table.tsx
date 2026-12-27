@@ -111,7 +111,7 @@ interface DataTableProps<TData, TValue> {
     /**
      * The tab shown, for a list that picks one itself when the URL names
      * none. Every change made here then writes it to the URL, so typing a
-     * search or turning a page never lands on another tab. "All" comes last.
+     * search or turning a page never lands on another tab.
      */
     statusTab?: string
     /** What an unfiltered list says when it has no rows. */
@@ -382,7 +382,7 @@ export function DataTable<TData, TValue>({
     const hasFilters = activeCount > 0
 
     const allTab: StatusTabOption = { value: "all", label: "All", count: statusAllCount }
-    const statusTabs = statusTab ? [...statusTabOptions, allTab] : [allTab, ...statusTabOptions]
+    const statusTabs = [allTab, ...statusTabOptions]
 
     const applyFilter = (key: string, value: string) => {
         const params = currentParams()
