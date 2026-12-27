@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { bodyTransform, createSpacewalk, DURATION, REST, tetherPath, type Pose } from "./spacewalk"
+import { bodyTransform, createSpacewalk, REST, tetherPath, type Pose } from "./spacewalk"
 
 const LIMBS = {
   backArm: { d: "M15 28L7 35", pivot: "15 28", angle: ({ arms }: Pose) => arms },
@@ -10,7 +10,7 @@ const LIMBS = {
   frontLeg: { d: "M28 39L34 48", pivot: "28 39", angle: ({ legs }: Pose) => legs * 0.7 },
 }
 
-/** An astronaut on a tether, tied to the end of the word it is placed in. */
+/** An astronaut on a tether, tied to the end of the word it is placed in, to drag and throw. */
 export function Spacewalker() {
   const drawing = useRef<SVGSVGElement>(null)
 
@@ -18,25 +18,49 @@ export function Spacewalker() {
     const svg = drawing.current
     if (!svg || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     const tether = svg.querySelector("[data-tether]")
-    const body = svg.querySelector("[data-body]")
+    const body = svg.querySelector<SVGGElement>("[data-body]")
     const limbs = Object.entries(LIMBS).map(([name, limb]) => ({ ...limb, part: svg.querySelector(`[data-limb=${name}]`) }))
-    const poseAt = createSpacewalk()
+    const walk = createSpacewalk()
     let frame = 0
     let last: number | null = null
-    let elapsed = 0
 
     function draw(now: number) {
       // A tab that was in the background goes on where it stopped.
-      elapsed += last === null ? 0 : Math.min((now - last) / 1000, 0.05)
+      walk.advance(last === null ? 0 : Math.min((now - last) / 1000, 0.05))
       last = now
-      const pose = poseAt(elapsed)
+      const pose = walk.pose()
       tether?.setAttribute("d", tetherPath(pose.tether))
       body?.setAttribute("transform", bodyTransform(pose))
       for (const { part, pivot, angle } of limbs) part?.setAttribute("transform", `rotate(${angle(pose).toFixed(2)} ${pivot})`)
-      if (elapsed < DURATION) frame = requestAnimationFrame(draw)
+      frame = walk.resting ? 0 : requestAnimationFrame(draw)
     }
-    frame = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(frame)
+    function move() {
+      if (frame) return
+      last = null
+      frame = requestAnimationFrame(draw)
+    }
+    move()
+
+    const at = (event: PointerEvent) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()?.inverse())
+    const listening = new AbortController()
+    const on = (type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", handle: (event: PointerEvent) => void) =>
+      body?.addEventListener(type, handle, { signal: listening.signal })
+    on("pointerdown", (event) => {
+      if (event.button !== 0) return
+      body?.setPointerCapture(event.pointerId)
+      walk.grab(at(event))
+      move()
+    })
+    on("pointermove", (event) => walk.drag(at(event)))
+    on("pointerup", () => walk.release())
+    on("pointercancel", () => walk.release())
+    // Playing must not take the cursor out of the email field.
+    body?.addEventListener("mousedown", (event) => event.preventDefault(), { signal: listening.signal })
+
+    return () => {
+      cancelAnimationFrame(frame)
+      listening.abort()
+    }
   }, [])
 
   return (
@@ -50,7 +74,12 @@ export function Spacewalker() {
       className="pointer-events-none absolute bottom-1/2 left-full h-16 w-18 overflow-visible"
     >
       <path data-tether d={tetherPath(REST.tether)} strokeWidth="1.5" className="stroke-muted-foreground" />
-      <g data-body transform={bodyTransform(REST)} strokeWidth="2" className="fill-white stroke-foreground">
+      <g
+        data-body
+        transform={bodyTransform(REST)}
+        strokeWidth="2"
+        className="touch-none fill-white stroke-foreground motion-safe:pointer-events-auto motion-safe:cursor-grab motion-safe:active:cursor-grabbing"
+      >
         <rect x="9" y="22" width="30" height="17" rx="5" className="fill-waiting" />
         {Object.entries(LIMBS).map(([name, { d }]) => (
           <g key={name} data-limb={name}>

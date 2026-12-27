@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-6 p-5 md:p-10">
+      <div className="flex flex-col gap-6 overflow-x-clip p-5 md:p-10">
         <div role="img" aria-label="Hyperspace" className="flex justify-center lg:justify-start">
           <Logo />
         </div>
