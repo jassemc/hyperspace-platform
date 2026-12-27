@@ -1,6 +1,6 @@
-import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "@/app/settings/locations/location-meta"
-import { clock, hoursText, minutes } from "@/app/settings/locations/week"
 import type { TimeWindowDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
+import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "./location-meta"
+import { clock, hoursText, inOrder, minutes } from "./week"
 
 /** The same hours on some days of the week. */
 export interface DayGroup {
@@ -14,8 +14,8 @@ const inWeek = (days: WeekDay[]) => WEEK_DAYS.filter((day) => days.includes(day)
 export function toGroups(week: WeeklyOpeningHoursDto): DayGroup[] {
   const groups = new Map<string, DayGroup>()
   for (const day of WEEK_DAYS) {
-    const windows = week[day]
-    if (!windows?.length) continue
+    const windows = inOrder(week[day])
+    if (windows.length === 0) continue
     const same = groups.get(hoursText(windows))
     if (same) same.days.push(day)
     else groups.set(hoursText(windows), { days: [day], windows })

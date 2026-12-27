@@ -7,7 +7,7 @@ export const minutes = (time: string) => {
 }
 export const clock = (at: number) => `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
 
-const inOrder = (windows: TimeWindowDto[] | undefined) => (windows ?? []).toSorted((a, b) => a.open.localeCompare(b.open))
+export const inOrder = (windows: TimeWindowDto[] | undefined) => (windows ?? []).toSorted((a, b) => a.open.localeCompare(b.open))
 export const hoursText = (windows: TimeWindowDto[] | undefined) =>
   inOrder(windows).map(({ open, close }) => `${open} to ${close}`).join(", ") || "Closed"
 

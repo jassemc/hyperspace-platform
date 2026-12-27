@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { addDays, addMonths } from "@/components/booking/calendar/types"
+import type { DayRange } from "@/components/form/day-range"
 import { cn } from "@/lib/utils"
 
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -35,8 +36,15 @@ function monthWeeks(month: string): (string | null)[][] {
 export function RangeCalendar({
   range,
   today,
+  goesOn = false,
   onPick,
-}: Readonly<{ range: { from: string; to: string | null } | null; today: string; onPick: (day: string) => void }>) {
+}: Readonly<{
+  range: DayRange | null
+  today: string
+  /** Without a last day the range has no end, so its band has none. */
+  goesOn?: boolean
+  onPick: (day: string) => void
+}>) {
   const titleId = useId()
   const [cursor, setCursor] = useState(range?.from ?? today)
   const [seenFrom, setSeenFrom] = useState(range?.from)
@@ -88,8 +96,7 @@ export function RangeCalendar({
       {delta < 0 ? <ChevronLeft aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
     </button>
   )
-  // Without a last day the range goes on, so the band does too.
-  const goesOn = Boolean(range && !range.to)
+  const last = range && (range.to ?? (goesOn ? null : range.from))
 
   return (
     <div>
@@ -114,8 +121,8 @@ export function RangeCalendar({
               {week.map((day, column) => {
                 if (!day) return <td key={column} />
                 const isFrom = day === range?.from
-                const isLast = day === range?.to
-                const inside = Boolean(range && day >= range.from && (goesOn || day <= range.to!))
+                const isLast = day === last
+                const inside = Boolean(range && day >= range.from && (!last || day <= last))
                 return (
                   <td
                     key={column}

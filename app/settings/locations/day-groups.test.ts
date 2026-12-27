@@ -16,6 +16,11 @@ describe("toGroups", () => {
     expect(toGroups({})).toEqual([{ days: [], windows: [{ open: "09:00", close: "18:00" }] }])
   })
 
+  it("puts a day whose times were saved out of order in order", () => {
+    const [morning, evening] = [{ open: "09:00", close: "12:00" }, { open: "14:00", close: "18:00" }]
+    expect(toGroups({ mon: [evening, morning] })).toEqual([{ days: ["mon"], windows: [morning, evening] }])
+  })
+
   it("comes back as the same week", () => {
     const week = { mon: usual, wed: short, sun: usual }
     expect(fromGroups(toGroups(week))).toEqual(week)

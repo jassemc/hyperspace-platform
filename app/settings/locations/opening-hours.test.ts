@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { hoursProblem, readClosedDays, readHours } from "./opening-hours"
+import { closedDaysProblem, closedDaysText, hoursProblem, readClosedDays, readHours } from "./opening-hours"
 
 describe("readHours", () => {
   it("keeps a day with a break and leaves closed days out", () => {
@@ -35,4 +35,20 @@ describe("readClosedDays", () => {
       { from: "2026-08-01", to: "2026-08-01", description: "Closed" },
     ])
   })
+})
+
+describe("closedDaysProblem", () => {
+  const row = { from: "2026-03-20", to: "", description: "Independence Day", yearly: true }
+
+  it("asks for the dates of a day off that has none, which would be dropped", () => {
+    expect(closedDaysProblem([row, { ...row, from: "" }])).toBe("Choose the dates of Independence Day, or remove it.")
+    expect(closedDaysProblem([{ ...row, from: "", description: " " }])).toBe("Choose the dates of the new day off, or remove it.")
+    expect(closedDaysProblem([row])).toBeNull()
+  })
+})
+
+it("closedDaysText names one day once", () => {
+  expect(closedDaysText({ from: "2026-03-20", to: "" })).toBe("20 Mar 2026")
+  expect(closedDaysText({ from: "2026-03-20", to: "2026-03-20" })).toBe("20 Mar 2026")
+  expect(closedDaysText({ from: "2026-03-20", to: "2026-03-22" })).toBe("20 Mar 2026 to 22 Mar 2026")
 })

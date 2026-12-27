@@ -1,19 +1,8 @@
 import { addDays } from "@/components/booking/calendar/types"
+import type { DayRange } from "@/components/form/day-range"
 import { formatCalendarDate } from "@/lib/format"
 import type { AvailabilityPeriodDto } from "@/lib/service/HsService"
 import { toWallClock, wallClockToUtcMs } from "@/lib/slots"
-
-/** Whole days, both included. Without a last day it goes on. */
-export interface DayRange {
-  from: string
-  to: string | null
-}
-
-/** The range after a click on `day`: the first day, then the last, then over again. */
-export function nextRange(range: DayRange | null, day: string): DayRange {
-  if (!range || range.to || day < range.from) return { from: day, to: null }
-  return { from: range.from, to: day }
-}
 
 const midnight = (day: string, timeZone: string) => new Date(wallClockToUtcMs(day, "00:00", timeZone)).toISOString()
 

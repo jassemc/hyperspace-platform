@@ -1,9 +1,12 @@
 "use client"
 
-import { useState } from "react"
-import { CheckField, DayField, MoreFields, SelectField, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
-import { SaveBlock } from "@/components/form/summary"
+import { useRef, useState } from "react"
+import { CalendarDays, Plus, X } from "lucide-react"
+import { todayIn } from "@/components/booking/calendar/types"
+import { DatePanel } from "@/components/form/date-panel"
+import { CheckField, MoreFields, SelectField, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { WeekHours } from "@/components/form/week-hours"
 import { Button } from "@/components/ui/button"
@@ -11,7 +14,9 @@ import type { ActionState } from "@/lib/action-state"
 import type { LocationDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createLocationAction, updateLocationAction } from "./actions"
-import { hoursProblem, type ClosedDayRow } from "./opening-hours"
+import { daysText } from "./day-groups"
+import { WEEK_DAYS } from "./location-meta"
+import { closedDaysProblem, closedDaysText, hoursProblem, type ClosedDayRow } from "./opening-hours"
 
 interface AddLocationFormProps {
   isOpen: boolean
@@ -36,52 +41,102 @@ function LocationForm({ onClose, editingLocation: location }: Readonly<AddLocati
     fallback: "The location could not be saved.",
     onClose,
   })
+  const [name, setName] = useState(location?.name ?? "")
+  const [city, setCity] = useState(location?.address?.city ?? "")
   const address = location?.address
-  const wrongHours = hoursProblem(hours)
+  const openDays = daysText(WEEK_DAYS.filter((day) => hours[day]?.length))
+
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <TextField
+            name="name"
+            label="Name"
+            placeholder="Bizerte"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={255}
+            required
+            data-autofocus
+          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField name="street" label="Street" defaultValue={address?.street} maxLength={255} fieldClassName="sm:col-span-2" autoComplete="off" />
+            <TextField name="zip" label="Postal code" defaultValue={address?.zip} maxLength={20} autoComplete="off" />
+            <TextField name="city" label="City" value={city} onChange={(event) => setCity(event.target.value)} maxLength={120} autoComplete="off" />
+          </div>
+          <CheckField name="active" defaultChecked={location?.active ?? true}>
+            In use. Untick it to close this location without losing its history.
+          </CheckField>
+          <MoreFields label="Country and map">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField name="state" label="Region" defaultValue={address?.state} maxLength={120} autoComplete="off" />
+              <TextField name="country" label="Country" defaultValue={address?.country} maxLength={120} autoComplete="off" />
+              <TextField name="latitude" label="Latitude" type="number" step="any" min="-90" max="90" defaultValue={number(address?.latitude)} />
+              <TextField name="longitude" label="Longitude" type="number" step="any" min="-180" max="180" defaultValue={number(address?.longitude)} />
+            </div>
+            <TextField
+              name="formattedAddress"
+              label="Address as one line"
+              defaultValue={address?.formattedAddress}
+              maxLength={500}
+              hint="Shown in place of the parts above. If you change those, change this too."
+            />
+          </MoreFields>
+        </>
+      ),
+    },
+    {
+      value: "hours",
+      label: "Hours",
+      content: (
+        <>
+          <div>
+            <p className="text-lg font-bold">Opening hours</p>
+            <p className="mt-1 mb-3 text-sm text-muted-foreground">Rooms can be booked in these hours, unless a room has its own.</p>
+            <input type="hidden" name="openingHours" value={JSON.stringify(hours)} />
+            <WeekHours hours={hours} onChange={setHours} daysOff="days off" />
+          </div>
+          <TimeZoneField value={location?.timezone ?? DEFAULT_TIMEZONE} />
+        </>
+      ),
+    },
+    {
+      value: "days-off",
+      label: "Days off",
+      content: <ClosedDays rows={closures} onChange={setClosures} today={todayIn(location?.timezone ?? DEFAULT_TIMEZONE)} />,
+    },
+  ]
 
   return (
     <FormDialog
-      small
+      tabs={tabs}
       title={location ? "Edit location" : "New location"}
+      description="Where the rooms are, and when people can come."
       onClose={onClose}
       onSubmit={save}
-      aside={<SaveBlock label={location ? "Save changes" : "Add location"} pending={pending} missing={wrongHours} error={error} />}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Name", value: name.trim(), empty: "No name yet" },
+              { label: "City", value: city.trim(), empty: "No city yet" },
+              { label: "Open", value: openDays, empty: "No opening hours yet" },
+              { label: "Days off", value: closures.length > 0 && String(closures.length), empty: "None" },
+            ]}
+          />
+          <SaveBlock
+            label={location ? "Save changes" : "Add location"}
+            pending={pending}
+            missing={hoursProblem(hours) ?? closedDaysProblem(closures)}
+            error={error}
+          />
+        </>
+      }
     >
       {location && <input type="hidden" name="id" value={location.id} />}
-      <TextField name="name" label="Name" placeholder="Bizerte" defaultValue={location?.name} maxLength={255} required data-autofocus />
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="street" label="Street" defaultValue={address?.street} maxLength={255} fieldClassName="sm:col-span-2" autoComplete="off" />
-        <TextField name="zip" label="Postal code" defaultValue={address?.zip} maxLength={20} autoComplete="off" />
-        <TextField name="city" label="City" defaultValue={address?.city} maxLength={120} autoComplete="off" />
-      </div>
-
-      <fieldset className="min-w-0">
-        <legend className="text-lg font-bold">Opening hours</legend>
-        <WeekHours name="openingHours" hours={hours} onChange={setHours} />
-      </fieldset>
-      <ClosedDays rows={closures} onChange={setClosures} />
-
-      <CheckField name="active" defaultChecked={location?.active ?? true}>
-        In use. Untick it to close this location without losing its history.
-      </CheckField>
-
-      <MoreFields label="Time zone, country and map">
-        <TimeZoneField value={location?.timezone ?? DEFAULT_TIMEZONE} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <TextField name="state" label="Region" defaultValue={address?.state} maxLength={120} autoComplete="off" />
-          <TextField name="country" label="Country" defaultValue={address?.country} maxLength={120} autoComplete="off" />
-          <TextField name="latitude" label="Latitude" type="number" step="any" min="-90" max="90" defaultValue={number(address?.latitude)} />
-          <TextField name="longitude" label="Longitude" type="number" step="any" min="-180" max="180" defaultValue={number(address?.longitude)} />
-        </div>
-        <TextField
-          name="formattedAddress"
-          label="Address as one line"
-          defaultValue={address?.formattedAddress}
-          maxLength={500}
-          hint="Shown in place of the parts above. If you change those, change this too."
-        />
-      </MoreFields>
     </FormDialog>
   )
 }
@@ -99,63 +154,95 @@ function TimeZoneField({ value }: Readonly<{ value: string }>) {
 }
 
 /** Holidays and other days off. Posts `closedDays`. */
-function ClosedDays({ rows, onChange }: Readonly<{ rows: ClosedDayRow[]; onChange: (rows: ClosedDayRow[]) => void }>) {
+function ClosedDays({
+  rows,
+  onChange,
+  today,
+}: Readonly<{ rows: ClosedDayRow[]; onChange: (rows: ClosedDayRow[]) => void; today: string }>) {
+  /** The day off whose dates are being picked. */
+  const [picking, setPicking] = useState<number | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const change = (index: number, patch: Partial<ClosedDayRow>) =>
     onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)))
+  const remove = (index: number) => {
+    onChange(rows.filter((_, at) => at !== index))
+    setPicking(null)
+    // The button that was used goes away with the day off.
+    requestAnimationFrame(() => addButton.current?.focus())
+  }
 
   return (
     <fieldset className="min-w-0">
       <legend className="text-lg font-bold">Holidays and days off</legend>
+      <p className="mt-1 text-sm text-muted-foreground">Nothing can be booked on these days.</p>
       <input type="hidden" name="closedDays" value={JSON.stringify(rows)} />
-      <div className="mt-2 grid gap-4">
-        {rows.map((row, index) => (
-          <div key={index} role="group" aria-label={row.description || "Day off"} className="grid gap-4 rounded-lg border p-3.5 sm:grid-cols-2">
-            <TextField
-              name={`closedDescription-${index}`}
-              label="Reason"
-              placeholder="Independence Day"
-              value={row.description}
-              onChange={(event) => change(index, { description: event.target.value })}
-              maxLength={255}
-              fieldClassName="sm:col-span-2"
-            />
-            <DayField
-              label="First day closed"
-              name={`closedFrom-${index}`}
-              value={row.from}
-              onChange={(from) => change(index, { from, to: row.to && row.to < from ? "" : row.to })}
-              placeholder="Choose a day"
-            />
-            <DayField
-              label="Last day closed"
-              name={`closedTo-${index}`}
-              value={row.to}
-              onChange={(to) => change(index, { to })}
-              min={row.from}
-              placeholder="Same day"
-              clearable
-            />
-            <CheckField checked={row.yearly} onChange={(event) => change(index, { yearly: event.target.checked })}>
-              Every year
-            </CheckField>
-            <Button
-              type="button"
-              variant="ghost"
-              size="touch"
-              className="justify-self-start text-destructive sm:justify-self-end"
-              onClick={() => onChange(rows.filter((_, at) => at !== index))}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
+      <div className="mt-3 grid gap-3">
+        {rows.map((row, index) => {
+          const name = row.description.trim() || "Day off"
+          const text = row.from ? closedDaysText(row) : "Choose dates"
+          return (
+            <div key={index} role="group" aria-label={name} className="rounded-xl border p-3.5">
+              <div className="flex items-end gap-2">
+                <TextField
+                  name={`closedDescription-${index}`}
+                  label="Reason"
+                  placeholder="Independence Day"
+                  value={row.description}
+                  onChange={(event) => change(index, { description: event.target.value })}
+                  maxLength={255}
+                  fieldClassName="min-w-0 flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove ${name}`}
+                  className="size-11 text-muted-foreground"
+                  onClick={() => remove(index)}
+                >
+                  <X aria-hidden className="size-4" />
+                </Button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+                <button
+                  type="button"
+                  aria-expanded={picking === index}
+                  aria-label={row.from ? `Change the dates: ${text}` : text}
+                  onClick={() => setPicking(picking === index ? null : index)}
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 py-1.5 text-left font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  <CalendarDays aria-hidden className="size-5 shrink-0 text-primary" />
+                  {text}
+                </button>
+                <CheckField checked={row.yearly} onChange={(event) => change(index, { yearly: event.target.checked })}>
+                  Every year
+                </CheckField>
+              </div>
+              {picking === index && (
+                <DatePanel
+                  range={row.from ? { from: row.from, to: row.to || null } : null}
+                  status={!row.from ? "Click the day, or the first of several." : row.to ? text : `${text}. Click a last day if it is longer.`}
+                  today={today}
+                  onPick={({ from, to }) => change(index, { from, to: to ?? "" })}
+                  onRemove={() => change(index, { from: "", to: "" })}
+                  onClose={() => setPicking(null)}
+                />
+              )}
+            </div>
+          )
+        })}
         <Button
+          ref={addButton}
           type="button"
           variant="outline"
           size="touch"
           className="justify-self-start"
-          onClick={() => onChange([...rows, { from: "", to: "", description: "", yearly: false }])}
+          onClick={() => {
+            onChange([...rows, { from: "", to: "", description: "", yearly: false }])
+            setPicking(rows.length)
+          }}
         >
+          <Plus aria-hidden className="size-4" />
           Add a day off
         </Button>
       </div>

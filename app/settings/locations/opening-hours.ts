@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "@/lib/format"
 import type { ClosedDayDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DAY_LABELS, WEEK_DAYS } from "./location-meta"
 
@@ -45,4 +46,15 @@ export function readClosedDays(json: string): ClosedDayDto[] | undefined {
       description: description.trim() || "Closed",
       ...(yearly ? { occurrence: "yearly" as const } : {}),
     }))
+}
+
+/** Why these days off cannot be saved, or null. */
+export function closedDaysProblem(rows: ClosedDayRow[]): string | null {
+  const open = rows.find(({ from }) => !from)
+  return open ? `Choose the dates of ${open.description.trim() || "the new day off"}, or remove it.` : null
+}
+
+/** "20 Mar 2026" or "20 Mar 2026 to 22 Mar 2026" */
+export function closedDaysText({ from, to }: Pick<ClosedDayRow, "from" | "to">): string {
+  return to && to !== from ? `${formatCalendarDate(from)} to ${formatCalendarDate(to)}` : formatCalendarDate(from)
 }
