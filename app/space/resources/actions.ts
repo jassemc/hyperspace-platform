@@ -24,7 +24,25 @@ const ticked = (formData: FormData) => ({
   availability: availability(formData),
 })
 
-export async function createResourceAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+/**
+ * The API stores the photo on a room that exists, so it follows the rest.
+ * Returns why it was refused, or null.
+ */
+async function savePhoto(id: string, formData: FormData): Promise<string | null> {
+  const file = formData.get("photo")
+  try {
+    if (file instanceof File && file.size > 0) await uploadResourceImage(id, { file })
+    else if (formData.get("removePhoto") === "true") await deleteResourceImage(id)
+    return null
+  } catch (error) {
+    return problem(error, "The photo could not be saved.").error ?? null
+  }
+}
+
+/** `photoProblem`: the room was added, but without its photo. */
+export type RoomState = ActionState & { photoProblem?: string }
+
+export async function createResourceAction(prevState: RoomState, formData: FormData): Promise<RoomState> {
   try {
     const locationId = text(formData, "locationId")
     const resourceTypeId = text(formData, "resourceTypeId")
@@ -38,7 +56,7 @@ export async function createResourceAction(prevState: ActionState, formData: For
     const wrongHours = bookingTimes && ownHoursProblem(bookingTimes)
     if (wrongHours) return { success: false, error: wrongHours }
 
-    await createResource({
+    const room = await createResource({
       locationId,
       resourceTypeId,
       name,
@@ -47,8 +65,9 @@ export async function createResourceAction(prevState: ActionState, formData: For
       bookingTimes: bookingTimes ?? undefined,
       ...ticked(formData),
     })
+    const photoProblem = await savePhoto(room.id, formData)
     revalidatePath("/space/resources")
-    return { success: true }
+    return photoProblem ? { success: true, photoProblem } : { success: true }
   } catch (error) {
     return problem(error, "The room could not be saved.")
   }
@@ -73,7 +92,9 @@ export async function updateResourceAction(prevState: ActionState, formData: For
       ...ticked(formData),
     }
     await updateResource(id, data as UpdateResourceDto)
+    const photoProblem = await savePhoto(id, formData)
     revalidatePath("/space/resources")
+    if (photoProblem) return { success: false, error: `The rest is saved, but not the photo: ${photoProblem}` }
     return { success: true }
   } catch (error) {
     return problem(error, "The room could not be saved.")
@@ -102,47 +123,5 @@ export async function setResourceActiveAction(
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update the resource")
-  }
-}
-
-/**
- * The catalog photo is server-managed: PUT /resources/:id/image stores it and
- * sets `imageUrl`, replacing any previous one. jpg/jpeg/png only, and the
- * resource must already exist — so this is separate from create and update.
- */
-export async function uploadResourceImageAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  try {
-    const id = formData.get("id") as string
-    if (!id) return { success: false, error: "Resource ID is required" }
-
-    const file = formData.get("file")
-    if (!(file instanceof File) || file.size === 0) {
-      return { success: false, error: "Choose an image to upload" }
-    }
-
-    await uploadResourceImage(id, { file })
-    revalidatePath("/space/resources")
-    return { success: true }
-  } catch (error) {
-    return problem(error, "Failed to upload the image")
-  }
-}
-
-export async function deleteResourceImageAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  try {
-    const id = formData.get("id") as string
-    if (!id) return { success: false, error: "Resource ID is required" }
-
-    await deleteResourceImage(id)
-    revalidatePath("/space/resources")
-    return { success: true }
-  } catch (error) {
-    return problem(error, "Failed to remove the image")
   }
 }

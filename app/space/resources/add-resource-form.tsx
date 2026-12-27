@@ -1,23 +1,25 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { RATE_INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
+import { toast } from "sonner"
 import { Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
-import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import type { ActionState } from "@/lib/action-state"
-import { formatPriceHt } from "@/lib/format"
-import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
+import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResources, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
-import { createResourceAction, updateResourceAction } from "./actions"
+import { createResourceAction, type RoomState, updateResourceAction } from "./actions"
+import { priceFact } from "./card-facts"
 import { ownHoursProblem } from "./own-hours"
-import { ResourceImage } from "./resource-image"
 import { RoomDates } from "./room-dates"
+import { RoomFormAmenities } from "./room-form-amenities"
+import { RoomFormPhoto, useRoomPhoto } from "./room-form-photo"
+import { RoomFormPlans } from "./room-form-plans"
+import { RoomFormPrices } from "./room-form-prices"
+import { lostText, sectionsOf, typeHint, whatIsSent } from "./room-form-sections"
 import { RoomHours } from "./room-hours"
 
 interface AddResourceFormProps {
@@ -34,13 +36,12 @@ const loadTypes = () => getListResourceTypes(PAGE)
 const loadAmenities = () => getListAmenities(PAGE)
 const loadPlans = () => getListPlans({ ...PAGE, status: "active" })
 
-const amenityOption = ({ id, name }: AmenityDto) => ({ value: id, label: name })
-const rateOption = (rate: ResourceRateDto) => ({
-  value: rate.id,
-  label: rate.name,
-  detail: `${RATE_INTERVAL_LABELS[rate.intervalType]}${rate.isWeekendRate ? ", weekends" : ""}`,
-  amount: formatPriceHt(rate.priceHt),
-})
+/** The room is there without its photo, so the form closes and says so. */
+async function addRoom(previous: RoomState, data: FormData): Promise<RoomState> {
+  const state = await createResourceAction(previous, data)
+  if (state.photoProblem) toast.error("Its photo could not be saved. Add it again with Edit.", { description: state.photoProblem })
+  return state
+}
 
 export function AddResourceForm(props: Readonly<AddResourceFormProps>) {
   return props.isOpen ? <ResourceForm {...props} /> : null
@@ -51,12 +52,14 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const [chosenLocationId, setLocationId] = useState(room?.locationId ?? "")
   const [typeId, setTypeId] = useState(room?.resourceTypeId ?? startType?.id ?? "")
   const [capacity, setCapacity] = useState(String(room?.capacity ?? 1))
-  const [rateIds, setRateIds] = useState(() => (room?.rates ?? []).map(({ id }) => id))
+  /** Also those picked for another type, in case the type is changed back. */
+  const [pickedRates, setPickedRates] = useState<ResourceRateDto[]>(room?.rates ?? [])
   const [amenityIds, setAmenityIds] = useState(() => (room?.amenities ?? []).map(({ id }) => id))
   const [planIds, setPlanIds] = useState(room?.targetPlanIds ?? [])
   const [followsSpace, setFollowsSpace] = useState(!room?.bookingTimes)
   /** Null until they are changed: until then they start as those of the space. */
   const [ownHours, setOwnHours] = useState<WeeklyOpeningHoursDto | null>(room?.bookingTimes ?? null)
+  const photo = useRoomPhoto(room?.imageUrl)
   const [periods, setPeriods] = useState<AvailabilityPeriodDto[]>(room?.availability ?? [])
   const locations = useList<LocationDto>(loadLocations)
   const types = useList<ResourceTypeDto>(loadTypes)
@@ -64,11 +67,15 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const plans = useList<PlanDto>(loadPlans)
   const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
   const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
-  // A new room goes by the name of its type, which can still be changed in the form.
-  const newName = types.items?.find(({ id }) => id === typeId)?.name ?? (typeId === startType?.id ? startType?.name : undefined)
-  const { save, pending, error } = useFormSave<ActionState>({
-    action: room ? updateResourceAction : createResourceAction,
-    done: room ? "Room saved" : `${newName ?? "Room"} added`,
+  const loadSameType = useCallback(() => getListResources({ ...PAGE, resourceTypeId: typeId }), [typeId])
+  const sameType = useList<ResourceDto>(typeId ? loadSameType : null)
+  // A room goes by the name of its type, which can still be changed for a new one.
+  const typeLabel =
+    types.items?.find(({ id }) => id === typeId)?.name ??
+    (room ? room.resourceType?.name : typeId === startType?.id ? startType?.name : undefined)
+  const { save, pending, error } = useFormSave<RoomState>({
+    action: room ? updateResourceAction : addRoom,
+    done: `${typeLabel ?? "Room"} ${room ? "saved" : "added"}`,
     problems: { availability_periods_invalid: "Two of the dates it can be used overlap." },
     fallback: "The room could not be saved.",
     onClose,
@@ -81,17 +88,26 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const askLocation = !only || locationId !== only.id
   const location = locations.items?.find(({ id }) => id === locationId)
   const timeZone = location?.timezone ?? DEFAULT_TIMEZONE
-  // A rate belongs to one room type, so the old ones are not offered for a new type.
-  const ownRates = typeId === room?.resourceTypeId ? (room.rates ?? []).map(rateOption) : []
-  const offeredRates = [...(rates.items?.map(rateOption) ?? []), ...ownRates]
-  const usedRates = new Set(offeredRates.filter(({ value }) => rateIds.includes(value)).map(({ value }) => value)).size
   const type = types.items?.find(({ id }) => id === typeId) ?? (typeId === room?.resourceTypeId ? room.resourceType : undefined)
-  // Desks and offices follow the plan of whoever has them, not hours of their own.
-  const bookedByTime = Boolean(type?.canBook)
   const hours = ownHours ?? location?.openingHours ?? {}
 
-  // An archived plan is left out of the list, and so not counted.
-  const offeredPlans = planIds.filter((id) => !plans.items || plans.items.some((plan) => plan.id === id)).length
+  const typeName = type?.name ?? "This type"
+  const sections = sectionsOf({ type, typeId, room })
+  const sent = whatIsSent({
+    type,
+    typeId,
+    room,
+    rates: pickedRates,
+    planIds,
+    activePlanIds: plans.items?.map(({ id }) => id) ?? null,
+    ownHours: !followsSpace,
+  })
+  const lost = lostText(sent.lost, typeName)
+  const firstPrice = priceFact(pickedRates.filter(({ resourceTypeId }) => resourceTypeId === typeId))
+  const planNames = plans.items
+    ?.filter(({ id }) => sent.planIds.includes(id))
+    .toSorted((a, b) => a.priceHt - b.priceHt)
+    .map(({ name: label }) => label)
 
   const tabs: FormTab[] = [
     {
@@ -99,6 +115,8 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
       label: "Details",
       content: (
         <>
+          <RoomFormPhoto photo={photo} />
+
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               name="name"
@@ -115,7 +133,17 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               label="Room type"
               value={typeId}
               onChange={(event) => setTypeId(event.target.value)}
-              hint={types.failed ? "The room types could not be loaded. Close the form and open it again." : null}
+              // The API keeps the old type but drops what does not fit the new one.
+              disabled={Boolean(room)}
+              hint={
+                room
+                  ? `It cannot be changed later. ${type ? typeHint(type) : ""}`
+                  : types.failed
+                  ? "The room types could not be loaded. Close the form and open it again."
+                  : type
+                    ? typeHint(type)
+                    : !typeId && "Choose it first. It decides whether you fill in prices or plans."
+              }
             >
               <option value="">{types.items || types.failed ? "Choose a room type" : "Loading…"}</option>
               {room && !types.items?.some(({ id }) => id === room.resourceTypeId) && (
@@ -161,76 +189,72 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
           <Field id="description" label="Description" hint="The website shows it with the room.">
             <TextArea id="description" name="description" defaultValue={room?.description ?? ""} maxLength={2000} />
           </Field>
-
-          {room && <ResourceImage resourceId={room.id} imageUrl={room.imageUrl} />}
         </>
       ),
     },
-    {
-      value: "prices",
-      label: "Prices",
-      ticked: usedRates,
-      content: typeId ? (
-        <TickList
-          label="Prices"
-          hint="What people can pay for it."
-          name="rateIds"
-          options={rates.items?.map(rateOption) ?? null}
-          own={ownRates}
-          failed={rates.failed}
-          empty="This room type has no prices yet. Add them under Billing."
-          value={rateIds}
-          onChange={setRateIds}
-        />
-      ) : (
-        <div>
-          <p className="text-lg font-bold">Prices</p>
-          <p className="mt-1 text-sm text-muted-foreground">Choose a room type to see its prices.</p>
-        </div>
-      ),
-    },
+    ...(sections.prices === "hidden"
+      ? []
+      : [
+          {
+            value: "prices",
+            label: "Prices",
+            ticked: sent.rateIds.length,
+            content: (
+              <RoomFormPrices
+                typeId={typeId}
+                typeName={typeName}
+                listed={rates.items}
+                failed={rates.failed}
+                saved={room?.rates ?? []}
+                leftover={sections.prices === "leftover"}
+                picked={pickedRates}
+                onChange={setPickedRates}
+              />
+            ),
+          },
+        ]),
+    ...(sections.plans === "hidden"
+      ? []
+      : [
+          {
+            value: "plans",
+            label: "Plans",
+            ticked: sent.planIds.length,
+            content: (
+              <RoomFormPlans
+                typeName={typeName}
+                listed={plans.items}
+                failed={plans.failed}
+                sameType={sameType.failed ? null : (sameType.items ?? undefined)}
+                savedIds={room?.targetPlanIds ?? []}
+                leftover={sections.plans === "leftover"}
+                picked={planIds}
+                onChange={setPlanIds}
+              />
+            ),
+          },
+        ]),
     {
       value: "amenities",
       label: "Amenities",
       ticked: amenityIds.length,
       content: (
-        <TickList
-          label="What it has"
-          name="amenityIds"
-          options={amenities.items?.map(amenityOption) ?? null}
-          own={room?.amenities?.map(amenityOption)}
+        <RoomFormAmenities
+          listed={amenities.items}
           failed={amenities.failed}
-          empty="There are no amenities yet. Add them under Space."
-          value={amenityIds}
+          saved={room?.amenities ?? []}
+          picked={amenityIds}
           onChange={setAmenityIds}
         />
       ),
     },
     {
-      value: "plans",
-      label: "Plans",
-      ticked: offeredPlans,
-      content: (
-        <TickList
-          label="Comes with these plans"
-          hint="The website shows the room with them, and you can give it to someone on one of them. Nothing is given out by itself."
-          name="targetPlanIds"
-          options={plans.items?.map(({ id, name: label, category }) => ({ value: id, label, group: category?.name })) ?? null}
-          // An archived plan is refused, so only a list that is not there keeps the old ticks.
-          own={plans.items ? undefined : room?.targetPlanIds.map((id) => ({ value: id, label: plans.failed ? "A plan ticked before" : "…" }))}
-          failed={plans.failed}
-          empty="There are no plans yet. Add them under Billing."
-          value={planIds}
-          onChange={setPlanIds}
-        />
-      ),
-    },
-    {
       value: "hours",
-      label: "Hours",
+      // Without hours of its own, only the dates are left.
+      label: sections.hours === "hidden" ? "Dates" : "Hours",
       content: (
         <>
-          {bookedByTime ? (
+          {sections.hours !== "hidden" && (
             <RoomHours
               location={location}
               loading={!locations.items}
@@ -240,17 +264,12 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               hours={hours}
               onChange={setOwnHours}
             />
-          ) : (
-            <div>
-              <p className="text-lg font-bold">Opening hours</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {type
-                  ? `${type.name} is not booked by time, so it has no hours of its own. Members come in when their plan allows it.`
-                  : "Choose a room type first. Only rooms booked by time have hours of their own."}
-              </p>
-            </div>
           )}
-
+          {sections.hours === "leftover" && (
+            <p className="text-sm text-muted-foreground">
+              {typeName} is not booked by time, so its own hours are not used. Choose “Same as the space” to take them off.
+            </p>
+          )}
           <RoomDates periods={periods} onChange={setPeriods} timeZone={timeZone} />
         </>
       ),
@@ -260,10 +279,13 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   return (
     <FormDialog
       tabs={tabs}
-      title={room ? "Edit room" : `New ${newName ?? "room"}`}
+      title={`${room ? "Edit" : "New"} ${typeLabel ?? "room"}`}
       description="A room, a desk or anything else people use in the space."
       onClose={onClose}
-      onSubmit={save}
+      onSubmit={(data) => {
+        photo.addTo(data)
+        save(data)
+      }}
       aside={
         <>
           <SummaryFacts
@@ -271,22 +293,48 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               { label: "Name", value: name.trim(), empty: "No name yet" },
               { label: "Type", value: type?.name },
               { label: "People", value: Number(capacity) > 0 && String(Number(capacity)) },
-              { label: "Prices", value: usedRates > 0 && String(usedRates), empty: "None" },
+              ...(sections.prices === "hidden" ? [] : [{ label: "Price", value: firstPrice && <FactText {...firstPrice} />, empty: "None yet" }]),
+              ...(sections.plans === "hidden"
+                ? []
+                : [{ label: "Plans", value: planNames ? planNames.join(", ") : sent.planIds.length > 0 && String(sent.planIds.length), empty: "None yet" }]),
             ]}
           />
-          <SaveBlock
-            label={room ? "Save changes" : `Add ${newName ?? "room"}`}
-            pending={pending}
-            missing={
-              chooseFirst([!typeId && "a room type", !locationId && "a location"]) ??
-              (bookedByTime && !followsSpace ? ownHoursProblem(hours) : null)
-            }
-            error={error}
-          />
+          <div className="lg:mt-auto">
+            <div role="status">{lost && <p className="mb-3 text-sm font-semibold">{lost}</p>}</div>
+            <SaveBlock
+              label={room ? "Save changes" : `Add ${typeLabel ?? "room"}`}
+              pending={pending}
+              missing={
+                chooseFirst([!typeId && "a room type", !locationId && "a location"]) ??
+                (sections.hours !== "hidden" && !followsSpace ? ownHoursProblem(hours) : null) ??
+                (photo.preparing ? "The photo is not ready yet." : null)
+              }
+              error={error}
+            />
+          </div>
         </>
       }
     >
       {room && <input type="hidden" name="id" value={room.id} />}
+      {sent.rateIds.map((id) => (
+        <input key={id} type="hidden" name="rateIds" value={id} />
+      ))}
+      {sent.planIds.map((id) => (
+        <input key={id} type="hidden" name="targetPlanIds" value={id} />
+      ))}
+      {amenityIds.map((id) => (
+        <input key={id} type="hidden" name="amenityIds" value={id} />
+      ))}
+      {sent.clearHours && <input type="hidden" name="bookingTimes" value="null" />}
     </FormDialog>
+  )
+}
+
+function FactText({ value, note }: Readonly<{ value: string; note: string | null }>) {
+  return (
+    <>
+      {value}
+      {note && <span className="block text-sm font-normal text-muted-foreground">{note}</span>}
+    </>
   )
 }

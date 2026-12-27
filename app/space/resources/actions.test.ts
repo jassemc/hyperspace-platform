@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({
+  createResource: vi.fn(),
+  updateResource: vi.fn(),
+  uploadResourceImage: vi.fn(),
+  deleteResourceImage: vi.fn(),
+}))
+vi.mock("@/lib/service", () => api)
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+
+import { createResourceAction, updateResourceAction } from "./actions"
+
+const photo = new File(["x"], "room.jpg", { type: "image/jpeg" })
+const form = (fields: Record<string, string | File>) => {
+  const data = new FormData()
+  const all = { id: "r1", locationId: "l1", resourceTypeId: "t1", name: "Carthage", capacity: "4", ...fields }
+  for (const [name, value] of Object.entries(all)) data.set(name, value)
+  return data
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  api.createResource.mockResolvedValue({ id: "new" })
+})
+
+describe("the photo of a room", () => {
+  it("is saved on the new room", async () => {
+    expect(await createResourceAction({}, form({ photo }))).toEqual({ success: true })
+    expect(api.uploadResourceImage.mock.calls[0][0]).toBe("new")
+    expect(api.uploadResourceImage.mock.calls[0][1].file.name).toBe("room.jpg")
+  })
+
+  it("does not turn an added room into a failure, which would invite adding it twice", async () => {
+    api.uploadResourceImage.mockRejectedValue({ error: { detail: "Too large" } })
+    expect(await createResourceAction({}, form({ photo }))).toEqual({ success: true, photoProblem: "Too large" })
+  })
+
+  it("keeps the edit form open when only the photo was refused", async () => {
+    api.uploadResourceImage.mockRejectedValue({ error: { detail: "Too large" } })
+    const state = await updateResourceAction({}, form({ photo }))
+    expect(state.success).toBe(false)
+    expect(state.error).toBe("The rest is saved, but not the photo: Too large")
+  })
+
+  it("is taken off when asked, and left alone otherwise", async () => {
+    await updateResourceAction({}, form({}))
+    expect(api.deleteResourceImage).not.toHaveBeenCalled()
+    expect(api.uploadResourceImage).not.toHaveBeenCalled()
+    await updateResourceAction({}, form({ removePhoto: "true" }))
+    expect(api.deleteResourceImage).toHaveBeenCalledWith("r1")
+  })
+})

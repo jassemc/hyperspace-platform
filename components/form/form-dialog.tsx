@@ -115,7 +115,9 @@ function TabbedQuestions({
   frame,
   children,
 }: Readonly<{ tabs: FormTab[]; frame: (questions: ReactNode) => ReactNode; children?: ReactNode }>) {
-  const [current, setCurrent] = useState(tabs[0].value)
+  const [chosen, setCurrent] = useState(tabs[0].value)
+  // A tab can go away while it is open.
+  const current = tabs.some(({ value }) => value === chosen) ? chosen : tabs[0].value
   const pointed = useRef(false)
   /** The browser cannot point at a wrong answer it cannot show, so its tab opens first. */
   const showWrong = (value: string) => {
