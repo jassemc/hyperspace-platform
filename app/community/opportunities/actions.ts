@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { postedBookings } from "../memberships/credit-booking-options"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import type {
@@ -183,6 +184,7 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
       endsAt: text(formData, "endsAt"),
       // null is no discount; left out, the API would use the code on the opportunity.
       discountCode: text(formData, "discountCode") ?? null,
+      creditBookingIds: postedBookings(formData),
     })) as OnboardingResultDto
 
     revalidate()

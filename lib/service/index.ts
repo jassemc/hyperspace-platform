@@ -22,6 +22,7 @@ import type {
   CreateInvoiceDto,
   CreateLocationDto,
   CreateMemberDto,
+  CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
   CreateOpportunityDto,
@@ -383,6 +384,10 @@ export async function getListMemberships(query: ListMembershipsParams, params?: 
 
 export async function createMembership(data: CreateMembershipDto, params?: RequestParams) {
   return hsService.api.createMembership(data, params);
+}
+
+export async function listCoverableBookings(data: CoverableBookingsQueryDto, params?: RequestParams) {
+  return hsService.api.listCoverableBookings(data, params);
 }
 
 export async function getMembershipStats(query: MembershipStatsParams, params?: RequestParams) {

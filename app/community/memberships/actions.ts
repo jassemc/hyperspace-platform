@@ -5,6 +5,7 @@ import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
   createMembership,
+  listCoverableBookings,
   updateMembership,
   cancelMembership,
   renewMembership,
@@ -12,12 +13,15 @@ import {
   resumeMembership,
 } from "@/lib/service"
 import type {
+  CoverableBookingDto,
+  CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num } from "@/lib/action-state"
+import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { membershipCustomer } from "./membership-customer"
 
 
@@ -32,6 +36,25 @@ function revalidate() {
   revalidateTag("stats:memberships")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
+}
+
+/** What decides which credits a sale brings. */
+export type SaleTerms = Omit<CoverableBookingsQueryDto, "creditBookingIds">
+
+/**
+ * The confirmed bookings this sale could pay for, sharing the credits among
+ * those not left out. Null when they cannot be worked out.
+ */
+export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[]): Promise<CoverableBookingDto[] | null> {
+  try {
+    const all = (await listCoverableBookings(terms)) as CoverableBookingDto[]
+    const chosen = chosenBookings(all, leftOut)
+    if (chosen.length === all.length) return all
+    return (await listCoverableBookings({ ...terms, creditBookingIds: chosen })) as CoverableBookingDto[]
+  } catch (error) {
+    console.error("Failed to work out the bookings a plan could pay for", error)
+    return null
+  }
 }
 
 export async function createMembershipAction(
@@ -64,6 +87,7 @@ export async function createMembershipAction(
       setupFee: num(formData, "setupFee"),
       extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
       discountId: text(formData, "discountId"),
+      creditBookingIds: postedBookings(formData),
     }
 
     await createMembership(data)

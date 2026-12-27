@@ -16,8 +16,10 @@ import { businessToday, formatPriceHt } from "@/lib/format"
 import { getListMembers, getListPlans } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction } from "./actions"
+import { CreditBookings } from "./credit-bookings"
 import { membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanDiscounts } from "./use-plan-discounts"
 
 /** "26 Dec 2026", as the date fields write it. */
@@ -38,6 +40,8 @@ export function NewMembershipForm({
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
+  // Who in the company uses it; empty is the whole company.
+  const [seatId, setSeatId] = useState("")
   const [plans, setPlans] = useState<PlanDto[] | null>(null)
   const [plansFailed, setPlansFailed] = useState(false)
   const [planTerm, setPlanTerm] = useState("")
@@ -94,7 +98,22 @@ export function NewMembershipForm({
         setupFee: amount(agreed.setupFee),
       })
     : null
-  const missing = chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"])
+  const memberId = customer?.kind === "member" ? customer.id : seatId
+  const credits = useCreditBookings(
+    customer && memberId && plan && startsAt
+      ? {
+          memberId,
+          companyId: customer.kind === "company" ? customer.id : undefined,
+          planId: plan.id,
+          startsAt,
+          endsAt: endsAt || undefined,
+          extraIds: extras.map(({ id }) => id),
+        }
+      : null
+  )
+  const missing =
+    chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
+    (credits.checking ? "Checking their bookings…" : null)
   const changeStart = (day: string) => {
     setStartsAt(day)
     if (endsAt && endsAt < day) setEndsAt("")
@@ -147,7 +166,13 @@ export function NewMembershipForm({
       }
     >
       <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
-        <CustomerPicker value={customer} onChange={setCustomer} />
+        <CustomerPicker
+          value={customer}
+          onChange={(next) => {
+            setCustomer(next)
+            setSeatId("")
+          }}
+        />
         <div className="min-w-0">
           <input type="hidden" name="planId" value={planId} />
           <SearchPicker
@@ -167,7 +192,7 @@ export function NewMembershipForm({
         </div>
       </div>
 
-      {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} />}
+      {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={setSeatId} />}
 
       {offered.length > 0 && (
         <div role="group" aria-labelledby="membership-extras">
@@ -191,6 +216,8 @@ export function NewMembershipForm({
           clearable
         />
       </div>
+
+      <CreditBookings {...credits} />
 
       <MoreFields label="Discount, agreed price, name and notes">
         <SelectField
@@ -230,10 +257,13 @@ export function NewMembershipForm({
 }
 
 /** A company buys for itself, or a seat for one of its people. Posts `memberId` and `billTo`. */
-function CompanySeat({ companyId }: Readonly<{ companyId: string }>) {
+function CompanySeat({
+  companyId,
+  memberId,
+  onChange,
+}: Readonly<{ companyId: string; memberId: string; onChange: (memberId: string) => void }>) {
   const [people, setPeople] = useState<MemberDto[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [memberId, setMemberId] = useState("")
 
   useEffect(() => {
     let cancelled = false
@@ -256,7 +286,7 @@ function CompanySeat({ companyId }: Readonly<{ companyId: string }>) {
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <SelectField name="memberId" label="Who uses it" value={memberId} onChange={(event) => setMemberId(event.target.value)} hint={hint()}>
+      <SelectField name="memberId" label="Who uses it" value={memberId} onChange={(event) => onChange(event.target.value)} hint={hint()}>
         <option value="">The whole company</option>
         {people?.map(({ id, fullName }) => (
           <option key={id} value={id}>{fullName}</option>
