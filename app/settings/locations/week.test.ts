@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addressLine, comingDaysOff, weekOf } from "./week"
+import { addressLine, comingDaysOff, weekLines, weekOf } from "./week"
 
 describe("weekOf", () => {
   it("draws every day over the same hours, breaks included", () => {
@@ -41,4 +41,26 @@ it("writes the address on one line", () => {
   expect(addressLine({ street: "1 Rue X", zip: "7000", city: "Bizerte", country: "Tunisia" })).toBe("1 Rue X, 7000 Bizerte, Tunisia")
   expect(addressLine({ street: "1 Rue X", formattedAddress: "The port" })).toBe("The port")
   expect(addressLine(null)).toBe("")
+})
+
+describe("weekLines", () => {
+  const day = [{ open: "09:00", close: "19:00" }]
+
+  it("puts days that follow each other with the same hours on one line", () => {
+    expect(weekLines({ mon: day, tue: day, wed: day, thu: day, fri: day })).toEqual([
+      { days: "Monday to Friday", hours: "09:00 to 19:00" },
+      { days: "Saturday and Sunday", hours: "Closed" },
+    ])
+  })
+
+  it("says every day when they are all the same", () => {
+    expect(weekLines({ mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: day })).toEqual([
+      { days: "Every day", hours: "09:00 to 19:00" },
+    ])
+    expect(weekLines({})).toEqual([{ days: "Every day", hours: "Closed" }])
+  })
+
+  it("does not join the same hours across a different day", () => {
+    expect(weekLines({ mon: day, wed: day }).map(({ days }) => days)).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday to Sunday"])
+  })
 })

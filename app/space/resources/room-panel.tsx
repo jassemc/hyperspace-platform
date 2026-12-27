@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Board } from "@/app/today/board"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { weekLines } from "@/app/settings/locations/week"
 import { formatDate } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { ArchiveResourceAlert } from "./archive-resource-alert"
@@ -145,6 +146,16 @@ export function RoomPanel({
                       </span>
                     ))}
               </PanelRow>
+              {room.bookingTimes && (
+                <PanelRow label="Its own hours">
+                  {weekLines(room.bookingTimes).map(({ days, hours }) => (
+                    <span key={days} className="block">
+                      {hours}
+                      <PanelNote>{days}</PanelNote>
+                    </span>
+                  ))}
+                </PanelRow>
+              )}
               {length && <PanelRow label="One booking">{length}</PanelRow>}
               <PanelRow label="Members can cancel">
                 {room.cancellationHours ? `Up to ${room.cancellationHours} h before` : "At any time"}

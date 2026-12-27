@@ -2,22 +2,25 @@
 
 import { useCallback, useState } from "react"
 import { RATE_INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
-import { Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { weekLines } from "@/app/settings/locations/week"
+import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { WeekHours } from "@/components/form/week-hours"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { ActionState } from "@/lib/action-state"
 import { formatPriceHt } from "@/lib/format"
 import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
-import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
+import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { toWallClock, wallClockToUtcMs } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createResourceAction, updateResourceAction } from "./actions"
+import { ownHoursProblem } from "./own-hours"
 import { ResourceImage } from "./resource-image"
 
 interface AddResourceFormProps {
@@ -51,6 +54,9 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
   const [rateIds, setRateIds] = useState(() => (room?.rates ?? []).map(({ id }) => id))
   const [amenityIds, setAmenityIds] = useState(() => (room?.amenities ?? []).map(({ id }) => id))
   const [planIds, setPlanIds] = useState(room?.targetPlanIds ?? [])
+  const [followsSpace, setFollowsSpace] = useState(!room?.bookingTimes)
+  /** Null until they are changed: until then they start as those of the space. */
+  const [ownHours, setOwnHours] = useState<WeeklyOpeningHoursDto | null>(room?.bookingTimes ?? null)
   const locations = useList<LocationDto>(loadLocations)
   const types = useList<ResourceTypeDto>(loadTypes)
   const amenities = useList<AmenityDto>(loadAmenities)
@@ -70,12 +76,16 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
   const only = open?.length === 1 ? open[0] : null
   const locationId = chosenLocationId || only?.id || ""
   const askLocation = !only || locationId !== only.id
-  const timeZone = locations.items?.find(({ id }) => id === locationId)?.timezone ?? DEFAULT_TIMEZONE
+  const location = locations.items?.find(({ id }) => id === locationId)
+  const timeZone = location?.timezone ?? DEFAULT_TIMEZONE
   // A rate belongs to one room type, so the old ones are not offered for a new type.
   const ownRates = typeId === room?.resourceTypeId ? (room.rates ?? []).map(rateOption) : []
   const offeredRates = [...(rates.items?.map(rateOption) ?? []), ...ownRates]
   const usedRates = new Set(offeredRates.filter(({ value }) => rateIds.includes(value)).map(({ value }) => value)).size
-  const type = types.items?.find(({ id }) => id === typeId)
+  const type = types.items?.find(({ id }) => id === typeId) ?? (typeId === room?.resourceTypeId ? room.resourceType : undefined)
+  // Desks and offices follow the plan of whoever has them, not hours of their own.
+  const bookedByTime = Boolean(type?.canBook)
+  const hours = ownHours ?? location?.openingHours ?? {}
 
   return (
     <FormDialog
@@ -88,7 +98,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
           <SummaryFacts
             facts={[
               { label: "Name", value: name.trim(), empty: "No name yet" },
-              { label: "Type", value: type?.name ?? room?.resourceType?.name },
+              { label: "Type", value: type?.name },
               { label: "People", value: Number(capacity) > 0 && String(Number(capacity)) },
               { label: "Prices", value: usedRates > 0 && String(usedRates), empty: "None" },
             ]}
@@ -96,7 +106,10 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
           <SaveBlock
             label={room ? "Save changes" : "Add room"}
             pending={pending}
-            missing={chooseFirst([!typeId && "a room type", !locationId && "a location"])}
+            missing={
+              chooseFirst([!typeId && "a room type", !locationId && "a location"]) ??
+              (bookedByTime && !followsSpace ? ownHoursProblem(hours) : null)
+            }
             error={error}
           />
         </>
@@ -206,10 +219,48 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
         onChange={setPlanIds}
       />
 
+      {bookedByTime && (
+        <fieldset className="min-w-0">
+          <legend className="text-lg font-bold">Opening hours</legend>
+          <CheckField checked={followsSpace} onChange={(event) => setFollowsSpace(event.target.checked)}>
+            Use the space&apos;s opening hours
+          </CheckField>
+          {followsSpace ? (
+            <>
+              <input type="hidden" name="bookingTimes" value="null" />
+              <SpaceHours location={location} loading={!locations.items} failed={locations.failed} />
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">Only for this room. It still closes on the days off of the space.</p>
+              <WeekHours name="bookingTimes" hours={hours} onChange={setOwnHours} />
+            </>
+          )}
+        </fieldset>
+      )}
+
       <UseTimes start={room?.availability ?? []} timeZone={timeZone} />
 
       {room && <ResourceImage resourceId={room.id} imageUrl={room.imageUrl} />}
     </FormDialog>
+  )
+}
+
+/** What following the space means, to read only. */
+function SpaceHours({ location, loading, failed }: Readonly<{ location: LocationDto | undefined; loading: boolean; failed: boolean }>) {
+  if (!location) {
+    const why = failed ? "The hours could not be loaded." : loading ? "Loading…" : "Choose a location to see its hours."
+    return <p className="text-sm text-muted-foreground">{why}</p>
+  }
+  return (
+    <dl className="grid gap-1 text-sm text-muted-foreground">
+      {weekLines(location.openingHours ?? {}).map(({ days, hours }) => (
+        <div key={days} className="flex flex-wrap gap-x-2">
+          <dt>{days}</dt>
+          <dd className="tabular-nums">{hours}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

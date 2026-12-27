@@ -1,4 +1,4 @@
-import type { ClosedDayDto, LocationDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
+import type { ClosedDayDto, LocationDto, TimeWindowDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "./location-meta"
 
 const minutes = (time: string) => {
@@ -6,6 +6,10 @@ const minutes = (time: string) => {
   return hours * 60 + rest
 }
 const clock = (at: number) => `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`
+
+const inOrder = (windows: TimeWindowDto[] | undefined) => (windows ?? []).toSorted((a, b) => a.open.localeCompare(b.open))
+const hoursText = (windows: TimeWindowDto[] | undefined) =>
+  inOrder(windows).map(({ open, close }) => `${open} to ${close}`).join(", ") || "Closed"
 
 export interface WeekRow {
   day: WeekDay
@@ -26,19 +30,33 @@ export function weekOf(openingHours: WeeklyOpeningHoursDto | null | undefined): 
   return {
     from: clock(from),
     to: clock(to),
-    rows: WEEK_DAYS.map((day) => {
-      const open = (openingHours?.[day] ?? []).toSorted((a, b) => a.open.localeCompare(b.open))
-      return {
-        day,
-        label: DAY_LABELS[day],
-        hours: open.map((window) => `${window.open} to ${window.close}`).join(", ") || "Closed",
-        bars: open.map((window) => ({
-          left: percent(minutes(window.open) - from),
-          width: percent(minutes(window.close) - minutes(window.open)),
-        })),
-      }
-    }),
+    rows: WEEK_DAYS.map((day) => ({
+      day,
+      label: DAY_LABELS[day],
+      hours: hoursText(openingHours?.[day]),
+      bars: inOrder(openingHours?.[day]).map((window) => ({
+        left: percent(minutes(window.open) - from),
+        width: percent(minutes(window.close) - minutes(window.open)),
+      })),
+    })),
   }
+}
+
+/** The week in words: days in a row with the same hours share a line. */
+export function weekLines(openingHours: WeeklyOpeningHoursDto): { days: string; hours: string }[] {
+  const runs: { first: WeekDay; last: WeekDay; hours: string }[] = []
+  for (const day of WEEK_DAYS) {
+    const hours = hoursText(openingHours[day])
+    const run = runs.at(-1)
+    if (run?.hours === hours) run.last = day
+    else runs.push({ first: day, last: day, hours })
+  }
+  return runs.map(({ first, last, hours }) => {
+    const length = WEEK_DAYS.indexOf(last) - WEEK_DAYS.indexOf(first) + 1
+    if (length === WEEK_DAYS.length) return { days: "Every day", hours }
+    if (length === 1) return { days: DAY_LABELS[first], hours }
+    return { days: `${DAY_LABELS[first]} ${length === 2 ? "and" : "to"} ${DAY_LABELS[last]}`, hours }
+  })
 }
 
 /** The days off still to come, the next one first, each yearly one at its next date. */

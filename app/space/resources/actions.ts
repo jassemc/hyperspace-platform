@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { createResource, updateResource, uploadResourceImage, deleteResourceImage } from "@/lib/service"
 import type { AvailabilityPeriodDto, UpdateResourceDto } from "@/lib/service/HsService"
+import { ownHoursProblem, readOwnHours } from "./own-hours"
 
 /** Posted as instants, worked out in the zone of the location. */
 function availability(formData: FormData): AvailabilityPeriodDto[] | undefined {
@@ -33,8 +34,19 @@ export async function createResourceAction(prevState: ActionState, formData: For
     if (!resourceTypeId) return { success: false, error: "Choose a room type." }
     if (!name) return { success: false, error: "Give it a name." }
     if (!capacity || capacity < 1) return { success: false, error: "Enter how many people fit, at least 1." }
+    const bookingTimes = readOwnHours(formData)
+    const wrongHours = bookingTimes && ownHoursProblem(bookingTimes)
+    if (wrongHours) return { success: false, error: wrongHours }
 
-    await createResource({ locationId, resourceTypeId, name, capacity, description: text(formData, "description"), ...ticked(formData) })
+    await createResource({
+      locationId,
+      resourceTypeId,
+      name,
+      capacity,
+      description: text(formData, "description"),
+      bookingTimes: bookingTimes ?? undefined,
+      ...ticked(formData),
+    })
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
@@ -46,6 +58,9 @@ export async function updateResourceAction(prevState: ActionState, formData: For
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "The room is missing. Reload the page." }
+    const bookingTimes = readOwnHours(formData)
+    const wrongHours = bookingTimes && ownHoursProblem(bookingTimes)
+    if (wrongHours) return { success: false, error: wrongHours }
 
     const data = {
       name: text(formData, "name"),
@@ -53,6 +68,8 @@ export async function updateResourceAction(prevState: ActionState, formData: For
       capacity: num(formData, "capacity"),
       resourceTypeId: text(formData, "resourceTypeId"),
       locationId: text(formData, "locationId"),
+      // Null goes back to the hours of the space.
+      bookingTimes,
       ...ticked(formData),
     }
     await updateResource(id, data as UpdateResourceDto)

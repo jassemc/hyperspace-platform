@@ -5,13 +5,12 @@ import { CheckField, DayField, MoreFields, SelectField, TextField } from "@/comp
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { WeekHours } from "@/components/form/week-hours"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import type { ActionState } from "@/lib/action-state"
-import type { LocationDto, TimeWindowDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
+import type { LocationDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createLocationAction, updateLocationAction } from "./actions"
-import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "./location-meta"
 import { hoursProblem, type ClosedDayRow } from "./opening-hours"
 
 interface AddLocationFormProps {
@@ -57,7 +56,10 @@ function LocationForm({ onClose, editingLocation: location }: Readonly<AddLocati
         <TextField name="city" label="City" defaultValue={address?.city} maxLength={120} autoComplete="off" />
       </div>
 
-      <WeekHours hours={hours} onChange={setHours} />
+      <fieldset className="min-w-0">
+        <legend className="text-lg font-bold">Opening hours</legend>
+        <WeekHours name="openingHours" hours={hours} onChange={setHours} />
+      </fieldset>
       <ClosedDays rows={closures} onChange={setClosures} />
 
       <CheckField name="active" defaultChecked={location?.active ?? true}>
@@ -93,88 +95,6 @@ function TimeZoneField({ value }: Readonly<{ value: string }>) {
         <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>
       ))}
     </SelectField>
-  )
-}
-
-/** Posts `openingHours`. A ticked day is open, and can have a break. */
-function WeekHours({ hours, onChange }: Readonly<{ hours: WeeklyOpeningHoursDto; onChange: (hours: WeeklyOpeningHoursDto) => void }>) {
-  const setDay = (day: WeekDay, windows: TimeWindowDto[]) => onChange({ ...hours, [day]: windows })
-  /** A new day opens like the last open one before it, so a normal week is quick to fill. */
-  const usual = (day: WeekDay): TimeWindowDto[] => {
-    const before = WEEK_DAYS.slice(0, WEEK_DAYS.indexOf(day)).reverse().find((other) => hours[other]?.length)
-    return before ? hours[before]!.map((window) => ({ ...window })) : [{ open: "09:00", close: "18:00" }]
-  }
-
-  return (
-    <fieldset className="min-w-0">
-      <legend className="text-lg font-bold">Opening hours</legend>
-      <input type="hidden" name="openingHours" value={JSON.stringify(hours)} />
-      <div className="mt-2">
-        {WEEK_DAYS.map((day) => {
-          const windows = hours[day] ?? []
-          const setTime = (index: number, patch: Partial<TimeWindowDto>) =>
-            setDay(day, windows.map((window, at) => (at === index ? { ...window, ...patch } : window)))
-          return (
-            <div key={day} className="grid items-start gap-x-4 border-b py-1.5 sm:grid-cols-[9rem_1fr]">
-              <CheckField checked={windows.length > 0} onChange={(event) => setDay(day, event.target.checked ? usual(day) : [])}>
-                {DAY_LABELS[day]}
-              </CheckField>
-              {windows.length === 0 ? (
-                <p className="hidden min-h-11 content-center text-muted-foreground sm:grid">Closed</p>
-              ) : (
-                <div className="grid gap-2">
-                  {windows.map((window, index) => (
-                    <div key={index} className="flex flex-wrap items-center gap-2">
-                      <Input
-                        type="time"
-                        required
-                        value={window.open}
-                        onChange={(event) => setTime(index, { open: event.target.value })}
-                        aria-label={`${DAY_LABELS[day]}, opens${index > 0 ? " again" : ""}`}
-                        className="h-11 w-32 md:text-base"
-                      />
-                      <span aria-hidden>to</span>
-                      <Input
-                        type="time"
-                        required
-                        value={window.close}
-                        onChange={(event) => setTime(index, { close: event.target.value })}
-                        aria-label={`${DAY_LABELS[day]}, closes${index > 0 ? " again" : ""}`}
-                        className="h-11 w-32 md:text-base"
-                      />
-                      {index > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="touch"
-                          aria-label={`Remove the second time on ${DAY_LABELS[day]}`}
-                          onClick={() => setDay(day, windows.filter((_, at) => at !== index))}
-                        >
-                          Remove
-                        </Button>
-                      ) : (
-                        windows.length === 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="touch"
-                            className="text-primary"
-                            aria-label={`Add a break on ${DAY_LABELS[day]}`}
-                            onClick={() => setDay(day, [window, { open: "", close: "" }])}
-                          >
-                            Add a break
-                          </Button>
-                        )
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </fieldset>
   )
 }
 
