@@ -16,10 +16,13 @@ export async function StaffShell({
   flush?: boolean
 }>) {
   const user = await getAuthenticatedUser()
+  // Not awaited: a slow answer must not hold back the page.
+  const admin = isAdmin()
+  // An account without a role is sent away, maybe before the menu looks at this.
+  admin.catch(() => {})
   const nav = {
     user,
-    // Not awaited: a slow answer must not hold back the page.
-    admin: isAdmin(),
+    admin,
     badges: {
       "/booking/bookings": (
         <Suspense fallback={null}>

@@ -46,9 +46,12 @@ export async function updateSession(request: NextRequest) {
     !request.nextUrl.pathname.startsWith("/login") &&
     !request.nextUrl.pathname.startsWith("/auth")
   ) {
-    // no user, potentially respond by redirecting the user to the login page
+    // Logging in brings them back to the page they asked for.
+    const { pathname, search } = request.nextUrl;
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
+    url.search = "";
+    if (pathname !== "/today" || search) url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
 

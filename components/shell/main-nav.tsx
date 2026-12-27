@@ -4,6 +4,7 @@ import { Suspense, use, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown } from "lucide-react"
+import { Logo } from "@/components/logo"
 import { LogoutButton } from "@/components/logout-button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import type { AppUser } from "@/lib/auth/user"
@@ -23,18 +24,10 @@ const row =
 
 // Links here do not prefetch: that renders the other section's whole shell, badge
 // counts included, and the API allows about 100 requests a minute for everyone.
-function Logo() {
+function HomeLink() {
   return (
-    <Link href="/today" prefetch={false} aria-label="Hyperspace, go to Today" className="flex items-center gap-2.5 px-2.5 text-lg tracking-tight">
-      <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true">
-        <path d="M17 2 32 10.5v17L17 36 2 27.5v-17Z" fill="#fff" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />
-        <path d="M19 10l1.9 4.1 4.4.5-3.2 3.1.8 4.4L19 20l-3.9 2.1.8-4.4-3.2-3.1 4.4-.5z" fill="currentColor" />
-        <path d="M14 22l-3 6M18 22.5l-3 6M22 23l-2 5" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-      <span>
-        <b className="font-extrabold">Hyper</b>
-        <span className="font-extralight">space</span>
-      </span>
+    <Link href="/today" prefetch={false} aria-label="Hyperspace, go to Today" className="flex px-2.5">
+      <Logo />
     </Link>
   )
 }
@@ -94,7 +87,7 @@ export function MainNav({ user, admin, badges }: Readonly<MainNavProps>) {
 
   return (
     <div className="flex min-h-full flex-col gap-5 px-3 py-5.5">
-      <Logo />
+      <HomeLink />
       <nav aria-label="Main" className="flex flex-col gap-5">
         {navigation.map((group) => (
           <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} badges={badges} />
