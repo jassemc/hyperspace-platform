@@ -1,5 +1,5 @@
 import type { DiscountDto, ExtraDto, PlanDto } from "@/lib/service/HsService"
-import { formatSum } from "@/lib/format"
+import { formatSum, formatTtc } from "@/lib/format"
 import { applyDiscount } from "@/lib/pricing/discount-math"
 
 interface PriceLine {
@@ -58,8 +58,8 @@ export function membershipPrice(
   ].reduce((sum, line) => sum + withVat(line), 0)
   const setupFee = withVat({ amountHt: chosen.setupFee ?? plan.setupFee, vatRate: plan.vatRate })
   const once: PriceLine[] = []
-  if (deposit > 0) once.push({ label: "Deposit, with VAT", amount: formatSum(deposit) })
-  if (setupFee > 0) once.push({ label: "Setup fee, with VAT", amount: formatSum(setupFee) })
+  if (deposit > 0) once.push({ label: "Deposit", amount: formatTtc(deposit) })
+  if (setupFee > 0) once.push({ label: "Setup fee", amount: formatTtc(setupFee) })
 
   return { lines, total: formatSum(total), once, first: formatSum(total + deposit + setupFee) }
 }

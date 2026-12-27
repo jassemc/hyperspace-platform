@@ -17,7 +17,7 @@ function credits(quote: BookingQuoteDto): string {
 /** The price check as lines a person can read out to the customer. */
 export function quoteSummary(quote: BookingQuoteDto, isFree: boolean): QuoteSummary {
   if (isFree) {
-    const normal = quote.grandTotalTtc > 0 ? `Normally ${money(quote.grandTotalTtc)} with VAT.` : null
+    const normal = quote.grandTotalTtc > 0 ? `Normally ${money(quote.grandTotalTtc)} TTC.` : null
     return { lines: [], total: "Free", note: normal }
   }
 

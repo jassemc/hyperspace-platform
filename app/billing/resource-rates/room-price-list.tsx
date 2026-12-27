@@ -63,9 +63,9 @@ export function RoomPriceList({
             head: "Extras",
             cell: ({ extras }) => extras.map(({ name }) => name).join(", ") || null,
           },
-          { head: "Before VAT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
+          { head: "Price HT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
           {
-            head: "With VAT",
+            head: "Price TTC",
             className: "text-right tabular-nums",
             cell: ({ priceHt, vatRate }) => <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>,
           },

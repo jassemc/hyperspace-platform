@@ -9,13 +9,13 @@ describe("membershipPrice", () => {
   it("adds VAT, and keeps the deposit apart from what is paid every time", () => {
     const price = membershipPrice(plan, { extras: [] })
     expect(price.total).toBe("238 TND")
-    expect(price.once).toEqual([{ label: "Deposit, with VAT", amount: "119 TND" }])
+    expect(price.once).toEqual([{ label: "Deposit", amount: "119 TND TTC" }])
     expect(price.first).toBe("357 TND")
   })
   it("uses the VAT rate of each extra, and adds its deposit", () => {
     const price = membershipPrice(plan, { extras: [locker] })
     expect(price.total).toBe("259.4 TND")
-    expect(price.once[0].amount).toBe("151.1 TND")
+    expect(price.once[0].amount).toBe("151.1 TND TTC")
   })
   it("takes the discount off before VAT", () => {
     const discount = { code: "TEN", percentOff: 10 } as DiscountDto

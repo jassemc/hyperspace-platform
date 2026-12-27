@@ -8,7 +8,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { businessToday, formatSum } from "@/lib/format"
+import { businessToday, formatSum, formatTtc } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
@@ -92,8 +92,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
         ...fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (asked[index - 1]?.name ?? "Extra"), amount: formatSum(amountHt) })),
         ...(quote.discount ? [{ label: `Discount ${quote.discount.code}`, amount: formatSum(quote.cycleDiscountHt) }] : []),
         ...(vat !== 0 ? [{ label: "VAT", amount: formatSum(vat) }] : []),
-        ...(quote.depositHt > 0 ? [{ label: "Deposit, with VAT", amount: formatSum(withVat((kind) => kind === "deposit")) }] : []),
-        ...(quote.setupFeeHt > 0 ? [{ label: "Setup fee, with VAT", amount: formatSum(withVat((kind) => kind === "setup_fee")) }] : []),
+        ...(quote.depositHt > 0 ? [{ label: "Deposit", amount: formatTtc(withVat((kind) => kind === "deposit")) }] : []),
+        ...(quote.setupFeeHt > 0 ? [{ label: "Setup fee", amount: formatTtc(withVat((kind) => kind === "setup_fee")) }] : []),
       ]
     : []
 

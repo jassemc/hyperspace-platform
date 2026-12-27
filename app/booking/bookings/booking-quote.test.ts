@@ -65,7 +65,7 @@ describe("quoteSummary", () => {
   })
 
   it("charges nothing for a free booking and says what it would have cost", () => {
-    expect(quoteSummary(quote(), true)).toEqual({ lines: [], total: "Free", note: "Normally 47.6 TND with VAT." })
+    expect(quoteSummary(quote(), true)).toEqual({ lines: [], total: "Free", note: "Normally 47.6 TND TTC." })
   })
 
   it("does not claim a normal price when credits would have covered it", () => {

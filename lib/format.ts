@@ -29,6 +29,11 @@ export function formatSum(value: number): string {
     return formatPriceHt(Math.round(value * 1000) / 1000)
 }
 
+/** What is paid in the end, VAT included, e.g. `190.4 TND TTC`. */
+export function formatTtc(value: number): string {
+    return `${formatSum(value)} TTC`
+}
+
 /** VAT rate as a percentage, e.g. `19%`. */
 export function formatVatRate(value: number | null | undefined): string {
     if (value === null || value === undefined || Number.isNaN(value)) return "-"

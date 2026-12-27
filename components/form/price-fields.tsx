@@ -1,6 +1,6 @@
 "use client"
 
-import { formatSum, priceTtc } from "@/lib/format"
+import { formatTtc, priceTtc } from "@/lib/format"
 import { TextField } from "./fields"
 import { SummaryPrice } from "./summary"
 
@@ -47,6 +47,6 @@ export function PriceFields({ value, onChange }: Readonly<{ value: Price; onChan
 /** What the customer pays in the end; nothing until there is a price. */
 export function PriceWithVat({ value, every }: Readonly<{ value: Price; every?: string }>) {
   if (value.priceHt.trim() === "" || !Number.isFinite(Number(value.priceHt))) return null
-  const total = formatSum(priceTtc(Number(value.priceHt), Number(value.vatRate) || 0))
-  return <SummaryPrice lines={[]} totalLabel={every ? `With VAT, ${every}` : "With VAT"} total={total} />
+  const total = formatTtc(priceTtc(Number(value.priceHt), Number(value.vatRate) || 0))
+  return <SummaryPrice lines={[]} totalLabel={every ? `Price, ${every}` : "Price"} total={total} />
 }

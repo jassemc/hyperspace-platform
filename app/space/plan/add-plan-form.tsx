@@ -9,7 +9,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
+import { formatPriceHt, formatTtc, priceTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, PlanKind, ResourceTypeDto } from "@/lib/service/HsService"
 import { createPlanAction, updatePlanAction, type PlanActionState } from "./actions"
@@ -75,8 +75,8 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
   const vatRate = Number(price.vatRate) || 0
   const hasPrice = price.priceHt.trim() !== "" && Number.isFinite(Number(price.priceHt))
   const once = [
-    { label: "Deposit, with VAT", amount: Number(deposit) || 0 },
-    { label: "Setup fee, with VAT", amount: Number(setupFee) || 0 },
+    { label: "Deposit", amount: Number(deposit) || 0 },
+    { label: "Setup fee", amount: Number(setupFee) || 0 },
   ].filter(({ amount }) => amount > 0)
   const options = includeOptions(amenities.items ?? [], plan?.benefits)
   const benefits = toBenefits(includes, [...options.allowed, ...options.amenities])
@@ -120,9 +120,9 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
           {hasPrice && (
             <SummarySection>
               <SummaryPrice
-                lines={once.map(({ label, amount }) => ({ label, amount: formatSum(priceTtc(amount, vatRate)) }))}
-                totalLabel="With VAT"
-                total={formatSum(priceTtc(Number(price.priceHt), vatRate))}
+                lines={once.map(({ label, amount }) => ({ label, amount: formatTtc(priceTtc(amount, vatRate)) }))}
+                totalLabel="Price"
+                total={formatTtc(priceTtc(Number(price.priceHt), vatRate))}
               />
             </SummarySection>
           )}

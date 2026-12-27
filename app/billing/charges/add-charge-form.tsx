@@ -8,7 +8,7 @@ import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryPrice } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
-import { formatSum, priceTtc } from "@/lib/format"
+import { formatTtc, priceTtc } from "@/lib/format"
 import { createChargeAction } from "./actions"
 import type { CreatableChargeKind } from "./charge-meta"
 
@@ -39,7 +39,7 @@ function ChargeForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
     fallback: "The charge could not be saved.",
     onClose,
   })
-  const total = Number(amount) > 0 ? formatSum(priceTtc(Number(amount), Number(vatRate) || 0)) : null
+  const total = Number(amount) > 0 ? formatTtc(priceTtc(Number(amount), Number(vatRate) || 0)) : null
 
   return (
     <FormDialog
@@ -50,7 +50,7 @@ function ChargeForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
       onSubmit={save}
       aside={
         <>
-          {total && <SummaryPrice lines={[]} totalLabel="With VAT" total={total} />}
+          {total && <SummaryPrice lines={[]} totalLabel="Total" total={total} />}
           <SaveBlock label="Add charge" pending={pending} missing={chooseFirst([!customer && "a customer"])} error={error} />
         </>
       }

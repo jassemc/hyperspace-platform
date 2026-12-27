@@ -29,9 +29,9 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
               </SetupName>
             ),
           },
-          { head: "Before VAT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
+          { head: "Price HT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
           {
-            head: "With VAT",
+            head: "Price TTC",
             className: "text-right tabular-nums",
             cell: ({ priceHt, vatRate }) => <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>,
           },
