@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 import Image from "next/image"
 import { redirect } from "next/navigation"
+import { Logo } from "@/components/logo"
 import { nextPath } from "@/lib/auth/next-path"
 import { createClient } from "@/lib/supabase/server"
 import { LoginForm } from "./login-form"
 
-export const metadata: Metadata = { title: "Login" }
+export const metadata: Metadata = { title: "Log in" }
 
 export default async function LoginPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const params = await searchParams
@@ -21,19 +22,15 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
-        <div className="flex justify-center gap-2 font-medium md:justify-start">
-          {/* The logo is a little taller than its box. */}
-          <span className="flex size-6 items-center justify-center">
-            <Image src="/logo.png" alt="" width={24} height={24} className="object-contain" />
-          </span>
-          Hyperspace
+      <div className="flex flex-col gap-4 p-5 md:p-10">
+        <div className="flex justify-center lg:justify-start">
+          <Logo />
         </div>
         <main className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-xs space-y-4">
+          <div className="w-full max-w-sm space-y-4">
             {expired && (
               <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-                Your session has expired. Please sign in again.
+                Your session has expired. Please log in again.
               </p>
             )}
             <LoginForm next={next} />
