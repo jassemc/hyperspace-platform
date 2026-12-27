@@ -198,12 +198,16 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
   // The row is a new object after every refresh, which follows each change made here.
   useEffect(() => {
     let stale = false
-    openRoomAction(room.id).then(
-      (full) => !stale && setRead({ of: room, full }),
-      () => !stale && setRead({ of: room, full: null }),
-    )
+    // A moment later: React runs this twice in development, and the first run is dropped before it asks.
+    const start = setTimeout(() => {
+      openRoomAction(room.id).then(
+        (full) => !stale && setRead({ of: room, full }),
+        () => !stale && setRead({ of: room, full: null }),
+      )
+    })
     return () => {
       stale = true
+      clearTimeout(start)
     }
   }, [room])
 
