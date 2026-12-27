@@ -5,6 +5,7 @@ import { Logo } from "@/components/logo"
 import { nextPath } from "@/lib/auth/next-path"
 import { createClient } from "@/lib/supabase/server"
 import { LoginForm } from "./login-form"
+import { Spacewalker } from "./spacewalker"
 
 export const metadata: Metadata = { title: "Log in" }
 
@@ -28,8 +29,14 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
         </div>
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
-            <h1 className="text-center text-3xl font-bold tracking-tight text-balance md:text-4xl">Welcome back, spacewalker</h1>
-            <p className="mt-3 text-center text-muted-foreground">Enter your email and password to access your account.</p>
+            <h1 className="text-center text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              Welcome back,{" "}
+              <span className="relative inline-block">
+                spacewalker
+                <Spacewalker />
+              </span>
+            </h1>
+            <p className="mt-3 text-center text-muted-foreground">Enter your email and password to come aboard.</p>
             {expired && (
               <p role="status" className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
                 Your session has expired. Please log in again.

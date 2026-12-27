@@ -35,6 +35,27 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --animate-spacewalk: spacewalk 5s ease-in-out;
+  @keyframes spacewalk {
+    0% {
+      transform: rotate(35deg) scale(0.4);
+      opacity: 0;
+    }
+    30% {
+      transform: rotate(-10deg) scale(1.05);
+      opacity: 1;
+    }
+    55% {
+      transform: rotate(7deg);
+    }
+    80% {
+      transform: rotate(-4deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
 }
 :root {
   --radius: 0.5rem;
