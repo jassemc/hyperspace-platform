@@ -48,9 +48,11 @@ export function Spacewalker() {
     const walk = createSpacewalk()
     let frame = 0
     let last: number | null = null
+    let meteor: Element | null = null
 
     function draw(now: number) {
       // A tab that was in the background goes on where it stopped.
+      if (meteor) lookAtMiddle(meteor)
       const passed = last === null ? 0 : Math.min((now - last) / 1000, 0.05)
       walk.advance(passed)
       mood.advance(passed)
@@ -65,7 +67,7 @@ export function Spacewalker() {
         "transform",
         `translate(${(24 + face.eyeX * 3.4).toFixed(2)} ${(14.5 + face.eyeY * 2.6).toFixed(2)}) scale(${face.eyeSize.toFixed(3)})`,
       )
-      frame = walk.resting && mood.resting ? 0 : requestAnimationFrame(draw)
+      frame = walk.resting && mood.resting && !meteor ? 0 : requestAnimationFrame(draw)
     }
     function move() {
       if (frame) return
@@ -86,6 +88,10 @@ export function Spacewalker() {
       mood.lookAlong(along, down)
       move()
     }
+    function lookAtMiddle(element: Element) {
+      const box = element.getBoundingClientRect()
+      lookAt(box.x + box.width / 2, box.y + box.height / 2)
+    }
     function watchField(field: EventTarget | null) {
       if (!(field instanceof HTMLInputElement)) return
       const isPassword = field.id === "password"
@@ -96,6 +102,24 @@ export function Spacewalker() {
     }
 
     document.addEventListener("pointermove", (event) => lookAt(event.clientX, event.clientY), options)
+    document.addEventListener(
+      "animationstart",
+      (event) => {
+        if (!(event.target instanceof Element) || !event.target.matches("[data-meteor]")) return
+        meteor = event.target
+        move()
+      },
+      options,
+    )
+    document.addEventListener(
+      "animationend",
+      (event) => {
+        if (event.target !== meteor) return
+        meteor = null
+        watchField(document.activeElement)
+      },
+      options,
+    )
     document.addEventListener("focusin", (event) => watchField(event.target), options)
     document.addEventListener("input", (event) => watchField(event.target), options)
     document.addEventListener(

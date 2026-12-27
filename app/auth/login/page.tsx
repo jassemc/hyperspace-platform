@@ -5,6 +5,7 @@ import { Logo } from "@/components/logo"
 import { nextPath } from "@/lib/auth/next-path"
 import { createClient } from "@/lib/supabase/server"
 import { LoginForm } from "./login-form"
+import { Meteors } from "./meteors"
 import { Spacewalker } from "./spacewalker"
 
 export const metadata: Metadata = { title: "Log in" }
@@ -23,7 +24,8 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-6 overflow-x-clip p-5 md:p-10">
+      <div className="relative isolate flex flex-col gap-6 overflow-x-clip p-5 md:p-10">
+        <Meteors />
         <div role="img" aria-label="Hyperspace" className="flex justify-center lg:justify-start">
           <Logo />
         </div>
