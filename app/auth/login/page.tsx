@@ -4,9 +4,9 @@ import { redirect } from "next/navigation"
 import { Logo } from "@/components/logo"
 import { nextPath } from "@/lib/auth/next-path"
 import { createClient } from "@/lib/supabase/server"
-import { HyperspaceView } from "./hyperspace-view"
 import { LoginForm } from "./login-form"
 import { Spacewalker } from "./spacewalker"
+import { Stars } from "./stars"
 
 export const metadata: Metadata = { title: "Log in" }
 
@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="relative isolate flex flex-col gap-6 overflow-x-clip p-5 md:p-10">
-        <HyperspaceView />
+        <Stars />
         <div role="img" aria-label="Hyperspace" className="flex justify-center lg:justify-start">
           <Logo />
         </div>

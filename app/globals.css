@@ -35,6 +35,14 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --animate-star: star 0.9s ease-out backwards;
+  @keyframes star {
+    from {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+  }
 }
 :root {
   --radius: 0.5rem;

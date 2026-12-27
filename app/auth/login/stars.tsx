@@ -1,0 +1,44 @@
+import { cn } from "@/lib/utils"
+
+/** Kept to the edges, clear of the form. Some need a wide or a tall screen for that. */
+const STARS = [
+  { left: "9%", top: "15%", size: 7, tall: true },
+  { left: "27%", top: "6%", size: 11, bright: true },
+  { left: "39%", top: "13%", size: 6, tall: true },
+  { left: "68%", top: "5%", size: 7 },
+  { left: "79%", top: "13%", size: 6, tall: true },
+  { left: "91%", top: "8%", size: 12 },
+  { left: "14%", top: "86%", size: 10, tall: true },
+  { left: "36%", top: "82%", size: 6, tall: true },
+  { left: "63%", top: "87%", size: 7, bright: true, tall: true },
+  { left: "88%", top: "83%", size: 9, tall: true },
+  { left: "5%", top: "40%", size: 9, beside: true },
+  { left: "8%", top: "66%", size: 6, beside: true },
+  { left: "94%", top: "47%", size: 6, beside: true },
+  { left: "92%", top: "68%", size: 10, bright: true, beside: true },
+]
+
+/** A few stars behind the login form. They light up one after the other, once, and then stay as they are. */
+export function Stars() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+      {STARS.map(({ left, top, size, bright, beside, tall }, i) => (
+        <svg
+          key={left}
+          viewBox="0 0 10 10"
+          width={size}
+          height={size}
+          style={{ left, top, animationDelay: `${0.2 + ((i * 5) % STARS.length) * 0.12}s` }}
+          className={cn(
+            "absolute motion-safe:animate-star",
+            bright ? "fill-amber-400" : "fill-primary/35",
+            beside && "hidden xl:block",
+            tall && "[@media(max-height:799px)]:hidden",
+          )}
+        >
+          <path d="M5 0Q5.6 4.4 10 5Q5.6 5.6 5 10Q4.4 5.6 0 5Q4.4 4.4 5 0Z" />
+        </svg>
+      ))}
+    </div>
+  )
+}
