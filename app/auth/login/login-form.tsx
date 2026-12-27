@@ -58,6 +58,7 @@ export function LoginForm({ next }: Readonly<{ next: string }>) {
             id="email"
             type="email"
             autoComplete="username"
+            placeholder="name@example.com"
             autoFocus
             required
             aria-invalid={Boolean(wrong.email)}
