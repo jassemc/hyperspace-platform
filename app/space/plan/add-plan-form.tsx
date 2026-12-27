@@ -9,21 +9,27 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import type { ActionState } from "@/lib/action-state"
 import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
-import { getListDiscounts, getListExtras, getListPlanCategories } from "@/lib/service"
-import type { DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, PlanKind } from "@/lib/service/HsService"
-import { createPlanAction, updatePlanAction } from "./actions"
+import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
+import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, PlanKind, ResourceTypeDto } from "@/lib/service/HsService"
+import { createPlanAction, updatePlanAction, type PlanActionState } from "./actions"
+import { IncludesField } from "./includes-field"
 import { termsOf, withoutUnchangedTerms } from "./plan-changes"
+import { includeOptions, startIncludes, toBenefits } from "./plan-includes"
+import { everyMonths } from "./plan-words"
 
 interface AddPlanFormProps {
   isOpen: boolean
   onClose: () => void
   editingPlan?: PlanDto | null
+  /** With the plan as it is now: one in use gets a new id when its terms change. */
+  onSaved?: (id: string) => void
 }
 
 const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
 const loadCategories = () => getListPlanCategories(PAGE)
+const loadAmenities = () => getListAmenities(PAGE)
+const loadTypes = () => getListResourceTypes(PAGE)
 const loadExtras = () => getListExtras(PAGE)
 const loadRoomDiscounts = () => getListDiscounts({ ...PAGE, kind: "resource_rate", status: "active" })
 const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, detail: formatPriceHt(priceHt) })
@@ -33,13 +39,11 @@ const KINDS = [
   { value: "one_off" as const, label: "One time", detail: "Like a day pass." },
 ]
 
-const everyMonths = (months: number) => (months === 1 ? "Every month" : `Every ${months} months`)
-
 export function AddPlanForm(props: Readonly<AddPlanFormProps>) {
   return props.isOpen ? <PlanForm {...props} /> : null
 }
 
-function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
+function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormProps>) {
   const [name, setName] = useState(plan?.name ?? "")
   const [kind, setKind] = useState<PlanKind>(plan?.kind ?? "recurring")
   const [cycleMonths, setCycleMonths] = useState(String(plan?.cycleMonths ?? 1))
@@ -49,11 +53,18 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
   const [categoryId, setCategoryId] = useState(plan?.categoryId ?? "")
   const [extraIds, setExtraIds] = useState(() => (plan?.extras ?? []).map(({ id }) => id))
   const [roomDiscountIds, setRoomDiscountIds] = useState(() => (plan?.rateDiscounts ?? []).map(({ id }) => id))
+  const [includes, setIncludes] = useState(() => startIncludes(plan?.benefits))
+  const amenities = useList<AmenityDto>(loadAmenities)
+  const types = useList<ResourceTypeDto>(loadTypes)
   const categories = useList<PlanCategoryDto>(loadCategories)
   const extras = useList<ExtraDto>(loadExtras)
   const roomDiscounts = useList<DiscountDto>(loadRoomDiscounts)
-  const { save, pending, error } = useFormSave<ActionState>({
-    action: plan ? updatePlanAction : createPlanAction,
+  const { save, pending, error } = useFormSave<PlanActionState>({
+    action: async (previous, data) => {
+      const answer = await (plan ? updatePlanAction : createPlanAction)(previous, data)
+      if (answer.planId) onSaved?.(answer.planId)
+      return answer
+    },
     done: plan ? "Plan saved" : "Plan added",
     problems: { plan_archived: "This plan is no longer sold, so it cannot be changed. Add a new one instead." },
     fallback: "The plan could not be saved.",
@@ -67,6 +78,8 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
     { label: "Deposit, with VAT", amount: Number(deposit) || 0 },
     { label: "Setup fee, with VAT", amount: Number(setupFee) || 0 },
   ].filter(({ amount }) => amount > 0)
+  const options = includeOptions(amenities.items ?? [], plan?.benefits)
+  const benefits = toBenefits(includes, [...options.allowed, ...options.amenities])
   const before = plan && termsOf(plan)
   const newTerms =
     before &&
@@ -80,6 +93,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
           deposit: Number(deposit) || 0,
           setupFee: Number(setupFee) || 0,
           extraIds,
+          benefits,
         },
         before
       )
@@ -100,6 +114,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
             facts={[
               { label: "Plan", value: name.trim(), empty: "No name yet" },
               { label: "Paid", value: repeats ? everyMonths(Number(cycleMonths) || 1) : "One time" },
+              { label: "Includes", value: benefits.length > 0 && `${benefits.length} ${benefits.length === 1 ? "thing" : "things"}`, empty: "Nothing yet" },
             ]}
           />
           {hasPrice && (
@@ -177,6 +192,9 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
         <TextArea id="description" name="description" defaultValue={plan?.description ?? ""} maxLength={5000} />
       </Field>
 
+      <input type="hidden" name="benefits" value={JSON.stringify(benefits)} />
+      <IncludesField value={includes} onChange={setIncludes} options={options} amenities={amenities} types={types} paidOnce={!repeats} />
+
       <TickList
         label="Extras people can add"
         name="extraIds"
@@ -202,7 +220,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
           }
           own={roomDiscounts.items ? undefined : plan?.rateDiscounts?.map(({ id, code }) => ({ value: id, label: code }))}
           failed={roomDiscounts.failed}
-          empty="There are no room discounts yet. Add them under Money."
+          empty="There are no room discounts yet. Add them under Set up."
           value={roomDiscountIds}
           onChange={setRoomDiscountIds}
         />

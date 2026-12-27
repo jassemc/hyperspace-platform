@@ -90,7 +90,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
               { label: "Name", value: name.trim(), empty: "No name yet" },
               { label: "Type", value: type?.name ?? room?.resourceType?.name },
               { label: "People", value: Number(capacity) > 0 && String(Number(capacity)) },
-              { label: "Rates", value: usedRates > 0 && String(usedRates), empty: "None" },
+              { label: "Prices", value: usedRates > 0 && String(usedRates), empty: "None" },
             ]}
           />
           <SaveBlock
@@ -165,20 +165,20 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
 
       {typeId ? (
         <TickList
-          label="Rates"
+          label="Prices"
           hint="What people can pay for it."
           name="rateIds"
           options={rates.items?.map(rateOption) ?? null}
           own={ownRates}
           failed={rates.failed}
-          empty="This room type has no rates yet. Add them under Money."
+          empty="This room type has no prices yet. Add them under Set up."
           value={rateIds}
           onChange={setRateIds}
         />
       ) : (
         <div>
-          <p className="text-lg font-bold">Rates</p>
-          <p className="mt-1 text-sm text-muted-foreground">Choose a room type to see its rates.</p>
+          <p className="text-lg font-bold">Prices</p>
+          <p className="mt-1 text-sm text-muted-foreground">Choose a room type to see its prices.</p>
         </div>
       )}
 
@@ -201,7 +201,7 @@ function ResourceForm({ onClose, editingResource: room }: Readonly<AddResourceFo
         // An archived plan is refused, so only a list that is not there keeps the old ticks.
         own={plans.items ? undefined : room?.targetPlanIds.map((id) => ({ value: id, label: plans.failed ? "A plan ticked before" : "…" }))}
         failed={plans.failed}
-        empty="There are no plans yet. Add them under Spaces."
+        empty="There are no plans yet. Add them under Set up."
         value={planIds}
         onChange={setPlanIds}
       />

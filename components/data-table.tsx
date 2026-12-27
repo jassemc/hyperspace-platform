@@ -98,7 +98,6 @@ interface DataTableProps<TData, TValue> {
     /** Null when the rows could not be loaded, which must not read as none. */
     data: TData[] | null
     totalCount?: number
-    showTypeFilter?: boolean
     showStatusTabs?: boolean
     statusTabOptions?: StatusTabOption[]
     /**
@@ -168,7 +167,6 @@ export function DataTable<TData, TValue>({
     columns,
     data: loadedData,
     totalCount,
-    showTypeFilter = false,
     showStatusTabs = false,
     statusTabOptions = DEFAULT_STATUS_TAB_OPTIONS,
     statusTab,
@@ -223,16 +221,12 @@ export function DataTable<TData, TValue>({
     // one makes the table complain about a column that does not exist.
     const initialFilters: ColumnFiltersState = React.useMemo(() => {
         const nameFilter = serverSearch ? "" : searchParams.get("name") || ""
-        const typeFilter = searchParams.get("type") || ""
         const filters: ColumnFiltersState = []
         if (nameFilter) {
             filters.push({ id: "name", value: nameFilter })
         }
-        if (typeFilter && showTypeFilter) {
-            filters.push({ id: "type", value: typeFilter })
-        }
         return filters
-    }, [searchParams, showTypeFilter, serverSearch])
+    }, [searchParams, serverSearch])
 
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(initialFilters)
     const [search, setSearch] = React.useState(searchParams.get("name") ?? "")
@@ -276,16 +270,12 @@ export function DataTable<TData, TValue>({
             return
         }
         const nameFilter = serverSearch ? "" : searchParams.get("name") || ""
-        const typeFilter = searchParams.get("type") || ""
         const filters: ColumnFiltersState = []
         if (nameFilter) {
             filters.push({ id: "name", value: nameFilter })
         }
-        if (typeFilter && showTypeFilter) {
-            filters.push({ id: "type", value: typeFilter })
-        }
         setColumnFilters(filters)
-    }, [searchParams, showTypeFilter, serverSearch])
+    }, [searchParams, serverSearch])
 
     const table = useReactTable({
         data,
@@ -324,16 +314,6 @@ export function DataTable<TData, TValue>({
             }
         }
 
-        // Sync type filter if enabled
-        if (showTypeFilter) {
-            const typeFilter = getTableColumn("type")?.getFilterValue() as string
-            if (typeFilter) {
-                params.set("type", typeFilter)
-            } else {
-                params.delete("type")
-            }
-        }
-
         // Nothing to say? Then say nothing: an identical replace still costs a
         // render on the server.
         const next = params.toString()
@@ -343,7 +323,7 @@ export function DataTable<TData, TValue>({
         const query = params.toString()
         startTransition(() => router.replace(query ? `?${query}` : pathname))
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [columnFilters, showTypeFilter, serverSearch])
+    }, [columnFilters, serverSearch])
 
     const total = totalCount ?? data.length
     const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize))
@@ -361,7 +341,6 @@ export function DataTable<TData, TValue>({
     const searchValue = serverSearch
         ? search
         : ((getTableColumn("name")?.getFilterValue() as string) ?? "")
-    const typeValue = (getTableColumn("type")?.getFilterValue() as string) ?? ""
     const activeStatus = statusTab ?? searchParams.get("status")
     // Radix Tabs calls onValueChange from mousedown AND again from focus while
     // the clicked trigger still reads as unselected. With `value` controlled
@@ -382,7 +361,6 @@ export function DataTable<TData, TValue>({
     const activeCount =
         activeFilters.length +
         (searchValue ? 1 : 0) +
-        (typeValue ? 1 : 0) +
         (activeStatus && !statusTab ? 1 : 0)
     const hasFilters = activeCount > 0
 
@@ -493,17 +471,6 @@ export function DataTable<TData, TValue>({
                         </button>
                     )}
                 </div>
-
-                {showTypeFilter && (
-                    <Input
-                        placeholder="Filter type key..."
-                        value={typeValue}
-                        onChange={(event) =>
-                            getTableColumn("type")?.setFilterValue(event.target.value)
-                        }
-                        className="w-full sm:w-56"
-                    />
-                )}
 
                 {filters.length > 0 && inlineFilters && (
                     <div className="ml-auto flex flex-wrap items-center gap-2">

@@ -40,9 +40,9 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
   const [extraIds, setExtraIds] = useState(() => (rate?.extras ?? []).map(({ id }) => id))
   const { save, pending, error } = useFormSave<ActionState>({
     action: rate ? updateResourceRateAction : createResourceRateAction,
-    done: rate ? "Rate saved" : "Rate added",
-    problems: { resource_rate_code_taken: "Another rate already has this code." },
-    fallback: "The rate could not be saved.",
+    done: rate ? "Price saved" : "Price added",
+    problems: { resource_rate_code_taken: "Another price already has this code." },
+    fallback: "The price could not be saved.",
     onClose,
   })
 
@@ -55,7 +55,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
   return (
     <FormDialog
       small
-      title={rate ? "Edit rate" : "New rate"}
+      title={rate ? "Edit room price" : "New room price"}
       description="A price that rooms of one type can share."
       onClose={onClose}
       onSubmit={save}
@@ -63,7 +63,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
         <>
           <PriceWithVat value={price} every={shown && RATE_INTERVAL_LABELS[shown].toLowerCase()} />
           <SaveBlock
-            label={rate ? "Save changes" : "Add rate"}
+            label={rate ? "Save changes" : "Add price"}
             pending={pending}
             missing={chooseFirst([!rate && !type && "a room type"])}
             error={error}
@@ -78,7 +78,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
           <p className="font-bold">{resourceTypeNames[rate.resourceTypeId] ?? "Room type"}</p>
           <p className="text-sm text-muted-foreground">
             {RATE_INTERVAL_LABELS[rate.intervalType]}
-            {rate.isWeekendRate ? ", on weekends" : ""}. For another room type or time, add a new rate.
+            {rate.isWeekendRate ? ", on weekends" : ""}. For another room type or time, add a new price.
           </p>
         </div>
       ) : (
@@ -112,7 +112,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
             </SelectField>
           </div>
           {interval && supportsWeekendVariant(interval) && (
-            <CheckField name="isWeekendRate">Only on Saturday and Sunday, in place of the usual rate</CheckField>
+            <CheckField name="isWeekendRate">Only on Saturday and Sunday, in place of the usual price</CheckField>
           )}
         </>
       )}

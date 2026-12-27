@@ -13,7 +13,7 @@ import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { cycleWords } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
-import { benefitLabel } from "@/lib/benefits"
+import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { formatPriceHt, formatSum } from "@/lib/format"
 import { getListPlans, getListResources } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, PlanDto, ResourceDto } from "@/lib/service/HsService"
@@ -152,7 +152,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           name="requestedPlanId"
           options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
           failed={plans.failed}
-          empty="No plan is on sale. Plans are added under Spaces."
+          empty="No plan is on sale. Plans are added under Set up."
           value={plan}
           onChange={(next) => {
             setPlan(next)
@@ -162,7 +162,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           }}
         />
         {details && details.benefits.length > 0 && (
-          <p className="mt-1.5 text-sm text-muted-foreground">Includes {details.benefits.map(benefitLabel).join(", ")}.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Includes {sortBenefits(details.benefits).map(benefitLabel).join(", ")}.</p>
         )}
       </div>
 

@@ -29,7 +29,7 @@ export async function createResourceRateAction(prevState: ActionState, formData:
     revalidatePath("/billing/resource-rates")
     return { success: true }
   } catch (error) {
-    return problem(error, "The rate could not be saved.")
+    return problem(error, "The price could not be saved.")
   }
 }
 
@@ -37,7 +37,7 @@ export async function createResourceRateAction(prevState: ActionState, formData:
 export async function updateResourceRateAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const id = text(formData, "id")
-    if (!id) return { success: false, error: "The rate is missing. Reload the page." }
+    if (!id) return { success: false, error: "The price is missing. Reload the page." }
 
     const data = {
       name: text(formData, "name"),
@@ -51,6 +51,6 @@ export async function updateResourceRateAction(prevState: ActionState, formData:
     revalidatePath("/billing/resource-rates")
     return { success: true }
   } catch (error) {
-    return problem(error, "The rate could not be saved.")
+    return problem(error, "The price could not be saved.")
   }
 }

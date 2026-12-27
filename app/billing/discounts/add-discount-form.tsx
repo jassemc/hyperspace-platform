@@ -14,6 +14,7 @@ import { formatPriceHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
+import { validity } from "./discount-meta"
 
 interface AddDiscountFormProps {
   isOpen: boolean
@@ -30,15 +31,6 @@ const KINDS = [
   { value: "plan" as const, label: "Memberships", detail: "Chosen when a membership is made. It lowers every payment from then on." },
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
-
-const longDate = (day: string) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-
-function runs(from: string, until: string): string {
-  if (from && until) return `${longDate(from)} to ${longDate(until)}`
-  if (from) return `From ${longDate(from)}`
-  return until ? `Until ${longDate(until)}` : "Always"
-}
 
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
@@ -68,7 +60,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
 
   const targets = forPlans ? planIds : rateIds
   const count = targets.length
-  const what = forPlans ? (count === 1 ? "plan" : "plans") : count === 1 ? "room rate" : "room rates"
+  const what = forPlans ? (count === 1 ? "plan" : "plans") : count === 1 ? "room price" : "room prices"
   const amount = Number(off) > 0 ? (valueType === "percent" ? `${Number(off)} %` : formatPriceHt(Number(off))) : null
   const typeName = (id: string) => types.items?.find((type) => type.id === id)?.name
 
@@ -83,14 +75,14 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
             facts={[
               { label: "Code", value: code.trim().toUpperCase() },
               { label: "Takes off", value: amount },
-              { label: "On", value: everything ? `Every ${forPlans ? "plan" : "room rate"}` : count > 0 && `${count} ${what}` },
-              { label: "Can be used", value: runs(validFrom, validUntil) },
+              { label: "On", value: everything ? `Every ${forPlans ? "plan" : "room price"}` : count > 0 && `${count} ${what}` },
+              { label: "Can be used", value: validity({ validFrom, validUntil }) },
             ]}
           />
           <SaveBlock
             label={discount ? "Save changes" : "Add discount"}
             pending={pending}
-            missing={chooseFirst([!everything && count === 0 && (forPlans ? "at least one plan" : "at least one room rate")])}
+            missing={chooseFirst([!everything && count === 0 && (forPlans ? "at least one plan" : "at least one room price")])}
             error={error}
           />
         </>
@@ -152,7 +144,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
 
       <div className="grid gap-3">
         <CheckField name="appliesToAll" checked={everything} onChange={(event) => setEverything(event.target.checked)}>
-          {forPlans ? "For every plan, also ones added later" : "For every room rate, also ones added later"}
+          {forPlans ? "For every plan, also ones added later" : "For every room price, also ones added later"}
         </CheckField>
         {!everything &&
           (forPlans ? (
@@ -170,13 +162,13 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               }
               own={discount?.planIds.map((id) => ({ value: id, label: plans.items || plans.failed ? "A plan missing from this list" : "…" }))}
               failed={plans.failed}
-              empty="There are no plans yet. Add them under Spaces."
+              empty="There are no plans yet. Add them under Set up."
               value={planIds}
               onChange={setPlanIds}
             />
           ) : (
             <TickList
-              label="Room rates"
+              label="Room prices"
               name="resourceRateIds"
               options={
                 rates.items?.map((rate) => ({
@@ -191,9 +183,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
                     .join(", "),
                 })) ?? null
               }
-              own={discount?.resourceRateIds.map((id) => ({ value: id, label: rates.items || rates.failed ? "A rate missing from this list" : "…" }))}
+              own={discount?.resourceRateIds.map((id) => ({ value: id, label: rates.items || rates.failed ? "A price missing from this list" : "…" }))}
               failed={rates.failed}
-              empty="There are no room rates yet. Add them under Money."
+              empty="There are no room prices yet. Add them under Set up."
               value={rateIds}
               onChange={setRateIds}
             />

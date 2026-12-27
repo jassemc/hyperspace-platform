@@ -7,7 +7,7 @@ import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { benefitLabel } from "@/lib/benefits"
+import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { businessToday, formatSum } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
@@ -153,7 +153,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
             .join(", ")}
           . To change what they get, close this and choose Edit.
         </p>
-        {plan && plan.benefits.length > 0 && <p className="mt-1.5 text-sm">Includes {plan.benefits.map(benefitLabel).join(", ")}.</p>}
+        {plan && plan.benefits.length > 0 && <p className="mt-1.5 text-sm">Includes {sortBenefits(plan.benefits).map(benefitLabel).join(", ")}.</p>}
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">

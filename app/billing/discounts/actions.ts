@@ -23,7 +23,7 @@ function readValueAndTargets(formData: FormData, kind: DiscountKind): { error?: 
   const planIds = kind === "plan" && !appliesToAll ? textList(formData, "planIds") : []
   const resourceRateIds = kind === "resource_rate" && !appliesToAll ? textList(formData, "resourceRateIds") : []
   if (kind === "plan" && !appliesToAll && planIds.length === 0) return { error: "Choose at least one plan." }
-  if (kind === "resource_rate" && !appliesToAll && resourceRateIds.length === 0) return { error: "Choose at least one room rate." }
+  if (kind === "resource_rate" && !appliesToAll && resourceRateIds.length === 0) return { error: "Choose at least one room price." }
   const validFrom = text(formData, "validFrom")
   const validUntil = text(formData, "validUntil")
   if (validFrom && validUntil && validUntil < validFrom) return { error: "The last day is before the first day." }

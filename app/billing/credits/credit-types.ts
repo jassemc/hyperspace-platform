@@ -1,7 +1,7 @@
 import type { PlanDto } from "@/lib/service/HsService"
 
 /** What bookings and check-ins spend, whether or not a plan gives it today. */
-const SPENT_BY_THE_APP = ["meeting_room", "half_day"]
+const SPENT_BY_THE_APP = ["room_hour", "half_day"]
 
 /**
  * The kinds of credit worth offering. A kind is matched letter by letter when

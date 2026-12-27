@@ -1,12 +1,15 @@
-import { ListPage } from "@/components/list-page"
-import type { ListPageProps } from "@/lib/search-params"
-import { AddPlanButton } from "./add-plan-button"
-import { PlanTableSection } from "./table-section"
+import { isAdmin } from "@/lib/auth/role"
+import { loadAll } from "@/lib/load-all"
+import { getListPlanCategories, getListPlans } from "@/lib/service"
+import type { PlanCategoryDto, PlanDto } from "@/lib/service/HsService"
+import { PlanList } from "./plan-list"
 
-export default function SpacePlanPage({ searchParams }: Readonly<ListPageProps>) {
-  return (
-    <ListPage title="Plans" action={<AddPlanButton />}>
-      <PlanTableSection searchParams={searchParams} />
-    </ListPage>
-  )
+export default async function PlansPage() {
+  const [plans, categories, canManage] = await Promise.all([
+    loadAll<PlanDto>("plans", getListPlans),
+    // The API returns them in the order of the website.
+    loadAll<PlanCategoryDto>("plan categories", getListPlanCategories),
+    isAdmin(),
+  ])
+  return <PlanList plans={plans} categories={categories} canManage={canManage} />
 }

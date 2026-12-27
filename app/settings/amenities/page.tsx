@@ -1,12 +1,10 @@
-import { ListPage } from "@/components/list-page"
-import type { ListPageProps } from "@/lib/search-params"
-import { AddAmenityButton } from "./add-amenity-button"
-import { AmenityTableSection } from "./table-section"
+import { isAdmin } from "@/lib/auth/role"
+import { loadAll } from "@/lib/load-all"
+import { getListAmenities } from "@/lib/service"
+import type { AmenityDto } from "@/lib/service/HsService"
+import { AmenityList } from "./amenity-list"
 
-export default function AmenitiesPage({ searchParams }: Readonly<ListPageProps>) {
-  return (
-    <ListPage title="Amenities" action={<AddAmenityButton />}>
-      <AmenityTableSection searchParams={searchParams} />
-    </ListPage>
-  )
+export default async function AmenitiesPage() {
+  const [amenities, canManage] = await Promise.all([loadAll<AmenityDto>("amenities", getListAmenities), isAdmin()])
+  return <AmenityList amenities={amenities} canManage={canManage} />
 }
