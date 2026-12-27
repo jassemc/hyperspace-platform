@@ -966,6 +966,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "POST",
+      usage: "listCoverableBookings",
+      path: "/api/v1/memberships/coverable-bookings",
+      functionName: "listCoverableBookings",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CoverableBookingsQueryDto" },
+      responseType: "Array<CoverableBookingDto>",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "membershipStats",
       path: "/api/v1/memberships/stats",

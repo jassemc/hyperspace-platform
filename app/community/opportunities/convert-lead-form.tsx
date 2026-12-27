@@ -11,6 +11,8 @@ import { benefitLabel } from "@/lib/benefits"
 import { businessToday, formatSum } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
+import { CreditBookings } from "../memberships/credit-bookings"
+import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { useConversionQuote } from "./use-conversion-quote"
@@ -59,6 +61,18 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
 
   const code = { keep: theirCode, offer: offerCode, drop: null, replace: typedCode.trim().toUpperCase() || null }[codeMode]
   const { quote, error: quoteError, settled } = useConversionQuote({ opportunityId: opportunity.id, startsAt, discountCode: code }, !sold)
+  const memberId = opportunity.member?.id
+  const credits = useCreditBookings(
+    planId && memberId && startsAt
+      ? {
+          memberId,
+          planId,
+          startsAt,
+          endsAt: endsAt || undefined,
+          extraIds: (opportunity.requestedExtras ?? []).map(({ extraId }) => extraId),
+        }
+      : null
+  )
   const { save, pending, error } = useFormSave<OnboardState>({
     action: onboardLeadAction,
     done: ({ roomGiven }) => (roomGiven ? "Membership created and room given" : "Membership created"),
@@ -90,7 +104,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     { value: "replace", label: "Another code" },
   ]
   const missing = sold
-    ? (chooseFirst([!startsAt && "a first day"]) ?? (codeMode === "replace" && !code ? "Type the other code, or choose no discount." : quoteError))
+    ? (chooseFirst([!startsAt && "a first day"]) ?? (codeMode === "replace" && !code ? "Type the other code, or choose no discount." : quoteError) ??
+      (credits.checking ? "Checking their bookings…" : null))
     : "Add a plan to this opportunity first. Close this and choose Edit."
 
   return (
@@ -209,6 +224,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
           )}
         </div>
       )}
+
+      <CreditBookings {...credits} />
     </FormDialog>
   )
 }

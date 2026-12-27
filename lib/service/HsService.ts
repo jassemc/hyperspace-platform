@@ -2105,6 +2105,54 @@ export interface MembershipStatsDto {
   byWeek: Array<MembershipWeekStatsDto>;
 }
 
+export interface CoverableBookingsQueryDto {
+  /** @format uuid */
+  companyId?: string;
+  /** @format uuid */
+  planId: string;
+  /**
+   * First day of the membership (Africa/Tunis business date).
+   * @example "2026-08-01"
+   */
+  startsAt: string;
+  /**
+   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
+   * until cancelled.
+   * @example "2027-01-31"
+   */
+  endsAt?: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Who will use the plan; a plan a whole company shares covers no booking.
+   * @format uuid
+   */
+  memberId: string;
+  /** The bookings chosen so far, to share the credits among them only. Omitted = all. */
+  creditBookingIds?: Array<string>;
+}
+
+export interface CoverableBookingDto {
+  /** @format uuid */
+  bookingId: string;
+  /** @example "Carthage Room" */
+  resourceName: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  /**
+   * Credits it takes; 0 when it is not chosen, or when earlier ones use them up.
+   * @example 2
+   */
+  credits: number;
+  /**
+   * How much less the booking then costs, in TND before VAT.
+   * @example 40
+   */
+  savingHt: number;
+}
+
 export interface CreateMembershipDto {
   /**
    * The customer; memberId and/or companyId is required. Both = an employee's
@@ -2163,6 +2211,11 @@ export interface CreateMembershipDto {
    * @format uuid
    */
   discountId?: string;
+  /**
+   * The member's upcoming confirmed bookings the new credits should pay for, as listed by
+   * POST /memberships/coverable-bookings. Omitted or empty covers none.
+   */
+  creditBookingIds?: Array<string>;
 }
 
 export interface UpdateMembershipDto {
@@ -3429,6 +3482,11 @@ export interface OnboardLeadDto {
    * @example "SUMMER26"
    */
   discountCode?: string | null;
+  /**
+   * The member's upcoming confirmed bookings the new credits should pay for, as listed by
+   * POST /memberships/coverable-bookings. Omitted or empty covers none.
+   */
+  creditBookingIds?: Array<string>;
 }
 
 export interface MembershipQuoteLineDto {
@@ -11302,6 +11360,26 @@ export class HsService<SecurityDataType extends unknown> {
     createMembership: (data: CreateMembershipDto, params: RequestParams = {}) =>
       this.http.request<MembershipDto, ResponseErrorDto | MembershipDto>({
         path: `/api/v1/memberships`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The member's upcoming confirmed bookings that the credits of the plan about to be sold could pay for, earliest first. Never listed: free ones, those that already spent credits and those on an issued invoice. Staff leave out the ones already paid and send the others as creditBookingIds to POST /memberships or POST /onboarding. Refuses what the sale itself would refuse.
+     *
+     * @tags Memberships
+     * @name ListCoverableBookings
+     * @summary Bookings a new plan could pay for (dry-run, nothing persisted)
+     * @request POST:/api/v1/memberships/coverable-bookings
+     * @secure
+     */
+    listCoverableBookings: (data: CoverableBookingsQueryDto, params: RequestParams = {}) =>
+      this.http.request<Array<CoverableBookingDto>, ResponseErrorDto | Array<CoverableBookingDto>>({
+        path: `/api/v1/memberships/coverable-bookings`,
         method: "POST",
         body: data,
         secure: true,
