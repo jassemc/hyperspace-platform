@@ -28,12 +28,22 @@ export interface Board {
   rooms: { id: string; name: string; blocks: BoardBlock[] }[]
 }
 
+/** What a board is drawn from: the calendar, or as little of it as this. */
+export interface DayCalendar {
+  timezone: string
+  resources: {
+    resource: Pick<BookingCalendarDto["resources"][number]["resource"], "id" | "name">
+    days: BookingCalendarDto["resources"][number]["days"]
+    blocks: Omit<CalendarBlockDto, "source">[]
+  }[]
+}
+
 /** Cancelled bookings and no-shows free the room, so they are not on the board. */
-const holdsRoom = (block: CalendarBlockDto) =>
+const holdsRoom = (block: Pick<CalendarBlockDto, "status">) =>
   block.status === "pending" || block.status === "confirmed"
 
 /** One day of every room: opening hours, widened to whole hours by any booking outside them. */
-export function buildBoard(calendar: BookingCalendarDto, date: string): Board {
+export function buildBoard(calendar: DayCalendar, date: string): Board {
   const timeZone = calendar.timezone
   const at = (hhmm: string) => wallClockToUtcMs(date, hhmm, timeZone)
   const dayStart = at("00:00")

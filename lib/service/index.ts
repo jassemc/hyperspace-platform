@@ -9,6 +9,7 @@ import type {
   BookingQuoteRequestDto,
   CompanyStatsParams,
   ConfirmBookingDto,
+  CoverableBookingsQueryDto,
   CreateAmenityDto,
   CreateAssignmentDto,
   CreateBookingDto,
@@ -22,7 +23,6 @@ import type {
   CreateInvoiceDto,
   CreateLocationDto,
   CreateMemberDto,
-  CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
   CreateOpportunityDto,
@@ -386,10 +386,6 @@ export async function createMembership(data: CreateMembershipDto, params?: Reque
   return hsService.api.createMembership(data, params);
 }
 
-export async function listCoverableBookings(data: CoverableBookingsQueryDto, params?: RequestParams) {
-  return hsService.api.listCoverableBookings(data, params);
-}
-
 export async function getMembershipStats(query: MembershipStatsParams, params?: RequestParams) {
   return hsService.api.membershipStats(query, params);
 }
@@ -516,6 +512,10 @@ export async function onboardLead(data: OnboardLeadDto, params?: RequestParams) 
 
 export async function quoteOnboarding(data: OnboardingQuoteDto, params?: RequestParams) {
   return hsService.api.quoteOnboarding(data, params);
+}
+
+export async function listCoverableBookings(data: CoverableBookingsQueryDto, params?: RequestParams) {
+  return hsService.api.listCoverableBookings(data, params);
 }
 
 export async function getAnalyticsOccupancy(query: AnalyticsOccupancyParams, params?: RequestParams) {

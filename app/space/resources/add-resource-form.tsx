@@ -8,17 +8,20 @@ import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResources, getListResourceTypes } from "@/lib/service"
+import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createResourceAction, type RoomState, updateResourceAction } from "./actions"
 import { priceFact } from "./card-facts"
 import { ownHoursProblem } from "./own-hours"
+import { roomChoicesAction } from "./panel-data"
 import { RoomDates } from "./room-dates"
 import { RoomFormAmenities } from "./room-form-amenities"
 import { RoomFormPhoto, useRoomPhoto } from "./room-form-photo"
+import type { RoomChoice } from "./room-form-place"
 import { RoomFormPlans } from "./room-form-plans"
 import { RoomFormPrices } from "./room-form-prices"
+import { RoomFormRelatives } from "./room-form-relatives"
 import { lostText, sectionsOf, typeHint, whatIsSent } from "./room-form-sections"
 import { RoomHours } from "./room-hours"
 
@@ -34,6 +37,11 @@ const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
 const loadLocations = () => getListLocations(PAGE)
 const loadTypes = () => getListResourceTypes(PAGE)
 const loadAmenities = () => getListAmenities(PAGE)
+const loadRooms = async () => {
+  const results = await roomChoicesAction()
+  if (!results) throw new Error("The rooms could not be loaded")
+  return { results }
+}
 const loadPlans = () => getListPlans({ ...PAGE, status: "active" })
 
 /** The room is there without its photo, so the form closes and says so. */
@@ -59,6 +67,9 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const [followsSpace, setFollowsSpace] = useState(!room?.bookingTimes)
   /** Null until they are changed: until then they start as those of the space. */
   const [ownHours, setOwnHours] = useState<WeeklyOpeningHoursDto | null>(room?.bookingTimes ?? null)
+  const [parentId, setParentId] = useState(room?.parentId ?? null)
+  /** Null until they are changed: until then what is inside stays as it is. */
+  const [changedChildIds, setChildIds] = useState<string[] | null>(null)
   const photo = useRoomPhoto(room?.imageUrl)
   const [periods, setPeriods] = useState<AvailabilityPeriodDto[]>(room?.availability ?? [])
   const locations = useList<LocationDto>(loadLocations)
@@ -67,8 +78,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const plans = useList<PlanDto>(loadPlans)
   const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
   const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
-  const loadSameType = useCallback(() => getListResources({ ...PAGE, resourceTypeId: typeId }), [typeId])
-  const sameType = useList<ResourceDto>(typeId ? loadSameType : null)
+  const rooms = useList<RoomChoice>(loadRooms)
   // A room goes by the name of its type, which can still be changed for a new one.
   const typeLabel =
     types.items?.find(({ id }) => id === typeId)?.name ??
@@ -76,7 +86,10 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const { save, pending, error } = useFormSave<RoomState>({
     action: room ? updateResourceAction : addRoom,
     done: `${typeLabel ?? "Room"} ${room ? "saved" : "added"}`,
-    problems: { availability_periods_invalid: "Two of the dates it can be used overlap." },
+    problems: {
+      availability_periods_invalid: "Two of the dates it can be used overlap.",
+      resource_parent_invalid: "A room cannot be inside itself, also not through another one. Check the linked rooms.",
+    },
     fallback: "The room could not be saved.",
     onClose,
   })
@@ -90,6 +103,9 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const timeZone = location?.timezone ?? DEFAULT_TIMEZONE
   const type = types.items?.find(({ id }) => id === typeId) ?? (typeId === room?.resourceTypeId ? room.resourceType : undefined)
   const hours = ownHours ?? location?.openingHours ?? {}
+
+  const childIds = changedChildIds ?? (room ? (rooms.items ?? []).filter((one) => one.parentId === room.id).map(({ id }) => id) : [])
+  const parentName = rooms.items?.find(({ id }) => id === parentId)?.name
 
   const typeName = type?.name ?? "This type"
   const sections = sectionsOf({ type, typeId, room })
@@ -172,7 +188,12 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
                 name="locationId"
                 label="Location"
                 value={locationId}
-                onChange={(event) => setLocationId(event.target.value)}
+                onChange={(event) => {
+                  setLocationId(event.target.value)
+                  // What was picked is somewhere else. What it had moves along, as far as it goes.
+                  setParentId(null)
+                  setChildIds(null)
+                }}
                 hint={locations.failed ? "The locations could not be loaded. Close the form and open it again." : null}
               >
                 <option value="">{locations.items || locations.failed ? "Choose a location" : "Loading…"}</option>
@@ -225,7 +246,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
                 typeName={typeName}
                 listed={plans.items}
                 failed={plans.failed}
-                sameType={sameType.failed ? null : (sameType.items ?? undefined)}
+                sameType={rooms.failed ? null : rooms.items?.filter(({ resourceTypeId }) => resourceTypeId === typeId)}
                 savedIds={room?.targetPlanIds ?? []}
                 leftover={sections.plans === "leftover"}
                 picked={planIds}
@@ -245,6 +266,23 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
           saved={room?.amenities ?? []}
           picked={amenityIds}
           onChange={setAmenityIds}
+        />
+      ),
+    },
+    {
+      value: "relatives",
+      label: "Linked rooms",
+      ticked: childIds.length + (parentId ? 1 : 0),
+      content: (
+        <RoomFormRelatives
+          listed={rooms.items}
+          failed={rooms.failed}
+          roomId={room?.id}
+          locationId={locationId}
+          parentId={parentId}
+          onParent={setParentId}
+          childIds={childIds}
+          onChildren={setChildIds}
         />
       ),
     },
@@ -297,6 +335,8 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               ...(sections.plans === "hidden"
                 ? []
                 : [{ label: "Plans", value: planNames ? planNames.join(", ") : sent.planIds.length > 0 && String(sent.planIds.length), empty: "None yet" }]),
+              ...(parentId ? [{ label: "Part of", value: parentName ?? "The room it has now" }] : []),
+              ...(childIds.length > 0 ? [{ label: "Inside it", value: `${childIds.length} ${childIds.length === 1 ? "room" : "rooms"}` }] : []),
             ]}
           />
           <div className="lg:mt-auto">
@@ -324,6 +364,11 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
       ))}
       {amenityIds.map((id) => (
         <input key={id} type="hidden" name="amenityIds" value={id} />
+      ))}
+      {parentId !== (room?.parentId ?? null) && <input type="hidden" name="parentId" value={parentId ?? ""} />}
+      {changedChildIds && <input type="hidden" name="childrenChanged" value="true" />}
+      {changedChildIds?.map((id) => (
+        <input key={id} type="hidden" name="childIds" value={id} />
       ))}
       {sent.clearHours && <input type="hidden" name="bookingTimes" value="null" />}
     </FormDialog>

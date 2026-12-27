@@ -1,32 +1,59 @@
 import { assignmentState } from "@/components/assignments/assignment-state"
 import { cycleWords, lastDay, longDate } from "@/components/record/account"
-import type { Board } from "@/app/today/board"
+import { buildBoard, type Board } from "@/app/today/board"
+import { addDays } from "@/components/booking/calendar/types"
 import { formatPriceHt } from "@/lib/format"
-import type { AssignmentDto, PlanDto, ResourceRateDto } from "@/lib/service/HsService"
+import { wallClockToUtcMs } from "@/lib/slots"
+import type { AssignmentDto, PlanDto, ResourceDto, ResourceHolderDto, ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import type { Fact, PriceTile } from "@/components/cards/parts"
 import { priceTiles, roomNow } from "./room-facts"
 
-export type RoomDay = Omit<Board, "hours" | "rooms"> & Pick<Board["rooms"][number], "blocks">
-
-/** What a closed card says beyond the room itself. Undefined is what does not apply. */
-export interface CardFacts {
-  day?: RoomDay | "failed"
-  /** Null when nobody has it, now or later: its status says so already. */
-  holder?: Fact | "failed" | null
-  /** Null when none of its plans is sold any more. */
-  plans?: PlansFact | "failed" | null
-}
+export type RoomDay = Omit<Board, "rooms"> &
+  Pick<Board["rooms"][number], "blocks"> & {
+    /** The hours it is open; the board only knows them in whole hours. */
+    open: { startMs: number; endMs: number }[]
+  }
 
 export interface PlansFact {
   names: string
   price: Fact
 }
 
-export interface PageFacts {
-  /** The server's clock, for the first frame. */
+/** The server's clock, for the first frame, and the day it is where the rooms are. */
+export interface Clock {
   renderedAt: number
-  rooms: Record<string, CardFacts>
+  today: string
 }
+
+/** The day of a room as the cards draw it. Undefined for one nobody can book. */
+export function roomDay({ id, name, today }: Pick<ResourceDto, "id" | "name" | "today">): RoomDay | undefined {
+  if (!today) return undefined
+  const { bookings, date, timezone, windows } = today
+  const blocks = bookings.map(({ id: bookingId, ...booking }) => ({ ...booking, bookingId }))
+  const { rooms, ...board } = buildBoard(
+    { timezone, resources: [{ resource: { id, name }, days: [{ date, windows }], blocks }] },
+    date,
+  )
+  const open = windows.map(({ open: from, close }) => {
+    const startMs = wallClockToUtcMs(date, from, timezone)
+    const endMs = wallClockToUtcMs(date, close, timezone)
+    // Closing at midnight is the start of the next day.
+    return { startMs, endMs: endMs > startMs ? endMs : wallClockToUtcMs(addDays(date, 1), "00:00", timezone) }
+  })
+  return { ...board, blocks: rooms[0].blocks, open }
+}
+
+/** Who has the room or the office around it. Null when nobody has, now or later: its status says so already. */
+export function roomHolder({ id, assignments = [] }: Pick<ResourceDto, "id" | "assignments">, today: string): Fact | null {
+  const held = assignments.map((one) => ({ ...one, customer: customerOf(one.membership) }))
+  return deskHolderFact(
+    { own: held.filter(({ resourceId }) => resourceId === id), around: held.filter(({ resourceId }) => resourceId !== id) },
+    today,
+  )
+}
+
+/** The plans it comes with that are still sold. */
+export const soldPlans = ({ plans }: Pick<ResourceDto, "plans">) => plans.filter(({ status }) => status === "active")
 
 export function todayFact(day: Parameters<typeof roomNow>[0], now: number): Fact {
   const count = day.blocks.length
@@ -35,6 +62,8 @@ export function todayFact(day: Parameters<typeof roomNow>[0], now: number): Fact
   const value = roomNow(day, now) ?? (now < day.startMs ? "Not open yet" : "Closed for the night")
   return { value, note: bookings }
 }
+
+export const customerOf = ({ company, member, name }: ResourceHolderDto): string => company?.name ?? member?.fullName ?? name
 
 type Held = Pick<AssignmentDto, "startsAt" | "endsAt"> & { customer: string | null }
 
@@ -103,4 +132,32 @@ export function priceFact(rates: ResourceRateDto[]): Fact | null {
   const label = first.label.toLowerCase()
   const more = rates.length - 1
   return { value: first.price, note: more > 0 ? `${label}, ${more} more ${more === 1 ? "price" : "prices"}` : label }
+}
+
+export interface RoomsInside {
+  typeId: string
+  typeName: string
+  rooms: (ResourceRelativeDto & { label: string })[]
+}
+
+/** "Office 1 — Desk 01" is "Desk 01" next to its neighbours, when all of them start the same. */
+function shortNames(rooms: ResourceRelativeDto[]): string[] {
+  const parts = rooms.map(({ name }) => /^(.+?\s[—–-]\s+)(.+)$/.exec(name))
+  const start = parts[0]?.[1]
+  const same = rooms.length > 1 && start !== undefined && parts.every((part) => part?.[1] === start)
+  return rooms.map(({ name }) => (same ? name.slice(start.length) : name))
+}
+
+/** The rooms inside another one, by type. */
+export function roomsInside(children: ResourceRelativeDto[]): RoomsInside[] {
+  // Desk 2 goes before desk 10.
+  const sorted = children.toSorted((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+  return [...Map.groupBy(sorted, ({ resourceTypeId }) => resourceTypeId)].map(([typeId, rooms]) => {
+    const labels = shortNames(rooms)
+    return {
+      typeId,
+      typeName: rooms[0].typeName,
+      rooms: rooms.map((one, index) => ({ ...one, label: labels[index] })),
+    }
+  })
 }

@@ -22,6 +22,8 @@ const ticked = (formData: FormData) => ({
   rateIds: textList(formData, "rateIds"),
   targetPlanIds: textList(formData, "targetPlanIds"),
   availability: availability(formData),
+  // Nothing is posted until it is changed, and then what is inside stays as it is.
+  childIds: formData.has("childrenChanged") ? textList(formData, "childIds") : undefined,
 })
 
 /**
@@ -62,6 +64,7 @@ export async function createResourceAction(prevState: RoomState, formData: FormD
       name,
       capacity,
       description: text(formData, "description"),
+      parentId: text(formData, "parentId"),
       bookingTimes: bookingTimes ?? undefined,
       ...ticked(formData),
     })
@@ -87,6 +90,8 @@ export async function updateResourceAction(prevState: ActionState, formData: For
       capacity: num(formData, "capacity"),
       resourceTypeId: text(formData, "resourceTypeId"),
       locationId: text(formData, "locationId"),
+      // Null takes it out of the room around it.
+      parentId: textOrNull(formData, "parentId"),
       // Null goes back to the hours of the space.
       bookingTimes,
       ...ticked(formData),

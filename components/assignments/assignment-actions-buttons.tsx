@@ -10,7 +10,9 @@ import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
+import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
+import { getListResources } from "@/lib/service"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { endAssignmentAction, relocateAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
@@ -18,8 +20,8 @@ import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 interface AssignmentActionButtonsProps {
   assignmentId: string
   resourceName: string
-  /** The other rooms, to move to. */
-  resources: ResourceDto[]
+  /** The room they have now. */
+  resourceId: string
   /** Fired after a successful end or move so an inline list can refetch. */
   onChanged?: () => void
 }
@@ -44,8 +46,11 @@ export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsP
   )
 }
 
-function MoveForm({ assignmentId, resourceName, resources, onChanged, onClose }: FormProps) {
+const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
+
+function MoveForm({ assignmentId, resourceId, resourceName, onChanged, onClose }: FormProps) {
   const router = useRouter()
+  const rooms = useList<ResourceDto>(loadRooms)
   const [room, setRoom] = useState<PickerOption | null>(null)
   const [day, setDay] = useState("")
   const { save, pending, error } = useFormSave<ActionState>({
@@ -59,8 +64,8 @@ function MoveForm({ assignmentId, resourceName, resources, onChanged, onClose }:
       router.refresh()
     },
   })
-  const options = resources
-    .filter(({ active, resourceType }) => active && resourceType?.canAssign)
+  const options = rooms.items
+    ?.filter(({ id, active, resourceType }) => id !== resourceId && active && resourceType?.canAssign)
     .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" }))
 
   return (
@@ -77,8 +82,8 @@ function MoveForm({ assignmentId, resourceName, resources, onChanged, onClose }:
         label="New room"
         placeholder="Name of a room or desk"
         name="resourceId"
-        options={options}
-        failed={false}
+        options={options ?? null}
+        failed={rooms.failed}
         empty="There is no other room to give."
         value={room}
         onChange={setRoom}

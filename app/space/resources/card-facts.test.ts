@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { ResourceRateDto } from "@/lib/service/HsService"
-import { deskHolderFact, holderFact, planTiles, plansFact, priceFact, todayFact } from "./card-facts"
+import type { ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
+import { customerOf, deskHolderFact, roomDay, roomHolder, holderFact, planTiles, plansFact, priceFact, roomsInside, todayFact } from "./card-facts"
 
 const TODAY = "2026-12-28"
 const at = (time: string) => Date.parse(`${TODAY}T${time}:00Z`)
@@ -132,5 +132,79 @@ describe("planTiles", () => {
       { id: "a", label: "Full time", price: "160 TND HT", note: "a month" },
       { id: "b", label: "Quarter", price: "400 TND HT", note: "every 3 months" },
     ])
+  })
+})
+
+describe("customerOf", () => {
+  const membership = { id: "m", name: "Private Office", company: null, member: null }
+
+  it("is the company, else the person, else what the membership is called", () => {
+    const member = { id: "p", fullName: "Amira" }
+    expect(customerOf({ ...membership, member, company: { id: "c", name: "Acme" } })).toBe("Acme")
+    expect(customerOf({ ...membership, member })).toBe("Amira")
+    expect(customerOf(membership)).toBe("Private Office")
+  })
+})
+
+describe("roomDay", () => {
+  const today = {
+    date: "2026-12-28",
+    timezone: "Africa/Tunis",
+    windows: [{ open: "08:30", close: "00:00" }],
+    bookings: [
+      { id: "b", startsAt: "2026-12-28T09:00:00Z", endsAt: "2026-12-28T10:00:00Z", status: "pending" as const, title: null, customerName: "Amira" },
+    ],
+  }
+
+  it("draws the bookings that came with the room, and is open until midnight", () => {
+    const day = roomDay({ id: "r", name: "Carthage", today })
+    expect(day?.closed).toBe(false)
+    expect(day?.blocks).toMatchObject([{ id: "b", name: "Amira", waiting: true }])
+    expect(day?.open).toEqual([{ startMs: Date.parse("2026-12-28T07:30:00Z"), endMs: Date.parse("2026-12-28T23:00:00Z") }])
+  })
+
+  it("is closed without hours, and nothing for a room nobody can book", () => {
+    expect(roomDay({ id: "r", name: "Carthage", today: { ...today, windows: [], bookings: [] } })?.closed).toBe(true)
+    expect(roomDay({ id: "r", name: "Hot desk" })).toBeUndefined()
+  })
+})
+
+describe("roomHolder", () => {
+  it("tells the desk from the office around it", () => {
+    const one = (resourceId: string) => ({
+      id: resourceId,
+      resourceId,
+      state: "current" as const,
+      startsAt: "2020-01-01",
+      endsAt: null,
+      notes: null,
+      membership: { id: "m", name: "Plan", company: { id: "c", name: "Acme" }, member: null },
+    })
+    expect(roomHolder({ id: "desk", assignments: [one("desk")] }, TODAY)?.note).toBe("No end date")
+    expect(roomHolder({ id: "desk", assignments: [one("office")] }, TODAY)?.note).toBe("Has the whole office. No end date")
+    expect(roomHolder({ id: "desk" }, TODAY)).toBeNull()
+  })
+})
+
+describe("roomsInside", () => {
+  const inside = (name: string, typeName = "Office Desk") =>
+    ({ id: name, name, resourceTypeId: typeName, typeName, capacity: 1, status: "reserved", active: true, hidden: true }) as ResourceRelativeDto
+
+  it("drops the repeated office, and puts desk 2 before desk 10", () => {
+    const [group, ...others] = roomsInside([inside("Office 1 — Desk 10"), inside("Office 1 — Desk 2")])
+    expect(others).toEqual([])
+    expect(group.typeName).toBe("Office Desk")
+    expect(group.rooms.map(({ label }) => label)).toEqual(["Desk 2", "Desk 10"])
+  })
+
+  it("keeps whole names when the first part differs, or there is only one", () => {
+    const labels = (names: string[]) => roomsInside(names.map((name) => inside(name)))[0].rooms.map(({ label }) => label)
+    expect(labels(["East — Desk 1", "West — Desk 1"])).toEqual(["East — Desk 1", "West — Desk 1"])
+    expect(labels(["Office 1 — Desk 1"])).toEqual(["Office 1 — Desk 1"])
+  })
+
+  it("groups them by type", () => {
+    const groups = roomsInside([inside("Desk 1"), inside("Booth", "Phone Booth"), inside("Desk 2")])
+    expect(groups.map(({ typeName, rooms }) => [typeName, rooms.length])).toEqual([["Phone Booth", 1], ["Office Desk", 2]])
   })
 })

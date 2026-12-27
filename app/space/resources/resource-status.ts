@@ -24,6 +24,12 @@ export const RESOURCE_STATUS_CLASSES: Record<ResourceStatus, string> = {
     unavailable: OUT_OF_USE,
 }
 
+/** The colours and the word for how a room stands. An archived room says only that. */
+export function statusLook({ active, status }: { active: boolean; status: ResourceStatus }) {
+    if (!active) return { className: OUT_OF_USE, text: "Archived" }
+    return { className: RESOURCE_STATUS_CLASSES[status] ?? OUT_OF_USE, text: RESOURCE_STATUS_LABELS[status] ?? "Unknown" }
+}
+
 export const RESOURCE_STATUS_VALUES = Object.keys(RESOURCE_STATUS_LABELS) as ResourceStatus[]
 
 /** A tab for each status, with how many of these rooms are in it. No numbers when the rooms are not known. */
@@ -33,6 +39,16 @@ export function statusTabs(rooms: { status: ResourceStatus }[] | null) {
         label: RESOURCE_STATUS_LABELS[value],
         count: rooms?.filter(({ status }) => status === value).length,
     }))
+}
+
+/** One page of the rooms with a status, out of all of them. `results` is null when they could not be loaded. */
+export function roomsOnPage<R extends { status: ResourceStatus }>(
+    rooms: R[] | null,
+    { status, limit, offset }: { status?: ResourceStatus; limit: number; offset: number },
+): { results: R[] | null; total: number } {
+    if (!rooms) return { results: null, total: 0 }
+    const found = status ? rooms.filter((room) => room.status === status) : rooms
+    return { results: found.slice(offset, offset + limit), total: found.length }
 }
 
 export function isResourceStatus(value: string | undefined): value is ResourceStatus {

@@ -11,7 +11,7 @@ export function AssignmentStateBadge({ state }: Readonly<{ state: AssignmentStat
   )
 }
 
-export function AssignmentDates({ assignment, today }: Readonly<{ assignment: AssignmentDto; today: string }>) {
+export function AssignmentDates({ assignment, today }: Readonly<{ assignment: Pick<AssignmentDto, "startsAt" | "endsAt">; today: string }>) {
   return (
     <p className="text-muted-foreground">
       From {longDate(assignment.startsAt, today)}

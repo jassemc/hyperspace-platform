@@ -1,15 +1,13 @@
 "use client"
 
-import { Suspense, use } from "react"
 import { AmenityIcon } from "@/components/amenity-icon"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { HiddenMark } from "@/components/cards/hidden-mark"
-import { FactLines, Zone, type Fact } from "@/components/cards/parts"
+import { FactLines, Zone } from "@/components/cards/parts"
 import { FoldCard } from "@/components/cards/fold-card"
 import { useBookingForm } from "@/components/shell/booking-form"
-import { Skeleton } from "@/components/ui/skeleton"
 import type { ResourceDto } from "@/lib/service/HsService"
-import { priceFact, todayFact, type PageFacts } from "./card-facts"
+import { plansFact, priceFact, roomDay, roomHolder, soldPlans, todayFact, type Clock } from "./card-facts"
 import { ResourceRowActions } from "./resource-row-actions"
 import { RoomDetails } from "./room-details"
 import { DayBar, RoomPhoto, RoomStatus } from "./room-parts"
@@ -32,20 +30,16 @@ function PersonIcon() {
   )
 }
 
-const FAILED: Fact = { value: "Could not load", note: null }
-
 interface LiveProps {
   room: ResourceDto
-  facts: Promise<PageFacts>
+  clock: Clock
 }
 
 /** What the front desk asks first: is it free today, who has it, or which plans it comes with. */
-function Now({ room, facts }: Readonly<LiveProps>) {
-  const { renderedAt, rooms } = use(facts)
-  const now = useNow() || renderedAt
-  const { day, holder, plans } = rooms[room.id] ?? {}
+function Now({ room, clock }: Readonly<LiveProps>) {
+  const now = useNow() || clock.renderedAt
+  const day = roomDay(room)
   if (day) {
-    if (day === "failed") return <Zone label="Today"><FactLines {...FAILED} /></Zone>
     const { value, note } = todayFact(day, now)
     return (
       <Zone label="Today">
@@ -63,18 +57,19 @@ function Now({ room, facts }: Readonly<LiveProps>) {
       </Zone>
     )
   }
-  if (holder !== undefined) {
+  if (room.resourceType?.canAssign) {
     const nobody = { value: "Nobody", note: room.active && room.status === "available" ? "Free to give" : null }
     return (
       <Zone label="Who has it">
-        <FactLines {...(holder === "failed" ? FAILED : (holder ?? nobody))} />
+        <FactLines {...(roomHolder(room, clock.today) ?? nobody)} />
       </Zone>
     )
   }
+  const plans = plansFact(soldPlans(room))
   if (plans) {
     return (
       <Zone label="Comes with a plan">
-        <FactLines {...(plans === "failed" ? FAILED : { value: plans.names, note: null })} />
+        <FactLines value={plans.names} note={null} />
       </Zone>
     )
   }
@@ -82,12 +77,11 @@ function Now({ room, facts }: Readonly<LiveProps>) {
 }
 
 /** Its own price, or that of the plans it comes with. */
-function Price({ room, facts }: Readonly<LiveProps>) {
-  const { plans } = use(facts).rooms[room.id] ?? {}
+function Price({ room }: Readonly<Pick<LiveProps, "room">>) {
   const own = room.resourceType?.canBook ? priceFact(room.rates ?? []) : null
   const fact =
     own ??
-    (plans === "failed" ? FAILED : plans?.price) ??
+    plansFact(soldPlans(room))?.price ??
     (room.parentId ? { value: "With its office", note: null } : { value: "None set", note: null })
   return (
     <Zone label="Price">
@@ -120,7 +114,7 @@ function AmenityLine({ amenities }: Readonly<Pick<ResourceDto, "amenities">>) {
  */
 export function RoomCard({
   room,
-  facts,
+  clock,
   typeName,
   open,
   onToggle,
@@ -129,7 +123,7 @@ export function RoomCard({
   busy,
 }: Readonly<{
   room: ResourceDto
-  facts: Promise<PageFacts>
+  clock: Clock
   typeName?: string
   open: boolean
   onToggle: () => void
@@ -176,13 +170,9 @@ export function RoomCard({
         }
         facts={
           <div className="grid gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_11rem] @4xl:grid-cols-[minmax(0,1fr)_16rem]">
-            <Suspense fallback={<Skeleton className="h-14" />}>
-              <Now room={room} facts={facts} />
-            </Suspense>
+            <Now room={room} clock={clock} />
             <div className="@md:col-start-2">
-              <Suspense fallback={<Skeleton className="h-14" />}>
-                <Price room={room} facts={facts} />
-              </Suspense>
+              <Price room={room} />
             </div>
           </div>
         }
@@ -196,7 +186,7 @@ export function RoomCard({
           />
         }
       >
-        <RoomDetails room={room} facts={facts} />
+        <RoomDetails room={room} today={clock.today} />
       </FoldCard>
       {bookingForm}
     </>

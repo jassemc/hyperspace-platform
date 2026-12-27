@@ -388,7 +388,7 @@ export type MemberSegment =
 
 /**
  * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
- * open opportunities; with none, the company's `drop-in`, else `lead`.
+ * open opportunities; with none, the company's `drop-in`, else `contact`.
  */
 export type MemberStatus = "lead" | "drop-in" | "pending" | "active" | "former" | "contact";
 
@@ -416,7 +416,7 @@ export interface MemberDto {
   segment?: MemberSegment | null;
   /**
    * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
-   * open opportunities; with none, the company's `drop-in`, else `lead`.
+   * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
@@ -1041,6 +1041,130 @@ export interface UpdateResourceTypeDto {
   canBook?: boolean;
 }
 
+export interface ResourcePlanDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Private Office" */
+  name: string;
+  /**
+   * Excluding VAT, in dinars.
+   * @example 900
+   */
+  priceHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * Null = paid once.
+   * @example 1
+   */
+  cycleMonths: number | null;
+  status: PlanStatus;
+  hidden: boolean;
+}
+
+export type ResourceAssignmentState = "current" | "upcoming" | "ended";
+
+export interface ResourceHolderCompanyDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Acme" */
+  name: string;
+}
+
+export interface ResourceHolderMemberDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Amira Ben Salah" */
+  fullName: string;
+}
+
+export interface ResourceHolderDto {
+  /** @format uuid */
+  id: string;
+  /**
+   * The membership's own name, else that of the plan it was sold as.
+   * @example "Private Office"
+   */
+  name: string;
+  company: ResourceHolderCompanyDto | null;
+  member: ResourceHolderMemberDto | null;
+}
+
+export interface ResourceAssignmentDto {
+  /** @format uuid */
+  id: string;
+  /**
+   * The resource itself, or its parent when the whole parent was given out.
+   * @format uuid
+   */
+  resourceId: string;
+  state: ResourceAssignmentState;
+  /**
+   * @format date
+   * @example "2026-08-01"
+   */
+  startsAt: string;
+  /**
+   * The first day without the resource; null = no end.
+   * @format date
+   * @example "2026-12-01"
+   */
+  endsAt?: string | null;
+  notes?: string | null;
+  membership: ResourceHolderDto;
+}
+
+export type BookingStatus = "pending" | "confirmed" | "cancelled" | "no_show";
+
+export interface ResourceTodayBookingDto {
+  /** @format uuid */
+  id: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  status: BookingStatus;
+  title: string | null;
+  /** @example "Amel Ben Ali" */
+  customerName: string | null;
+}
+
+export interface ResourceTodayDto {
+  /**
+   * The day it is at the location.
+   * @format date
+   * @example "2026-08-24"
+   */
+  date: string;
+  /**
+   * IANA zone the windows are in; draw the day in it, not in the browser's.
+   * @example "Africa/Tunis"
+   */
+  timezone: string;
+  /** The hours it can be booked today; empty = closed. */
+  windows: Array<TimeWindowDto>;
+  /** The earliest first, with their real times even when they began yesterday. */
+  bookings: Array<ResourceTodayBookingDto>;
+}
+
+export type ResourceStatus = "available" | "reserved" | "partially_occupied" | "occupied" | "unavailable";
+
+export interface ResourceRelativeDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Office 1, desk 2" */
+  name: string;
+  /** @format uuid */
+  resourceTypeId: string;
+  /** @example "Office Desk" */
+  typeName: string;
+  /** @example 1 */
+  capacity: number;
+  status: ResourceStatus;
+  active: boolean;
+  hidden: boolean;
+}
+
 export interface AvailabilityPeriodDto {
   /**
    * When availability begins.
@@ -1055,12 +1179,6 @@ export interface AvailabilityPeriodDto {
    */
   endDate?: string | null;
 }
-
-/**
- * Derived at read time (never stored): the resource's own occupancy
- * combined with its parent chain and, for parents, its children.
- */
-export type ResourceStatus = "available" | "reserved" | "partially_occupied" | "occupied" | "unavailable";
 
 export interface AmenityDto {
   /**
@@ -1166,6 +1284,25 @@ export interface ResourceDto {
    * offices, hot-desk pools); empty for bookable/structural resources.
    */
   targetPlanIds: Array<string>;
+  /**
+   * The same plans, the cheapest first. Like GET /plans, only admins see the
+   * hidden and archived ones, so this can be shorter than `targetPlanIds`.
+   */
+  plans: Array<ResourcePlanDto>;
+  /**
+   * Who has it now and next, by start, then on a single read the last three that
+   * ended. Reads by staff and admins only: left out for everyone else.
+   */
+  assignments?: Array<ResourceAssignmentDto>;
+  /**
+   * Today's hours and bookings, for what is booked by time and in use. It names
+   * customers, so like `assignments` it is left out for everyone but staff.
+   */
+  today?: ResourceTodayDto;
+  /** What it is inside of. On a single read only; null too when it is hidden from the caller. */
+  parent?: ResourceRelativeDto | null;
+  /** What is directly inside it, by name. On a single read only. */
+  children?: Array<ResourceRelativeDto>;
   /** @example "Meeting Room" */
   name: string;
   description?: string | null;
@@ -1227,10 +1364,16 @@ export interface CreateResourceDto {
   /** @format uuid */
   resourceTypeId: string;
   /**
-   * Parent resource for hierarchical setups (desk inside a space).
+   * The resource around this one (a desk inside an office); null takes it out.
+   * 422 resource_parent_invalid when it would end up inside itself.
    * @format uuid
    */
-  parentId?: string;
+  parentId?: string | null;
+  /**
+   * Those directly inside this one; full replace, and one inside another resource
+   * moves here. Unknown: 404 reference_not_found, a loop: 422 resource_parent_invalid.
+   */
+  childIds?: Array<string>;
   /**
    * Plans this resource is sold under, any kind; full replace. Unknown: 404
    * reference_not_found, archived: 422 target_plan_invalid. Drives the public catalog.
@@ -1276,10 +1419,16 @@ export interface UpdateResourceDto {
   /** @format uuid */
   resourceTypeId?: string;
   /**
-   * Parent resource for hierarchical setups (desk inside a space).
+   * The resource around this one (a desk inside an office); null takes it out.
+   * 422 resource_parent_invalid when it would end up inside itself.
    * @format uuid
    */
-  parentId?: string;
+  parentId?: string | null;
+  /**
+   * Those directly inside this one; full replace, and one inside another resource
+   * moves here. Unknown: 404 reference_not_found, a loop: 422 resource_parent_invalid.
+   */
+  childIds?: Array<string>;
   /**
    * Plans this resource is sold under, any kind; full replace. Unknown: 404
    * reference_not_found, archived: 422 target_plan_invalid. Drives the public catalog.
@@ -2105,119 +2254,6 @@ export interface MembershipStatsDto {
   byWeek: Array<MembershipWeekStatsDto>;
 }
 
-export interface CoverableBookingsQueryDto {
-  /** @format uuid */
-  companyId?: string;
-  /** @format uuid */
-  planId: string;
-  /**
-   * First day of the membership (Africa/Tunis business date).
-   * @example "2026-08-01"
-   */
-  startsAt: string;
-  /**
-   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
-   * until cancelled.
-   * @example "2027-01-31"
-   */
-  endsAt?: string;
-  /** Plan extras selected at creation (must be attached to the plan). */
-  extraIds?: Array<string>;
-  /**
-   * Who will use the plan; a plan a whole company shares covers no booking.
-   * @format uuid
-   */
-  memberId: string;
-  /** The bookings chosen so far, to share the credits among them only. Omitted = all. */
-  creditBookingIds?: Array<string>;
-}
-
-export interface CoverableBookingDto {
-  /** @format uuid */
-  bookingId: string;
-  /** @example "Carthage Room" */
-  resourceName: string;
-  /** @format date-time */
-  startsAt: string;
-  /** @format date-time */
-  endsAt: string;
-  /**
-   * Credits it takes; 0 when it is not chosen, or when earlier ones use them up.
-   * @example 2
-   */
-  credits: number;
-  /**
-   * How much less the booking then costs, in TND before VAT.
-   * @example 40
-   */
-  savingHt: number;
-}
-
-export interface CreateMembershipDto {
-  /**
-   * The customer; memberId and/or companyId is required. Both = an employee's
-   * seat: entitlements are that member's alone and `billTo` decides who pays.
-   * @format uuid
-   */
-  memberId?: string;
-  /** @format uuid */
-  companyId?: string;
-  /**
-   * Who receives the charges. Defaults to `company` when a companyId is
-   * given, else `member`; must name a customer that is actually set.
-   */
-  billTo?: MembershipBillTo;
-  /** @format uuid */
-  planId: string;
-  /**
-   * First day of the membership (Africa/Tunis business date).
-   * @example "2026-08-01"
-   */
-  startsAt: string;
-  /**
-   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
-   * until cancelled.
-   * @example "2027-01-31"
-   */
-  endsAt?: string;
-  notes?: string;
-  /** Plan extras selected at creation (must be attached to the plan). */
-  extraIds?: Array<string>;
-  /**
-   * Overrides the plan price for this membership only; null/omitted = plan price.
-   * VAT, deposit and extras are unaffected.
-   * @example 180
-   */
-  priceHt?: number;
-  /**
-   * Optional custom label; omitted = the plan name is displayed.
-   * @example "Office 3 — Acme"
-   */
-  name?: string;
-  /**
-   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
-   * deposits are unaffected.
-   * @example 100
-   */
-  deposit?: number;
-  /**
-   * Overrides the plan's one-time setup fee for THIS membership only (0 = waived);
-   * charged once at creation.
-   * @example 0
-   */
-  setupFee?: number;
-  /**
-   * Plan discount to apply on every cycle (spec §5.2).
-   * @format uuid
-   */
-  discountId?: string;
-  /**
-   * The member's upcoming confirmed bookings the new credits should pay for, as listed by
-   * POST /memberships/coverable-bookings. Omitted or empty covers none.
-   */
-  creditBookingIds?: Array<string>;
-}
-
 export interface UpdateMembershipDto {
   /**
    * New custom label. Omit to keep the current one.
@@ -2494,8 +2530,6 @@ export interface BookingCompanyDto {
   /** @example "Hyperspace SARL" */
   name: string;
 }
-
-export type BookingStatus = "pending" | "confirmed" | "cancelled" | "no_show";
 
 export type BookingSource = "portal" | "staff" | "public";
 
@@ -3103,7 +3137,7 @@ export interface OpportunityDto {
    * The company typed with a website request. Null when none was typed.
    * @example "Acme SARL"
    */
-  contactCompany?: string | null;
+  contactCompany: string | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -3359,7 +3393,7 @@ export interface MemberDetailsDto {
   segment?: MemberSegment | null;
   /**
    * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
-   * open opportunities; with none, the company's `drop-in`, else `lead`.
+   * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
@@ -3552,6 +3586,119 @@ export interface OnboardingQuoteDto {
   startsAt?: string;
   /** @example "SUMMER26" */
   discountCode?: string | null;
+}
+
+export interface CreateMembershipDto {
+  /**
+   * The customer; memberId and/or companyId is required. Both = an employee's
+   * seat: entitlements are that member's alone and `billTo` decides who pays.
+   * @format uuid
+   */
+  memberId?: string;
+  /** @format uuid */
+  companyId?: string;
+  /**
+   * Who receives the charges. Defaults to `company` when a companyId is
+   * given, else `member`; must name a customer that is actually set.
+   */
+  billTo?: MembershipBillTo;
+  /** @format uuid */
+  planId: string;
+  /**
+   * First day of the membership (Africa/Tunis business date).
+   * @example "2026-08-01"
+   */
+  startsAt: string;
+  /**
+   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
+   * until cancelled.
+   * @example "2027-01-31"
+   */
+  endsAt?: string;
+  notes?: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Overrides the plan price for this membership only; null/omitted = plan price.
+   * VAT, deposit and extras are unaffected.
+   * @example 180
+   */
+  priceHt?: number;
+  /**
+   * Optional custom label; omitted = the plan name is displayed.
+   * @example "Office 3 — Acme"
+   */
+  name?: string;
+  /**
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
+   * @example 100
+   */
+  deposit?: number;
+  /**
+   * Overrides the plan's one-time setup fee for THIS membership only (0 = waived);
+   * charged once at creation.
+   * @example 0
+   */
+  setupFee?: number;
+  /**
+   * Plan discount to apply on every cycle (spec §5.2).
+   * @format uuid
+   */
+  discountId?: string;
+  /**
+   * The member's upcoming confirmed bookings the new credits should pay for, as listed by
+   * POST /memberships/coverable-bookings. Omitted or empty covers none.
+   */
+  creditBookingIds?: Array<string>;
+}
+
+export interface CoverableBookingsQueryDto {
+  /** @format uuid */
+  companyId?: string;
+  /** @format uuid */
+  planId: string;
+  /**
+   * First day of the membership (Africa/Tunis business date).
+   * @example "2026-08-01"
+   */
+  startsAt: string;
+  /**
+   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
+   * until cancelled.
+   * @example "2027-01-31"
+   */
+  endsAt?: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Who will use the plan; a plan a whole company shares covers no booking.
+   * @format uuid
+   */
+  memberId: string;
+  /** The bookings chosen so far, to share the credits among them only. Omitted = all. */
+  creditBookingIds?: Array<string>;
+}
+
+export interface CoverableBookingDto {
+  /** @format uuid */
+  bookingId: string;
+  /** @example "Carthage Room" */
+  resourceName: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  /**
+   * Credits it takes; 0 when it is not chosen, or when earlier ones use them up.
+   * @example 2
+   */
+  credits: number;
+  /**
+   * How much less the booking then costs, in TND before VAT.
+   * @example 40
+   */
+  savingHt: number;
 }
 
 export interface RevenueBucketDto {
@@ -3839,6 +3986,18 @@ export interface PublicResourceDto {
   bookingMode: string;
   /** Derived live status — the card's availability badge. */
   status: ResourceStatus;
+  /**
+   * First day a space taken today (`partially_occupied`) is free again, YYYY-MM-DD in
+   * Africa/Tunis. A forecast: the holder may stay longer. Null when not known.
+   * @example "2027-02-01"
+   */
+  availableFrom: string | null;
+  /**
+   * Last day a space free today (`reserved`) stays free, YYYY-MM-DD in Africa/Tunis.
+   * Null when nothing is planned after it or the day is not known.
+   * @example "2027-01-09"
+   */
+  availableUntil: string | null;
   /** @example 8 */
   capacity: number;
   /**
@@ -3953,6 +4112,8 @@ export interface CreateBookingRequestDto {
   email: string;
   /** @example "+21622123456" */
   phone?: string;
+  /** @example "Acme SARL" */
+  companyName?: string;
   /** @format uuid */
   resourceId: string;
   /** @example "2026-07-20T09:00:00Z" */
@@ -5238,7 +5399,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `lead`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  * @tags Members
  * @name ListMembers
  * @summary List members
@@ -7290,7 +7451,7 @@ export namespace Api {
   }
 
   /**
-   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name.
+   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
    * @tags Memberships
    * @name CreateMembership
    * @summary Create a membership (§6.1)
@@ -8353,7 +8514,7 @@ export namespace Api {
   }
 
   /**
-   * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates and nothing else — to change what is sold, PATCH the opportunity first.
+   * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the code and those bookings — to change what is sold, PATCH the opportunity first.
    * @tags Onboarding
    * @name OnboardLead
    * @summary Onboard a lead (opportunity → membership + assignment)
@@ -8400,6 +8561,29 @@ export namespace Api {
     export type RequestBody = OnboardingQuoteDto;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipQuoteDto;
+  }
+
+  /**
+   * @description The member's upcoming confirmed bookings that the credits of the plan about to be sold could pay for, earliest first. Never listed: free ones, those that already spent credits and those on an issued invoice. Staff leave out the ones already paid and send the others as creditBookingIds to POST /memberships or POST /onboarding. Refuses what the sale itself would refuse.
+   * @tags Memberships
+   * @name ListCoverableBookings
+   * @summary Bookings a new plan could pay for (dry-run, nothing persisted)
+   * @request POST:/api/v1/memberships/coverable-bookings
+   * @secure
+   * @response `200` `Array<CoverableBookingDto>`
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<CoverableBookingDto>`
+   */
+  export namespace ListCoverableBookings {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CoverableBookingsQueryDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = Array<CoverableBookingDto>;
   }
 
   /**
@@ -8587,7 +8771,7 @@ export namespace Api {
   }
 
   /**
-   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today. Server-to-server only.
+   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
    * @tags Public (website)
    * @name PublicListResources
    * @summary Space catalog for the website
@@ -9514,7 +9698,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `lead`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  *
  * @tags Members
  * @name ListMembers
@@ -11342,7 +11526,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name.
+     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
      *
      * @tags Memberships
      * @name CreateMembership
@@ -11360,26 +11544,6 @@ export class HsService<SecurityDataType extends unknown> {
     createMembership: (data: CreateMembershipDto, params: RequestParams = {}) =>
       this.http.request<MembershipDto, ResponseErrorDto | MembershipDto>({
         path: `/api/v1/memberships`,
-        method: "POST",
-        body: data,
-        secure: true,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description The member's upcoming confirmed bookings that the credits of the plan about to be sold could pay for, earliest first. Never listed: free ones, those that already spent credits and those on an issued invoice. Staff leave out the ones already paid and send the others as creditBookingIds to POST /memberships or POST /onboarding. Refuses what the sale itself would refuse.
-     *
-     * @tags Memberships
-     * @name ListCoverableBookings
-     * @summary Bookings a new plan could pay for (dry-run, nothing persisted)
-     * @request POST:/api/v1/memberships/coverable-bookings
-     * @secure
-     */
-    listCoverableBookings: (data: CoverableBookingsQueryDto, params: RequestParams = {}) =>
-      this.http.request<Array<CoverableBookingDto>, ResponseErrorDto | Array<CoverableBookingDto>>({
-        path: `/api/v1/memberships/coverable-bookings`,
         method: "POST",
         body: data,
         secure: true,
@@ -12245,7 +12409,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates and nothing else — to change what is sold, PATCH the opportunity first.
+     * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the code and those bookings — to change what is sold, PATCH the opportunity first.
      *
      * @tags Onboarding
      * @name OnboardLead
@@ -12294,6 +12458,33 @@ export class HsService<SecurityDataType extends unknown> {
     quoteOnboarding: (data: OnboardingQuoteDto, params: RequestParams = {}) =>
       this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
         path: `/api/v1/onboarding/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The member's upcoming confirmed bookings that the credits of the plan about to be sold could pay for, earliest first. Never listed: free ones, those that already spent credits and those on an issued invoice. Staff leave out the ones already paid and send the others as creditBookingIds to POST /memberships or POST /onboarding. Refuses what the sale itself would refuse.
+     *
+     * @tags Memberships
+     * @name ListCoverableBookings
+     * @summary Bookings a new plan could pay for (dry-run, nothing persisted)
+     * @request POST:/api/v1/memberships/coverable-bookings
+     * @secure
+     * @response `200` `Array<CoverableBookingDto>`
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<CoverableBookingDto>`
+     */
+    listCoverableBookings: (data: CoverableBookingsQueryDto, params: RequestParams = {}) =>
+      this.http.request<Array<CoverableBookingDto>, ResponseErrorDto | Array<CoverableBookingDto>>({
+        path: `/api/v1/memberships/coverable-bookings`,
         method: "POST",
         body: data,
         secure: true,
@@ -12449,7 +12640,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today. Server-to-server only.
+     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
      *
      * @tags Public (website)
      * @name PublicListResources

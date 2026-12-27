@@ -1,13 +1,13 @@
 import { allPages } from "@/lib/all-pages"
+import { businessToday } from "@/lib/format"
+import { primaryTimeZone } from "@/lib/locations"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { isAdmin } from "@/lib/auth/role"
-import { loadPage } from "@/lib/load-page"
 import { roomTypes } from "@/lib/room-types"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListResources } from "@/lib/service"
 import type { ResourceDto } from "@/lib/service/HsService"
-import { loadCardFacts } from "./load-card-facts"
-import { isResourceStatus, statusTabs } from "./resource-status"
+import { isResourceStatus, roomsOnPage, statusTabs } from "./resource-status"
 import { ResourceTable } from "./resource-table"
 
 export async function ResourceTableSection({
@@ -19,21 +19,18 @@ export async function ResourceTableSection({
   const statusParam = firstParam(params.status)
   const status = isResourceStatus(statusParam) ? statusParam : undefined
 
-  const [{ results, total }, rooms, types, canManage] = await Promise.all([
-    loadPage<ResourceDto>("resources", getListResources({ limit, offset, sort: "ASC", q, resourceTypeId, status })),
-    // For the numbers on the tabs: every status, however many pages.
-    loadOrNull(
-      "the rooms in each status",
-      allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC", q, resourceTypeId })),
-    ),
+  // All of them, for the numbers on the tabs; the page is cut out of these.
+  const [rooms, types, canManage, timeZone] = await Promise.all([
+    loadOrNull("resources", allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC", q, resourceTypeId }))),
     roomTypes(),
     isAdmin(),
+    primaryTimeZone(),
   ])
+  const { results, total } = roomsOnPage(rooms, { status, limit, offset })
 
   return (
     <ResourceTable
-      // Not awaited: the list is there before what is on today.
-      facts={loadCardFacts(results ?? [])}
+      clock={{ renderedAt: Date.now(), today: businessToday(timeZone) }}
       data={results}
       totalCount={total}
       resourceTypeNames={Object.fromEntries((types ?? []).map(({ id, name }) => [id, name]))}

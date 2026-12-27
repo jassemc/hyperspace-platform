@@ -8,14 +8,13 @@ import { useOpenCards } from "@/components/cards/use-open-cards"
 import { openRoomAction } from "./panel-data"
 import type { ResourceDto } from "@/lib/service/HsService"
 import type { statusTabs } from "./resource-status"
-import type { PageFacts } from "./card-facts"
+import type { Clock } from "./card-facts"
 import { RoomCard } from "./room-card"
 
 interface ResourceTableProps {
     /** Null when they could not be loaded, which must not read as none. */
     data: ResourceDto[] | null
-    /** What is on in these rooms today, which comes after the list. */
-    facts: Promise<PageFacts>
+    clock: Clock
     totalCount?: number
     resourceTypeNames?: Record<string, string>
     /** The statuses with their numbers, and the number of all rooms, whatever tab is open. */
@@ -25,7 +24,7 @@ interface ResourceTableProps {
     canManage: boolean
 }
 
-export function ResourceTable({ data, facts, totalCount, resourceTypeNames = {}, tabs, allCount, canManage }: Readonly<ResourceTableProps>) {
+export function ResourceTable({ data, clock, totalCount, resourceTypeNames = {}, tabs, allCount, canManage }: Readonly<ResourceTableProps>) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
 
@@ -45,7 +44,7 @@ export function ResourceTable({ data, facts, totalCount, resourceTypeNames = {},
         <RoomCard
             key={room.id}
             room={room}
-            facts={facts}
+            clock={clock}
             typeName={resourceTypeNames[room.resourceTypeId]}
             canManage={canManage}
             onEdit={handleEdit}

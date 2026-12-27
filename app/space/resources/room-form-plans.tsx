@@ -6,10 +6,11 @@ import { Plus, X } from "lucide-react"
 import { matches } from "@/components/setup/find"
 import { Button } from "@/components/ui/button"
 import { formatPriceHt } from "@/lib/format"
-import type { PlanDto, ResourceDto } from "@/lib/service/HsService"
+import type { PlanDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { planTiles } from "./card-facts"
 import { FindField, FormSection, focusRing, listMessage, SHORT } from "./room-form-parts"
+import type { RoomChoice } from "./room-form-place"
 import { splitPlans } from "./room-form-sections"
 
 /** How often it is paid, and whether visitors can choose it themselves. */
@@ -52,7 +53,7 @@ export function RoomFormPlans({
   listed: PlanDto[] | null
   failed: boolean
   /** The rooms of this type, whose plans are offered first. Null when they could not be loaded, undefined until they are. */
-  sameType: ResourceDto[] | null | undefined
+  sameType: RoomChoice[] | null | undefined
   savedIds: string[]
   /** The type is not sold through plans, but the room is. */
   leftover: boolean

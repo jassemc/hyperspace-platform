@@ -90,7 +90,7 @@ export function AssignmentsSection({
                     <AssignmentActionButtons
                       assignmentId={assignment.id}
                       resourceName={room?.name ?? "this room"}
-                      resources={loaded.rooms.filter(({ id }) => id !== assignment.resourceId)}
+                      resourceId={assignment.resourceId}
                       onChanged={refetch}
                     />
                   </div>

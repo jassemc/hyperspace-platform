@@ -51,3 +51,20 @@ describe("the photo of a room", () => {
     expect(api.deleteResourceImage).toHaveBeenCalledWith("r1")
   })
 })
+
+describe("the rooms around and inside a room", () => {
+  it("are left alone when they were not changed", async () => {
+    await updateResourceAction({}, form({}))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: undefined, childIds: undefined })
+  })
+
+  it("can be taken off", async () => {
+    await updateResourceAction({}, form({ parentId: "", childrenChanged: "true" }))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: null, childIds: [] })
+  })
+
+  it("are saved with a new room", async () => {
+    await createResourceAction({}, form({ parentId: "floor", childrenChanged: "true", childIds: "desk" }))
+    expect(api.createResource.mock.calls[0][0]).toMatchObject({ parentId: "floor", childIds: ["desk"] })
+  })
+})

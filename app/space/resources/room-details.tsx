@@ -3,22 +3,23 @@
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { Armchair, ChevronRight, DoorOpen } from "lucide-react"
 import { weekLines } from "@/app/settings/locations/week"
-import type { Board, BoardBlock } from "@/app/today/board"
 import { RoomHolders } from "@/components/assignments/room-holders"
 import { cardLink, CardFoot, CardRow, Facts, PriceList } from "@/components/cards/parts"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate, formatTimeOfDay } from "@/lib/format"
-import type { ResourceDto } from "@/lib/service/HsService"
+import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
-import { todayFact, type PageFacts } from "./card-facts"
-import { getRoomPanelAction, type RoomPanelData } from "./panel-data"
+import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
+import { openRoomAction } from "./panel-data"
 import { bookingLength, freeTimes, priceTiles } from "./room-facts"
-import { AmenityTags } from "./room-parts"
+import { statusLook } from "./resource-status"
+import { AmenityTags, RoomStatus } from "./room-parts"
 
 /** The day drawn hour by hour, with who is in the room. The lists under it say the same. */
-function Timeline({ board, blocks, now }: Readonly<{ board: Board; blocks: BoardBlock[]; now: number }>) {
+function Timeline({ day: board, now }: Readonly<{ day: RoomDay; now: number }>) {
   const at = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), board.timeZone)
   const place = (ms: number) => ((ms - board.startMs) / (board.endMs - board.startMs)) * 100
   const passed = place(now)
@@ -28,7 +29,7 @@ function Timeline({ board, blocks, now }: Readonly<{ board: Board; blocks: Board
         {board.hours.slice(1).map((hour) => (
           <span key={hour} className="absolute inset-y-0 w-px bg-background" style={{ left: `${place(hour)}%` }} />
         ))}
-        {blocks.map(({ id, name, left, width, waiting }) => (
+        {board.blocks.map(({ id, name, left, width, waiting }) => (
           <span
             key={id}
             className={cn(
@@ -61,25 +62,24 @@ function Timeline({ board, blocks, now }: Readonly<{ board: Board; blocks: Board
 }
 
 /** Is it free, who comes today, and what can still be booked. */
-function Today({ room, board, open }: Readonly<{ room: ResourceDto; board: Board; open: RoomPanelData["open"] }>) {
+function Today({ room, day }: Readonly<{ room: ResourceDto; day: RoomDay }>) {
   const now = useNow()
-  const blocks = board.rooms.find(({ id }) => id === room.id)?.blocks
-  if (!blocks) return <p>Today&apos;s bookings are not available.</p>
-  const at = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), board.timeZone)
+  const { blocks, open } = day
+  const at = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), day.timeZone)
   const span = ({ startMs, endMs }: { startMs: number; endMs: number }) => `${at(startMs)} to ${at(endMs)}`
   const free = freeTimes(open, blocks, now, room.minDurationMin ?? 0)
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-        <p className="text-lg font-bold">{now > 0 && todayFact({ ...board, blocks }, now).value}</p>
+        <p className="text-lg font-bold">{now > 0 && todayFact(day, now).value}</p>
         <Link href={`/booking/bookings?view=calendar&resourceId=${room.id}`} prefetch={false} className={cardLink}>
           See its calendar
         </Link>
       </div>
-      {(!board.closed || blocks.length > 0) && (
+      {(!day.closed || blocks.length > 0) && (
         <>
           <div className="pt-3 pb-4">
-            <Timeline board={board} blocks={blocks} now={now} />
+            <Timeline day={day} now={now} />
           </div>
           <div className="grid gap-x-5 gap-y-4 @2xl:grid-cols-2">
             <div>
@@ -125,43 +125,99 @@ function Today({ room, board, open }: Readonly<{ room: ResourceDto; board: Board
   )
 }
 
-/** Everything about a room that its closed card leaves out. Loaded when the card opens. */
-export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts: Promise<PageFacts> }>) {
-  const [data, setData] = useState<RoomPanelData | "failed" | null>(null)
-  const [office, setOffice] = useState<string | null>(null)
+const cardOf = ({ id, resourceTypeId }: ResourceRelativeDto) => `/space/resources?resourceTypeId=${resourceTypeId}&room=${id}`
+
+/** The room around this one, with a link to its own card. */
+function Around({ room }: Readonly<{ room: ResourceRelativeDto }>) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Link href={cardOf(room)} prefetch={false} className="font-bold text-primary wrap-anywhere hover:underline">
+        {room.name}
+      </Link>
+      <RoomStatus room={room} />
+      <p className="w-full text-sm text-muted-foreground">{room.typeName}</p>
+    </div>
+  )
+}
+
+/** A room inside this one: its colour and the word under its name say how it stands. */
+function InsideCard({ room, label }: Readonly<{ room: ResourceRelativeDto; label: string }>) {
+  const Icon = room.capacity === 1 ? Armchair : DoorOpen
+  const { className, text } = statusLook(room)
+  return (
+    <Link
+      href={cardOf(room)}
+      prefetch={false}
+      title={room.name}
+      className="group flex h-full items-stretch overflow-hidden rounded-lg border bg-background hover:border-primary"
+    >
+      <span aria-hidden="true" className={cn("grid w-11 shrink-0 place-items-center @2xl:w-14", className)}>
+        <Icon className="size-5 @2xl:size-6" />
+      </span>
+      <span className="min-w-0 flex-1 px-3 py-2.5">
+        <span className="block font-bold wrap-anywhere group-hover:text-primary">{label}</span>
+        <span className={cn("block text-sm", className, "bg-transparent")}>{text}</span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="mr-3 hidden size-4 shrink-0 self-center text-muted-foreground group-hover:text-primary @2xl:block"
+      />
+    </Link>
+  )
+}
+
+/** The rooms inside this one, by type, each a small card that opens its own. */
+function Inside({ rooms }: Readonly<{ rooms: ResourceRelativeDto[] }>) {
+  return (
+    <div className="space-y-5">
+      {roomsInside(rooms).map((group) => (
+        <div key={group.typeId}>
+          <h4 className="pb-2.5 font-bold">
+            {group.typeName} <span className="font-normal text-muted-foreground tabular-nums">{group.rooms.length}</span>
+          </h4>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 @2xl:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] @2xl:gap-2.5">
+            {group.rooms.map(({ label, ...one }) => (
+              <li key={one.id}>
+                <InsideCard room={one} label={label} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Everything about a room that its closed card leaves out. The list brought
+ * most of it; who had it before and what is around it are read on opening.
+ */
+export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today: string }>) {
+  const [read, setRead] = useState<{ of: ResourceDto; full: ResourceDto | null } | null>(null)
 
   // The row is a new object after every refresh, which follows each change made here.
   useEffect(() => {
     let stale = false
-    const { id, active, targetPlanIds, resourceType } = room
-    getRoomPanelAction({ id, active, targetPlanIds, canBook: Boolean(resourceType?.canBook) }).then(
-      (loaded) => !stale && setData(loaded),
-      () => !stale && setData("failed"),
+    openRoomAction(room.id).then(
+      (full) => !stale && setRead({ of: room, full }),
+      () => !stale && setRead({ of: room, full: null }),
     )
     return () => {
       stale = true
     }
   }, [room])
 
-  // A desk nobody has of its own may still go with its office, which the card found out.
-  useEffect(() => {
-    let stale = false
-    facts.then(
-      ({ rooms }) => {
-        const holder = rooms[room.id]?.holder
-        if (!stale) setOffice(holder && holder !== "failed" ? [holder.value, holder.note].filter(Boolean).join(". ") : null)
-      },
-      () => undefined,
-    )
-    return () => {
-      stale = true
-    }
-  }, [facts, room.id])
-
-  const loaded = data === "failed" ? null : data
+  const full = read?.of === room ? read.full : null
+  const failed = read?.of === room && !read.full
+  const latest = full ?? room
+  const day = roomDay(latest)
+  const holder = roomHolder(latest, today)
   const { active, amenities, imageUrl, resourceType } = room
   const canBook = Boolean(resourceType?.canBook)
-  const holders = loaded?.holders
+  const holders = latest.assignments?.filter(({ resourceId }) => resourceId === room.id) ?? []
+  // A desk nobody has of its own may still go with its office.
+  const office = holder ? [holder.value, holder.note].filter(Boolean).join(". ") : null
+  const plans = planTiles(soldPlans(room))
   const length = bookingLength(room.minDurationMin, room.maxDurationMin)
   const prices = priceTiles(room.rates ?? [])
   const rules = [
@@ -182,36 +238,24 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
           <Image src={imageUrl} alt={`Photo of ${room.name}`} fill unoptimized className="object-cover" sizes="100vw" />
         </div>
       )}
-      {data === "failed" && (
+      {failed && (
         <p role="alert" className="border-t py-4 font-bold text-destructive">
           Some details could not be loaded. Reload to try again.
         </p>
       )}
       {canBook && active && (
         <CardRow title="Today">
-          {data === null ? (
-            <Skeleton className="h-36" />
-          ) : loaded?.day ? (
-            <Today room={room} board={loaded.day} open={loaded.open} />
-          ) : (
-            <p>Could not load today&apos;s bookings.</p>
-          )}
+          {day ? <Today room={room} day={day} /> : <p>Could not load today&apos;s bookings.</p>}
         </CardRow>
       )}
-      {(resourceType?.canAssign || Boolean(holders?.length)) && (
+      {(resourceType?.canAssign || holders.length > 0) && (
         <CardRow title="Who has it">
-          {data === null ? (
-            <Skeleton className="h-16" />
-          ) : !holders ? (
-            <p>Could not load who has it.</p>
-          ) : (
-            <div className="max-w-prose">
-              {!holders.some(({ state }) => state === "now") && (
-                <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 && office ? office : "Nobody now"}</p>
-              )}
-              {loaded && holders.length > 0 && <RoomHolders room={room} holders={holders} today={loaded.today} />}
-            </div>
-          )}
+          <div className="max-w-prose">
+            {!holders.some(({ state }) => state === "current") && (
+              <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 && office ? office : "Nobody now"}</p>
+            )}
+            {holders.length > 0 && <RoomHolders room={room} holders={holders} today={today} />}
+          </div>
         </CardRow>
       )}
       {canBook && (
@@ -225,15 +269,7 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
       )}
       {room.targetPlanIds.length > 0 && (
         <CardRow title="Plans">
-          {data === null ? (
-            <Skeleton className="h-11" />
-          ) : !loaded?.plans ? (
-            <p>Could not load the plans.</p>
-          ) : loaded.plans.length === 0 ? (
-            <p>None is sold any more</p>
-          ) : (
-            <PriceList prices={loaded.plans} />
-          )}
+          {plans.length === 0 ? <p>None is sold any more</p> : <PriceList prices={plans} />}
         </CardRow>
       )}
       {!canBook && room.targetPlanIds.length === 0 && (
@@ -247,6 +283,14 @@ export function RoomDetails({ room, facts }: Readonly<{ room: ResourceDto; facts
         </CardRow>
       )}
       <CardRow title="Comes with">{amenities.length === 0 ? <p>Nothing listed</p> : <AmenityTags amenities={amenities} />}</CardRow>
+      {(full?.parent || (!full && !failed && room.parentId)) && (
+        <CardRow title="Part of">{full?.parent ? <Around room={full.parent} /> : <Skeleton className="h-11" />}</CardRow>
+      )}
+      {full?.children && full.children.length > 0 && (
+        <CardRow title="Inside it">
+          <Inside rooms={full.children} />
+        </CardRow>
+      )}
       <CardFoot id={room.id} noun="room">Added {formatDate(room.createdAt)}</CardFoot>
     </>
   )

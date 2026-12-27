@@ -5,15 +5,12 @@ import { formatTimeOfDay } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import type { RoomDay } from "./card-facts"
-import { OUT_OF_USE, RESOURCE_STATUS_CLASSES, RESOURCE_STATUS_LABELS } from "./resource-status"
+import { statusLook } from "./resource-status"
 
 /** How the room stands, as a coloured tag. The word says it too. */
-export function RoomStatus({ room: { active, status } }: Readonly<{ room: Pick<ResourceDto, "active" | "status"> }>) {
-  return (
-    <StatusTag className={(active && RESOURCE_STATUS_CLASSES[status]) || OUT_OF_USE}>
-      {active ? (RESOURCE_STATUS_LABELS[status] ?? "Unknown") : "Archived"}
-    </StatusTag>
-  )
+export function RoomStatus({ room }: Readonly<{ room: Pick<ResourceDto, "active" | "status"> }>) {
+  const { className, text } = statusLook(room)
+  return <StatusTag className={className}>{text}</StatusTag>
 }
 
 /** What the room comes with, as the booking page draws it. */
