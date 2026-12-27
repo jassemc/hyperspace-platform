@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: Readonly<{ searchParam
         </div>
         <main className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-md">
-            <h1 className="text-center text-3xl font-bold tracking-tight md:text-4xl">Welcome back</h1>
+            <h1 className="text-center text-3xl font-bold tracking-tight text-balance md:text-4xl">Welcome back, spacewalker</h1>
             <p className="mt-3 text-center text-muted-foreground">Enter your email and password to access your account.</p>
             {expired && (
               <p role="status" className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
