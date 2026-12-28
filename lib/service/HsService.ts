@@ -287,7 +287,7 @@ export interface UpdateBusinessSettingsDto {
   /** @example "+216 00 000 000" */
   phone?: string | null;
   /**
-   * Tunisian IBAN: TN and 22 digits; spaces are removed.
+   * Tunisian IBAN: TN and 22 digits, with valid check digits; spaces are removed.
    * @example "TN5910006035183598478831"
    */
   iban?: string | null;
@@ -297,7 +297,7 @@ export interface UpdateBusinessSettingsDto {
    */
   vatRate?: number;
   /**
-   * Timbre fiscal in TND: 0 or more, 3 decimals.
+   * Timbre fiscal in TND: 0 to 100, 3 decimals.
    * @example 1
    */
   stampDuty?: number;
@@ -1948,7 +1948,8 @@ export interface CreateChargeDto {
    * @format uuid
    */
   planId?: string;
-  kind: "one_off" | "store";
+  /** `deposit` only gives a deposit back: `amountHt` must be negative (422 `invalid_charge_kind`). */
+  kind: "one_off" | "store" | "deposit";
   /**
    * Required unless `planId` is given (then the plan's name); a value that is sent
    * is validated even alongside `planId`, so an empty string is refused.
@@ -7258,10 +7259,10 @@ export namespace Api {
   }
 
   /**
-   * @description plan_fee, deposit and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+   * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
    * @tags Billing
    * @name CreateCharge
-   * @summary Create a manual charge (one_off / store)
+   * @summary Create a manual charge (one_off / store / deposit given back)
    * @request POST:/api/v1/charges
    * @secure
    * @response `201` `(ChargeDto)` 201
@@ -11643,11 +11644,11 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description plan_fee, deposit and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+     * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
      *
      * @tags Billing
      * @name CreateCharge
-     * @summary Create a manual charge (one_off / store)
+     * @summary Create a manual charge (one_off / store / deposit given back)
      * @request POST:/api/v1/charges
      * @secure
      * @response `201` `(ChargeDto)` 201
