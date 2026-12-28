@@ -18,6 +18,8 @@ import { PeriodFilter } from "./period-filter"
 
 export const metadata: Metadata = { title: "Retenue à la source" }
 
+const dayOf = (paidAt: string) => formatCalendarDate(dayKey(paidAt, DEFAULT_TIMEZONE))
+
 export default async function WithholdingsPage({ searchParams }: Readonly<ListPageProps>) {
   const [params, role] = await Promise.all([resolveSearchParams(searchParams), currentRole()])
   if (role !== "admin") {
@@ -50,7 +52,7 @@ export default async function WithholdingsPage({ searchParams }: Readonly<ListPa
         )}
       </ListHeader>
       <p className="max-w-prose px-4 pb-6 text-muted-foreground">
-        Tax your clients kept back and paid for you, by the day it was recorded. Your accountant takes it off your own tax.
+        Tax your clients kept back from your invoices and paid to the state for you. It is listed by the day staff recorded it, which can be later than the date on the certificate.
       </p>
       <PeriodFilter period={period} named={namedPeriods(today)} />
       {report ? <Withholdings report={report} period={period} /> : <p className="mx-4 border-t py-6 text-destructive">{LOAD_FAILED}</p>}
@@ -67,39 +69,71 @@ function Withholdings({ report, period }: Readonly<{ report: WithholdingReportDt
     )
   }
   return (
-    <div className="mx-4 rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Client</TableHead>
-            <TableHead>Invoice</TableHead>
-            <TableHead>Certificate number</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {report.rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>{formatCalendarDate(dayKey(row.paidAt, DEFAULT_TIMEZONE))}</TableCell>
-              <TableCell>{row.customerName}</TableCell>
-              <TableCell>
-                <Link href={`/billing/invoices/${row.invoiceId}`} className="font-semibold underline underline-offset-4">
-                  {row.invoiceNumber}
-                </Link>
-              </TableCell>
-              <TableCell>{row.certificateNumber}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatSum(row.amount)}</TableCell>
+    <>
+      <Stacked report={report} />
+      <div className="mx-4 rounded-md border max-md:hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Client</TableHead>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Certificate number</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell colSpan={4} className="font-bold">Total</TableCell>
-            <TableCell className="text-right font-bold tabular-nums">{formatSum(report.total)}</TableCell>
-          </TableRow>
-        </TableFooter>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {report.rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell>{dayOf(row.paidAt)}</TableCell>
+                <TableCell className="whitespace-normal wrap-anywhere">{row.customerName}</TableCell>
+                <TableCell>
+                  <Link href={`/billing/invoices/${row.invoiceId}`} className="font-semibold underline underline-offset-4">
+                    {row.invoiceNumber}
+                  </Link>
+                </TableCell>
+                <TableCell className="whitespace-normal wrap-anywhere">{row.certificateNumber}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatSum(row.amount)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={4} className="font-bold">Total</TableCell>
+              <TableCell className="text-right font-bold tabular-nums">{formatSum(report.total)}</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+    </>
+  )
+}
+
+/** The same on a phone, where five columns do not fit. */
+function Stacked({ report }: Readonly<{ report: WithholdingReportDto }>) {
+  return (
+    <div className="mx-4 rounded-md border md:hidden">
+      <p className="flex justify-between gap-4 border-b bg-muted/50 p-3 font-bold">
+        Total <span className="tabular-nums">{formatSum(report.total)}</span>
+      </p>
+      <ul className="divide-y">
+        {report.rows.map((row) => (
+          <li key={row.id} className="px-3 pt-3">
+            <p className="flex justify-between gap-4 font-semibold">
+              <span className="min-w-0 wrap-anywhere">{row.customerName}</span>
+              <span className="shrink-0 tabular-nums">{formatSum(row.amount)}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">{dayOf(row.paidAt)}</p>
+            <p className="text-sm wrap-anywhere">Certificate {row.certificateNumber}</p>
+            <Link
+              href={`/billing/invoices/${row.invoiceId}`}
+              className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+            >
+              {row.invoiceNumber}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

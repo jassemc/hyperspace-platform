@@ -1,5 +1,6 @@
 import { withholdingsCsv } from "@/app/billing/withholdings/csv"
 import { periodOf } from "@/app/billing/withholdings/period"
+import { NoRoleError, SessionExpiredError } from "@/lib/auth/api-auth"
 import { businessToday } from "@/lib/format"
 import { hsService } from "@/lib/service/api"
 import type { WithholdingReportDto } from "@/lib/service/HsService"
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.warn("Failed to download the retenues à la source", error)
+    if (error instanceof SessionExpiredError) return new Response("Your session has expired. Log in again.", { status: 401 })
+    if (error instanceof NoRoleError) return new Response(error.message, { status: 403 })
     const status = Number((error as { status?: unknown } | null)?.status)
     return new Response("Could not make the file.", { status: status >= 400 ? status : 502 })
   }
