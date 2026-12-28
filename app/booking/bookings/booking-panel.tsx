@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { DayStrip, PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, PhoneLink } from "@/components/beside/panel"
 import type { PanelPlace } from "@/components/beside/use-beside"
+import { NamedIcon } from "@/components/named-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Board } from "@/app/today/board"
 import type { BookingDto } from "@/lib/service/HsService"
@@ -10,7 +11,7 @@ import { creditText } from "@/lib/benefits"
 import { formatDateTime, formatRelativeTime } from "@/lib/format"
 import { getBookingPanelAction, type BookingPanelData } from "./actions"
 import { BookingActions } from "./booking-actions"
-import { bookingPrice } from "./booking-price"
+import { bookedExtras, bookingPrice } from "./booking-price"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS } from "./booking-status"
 import { bookingDuration, bookingWhen } from "./booking-when"
 
@@ -79,6 +80,7 @@ export function BookingPanel({
   const typed = loaded?.typed
   const { day, time } = bookingWhen(booking, timeZone)
   const { price, estimate, lines } = bookingPrice(booking)
+  const extras = bookedExtras(booking, room)
   const asked = askedCode(booking)
   const credits = loaded?.details.credits ?? []
 
@@ -116,8 +118,8 @@ export function BookingPanel({
             <PanelNote>{room.amenities.map((a) => a.name).join(", ")}</PanelNote>
           )}
         </PanelRow>
-        <PanelRow label={price.endsWith("TND") ? "Price before VAT" : "Price"}>
-          {price}
+        <PanelRow label="Price">
+          {price.endsWith("TND") ? `${price} HT` : price}
           {estimate && (
             <PanelNote>Estimate. The discount applies when you confirm.</PanelNote>
           )}
@@ -125,6 +127,30 @@ export function BookingPanel({
             <PanelNote key={line}>{line}</PanelNote>
           ))}
         </PanelRow>
+        {extras.length > 0 && (
+          <div className="border-t border-white/30 py-2.5">
+            <dt>Extras</dt>
+            <dd className="pt-1.5">
+              <ul className="flex flex-wrap gap-1.5">
+                {extras.map(({ id: extraId, name, icon, price: extraPrice }) => (
+                  <li
+                    key={extraId}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-sm text-foreground"
+                  >
+                    {/* The icon comes with the room: its place stays free until then. */}
+                    {data === null ? (
+                      <span className="size-4 shrink-0" />
+                    ) : (
+                      <NamedIcon icon={icon} className="size-4 shrink-0 text-primary" />
+                    )}
+                    <span className="wrap-anywhere">{name}</span>
+                    {extraPrice && <span className="shrink-0 font-bold tabular-nums">{extraPrice}</span>}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        )}
         {asked && (
           <PanelRow label="Their code">
             {asked.code}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { BookingDto } from "@/lib/service/HsService"
-import { bookingPrice } from "./booking-price"
+import type { BookingDto, ResourceDto } from "@/lib/service/HsService"
+import { bookedExtras, bookingPrice } from "./booking-price"
 
 const booking = (over: Partial<BookingDto>) =>
   ({ status: "confirmed", isFree: false, priceHt: 120, roomListHt: 120, extras: [], ...over }) as BookingDto
@@ -30,17 +30,40 @@ describe("bookingPrice", () => {
 
   const catering = { extraId: "1", name: "Catering", priceHt: 15, vatRate: 19, totalTtc: 17.85 }
 
-  it("lists each part once when there is more than the room", () => {
+  it("says what the room costs without its extras, which have their own list", () => {
     const discount = { code: "TEN", percentOff: 10, amountOffHt: null } as BookingDto["discount"]
     const price = bookingPrice(booking({ priceHt: 108, roomListHt: 120, discount, extras: [catering] }))
-    expect(price).toEqual({ price: "123 TND", estimate: false, lines: ["Room 120 TND", "TEN (10 %) −12 TND", "Catering 15 TND"] })
+    expect(price).toEqual({ price: "123 TND", estimate: false, lines: ["Room 120 TND HT", "TEN (10 %) −12 TND HT"] })
   })
 
-  it("keeps the extras of a room on credits, and of a free booking without a price", () => {
+  it("charges the extras of a room on credits, and not those of a free booking", () => {
     expect(bookingPrice(booking({ priceHt: null, roomListHt: null, extras: [catering] }))).toMatchObject({
       price: "15 TND",
-      lines: ["Room paid with credits", "Catering 15 TND"],
+      lines: ["Room paid with credits"],
     })
-    expect(bookingPrice(booking({ isFree: true, freeReason: "staff", extras: [catering] })).lines).toEqual(["Staff use", "With Catering"])
+    expect(bookingPrice(booking({ isFree: true, freeReason: "staff", extras: [catering] })).lines).toEqual(["Staff use"])
+  })
+})
+
+describe("bookedExtras", () => {
+  const catering = { extraId: "1", name: "Catering", priceHt: 15, vatRate: 19, totalTtc: 17.85 }
+  const room = {
+    rates: [{ extras: [] }, { extras: [{ id: "1", name: "New name", priceHt: 20, amenityIcon: "coffee" }] }],
+  } as unknown as ResourceDto
+
+  it("keeps the booked name and price, with the icon the room has for it", () => {
+    expect(bookedExtras(booking({ extras: [catering] }), room)).toEqual([
+      { id: "1", name: "Catering", icon: "coffee", price: "15 TND HT" },
+    ])
+  })
+
+  it("has no icon when the room does not offer it any more or is not loaded", () => {
+    expect(bookedExtras(booking({ extras: [catering] }), { rates: [] } as unknown as ResourceDto)[0].icon).toBeNull()
+    expect(bookedExtras(booking({ extras: [catering] }), null)[0].icon).toBeNull()
+  })
+
+  it("has no price in a free booking, and is empty without extras", () => {
+    expect(bookedExtras(booking({ isFree: true, extras: [catering] }), room)[0].price).toBeNull()
+    expect(bookedExtras(booking({ extras: undefined }), room)).toEqual([])
   })
 })

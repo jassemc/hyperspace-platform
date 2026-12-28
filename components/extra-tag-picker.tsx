@@ -1,6 +1,7 @@
 "use client"
 
 import { Check } from "lucide-react"
+import { NamedIcon } from "@/components/named-icon"
 import { cn } from "@/lib/utils"
 import { formatPriceHt } from "@/lib/format"
 
@@ -8,6 +9,7 @@ export interface ExtraTagOption {
   id: string
   name: string
   priceHt: number
+  amenityIcon?: string | null
 }
 
 interface ExtraTagPickerProps {
@@ -60,6 +62,7 @@ export function ExtraTagPicker({
             )}
           >
             {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
+            <NamedIcon icon={extra.amenityIcon} className={cn("size-4 shrink-0", !selected && "text-primary")} />
             <span>{extra.name}</span>
             <span className={cn("text-sm", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
               +{formatPriceHt(extra.priceHt)}

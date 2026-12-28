@@ -170,7 +170,15 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
         <div role="group" aria-labelledby="opportunity-extras">
           <p id="opportunity-extras" className="text-lg font-bold">Extras</p>
           <div className="mt-2">
-            <ExtraTagPicker extras={offered.map(({ extraId, ...extra }) => ({ id: extraId, ...extra }))} value={extraIds} onChange={setExtraIds} />
+            <ExtraTagPicker
+              extras={offered.map(({ extraId, ...extra }) => ({
+                id: extraId,
+                ...extra,
+                amenityIcon: details?.extras.find(({ id }) => id === extraId)?.amenityIcon,
+              }))}
+              value={extraIds}
+              onChange={setExtraIds}
+            />
           </div>
         </div>
       )}
