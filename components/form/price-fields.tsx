@@ -2,7 +2,7 @@
 
 import { formatTtc, priceTtc } from "@/lib/format"
 import { TextField } from "./fields"
-import { SummaryPrice } from "./summary"
+import { SummaryPrice, SummarySection } from "./summary"
 
 /** As typed, so a half-written number is left alone. */
 export interface Price {
@@ -45,8 +45,12 @@ export function PriceFields({ value, onChange }: Readonly<{ value: Price; onChan
 }
 
 /** What the customer pays in the end; nothing until there is a price. */
-export function PriceWithVat({ value, every }: Readonly<{ value: Price; every?: string }>) {
+export function PriceWithVat({ value }: Readonly<{ value: Price }>) {
   if (value.priceHt.trim() === "" || !Number.isFinite(Number(value.priceHt))) return null
   const total = formatTtc(priceTtc(Number(value.priceHt), Number(value.vatRate) || 0))
-  return <SummaryPrice lines={[]} totalLabel={every ? `Price, ${every}` : "Price"} total={total} />
+  return (
+    <SummarySection>
+      <SummaryPrice lines={[]} totalLabel="Price" total={total} />
+    </SummarySection>
+  )
 }

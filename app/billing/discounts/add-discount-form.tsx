@@ -2,15 +2,17 @@
 
 import { useState } from "react"
 import { RATE_INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
+import { planRows } from "@/app/space/plan/plan-rows"
+import { AddList, type AddRow, inGroups } from "@/components/form/add-list"
 import { CheckField, Choices, DayField, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { listMessage } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
-import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
-import { formatPriceHt } from "@/lib/format"
+import { formatHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
@@ -59,13 +61,172 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   })
 
   const targets = forPlans ? planIds : rateIds
+  const setTargets = forPlans ? setPlanIds : setRateIds
   const count = targets.length
   const what = forPlans ? (count === 1 ? "plan" : "plans") : count === 1 ? "room price" : "room prices"
-  const amount = Number(off) > 0 ? (valueType === "percent" ? `${Number(off)} %` : formatPriceHt(Number(off))) : null
+  const amount = Number(off) > 0 ? (valueType === "percent" ? `${Number(off)} %` : formatHt(Number(off))) : null
   const typeName = (id: string) => types.items?.find((type) => type.id === id)?.name
+  const list = forPlans ? plans : rates
+  const rows: AddRow[] = forPlans
+    ? planRows((plans.items ?? []).filter(({ id, status }) => status === "active" || planIds.includes(id) || discount?.planIds.includes(id)))
+    : inGroups(
+        (rates.items ?? []).map((rate) => ({
+          id: rate.id,
+          title: rate.name,
+          detail: `${RATE_INTERVAL_LABELS[rate.intervalType]}${rate.isWeekendRate ? ", on weekends" : ""}`,
+          amount: formatHt(rate.priceHt),
+          group: typeName(rate.resourceTypeId),
+        }))
+      ).flatMap((group) => group.rows)
+  // One the list does not have stays, so saving never drops it unseen.
+  const missing = list.items || list.failed ? targets.filter((id) => !rows.some((row) => row.id === id)) : []
+  const chosen = [
+    ...rows.filter(({ id }) => targets.includes(id)),
+    ...missing.map((id) => ({ id, title: forPlans ? "A plan missing from this list" : "A price missing from this list" })),
+  ]
+
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField name="name" label="Name" placeholder="Loyal members" defaultValue={discount?.name} required data-autofocus />
+            <TextField
+              name="code"
+              label="Code"
+              placeholder="LOYAL10"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              className="uppercase placeholder:normal-case"
+              hint="People type it on the website. It also stands on invoices."
+              autoComplete="off"
+              required
+            />
+          </div>
+
+          {discount ? (
+            <div className="rounded-lg border bg-secondary px-3.5 py-3">
+              <input type="hidden" name="kind" value={kind} />
+              <p className="font-bold">For {forPlans ? "memberships" : "rooms"}</p>
+              <p className="text-sm text-muted-foreground">This cannot change. For the other kind, add a new discount.</p>
+            </div>
+          ) : (
+            <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={KINDS} className="sm:grid-cols-2" />
+          )}
+
+          {forPlans && (
+            <CheckField name="isPublic" defaultChecked={discount?.isPublic}>
+              Show it on the website as an offer for everyone
+            </CheckField>
+          )}
+        </>
+      ),
+    },
+    {
+      value: "amount",
+      label: "Amount",
+      content: (
+        <div className="grid gap-3">
+          <Choices
+            label="How much it takes off"
+            name="valueType"
+            value={valueType}
+            onChange={setValueType}
+            options={[
+              { value: "percent", label: "A part of the price" },
+              { value: "amount", label: "A fixed amount" },
+            ]}
+            className="sm:grid-cols-2"
+          />
+          <TextField
+            key={valueType}
+            name={valueType === "percent" ? "percentOff" : "amountOffHt"}
+            label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
+            type="number"
+            inputMode="decimal"
+            min={valueType === "percent" ? "0.01" : "0.001"}
+            max={valueType === "percent" ? "100" : undefined}
+            step={valueType === "percent" ? "0.01" : "0.001"}
+            value={off}
+            onChange={(event) => setOff(event.target.value)}
+            fieldClassName="max-w-xs"
+            required
+          />
+        </div>
+      ),
+    },
+    {
+      value: "targets",
+      label: forPlans ? "Plans" : "Room prices",
+      ticked: everything ? 0 : count,
+      content: (
+        <>
+          <Choices
+            label="What it counts for"
+            name="scope"
+            value={everything ? "all" : "some"}
+            onChange={(scope) => setEverything(scope === "all")}
+            options={[
+              { value: "some", label: `Only the ${forPlans ? "plans" : "prices"} you choose` },
+              { value: "all", label: `Every ${forPlans ? "plan" : "room price"}`, detail: "Also ones added later." },
+            ]}
+            className="sm:grid-cols-2"
+          />
+          {!everything && (
+            <>
+              {targets.map((id) => (
+                <input key={id} type="hidden" name={forPlans ? "planIds" : "resourceRateIds"} value={id} />
+              ))}
+              <AddList
+                key={kind}
+                title={forPlans ? "It counts for these plans" : "It counts for these prices"}
+                failed={list.failed}
+                message={listMessage({
+                  failed: list.failed,
+                  loading: list.items === null,
+                  empty: rows.length === 0 && count === 0 ? `There are no ${forPlans ? "plans" : "room prices"} yet. Add them under Billing.` : count === 0 && "None yet.",
+                  keeps: count > 0,
+                })}
+                addTitle={forPlans ? "Add a plan" : "Add a room price"}
+                findLabel={forPlans ? "Find a plan" : "Find a room price"}
+                otherName={forPlans ? "Other plans" : "Other prices"}
+                chosen={chosen}
+                offered={rows.filter(({ id }) => !targets.includes(id))}
+                onAdd={(id) => setTargets([...targets, id])}
+                onRemove={(id) => setTargets(targets.filter((other) => other !== id))}
+              />
+            </>
+          )}
+        </>
+      ),
+    },
+    {
+      value: "dates",
+      label: "Dates",
+      content: (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DayField
+            label="First day"
+            name="validFrom"
+            value={validFrom}
+            onChange={(day) => {
+              setValidFrom(day)
+              if (validUntil && day > validUntil) setValidUntil("")
+            }}
+            placeholder="Right away"
+            clearable
+          />
+          <DayField label="Last day" name="validUntil" value={validUntil} onChange={setValidUntil} min={validFrom} placeholder="No end" clearable />
+        </div>
+      ),
+    },
+  ]
 
   return (
     <FormDialog
+      tabs={tabs}
       title={discount ? "Edit discount" : "New discount"}
       onClose={onClose}
       onSubmit={save}
@@ -89,126 +250,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
       }
     >
       {discount && <input type="hidden" name="id" value={discount.id} />}
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="name" label="Name" placeholder="Loyal members" defaultValue={discount?.name} required data-autofocus />
-        <TextField
-          name="code"
-          label="Code"
-          placeholder="LOYAL10"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          className="uppercase placeholder:normal-case"
-          hint="People type it on the website. It also stands on invoices."
-          autoComplete="off"
-          required
-        />
-      </div>
-
-      {discount ? (
-        <div className="rounded-lg border bg-secondary px-3.5 py-3">
-          <input type="hidden" name="kind" value={kind} />
-          <p className="font-bold">For {forPlans ? "memberships" : "rooms"}</p>
-          <p className="text-sm text-muted-foreground">This cannot change. For the other kind, add a new discount.</p>
-        </div>
-      ) : (
-        <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={KINDS} className="sm:grid-cols-2" />
-      )}
-
-      <div className="grid gap-3">
-        <Choices
-          label="How much it takes off"
-          name="valueType"
-          value={valueType}
-          onChange={setValueType}
-          options={[
-            { value: "percent", label: "A part of the price" },
-            { value: "amount", label: "A fixed amount" },
-          ]}
-          className="sm:grid-cols-2"
-        />
-        <TextField
-          key={valueType}
-          name={valueType === "percent" ? "percentOff" : "amountOffHt"}
-          label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
-          type="number"
-          inputMode="decimal"
-          min={valueType === "percent" ? "0.01" : "0.001"}
-          max={valueType === "percent" ? "100" : undefined}
-          step={valueType === "percent" ? "0.01" : "0.001"}
-          value={off}
-          onChange={(event) => setOff(event.target.value)}
-          fieldClassName="max-w-xs"
-          required
-        />
-      </div>
-
-      <div className="grid gap-3">
-        <CheckField name="appliesToAll" checked={everything} onChange={(event) => setEverything(event.target.checked)}>
-          {forPlans ? "For every plan, also ones added later" : "For every room price, also ones added later"}
-        </CheckField>
-        {!everything &&
-          (forPlans ? (
-            <TickList
-              label="Plans"
-              name="planIds"
-              options={
-                plans.items
-                  ?.filter(({ id, status }) => status === "active" || planIds.includes(id) || discount?.planIds.includes(id))
-                  .map(({ id, name, priceHt, status }) => ({
-                    value: id,
-                    label: name,
-                    detail: status === "active" ? undefined : "No longer sold",
-                    amount: formatPriceHt(priceHt),
-                  })) ?? null
-              }
-              own={discount?.planIds.map((id) => ({ value: id, label: plans.items || plans.failed ? "A plan missing from this list" : "…" }))}
-              failed={plans.failed}
-              empty="There are no plans yet. Add them under Billing."
-              value={planIds}
-              onChange={setPlanIds}
-            />
-          ) : (
-            <TickList
-              label="Room prices"
-              name="resourceRateIds"
-              options={
-                rates.items?.map((rate) => ({
-                  value: rate.id,
-                  label: rate.name,
-                  detail: `${RATE_INTERVAL_LABELS[rate.intervalType]}${rate.isWeekendRate ? ", weekends" : ""}`,
-                  amount: formatPriceHt(rate.priceHt),
-                  group: typeName(rate.resourceTypeId),
-                })) ?? null
-              }
-              own={discount?.resourceRateIds.map((id) => ({ value: id, label: rates.items || rates.failed ? "A price missing from this list" : "…" }))}
-              failed={rates.failed}
-              empty="There are no room prices yet. Add them under Billing."
-              value={rateIds}
-              onChange={setRateIds}
-            />
-          ))}
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DayField
-          label="First day"
-          name="validFrom"
-          value={validFrom}
-          onChange={(day) => {
-            setValidFrom(day)
-            if (validUntil && day > validUntil) setValidUntil("")
-          }}
-          placeholder="Right away"
-          clearable
-        />
-        <DayField label="Last day" name="validUntil" value={validUntil} onChange={setValidUntil} min={validFrom} placeholder="No end" clearable />
-      </div>
-
-      {forPlans && (
-        <CheckField name="isPublic" defaultChecked={discount?.isPublic}>
-          Show it on the website as an offer for everyone
-        </CheckField>
-      )}
+      {everything && <input type="hidden" name="appliesToAll" value="on" />}
     </FormDialog>
   )
 }

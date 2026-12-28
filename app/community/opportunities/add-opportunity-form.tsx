@@ -3,8 +3,9 @@
 import { useState } from "react"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { DayField, Field, MoreFields, SelectField, TextArea, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import type { PickerOption } from "@/components/form/search-picker"
@@ -79,10 +80,169 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
 
   const ownRoom = opportunity?.requestedResource
   const keptRooms = (rooms.items ?? []).filter(({ id, active, resourceType }) => id === ownRoom?.id || (active && resourceType?.canAssign))
+  // The one they have now stays on offer when the list does not have it.
+  const roomOptions: PickerOption[] = [
+    ...(ownRoom && !keptRooms.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
+    ...keptRooms.map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })),
+  ]
   const longDate = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <CustomerPicker
+            only="member"
+            value={member}
+            onChange={setMember}
+            locked={opportunity ? "An opportunity stays with its member." : undefined}
+          />
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <SelectField name="interest" label="Interested in" value={interest} onChange={(event) => setInterest(event.target.value as OpportunityInterest)}>
+              {OPPORTUNITY_INTEREST_VALUES.map((option) => (
+                <option key={option} value={option}>{OPPORTUNITY_INTEREST_LABELS[option]}</option>
+              ))}
+            </SelectField>
+            {opportunity?.stage !== "won" && (
+              <SelectField name="stage" label="Stage" defaultValue={opportunity?.stage ?? "new"} hint="It becomes won when you turn it into a membership.">
+                {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
+                  <option key={option} value={option}>{OPPORTUNITY_STAGE_LABELS[option]}</option>
+                ))}
+              </SelectField>
+            )}
+          </div>
+
+          <TextField name="source" label="How they found us" placeholder="Website, a friend, walked in" defaultValue={opportunity?.source ?? ""} />
+        </>
+      ),
+    },
+    {
+      value: "plan",
+      label: "Plan and days",
+      content: (
+        <>
+          <div>
+            <ListPicker
+              label="Plan they want"
+              placeholder="Name of a plan"
+              name="requestedPlanId"
+              options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
+              failed={plans.failed}
+              empty="No plan is on sale. Plans are added under Billing."
+              value={plan}
+              onChange={(next) => {
+                setPlan(next)
+                // A price and extras belong to the plan they were agreed for.
+                setExtraIds([])
+                setQuoted("")
+              }}
+            />
+            {details && details.benefits.length > 0 && (
+              <p className="mt-1.5 text-sm text-muted-foreground">Includes {sortBenefits(details.benefits).map(benefitLabel).join(", ")}.</p>
+            )}
+          </div>
+
+          {offered.length > 0 && (
+            <FormSection title="Extras">
+              <div className="mt-2">
+                <ExtraTagPicker
+                  extras={offered.map(({ extraId, ...extra }) => ({
+                    id: extraId,
+                    ...extra,
+                    amenityIcon: details?.extras.find(({ id }) => id === extraId)?.amenityIcon,
+                  }))}
+                  value={extraIds}
+                  onChange={setExtraIds}
+                />
+              </div>
+            </FormSection>
+          )}
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <DayField
+              label="First day they asked for"
+              hint="A wish, not a booking."
+              name="requestedDate"
+              value={start}
+              onChange={(day) => {
+                setStart(day)
+                setEnd(endAfterStartChange(day, end))
+              }}
+              placeholder="No day yet"
+              clearable
+            />
+            <DayField
+              label="Last day"
+              hint={start ? "The same day for one day only. Empty if there is no end yet." : "Choose the first day before this."}
+              name="requestedEndDate"
+              value={end}
+              onChange={setEnd}
+              min={start}
+              placeholder="No end yet"
+              disabled={!start}
+              clearable
+            />
+          </div>
+
+          <ListPicker
+            label="Room or desk to keep for them"
+            placeholder="Name or type of a room or desk"
+            name="requestedResourceId"
+            options={rooms.items && roomOptions}
+            failed={rooms.failed}
+            empty="No room or desk can be given to a membership yet. Add them under Space."
+            value={roomOptions.find(({ id }) => id === roomId) ?? null}
+            onChange={(next) => setRoomId(next?.id ?? "")}
+            hint="They get it when this becomes a membership."
+          />
+        </>
+      ),
+    },
+    {
+      value: "price",
+      label: "Price",
+      content: (
+        <>
+          <TextField
+            name="requestedPlanPriceHt"
+            label="Agreed price of the plan, in TND HT"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.001"
+            value={quoted}
+            onChange={(event) => setQuoted(event.target.value)}
+            placeholder={details ? String(details.priceHt) : undefined}
+            disabled={!plan}
+            hint={plan ? "Empty keeps the usual price." : "Choose a plan first."}
+          />
+          <TextField
+            name="requestedDiscountCode"
+            label="Discount code"
+            defaultValue={opportunity?.requestedDiscountCode ?? ""}
+            autoComplete="off"
+            hint="The code they gave. It is checked when this becomes a membership."
+          />
+        </>
+      ),
+    },
+    {
+      value: "notes",
+      label: "Notes",
+      content: (
+        <Field id="notes" label="Notes" hint="Only staff see these.">
+          <TextArea id="notes" name="notes" rows={6} defaultValue={opportunity?.notes ?? ""} />
+        </Field>
+      ),
+    },
+  ]
 
   return (
     <FormDialog
+      tabs={tabs}
       title={opportunity ? "Edit opportunity" : "New opportunity"}
       onClose={onClose}
       onSubmit={save}
@@ -122,136 +282,6 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
       {opportunity && <input type="hidden" name="id" value={opportunity.id} />}
       <input type="hidden" name="requestedExtras" value={JSON.stringify(extras)} />
       {revalued && <input type="hidden" name="expectedValue" value={value ?? ""} />}
-
-      <CustomerPicker
-        only="member"
-        value={member}
-        onChange={setMember}
-        locked={opportunity ? "An opportunity stays with its member." : undefined}
-      />
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField name="interest" label="Interested in" value={interest} onChange={(event) => setInterest(event.target.value as OpportunityInterest)}>
-          {OPPORTUNITY_INTEREST_VALUES.map((option) => (
-            <option key={option} value={option}>{OPPORTUNITY_INTEREST_LABELS[option]}</option>
-          ))}
-        </SelectField>
-        {opportunity?.stage !== "won" && (
-          <SelectField name="stage" label="Stage" defaultValue={opportunity?.stage ?? "new"} hint="It becomes won when you turn it into a membership.">
-            {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
-              <option key={option} value={option}>{OPPORTUNITY_STAGE_LABELS[option]}</option>
-            ))}
-          </SelectField>
-        )}
-      </div>
-
-      <div>
-        <ListPicker
-          label="Plan they want"
-          placeholder="Name of a plan"
-          name="requestedPlanId"
-          options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
-          failed={plans.failed}
-          empty="No plan is on sale. Plans are added under Billing."
-          value={plan}
-          onChange={(next) => {
-            setPlan(next)
-            // A price and extras belong to the plan they were agreed for.
-            setExtraIds([])
-            setQuoted("")
-          }}
-        />
-        {details && details.benefits.length > 0 && (
-          <p className="mt-1.5 text-sm text-muted-foreground">Includes {sortBenefits(details.benefits).map(benefitLabel).join(", ")}.</p>
-        )}
-      </div>
-
-      {offered.length > 0 && (
-        <div role="group" aria-labelledby="opportunity-extras">
-          <p id="opportunity-extras" className="text-lg font-bold">Extras</p>
-          <div className="mt-2">
-            <ExtraTagPicker
-              extras={offered.map(({ extraId, ...extra }) => ({
-                id: extraId,
-                ...extra,
-                amenityIcon: details?.extras.find(({ id }) => id === extraId)?.amenityIcon,
-              }))}
-              value={extraIds}
-              onChange={setExtraIds}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DayField
-          label="First day they asked for"
-          hint="A wish, not a booking."
-          name="requestedDate"
-          value={start}
-          onChange={(day) => {
-            setStart(day)
-            setEnd(endAfterStartChange(day, end))
-          }}
-          placeholder="No day yet"
-          clearable
-        />
-        <DayField
-          label="Last day"
-          hint={start ? "The same day for one day only. Empty if there is no end yet." : "Choose the first day before this."}
-          name="requestedEndDate"
-          value={end}
-          onChange={setEnd}
-          min={start}
-          placeholder="No end yet"
-          disabled={!start}
-          clearable
-        />
-      </div>
-
-      <Field id="notes" label="Notes" hint="Only staff see these.">
-        <TextArea id="notes" name="notes" defaultValue={opportunity?.notes ?? ""} />
-      </Field>
-
-      <MoreFields
-        label="Room, agreed price, discount and source"
-        defaultOpen={Boolean(opportunity?.requestedResourceId || opportunity?.requestedDiscountCode)}
-      >
-        <SelectField
-          name="requestedResourceId"
-          label="Room or desk to keep for them"
-          value={roomId}
-          onChange={(event) => setRoomId(event.target.value)}
-          hint={rooms.failed ? "The rooms could not be loaded. Close the form and open it again to choose one." : "They get it when this becomes a membership."}
-        >
-          <option value="">None</option>
-          {ownRoom && !keptRooms.some(({ id }) => id === ownRoom.id) && <option value={ownRoom.id}>{ownRoom.name}</option>}
-          {keptRooms.map(({ id, name }) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </SelectField>
-        <TextField
-          name="requestedPlanPriceHt"
-          label="Agreed price of the plan, in TND HT"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.001"
-          value={quoted}
-          onChange={(event) => setQuoted(event.target.value)}
-          placeholder={details ? String(details.priceHt) : undefined}
-          disabled={!plan}
-          hint={plan ? "Empty keeps the usual price." : "Choose a plan first."}
-        />
-        <TextField
-          name="requestedDiscountCode"
-          label="Discount code"
-          defaultValue={opportunity?.requestedDiscountCode ?? ""}
-          autoComplete="off"
-          hint="The code they gave. It is checked when this becomes a membership."
-        />
-        <TextField name="source" label="How they found us" placeholder="Website, a friend, walked in" defaultValue={opportunity?.source ?? ""} />
-      </MoreFields>
       {/* A disabled field is not sent, and a price without a plan must go. */}
       {!plan && <input type="hidden" name="requestedPlanPriceHt" value="" />}
     </FormDialog>
