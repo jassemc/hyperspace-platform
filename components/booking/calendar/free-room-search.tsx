@@ -1,5 +1,6 @@
 import { X } from "lucide-react"
 import { bookingDuration } from "@/app/booking/bookings/booking-when"
+import { TimePicker } from "@/components/form/time-picker"
 import { Button } from "@/components/ui/button"
 import { formatTimeOfDay } from "@/lib/format"
 import type { CalendarDay, CalendarRoom } from "./calendar-day"
@@ -38,8 +39,8 @@ export function lengthLimits({ minMin, maxMin }: Pick<CalendarRoom, "minMin" | "
   return minMin ? `bookings of ${length(minMin)} or more` : `bookings of up to ${length(maxMin ?? 0)}`
 }
 
-const field =
-  "h-11 rounded-lg border-2 border-white bg-white px-2 text-base font-bold text-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+/** White, on the blue of the calendar. */
+const field = "bg-white text-foreground focus-visible:ring-white/70 data-[state=open]:ring-white"
 
 /** "Which room is free from ten to twelve?", for someone at the desk or on the phone. */
 export function FreeRoomSearch({
@@ -66,28 +67,22 @@ export function FreeRoomSearch({
   return (
     <div role="group" aria-label="Find a free room" className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-4">
       <span className="font-bold">Free from</span>
-      <select
-        aria-label="From"
+      <TimePicker
+        label="From"
         autoFocus
         className={field}
         value={search.from}
-        onChange={(event) => onChange(withFrom(search, event.target.value))}
-      >
-        {HALF_HOURS.slice(0, -1).map((time) => (
-          <option key={time}>{time}</option>
-        ))}
-      </select>
+        times={HALF_HOURS.slice(0, -1)}
+        onChange={(from) => onChange(withFrom(search, from))}
+      />
       <span className="font-bold">to</span>
-      <select
-        aria-label="To"
+      <TimePicker
+        label="To"
         className={field}
         value={search.to}
-        onChange={(event) => onChange({ ...search, to: event.target.value })}
-      >
-        {HALF_HOURS.filter((time) => time > search.from).map((time) => (
-          <option key={time}>{time}</option>
-        ))}
-      </select>
+        times={HALF_HOURS.filter((time) => time > search.from)}
+        onChange={(to) => onChange({ ...search, to })}
+      />
       <Button variant="sky" size="touch" onClick={() => onChange(null)}>
         <X /> Show every room
       </Button>

@@ -20,7 +20,17 @@ export function TimePicker({
   value,
   times,
   onChange,
-}: Readonly<{ label: string; value: string; times: string[]; onChange: (value: string) => void }>) {
+  autoFocus,
+  className,
+}: Readonly<{
+  label: string
+  value: string
+  times: string[]
+  onChange: (value: string) => void
+  autoFocus?: boolean
+  /** For the button, e.g. on a blue background. */
+  className?: string
+}>) {
   const [open, setOpen] = useState(false)
   /** The window of the form, which cuts off what sticks out of it. */
   const [frame, setFrame] = useState<Element | null>(null)
@@ -63,16 +73,20 @@ export function TimePicker({
       <PopoverTrigger
         ref={(trigger) => setFrame(trigger?.closest("[role=dialog]") ?? null)}
         type="button"
+        autoFocus={autoFocus}
         aria-haspopup="listbox"
         aria-label={`${label}: ${value || "not chosen"}`}
-        className="flex h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 font-semibold tabular-nums outline-none transition-colors hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:ring-2 data-[state=open]:ring-primary"
+        className={cn(
+          "flex h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 font-semibold tabular-nums outline-none transition-colors hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:ring-2 data-[state=open]:ring-primary",
+          className
+        )}
       >
         <Clock aria-hidden className="size-5 shrink-0 text-primary" />
         {value || "--:--"}
       </PopoverTrigger>
       <PopoverContent
-        // In the form: outside it, the form would swallow every click.
-        portalled={false}
+        // Inside a form: outside it, the form would swallow every click.
+        portalled={!frame}
         data-own-escape
         // Beside the button the list can slide up and down until all of it fits.
         side="right"

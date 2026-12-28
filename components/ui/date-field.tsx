@@ -93,7 +93,12 @@ export function DateField({
             {selected ? LONG_DATE.format(selected) : placeholder}
           </Button>
         </PopoverTrigger>
-        <PopoverContent portalled={portalled}>
+        <PopoverContent
+          portalled={portalled}
+          // Escape closes the calendar, not the form it is in.
+          data-own-escape
+          onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
+        >
           <DayPicker
             mode="single"
             weekStartsOn={1}

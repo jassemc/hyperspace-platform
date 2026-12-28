@@ -51,6 +51,7 @@ export function BookingTimeField({
             <DateTimeField
               portalled={false}
               id="startsAt"
+              label="Starts"
               name="startsAt__manual"
               value={value?.startsAt ?? ""}
               onChange={change("startsAt")}
@@ -61,6 +62,7 @@ export function BookingTimeField({
             <DateTimeField
               portalled={false}
               id="endsAt"
+              label="Ends"
               name="endsAt__manual"
               value={value?.endsAt ?? ""}
               min={value?.startsAt}

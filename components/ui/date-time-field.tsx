@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { TimePicker } from "@/components/form/time-picker"
 import { DateField } from "@/components/ui/date-field"
 import { HALF_HOURS } from "@/components/booking/calendar/types"
 
@@ -40,15 +41,17 @@ function firstAllowedTime(
   minParts?: { date: string; time: string }
 ): string {
   if (!minParts || forDate !== minParts.date) return TIMES[18]
-  return TIMES.find((option) => option >= minParts.time) ?? ""
+  return TIMES.find((option) => option > minParts.time) ?? ""
 }
 
 interface DateTimeFieldProps {
   id?: string
+  /** Names the time, e.g. "Starts". */
+  label: string
   name: string
   value: string
   onChange: (value: string) => void
-  /** Earliest selectable instant, same shape as `value`. */
+  /** What it has to be after, same shape as `value`. */
   min?: string
   /** Render the calendar in place — needed inside modal layers whose
    *  body-portalled popovers go pointer-inert; see DateField. */
@@ -57,6 +60,7 @@ interface DateTimeFieldProps {
 
 export function DateTimeField({
   id,
+  label,
   name,
   value,
   onChange,
@@ -78,23 +82,11 @@ export function DateTimeField({
 
   const time = valueTime || pendingTime
 
-  // A time earlier than `min` is only invalid on `min`'s own day.
+  // A time up to `min` is only invalid on `min`'s own day.
   const times =
     minParts && date && date === minParts.date
-      ? TIMES.filter((option) => option >= minParts.time)
+      ? TIMES.filter((option) => option > minParts.time)
       : TIMES
-
-  // A calendar prefill isn't guaranteed to land on the half-hour: slots are
-  // stepped from each resource's own opening-hours window start (see
-  // resource-day-grid.tsx), and that window's `open` time is a free-typed
-  // HH:mm with no half-hour constraint (add-location-form.tsx). If `time`
-  // fell off the grid, it wouldn't match any option and the select would
-  // silently render blank — dropping the slot the user clicked. Keeping it
-  // in the list preserves whatever was seeded until the user changes it.
-  // (A time excluded solely by `min` — a stale end time left behind when the
-  // start moves later — is handled by the caller clearing it, not by this
-  // list; see booking-form-dialog.tsx.)
-  const options = time && !times.includes(time) ? [...times, time].sort() : times
 
   const emit = (nextDate: string, nextTime: string) => {
     if (nextDate && nextTime) {
@@ -119,6 +111,7 @@ export function DateTimeField({
       <div className="flex-1">
         <DateField
           id={id}
+          size="touch"
           portalled={portalled}
           name={`${name}__date`}
           value={date}
@@ -126,19 +119,8 @@ export function DateTimeField({
           min={minParts?.date}
         />
       </div>
-      <select
-        aria-label="Time"
-        className="flex h-9 rounded-md border border-input bg-background px-2 text-sm"
-        value={time}
-        onChange={(event) => emit(date, event.target.value)}
-      >
-        <option value="">--:--</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      {/* It keeps a time off the half hour on offer: a slot clicked in the calendar can start at one. */}
+      <TimePicker label={`${label}, time`} value={time} times={times} onChange={(next) => emit(date, next)} />
     </div>
   )
 }
