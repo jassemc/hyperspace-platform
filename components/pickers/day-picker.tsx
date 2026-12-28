@@ -15,6 +15,8 @@ export interface DayPickerProps {
   onChange: (value: string) => void
   /** The first day that can be picked. */
   min?: string
+  /** The last one. */
+  max?: string
   placeholder?: string
   clearable?: boolean
   /** Blocks picking and clearing; the value is still posted. */
@@ -22,7 +24,7 @@ export interface DayPickerProps {
 }
 
 /** One day in a form. */
-export function DayPicker({ id, title, name, value, onChange, min, placeholder = "Choose a day", clearable, disabled }: Readonly<DayPickerProps>) {
+export function DayPicker({ id, title, name, value, onChange, min, max, placeholder = "Choose a day", clearable, disabled }: Readonly<DayPickerProps>) {
   const { open, field, button, toggle, close } = useDayPanel()
   const today = businessToday()
   const shortcuts: [string, string][] = [
@@ -49,7 +51,8 @@ export function DayPicker({ id, title, name, value, onChange, min, placeholder =
           day={value}
           today={today}
           min={min}
-          shortcuts={shortcuts.filter(([, day]) => !min || day >= min)}
+          max={max}
+          shortcuts={shortcuts.filter(([, day]) => (!min || day >= min) && (!max || day <= max))}
           onPick={(day) => {
             onChange(day)
             close()

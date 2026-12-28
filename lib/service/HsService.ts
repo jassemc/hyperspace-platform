@@ -2352,7 +2352,7 @@ export interface UpdateMembershipDto {
   discountId?: string | null;
   /**
    * INCLUSIVE last active day, or `null` for open-ended; no notice, so a past date ends it
-   * now. Open assignments are capped at endsAt + 1; a later end never re-extends them.
+   * now. Assignments are capped at endsAt + 1; a later end never re-extends them.
    * @example "2027-01-31"
    */
   endsAt?: string | null;
@@ -2468,7 +2468,7 @@ export interface CreateAssignmentDto {
 
 export interface EndAssignmentDto {
   /**
-   * First free day (exclusive end); capped at the membership's last active day + 1.
+   * First free day (exclusive end), at most the planned one; capped at the membership's last active day + 1.
    * @example "2026-09-01"
    */
   endsAt: string;
@@ -7828,7 +7828,7 @@ export namespace Api {
   }
 
   /**
-   * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; open assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
+   * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
    * @tags Memberships
    * @name UpdateMembership
    * @summary Update a membership label/notes/discount/end date
@@ -8068,10 +8068,10 @@ export namespace Api {
   }
 
   /**
-   * @description Sets ends_at on an open assignment (half-open: endsAt is the first free day). Already-ended assignments are rejected.
+   * @description Sets ends_at (half-open: endsAt is the first free day). One with a planned end can end earlier, never later. One that is over is rejected.
    * @tags Assignments
    * @name EndAssignment
-   * @summary End an open assignment
+   * @summary End an assignment that is not over
    * @request POST:/api/v1/assignments/{id}/end
    * @secure
    * @response `200` `(AssignmentDto)` 200
@@ -8079,7 +8079,7 @@ export namespace Api {
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AssignmentDto`
@@ -8095,7 +8095,7 @@ export namespace Api {
   }
 
   /**
-   * @description OfficeRnD relocate: ends the current assignment at effectiveDate and opens a new one on the destination resource, in one transaction. On a fixed-term membership the successor is silently CAPPED to the day after the membership ends (its ends_at is the last active day, an assignment ends_at is the first free day), never rejected — read the response to see the stored boundary.
+   * @description OfficeRnD relocate: ends the current assignment at effectiveDate and opens a new one on the destination resource, in one transaction. A planned end is kept. One that has not started can also move from its first day; the old row is then deleted. On a fixed-term membership the successor is silently CAPPED to the day after the membership ends (its ends_at is the last active day, an assignment ends_at is the first free day), never rejected — read the response to see the stored boundary.
    * @tags Assignments
    * @name RelocateAssignment
    * @summary Relocate an assignment to another resource
@@ -8119,6 +8119,33 @@ export namespace Api {
     export type RequestBody = RelocateAssignmentDto;
     export type RequestHeaders = {};
     export type ResponseBody = AssignmentDto;
+  }
+
+  /**
+   * @description For one given by mistake. An end must be after the start, so on its first day an assignment cannot be ended that same day. After that it is history: end it instead.
+   * @tags Assignments
+   * @name DeleteAssignment
+   * @summary Delete an assignment until its first day is over
+   * @request DELETE:/api/v1/assignments/{id}
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteAssignment {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
   }
 
   /**
@@ -12019,7 +12046,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; open assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
+     * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
      *
      * @tags Memberships
      * @name UpdateMembership
@@ -12249,11 +12276,11 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sets ends_at on an open assignment (half-open: endsAt is the first free day). Already-ended assignments are rejected.
+     * @description Sets ends_at (half-open: endsAt is the first free day). One with a planned end can end earlier, never later. One that is over is rejected.
      *
      * @tags Assignments
      * @name EndAssignment
-     * @summary End an open assignment
+     * @summary End an assignment that is not over
      * @request POST:/api/v1/assignments/{id}/end
      * @secure
      * @response `200` `(AssignmentDto)` 200
@@ -12261,7 +12288,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AssignmentDto`
@@ -12278,7 +12305,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description OfficeRnD relocate: ends the current assignment at effectiveDate and opens a new one on the destination resource, in one transaction. On a fixed-term membership the successor is silently CAPPED to the day after the membership ends (its ends_at is the last active day, an assignment ends_at is the first free day), never rejected — read the response to see the stored boundary.
+     * @description OfficeRnD relocate: ends the current assignment at effectiveDate and opens a new one on the destination resource, in one transaction. A planned end is kept. One that has not started can also move from its first day; the old row is then deleted. On a fixed-term membership the successor is silently CAPPED to the day after the membership ends (its ends_at is the last active day, an assignment ends_at is the first free day), never rejected — read the response to see the stored boundary.
      *
      * @tags Assignments
      * @name RelocateAssignment
@@ -12303,6 +12330,32 @@ export class HsService<SecurityDataType extends unknown> {
         secure: true,
         type: ContentType.Json,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description For one given by mistake. An end must be after the start, so on its first day an assignment cannot be ended that same day. After that it is history: end it instead.
+     *
+     * @tags Assignments
+     * @name DeleteAssignment
+     * @summary Delete an assignment until its first day is over
+     * @request DELETE:/api/v1/assignments/{id}
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteAssignment: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/assignments/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 

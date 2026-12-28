@@ -435,6 +435,10 @@ export async function relocateAssignment(id: string, data: RelocateAssignmentDto
   return hsService.api.relocateAssignment(id, data, params);
 }
 
+export async function deleteAssignment(id: string, params?: RequestParams) {
+  return hsService.api.deleteAssignment(id, params);
+}
+
 export async function checkIn(data: CreateCheckinDto, params?: RequestParams) {
   return hsService.api.checkIn(data, params);
 }

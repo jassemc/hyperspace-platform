@@ -31,7 +31,7 @@ export function CancelMembershipAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel this membership?</AlertDialogTitle>
           <AlertDialogDescription>
-            {label} will stop renewing. Charges already raised are not affected.
+            {label} will stop renewing. Its rooms and desks are free again once it ends. Charges already raised are not affected.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

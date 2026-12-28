@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
-import { createAssignment, endAssignment, relocateAssignment } from "@/lib/service"
+import { createAssignment, deleteAssignment, endAssignment, relocateAssignment } from "@/lib/service"
 import type { CreateAssignmentDto } from "@/lib/service/HsService"
 import { type ActionState, problem, text } from "@/lib/action-state"
 
@@ -66,6 +66,17 @@ export async function endAssignmentAction(
     return { success: true }
   } catch (error) {
     return problem(error, "This could not be saved.")
+  }
+}
+
+/** Until its first day is over; the API keeps the others as history. */
+export async function removeAssignmentAction(id: string): Promise<ActionState> {
+  try {
+    await deleteAssignment(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "This could not be removed.")
   }
 }
 

@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Nothing, RecordSection } from "@/components/record/record-section"
+import { Nothing, RecordRows, RecordSection } from "@/components/record/record-section"
 import { getListAssignments, getListResources } from "@/lib/service"
 import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { businessToday } from "@/lib/format"
 import { AssignmentActionButtons } from "./assignment-actions-buttons"
 import { AssignmentFormDialog } from "./assignment-form-dialog"
 import { AssignmentDates, AssignmentStateBadge } from "./assignment-parts"
-import { assignmentState, canChangeAssignment } from "./assignment-state"
+import { assignmentState } from "./assignment-state"
 
 /** The rooms and desks one membership has, with moving and giving back on each. */
 export function AssignmentsSection({
@@ -72,11 +72,12 @@ export function AssignmentsSection({
         ) : loaded.assignments.length === 0 ? (
           <Nothing>No room or desk of their own.</Nothing>
         ) : (
-          loaded.assignments.map((assignment) => {
+          <RecordRows>
+          {loaded.assignments.map((assignment) => {
             const state = assignmentState(assignment, today)
             const room = loaded.rooms.find(({ id }) => id === assignment.resourceId)
             return (
-              <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
+              <li key={assignment.id} className="flex items-start justify-between gap-2 border-b py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold">{room?.name ?? "Unknown room"}</span>
@@ -85,19 +86,16 @@ export function AssignmentsSection({
                   <AssignmentDates assignment={assignment} today={today} />
                   {assignment.notes && <p className="text-muted-foreground">{assignment.notes}</p>}
                 </div>
-                {canChangeAssignment(assignment) && (
-                  <div className="flex items-center gap-2">
-                    <AssignmentActionButtons
-                      assignmentId={assignment.id}
-                      resourceName={room?.name ?? "this room"}
-                      resourceId={assignment.resourceId}
-                      onChanged={refetch}
-                    />
-                  </div>
-                )}
-              </div>
+                <AssignmentActionButtons
+                  assignment={assignment}
+                  resourceName={room?.name ?? "this room"}
+                  today={today}
+                  onChanged={refetch}
+                />
+              </li>
             )
-          })
+          })}
+          </RecordRows>
         )}
       </RecordSection>
 
