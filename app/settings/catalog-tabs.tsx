@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { CATALOG } from "@/lib/navigation-config"
 
-/** Switches between the lists of Catalog, which share one menu entry. Nothing on the other pages. */
+/** The tabs of Catalog, whose lists share one menu entry. Nothing on the other pages. */
 export function CatalogTabs() {
   const pathname = usePathname()
 
@@ -20,15 +20,15 @@ export function CatalogTabs() {
 
   if (!CATALOG.some(({ url }) => url === pathname)) return null
   return (
-    <nav aria-label="Catalog" className="min-w-0 px-4 pt-2">
-      <ul ref={row} className="relative flex gap-1 overflow-x-auto">
+    <nav aria-label="Catalog" className="mx-4 mt-2 min-w-0 border-b">
+      <ul ref={row} className="relative flex gap-5 overflow-x-auto">
         {CATALOG.map(({ title, url }) => (
           <li key={url} className="shrink-0">
             <Link
               href={url}
               prefetch={false}
               aria-current={url === pathname ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-lg px-3 font-medium whitespace-nowrap text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current]:bg-secondary aria-[current]:font-bold aria-[current]:text-primary"
+              className="flex min-h-11 items-center border-b-2 border-transparent font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current]:border-primary aria-[current]:text-foreground"
             >
               {title}
             </Link>
