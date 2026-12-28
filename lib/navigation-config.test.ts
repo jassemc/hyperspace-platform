@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { existsSync } from "node:fs"
-import { activeUrl, isOpen, navigation, phoneTabs, roomTypeUrl, roomUrl } from "./navigation-config"
+import { activeUrl, CATALOG, isOpen, navigation, phoneTabs, roomTypeUrl, roomUrl } from "./navigation-config"
 
 const entries = navigation.flatMap((group) => group.items)
 
@@ -14,13 +14,13 @@ describe("navigation", () => {
         ["Invoices", "Charges", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
       ],
       ["Space", ["Rooms and desks"]],
-      [undefined, ["Settings"]],
+      ["Settings", ["Business", "Location & hours", "Billing", "Catalog"]],
     ])
   })
 
   // #74 (S-10): twenty entries once pointed at "#". A dead link cannot come back unnoticed.
   it("points every entry at a page that exists", () => {
-    const dead = [...entries, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
+    const dead = [...entries, ...CATALOG, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
 
     expect(dead).toEqual([])
   })
@@ -58,9 +58,9 @@ describe("activeUrl", () => {
 })
 
 describe("settings", () => {
-  it("are marked on each of their tabs, but not on Extras", () => {
-    expect(activeUrl("/settings/business")).toBe("/settings")
-    expect(activeUrl("/settings/amenities")).toBe("/settings")
+  it("mark Catalog on each of its lists, and leave Extras under Billing", () => {
+    expect(CATALOG.map(({ url }) => activeUrl(url))).toEqual(CATALOG.map(() => "/settings/resource-types"))
+    expect(activeUrl("/settings/billing")).toBe("/settings/billing")
     expect(activeUrl("/settings/extras")).toBe("/settings/extras")
   })
 })
@@ -73,6 +73,7 @@ describe("isOpen", () => {
     expect(open("/today")).toEqual(["Operations"])
     expect(open("/billing/invoices")).toEqual(["Operations", "Billing"])
     expect(open(roomTypeUrl("hot_desk"))).toEqual(["Operations", "Space"])
+    expect(open(activeUrl("/settings/amenities")!)).toEqual(["Operations", "Settings"])
   })
 
   it("follows what was chosen, also for the section of this page", () => {

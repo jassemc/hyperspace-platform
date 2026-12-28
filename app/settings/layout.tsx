@@ -1,11 +1,11 @@
 import type { ReactNode } from "react"
 import { StaffShell } from "@/components/shell/staff-shell"
-import { SettingsTabs } from "./settings-tabs"
+import { CatalogTabs } from "./catalog-tabs"
 
 export default function SettingsLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <StaffShell>
-      <SettingsTabs />
+      <CatalogTabs />
       {children}
     </StaffShell>
   )
