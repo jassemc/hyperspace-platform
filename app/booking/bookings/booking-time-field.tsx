@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { todayIn } from "@/components/booking/calendar/types"
 import { Button } from "@/components/ui/button"
 import { DateTimeField } from "@/components/ui/date-time-field"
 import { Label } from "@/components/ui/label"
@@ -29,6 +30,13 @@ export function BookingTimeField({
   reloadOn?: unknown
 }>) {
   const [typed, setTyped] = useState(false)
+  /** One calendar at a time. */
+  const [picking, setPicking] = useState<"startsAt" | "endsAt" | null>(null)
+  const calendar = (half: "startsAt" | "endsAt") => ({
+    today: todayIn(timeZone),
+    picking: picking === half,
+    onPickingChange: (open: boolean) => setPicking(open ? half : null),
+  })
   const change = (half: "startsAt" | "endsAt") => (next: string) => onChange(applyHalf(value, half, next))
 
   return (
@@ -45,11 +53,11 @@ export function BookingTimeField({
       {typed && resourceId ? (
         // The names are inert on purpose: the form posts the times itself,
         // and a second `startsAt` would be read instead.
-        <div className="mt-2 grid gap-4 sm:grid-cols-2">
+        <div className="mt-2 grid items-start gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="startsAt" className="text-base">Starts</Label>
             <DateTimeField
-              portalled={false}
+              {...calendar("startsAt")}
               id="startsAt"
               label="Starts"
               name="startsAt__manual"
@@ -60,7 +68,7 @@ export function BookingTimeField({
           <div className="grid gap-2">
             <Label htmlFor="endsAt" className="text-base">Ends</Label>
             <DateTimeField
-              portalled={false}
+              {...calendar("endsAt")}
               id="endsAt"
               label="Ends"
               name="endsAt__manual"

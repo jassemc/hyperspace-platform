@@ -1,20 +1,21 @@
 "use client"
 
 import * as React from "react"
+import { CalendarDays } from "lucide-react"
+import { addDays, HALF_HOURS } from "@/components/booking/calendar/types"
+import { DayPanel } from "@/components/form/date-panel"
 import { TimePicker } from "@/components/form/time-picker"
-import { DateField } from "@/components/ui/date-field"
-import { HALF_HOURS } from "@/components/booking/calendar/types"
 
 /**
  * A wall-clock instant as the booking form means it: `YYYY-MM-DDTHH:mm`,
  * with no zone of its own. The zone it is read in is decided by the server
  * action, from the hidden `timeZone` field — see actions.ts:toUtcIso.
- *
- * DateField stays date-only: it is a business date everywhere else it is
- * used, and three other call sites depend on that. This composes it rather
- * than widening it.
  */
 const TIMES = HALF_HOURS
+
+const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+/** "Mon 28 Dec 2026" */
+const dayText = (day: string) => DAY.format(new Date(`${day}T12:00:00Z`)).replace(",", "")
 
 function split(value: string): { date: string; time: string } {
   const [date = "", time = ""] = value.split("T")
@@ -53,9 +54,11 @@ interface DateTimeFieldProps {
   onChange: (value: string) => void
   /** What it has to be after, same shape as `value`. */
   min?: string
-  /** Render the calendar in place — needed inside modal layers whose
-   *  body-portalled popovers go pointer-inert; see DateField. */
-  portalled?: boolean
+  /** The day it is now in the zone of `value`. */
+  today: string
+  /** Its calendar is open. */
+  picking: boolean
+  onPickingChange: (picking: boolean) => void
 }
 
 export function DateTimeField({
@@ -65,7 +68,9 @@ export function DateTimeField({
   value,
   onChange,
   min,
-  portalled = true,
+  today,
+  picking,
+  onPickingChange,
 }: Readonly<DateTimeFieldProps>) {
   const { date, time: valueTime } = split(value)
   const minParts = min ? split(min) : undefined
@@ -100,27 +105,56 @@ export function DateTimeField({
     }
   }
 
+  const dateButton = React.useRef<HTMLButtonElement>(null)
+  const close = () => {
+    onPickingChange(false)
+    // The calendar goes away with what had the focus.
+    dateButton.current?.focus()
+  }
+  const text = date ? dayText(date) : "Choose a day"
+
   return (
-    <div className="flex items-center gap-2">
+    <div>
       {/* The value travels in the form, not in either control. Hidden
           inputs are always excluded from constraint validation (the HTML
           spec bars them outright), so `required` cannot live here — the
           create form's submit button is disabled instead when either time
           is empty; see booking-form-dialog.tsx. */}
       <input type="hidden" name={name} value={value} />
-      <div className="flex-1">
-        <DateField
+      <div className="flex items-center gap-2">
+        <button
+          ref={dateButton}
           id={id}
-          size="touch"
-          portalled={portalled}
-          name={`${name}__date`}
-          value={date}
-          onChange={(next) => emit(next, time || firstAllowedTime(next, minParts))}
-          min={minParts?.date}
-        />
+          type="button"
+          aria-expanded={picking}
+          aria-label={`${label}, day: ${date ? text : "not chosen"}`}
+          onClick={() => onPickingChange(!picking)}
+          className="flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary px-3.5 text-left font-semibold tabular-nums outline-none transition-colors hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:ring-2 aria-expanded:ring-primary"
+        >
+          <CalendarDays aria-hidden className="size-5 shrink-0 text-primary" />
+          <span className="truncate">{text}</span>
+        </button>
+        {/* It keeps a time off the half hour on offer: a slot clicked in the calendar can start at one. */}
+        <TimePicker label={`${label}, time`} value={time} times={times} onChange={(next) => emit(date, next)} />
       </div>
-      {/* It keeps a time off the half hour on offer: a slot clicked in the calendar can start at one. */}
-      <TimePicker label={`${label}, time`} value={time} times={times} onChange={(next) => emit(date, next)} />
+      {picking && (
+        <DayPanel
+          title={`${label} on`}
+          day={date}
+          today={today}
+          min={minParts?.date}
+          shortcuts={
+            minParts?.date
+              ? [["Same day", minParts.date], ["Next day", addDays(minParts.date, 1)]]
+              : [["Today", today], ["Tomorrow", addDays(today, 1)]]
+          }
+          onPick={(next) => {
+            emit(next, time || firstAllowedTime(next, minParts))
+            close()
+          }}
+          onClose={close}
+        />
+      )}
     </div>
   )
 }

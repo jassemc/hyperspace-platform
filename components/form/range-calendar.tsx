@@ -36,17 +36,20 @@ function monthWeeks(month: string): (string | null)[][] {
 export function RangeCalendar({
   range,
   today,
+  min,
   goesOn = false,
   onPick,
 }: Readonly<{
   range: DayRange | null
   today: string
+  /** The first day that can be picked. */
+  min?: string
   /** Without a last day the range has no end, so its band has none. */
   goesOn?: boolean
   onPick: (day: string) => void
 }>) {
   const titleId = useId()
-  const [cursor, setCursor] = useState(range?.from ?? today)
+  const [cursor, setCursor] = useState(range?.from ?? (min && min > today ? min : today))
   const [seenFrom, setSeenFrom] = useState(range?.from)
   // Follow a first day chosen outside the grid, by a shortcut.
   if (range?.from !== seenFrom) {
@@ -122,6 +125,7 @@ export function RangeCalendar({
                 if (!day) return <td key={column} />
                 const isFrom = day === range?.from
                 const isLast = day === last
+                const blocked = Boolean(min && day < min)
                 const inside = Boolean(range && day >= range.from && (!last || day <= last))
                 return (
                   <td
@@ -141,14 +145,17 @@ export function RangeCalendar({
                       tabIndex={day === cursor ? 0 : -1}
                       aria-label={fullDay(day)}
                       aria-current={day === today ? "date" : undefined}
+                      aria-disabled={blocked || undefined}
                       onClick={() => {
+                        if (blocked) return
                         setCursor(day)
                         onPick(day)
                       }}
                       className={cn(
                         "mx-auto flex h-11 w-full max-w-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                        isFrom || isLast ? "bg-primary text-primary-foreground" : "hover:bg-primary/15",
+                        isFrom || isLast ? "bg-primary text-primary-foreground" : !blocked && "hover:bg-primary/15",
                         day < today && !isFrom && !isLast && "font-normal text-muted-foreground",
+                        blocked && "cursor-not-allowed opacity-40",
                         day === today && !isFrom && !isLast && "ring-1 ring-foreground/25 ring-inset"
                       )}
                     >
