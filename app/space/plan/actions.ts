@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { createPlan, getPlan, updatePlan } from "@/lib/service"
+import { archivePlan, createPlan, getPlan, updatePlan } from "@/lib/service"
 import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
 import { withoutUnchangedTerms, type PlanTerms } from "./plan-changes"
 import { readBenefits } from "./plan-includes"
@@ -87,5 +87,18 @@ export async function updatePlanAction(prevState: PlanActionState, formData: For
     return { success: true, planId }
   } catch (error) {
     return problem(error, "The plan could not be saved.")
+  }
+}
+
+/** Takes a plan off sale for good. Memberships on it go on. */
+export async function archivePlanAction(id: string): Promise<ActionState> {
+  try {
+    await archivePlan(id)
+    revalidatePath("/space/plan")
+    // Rooms list the plans they offer.
+    revalidatePath("/space/resources")
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The plan could not be taken off sale.")
   }
 }

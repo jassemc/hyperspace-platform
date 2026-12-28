@@ -5,7 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth/user"
 import { businessSettings } from "@/lib/business-settings"
 import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
-import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
+import { NewLeadsBadge, OperationsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
 import { TopBar } from "./top-bar"
 
@@ -40,6 +40,11 @@ export async function StaffShell({
       "/community/opportunities": (
         <Suspense fallback={null}>
           <NewLeadsBadge />
+        </Suspense>
+      ),
+      Operations: (
+        <Suspense fallback={null}>
+          <OperationsBadge />
         </Suspense>
       ),
     },

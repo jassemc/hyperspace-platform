@@ -2979,17 +2979,34 @@ export interface BookingCalendarDto {
   resources: Array<CalendarResourceDto>;
 }
 
+export interface NewPersonDto {
+  /** @example "Mohamed Ali May" */
+  fullName: string;
+  /**
+   * Required without a phone. One a member already has → 409 member_email_taken.
+   * @example "mohamed@example.tn"
+   */
+  email?: string;
+  /**
+   * Required without an email.
+   * @example "+21622123456"
+   */
+  phone?: string;
+}
+
 export interface CreateBookingDto {
   /** @format uuid */
   resourceId: string;
   /**
-   * Customer (member XOR company) — staff/admin only; member-role
-   * callers book for themselves and must omit both.
+   * Customer (member XOR company XOR `newPerson`) — staff/admin only;
+   * member-role callers book for themselves and must omit all three.
    * @format uuid
    */
   memberId?: string;
   /** @format uuid */
   companyId?: string;
+  /** Someone not on record yet: added as a member together with the booking. */
+  newPerson?: NewPersonDto;
   /** @example "2026-07-14T09:00:00Z" */
   startsAt: string;
   /** @example "2026-07-14T11:00:00Z" */
@@ -3516,8 +3533,13 @@ export interface OpportunityStatsDto {
 }
 
 export interface CreateOpportunityDto {
-  /** @format uuid */
-  memberId: string;
+  /**
+   * Exactly one of `memberId` and `newPerson`, else 422 person_xor_violation.
+   * @format uuid
+   */
+  memberId?: string;
+  /** Someone not on record yet: added as a member together with the opportunity. */
+  newPerson?: NewPersonDto;
   interest: OpportunityInterest;
   /** @default "new" */
   stage?: OpportunityStage;
@@ -3570,7 +3592,10 @@ export interface CreateOpportunityDto {
 }
 
 export interface UpdateOpportunityDto {
-  /** @format uuid */
+  /**
+   * Exactly one of `memberId` and `newPerson`, else 422 person_xor_violation.
+   * @format uuid
+   */
   memberId?: string;
   interest?: OpportunityInterest;
   /** @default "new" */
@@ -6183,7 +6208,7 @@ export namespace Api {
   }
 
   /**
-   * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+   * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
    * @tags Plans
    * @name UpdatePlan
    * @summary Update a plan (archive+clone when in use)
@@ -6205,6 +6230,33 @@ export namespace Api {
     };
     export type RequestQuery = {};
     export type RequestBody = UpdatePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanDto;
+  }
+
+  /**
+   * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+   * @tags Plans
+   * @name ArchivePlan
+   * @summary Stop selling a plan
+   * @request POST:/api/v1/plans/{id}/archive
+   * @secure
+   * @response `200` `(PlanDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanDto`
+   */
+  export namespace ArchivePlan {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = PlanDto;
   }
@@ -8094,7 +8146,7 @@ export namespace Api {
   }
 
   /**
-   * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today.
+   * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today. A pause resumed on the day it started is removed, as it never lasted a day.
    * @tags Memberships
    * @name ResumeMembership
    * @summary Resume a paused membership
@@ -8526,7 +8578,7 @@ export namespace Api {
   }
 
   /**
-   * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+   * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
    * @tags Bookings
    * @name CreateBooking
    * @summary Create a booking (§6.3 credit-first pricing)
@@ -8536,7 +8588,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9014,7 +9066,7 @@ export namespace Api {
   }
 
   /**
-   * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
+   * @description Always attached to a member record, an existing one or `newPerson`, who is added with it or not at all; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
    * @tags CRM
    * @name CreateOpportunity
    * @summary Create an opportunity
@@ -9023,6 +9075,7 @@ export namespace Api {
    * @response `201` `(OpportunityDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10640,7 +10693,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+     * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
      *
      * @tags Plans
      * @name UpdatePlan
@@ -10664,6 +10717,33 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+     *
+     * @tags Plans
+     * @name ArchivePlan
+     * @summary Stop selling a plan
+     * @request POST:/api/v1/plans/{id}/archive
+     * @secure
+     * @response `200` `(PlanDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanDto`
+     */
+    archivePlan: (id: string, params: RequestParams = {}) =>
+      this.http.request<PlanDto, ResponseErrorDto | PlanDto>({
+        path: `/api/v1/plans/${id}/archive`,
+        method: "POST",
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -12368,7 +12448,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today.
+     * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today. A pause resumed on the day it started is removed, as it never lasted a day.
      *
      * @tags Memberships
      * @name ResumeMembership
@@ -12725,7 +12805,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+     * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
      *
      * @tags Bookings
      * @name CreateBooking
@@ -12736,7 +12816,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13143,7 +13223,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
+     * @description Always attached to a member record, an existing one or `newPerson`, who is added with it or not at all; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
      *
      * @tags CRM
      * @name CreateOpportunity
@@ -13153,6 +13233,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(OpportunityDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
