@@ -52,7 +52,7 @@ export default async function WithholdingsPage({ searchParams }: Readonly<ListPa
         )}
       </ListHeader>
       <p className="max-w-prose px-4 pb-6 text-muted-foreground">
-        Tax your clients kept back from your invoices and paid to the state for you. It is listed by the day staff recorded it, which can be later than the date on the certificate.
+        Tax your clients kept back from your invoices and paid to the state for you. It is listed by the date on the certificate.
       </p>
       <PeriodFilter period={period} named={namedPeriods(today)} />
       {report ? <Withholdings report={report} period={period} /> : <p className="mx-4 border-t py-6 text-destructive">{LOAD_FAILED}</p>}

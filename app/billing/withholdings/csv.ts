@@ -16,7 +16,7 @@ const money = (amount: number) => amount.toFixed(3).replace(".", ",")
 /** For a spreadsheet set to French, as the accountant's is: semicolons, decimal commas, and a mark that says UTF-8. */
 export function withholdingsCsv({ rows, total }: WithholdingReportDto): string {
   const lines = [
-    ["Date", "Client", "Facture", "N° de certificat", "Montant retenu (TND)"].map(cell),
+    ["Date du certificat", "Client", "Facture", "N° de certificat", "Montant retenu (TND)"].map(cell),
     ...rows.map((row) => [
       dayKey(row.paidAt, DEFAULT_TIMEZONE).split("-").reverse().join("/"),
       cell(row.customerName),

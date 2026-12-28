@@ -16,7 +16,7 @@ const linesOf = (rows: (typeof row)[], total: number) => withholdingsCsv({ rows,
 describe("withholdingsCsv", () => {
   it("writes a line per certificate, then the total", () => {
     expect(linesOf([row], 17.85)).toEqual([
-      '\uFEFF"Date";"Client";"Facture";"N° de certificat";"Montant retenu (TND)"',
+      '\uFEFF"Date du certificat";"Client";"Facture";"N° de certificat";"Montant retenu (TND)"',
       '28/12/2026;"Atelier Nord SARL";"=""HS-2026-0042""";"=""RS-1""";17,850',
       '"Total";;;;17,850',
       "",
