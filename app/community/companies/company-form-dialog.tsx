@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { DayField, Field, MoreFields, TextArea, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
-import { SaveBlock } from "@/components/form/summary"
+import { DayField, Field, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
 import type { CompanyDto } from "@/lib/service/HsService"
@@ -25,6 +25,18 @@ export function CompanyFormDialog(props: Readonly<CompanyFormDialogProps>) {
 }
 
 function CompanyForm({ onClose, editingCompany: company }: Readonly<CompanyFormDialogProps>) {
+  const [about, setAbout] = useState({
+    name: company?.name ?? "",
+    phone: company?.phone ?? "",
+    email: company?.email ?? "",
+    taxId: company?.taxId ?? "",
+    billingName: company?.billingName ?? "",
+  })
+  const field = (name: keyof typeof about) => ({
+    name,
+    value: about[name],
+    onChange: (event: { target: { value: string } }) => setAbout({ ...about, [name]: event.target.value }),
+  })
   const [startDate, setStartDate] = useState(company?.startDate?.slice(0, 10) ?? "")
   const { save, pending, error } = useFormSave<ActionState>({
     action: company ? updateCompanyAction : createCompanyAction,
@@ -35,60 +47,96 @@ function CompanyForm({ onClose, editingCompany: company }: Readonly<CompanyFormD
   })
   const address = company?.billingAddress
 
-  return (
-    <FormDialog
-      small
-      title={company ? "Edit company" : "New company"}
-      onClose={onClose}
-      onSubmit={save}
-      aside={<SaveBlock label={company ? "Save changes" : "Add company"} pending={pending} error={error} />}
-    >
-      {company && <input type="hidden" name="id" value={company.id} />}
-      <TextField name="name" label="Company name" defaultValue={company?.name ?? ""} required autoComplete="off" data-autofocus />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="phone" label="Phone" type="tel" placeholder="+216 22 123 456" defaultValue={company?.phone ?? ""} autoComplete="off" />
-        <TextField name="email" label="Email" type="email" defaultValue={company?.email ?? ""} autoComplete="off" />
-      </div>
-
-      <div role="group" aria-labelledby="company-invoices" className="grid gap-5">
-        <p id="company-invoices" className="text-lg font-bold">For its invoices</p>
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <TextField label="Company name" required autoComplete="off" data-autofocus {...field("name")} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField label="Phone" type="tel" placeholder="+216 22 123 456" autoComplete="off" {...field("phone")} />
+            <TextField label="Email" type="email" autoComplete="off" {...field("email")} />
+            <TextField name="website" label="Website" type="url" placeholder="https://" defaultValue={company?.website ?? ""} />
+            <DayField
+              label="Customer since"
+              hint="Its memberships cannot start before this day."
+              name="startDate"
+              value={startDate}
+              onChange={setStartDate}
+              placeholder="No date"
+              clearable
+            />
+          </div>
+        </>
+      ),
+    },
+    {
+      value: "address",
+      label: "Address",
+      content: (
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextField name="taxId" label="Tax ID" placeholder="1234567/A/M/000" defaultValue={company?.taxId ?? ""} autoComplete="off" />
-          <TextField name="registrationNumber" label="Registration number" defaultValue={company?.registrationNumber ?? ""} autoComplete="off" />
-          <TextField
-            name="billingName"
-            label="Name on invoices"
-            fieldClassName="sm:col-span-2"
-            defaultValue={company?.billingName ?? ""}
-            hint="Only if it differs from the company name."
-            autoComplete="off"
-          />
           <TextField name="street" label="Street" fieldClassName="sm:col-span-2" defaultValue={address?.street ?? ""} autoComplete="off" />
           <TextField name="zip" label="Postcode" defaultValue={address?.zip ?? ""} autoComplete="off" />
           <TextField name="city" label="City" defaultValue={address?.city ?? ""} autoComplete="off" />
           <TextField name="state" label="Region" defaultValue={address?.state ?? ""} autoComplete="off" />
           <TextField name="country" label="Country" defaultValue={address?.country ?? ""} autoComplete="off" />
         </div>
-      </div>
-
-      <MoreFields label="Website, start date, tags and notes" defaultOpen={Boolean(company)}>
+      ),
+    },
+    {
+      value: "billing",
+      label: "Billing info",
+      content: (
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextField name="website" label="Website" type="url" placeholder="https://" defaultValue={company?.website ?? ""} />
-          <DayField
-            label="Customer since"
-            hint="Its memberships cannot start before this day."
-            name="startDate"
-            value={startDate}
-            onChange={setStartDate}
-            placeholder="No date"
-            clearable
+          <TextField label="Tax ID" placeholder="1234567/A/M/000" autoComplete="off" {...field("taxId")} />
+          <TextField name="registrationNumber" label="Registration number" defaultValue={company?.registrationNumber ?? ""} autoComplete="off" />
+          <TextField
+            label="Name on invoices"
+            fieldClassName="sm:col-span-2"
+            hint="Only if it differs from the company name."
+            autoComplete="off"
+            {...field("billingName")}
           />
         </div>
-        <TextField name="tags" label="Tags" placeholder="partner, press" defaultValue={company?.tags?.join(", ") ?? ""} hint="Separate them with commas." />
-        <Field id="description" label="Notes" hint="Only staff see these.">
-          <TextArea id="description" name="description" defaultValue={company?.description ?? ""} />
-        </Field>
-      </MoreFields>
+      ),
+    },
+    {
+      value: "notes",
+      label: "Tags and notes",
+      content: (
+        <>
+          <TextField name="tags" label="Tags" placeholder="partner, press" defaultValue={company?.tags?.join(", ") ?? ""} hint="Separate them with commas." />
+          <Field id="description" label="Notes" hint="Only staff see these.">
+            <TextArea id="description" name="description" rows={6} defaultValue={company?.description ?? ""} />
+          </Field>
+        </>
+      ),
+    },
+  ]
+
+  return (
+    <FormDialog
+      tabs={tabs}
+      title={company ? "Edit company" : "New company"}
+      onClose={onClose}
+      onSubmit={save}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Company", value: about.name.trim(), empty: "No name yet" },
+              { label: "Phone", value: about.phone.trim(), empty: "None" },
+              { label: "Email", value: about.email.trim(), empty: "None" },
+              { label: "Tax ID", value: about.taxId.trim(), empty: "None" },
+              { label: "Name on invoices", value: about.billingName.trim() || about.name.trim(), empty: "No name yet" },
+            ]}
+          />
+          <SaveBlock label={company ? "Save changes" : "Add company"} pending={pending} error={error} />
+        </>
+      }
+    >
+      {company && <input type="hidden" name="id" value={company.id} />}
     </FormDialog>
   )
 }

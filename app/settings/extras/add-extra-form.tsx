@@ -1,14 +1,16 @@
 "use client"
 
 import { useState } from "react"
-import { MoreFields, SelectField, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
-import { SaveBlock } from "@/components/form/summary"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
+import { TagList } from "@/components/form/tag-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
+import { formatPriceHt } from "@/lib/format"
 import { getListAmenities } from "@/lib/service"
 import type { AmenityDto, ExtraDto } from "@/lib/service/HsService"
 import { createExtraAction, updateExtraAction } from "./actions"
@@ -27,7 +29,9 @@ export function AddExtraForm(props: Readonly<AddExtraFormProps>) {
 
 function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>) {
   const vatDefault = useVatDefault()
+  const [name, setName] = useState(extra?.name ?? "")
   const [price, setPrice] = useState(() => startPrice(extra, vatDefault))
+  const [deposit, setDeposit] = useState(String(extra?.deposit ?? 0))
   const [amenityId, setAmenityId] = useState(extra?.amenityId ?? "")
   const amenities = useList<AmenityDto>(loadAmenities)
   const { save, pending, error } = useFormSave<ActionState>({
@@ -37,51 +41,90 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
     onClose,
   })
   const listed = amenities.items ?? []
+  // What it has now stays on offer when the list does not have it.
+  const icons =
+    extra?.amenityId && !listed.some(({ id }) => id === extra.amenityId)
+      ? [...listed, { id: extra.amenityId, name: extra.amenityName ?? "The amenity it has now", icon: extra.amenityIcon }]
+      : listed
+
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <TextField
+            name="name"
+            label="Name"
+            placeholder="Locker"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={255}
+            required
+            data-autofocus
+          />
+          <TextField name="description" label="Description" placeholder="A locker with your own key" defaultValue={extra?.description ?? ""} />
+          <TagList
+            title="Amenity"
+            hint="Choose the one it stands for, and the extra gets its icon. It can also have none."
+            findLabel="Find an amenity"
+            empty="There are no amenities yet. Add them under Space."
+            tags={icons}
+            loading={amenities.items === null}
+            failed={amenities.failed}
+            keeps={Boolean(extra?.amenityId)}
+            picked={amenityId ? [amenityId] : []}
+            // Only one at a time: a new one takes the place of the last.
+            onChange={(next) => setAmenityId(next.find((id) => id !== amenityId) ?? "")}
+          />
+        </>
+      ),
+    },
+    {
+      value: "price",
+      label: "Price",
+      content: (
+        <>
+          <PriceFields value={price} onChange={setPrice} />
+          <TextField
+            name="deposit"
+            label="Deposit, in TND"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.001"
+            value={deposit}
+            onChange={(event) => setDeposit(event.target.value)}
+            hint="Leave it at 0 when there is none."
+            fieldClassName="sm:max-w-xs"
+          />
+        </>
+      ),
+    },
+  ]
 
   return (
     <FormDialog
-      small
+      tabs={tabs}
       title={extra ? "Edit extra" : "New extra"}
-      description="Something people can add to a plan or a booking and pay for."
       onClose={onClose}
       onSubmit={save}
       aside={
         <>
+          <SummaryFacts
+            facts={[
+              { label: "Extra", value: name.trim(), empty: "No name yet" },
+              { label: "Amenity", value: icons.find(({ id }) => id === amenityId)?.name, empty: "None" },
+              { label: "Deposit", value: Number(deposit) > 0 && formatPriceHt(Number(deposit)), empty: "None" },
+            ]}
+          />
           <PriceWithVat value={price} />
           <SaveBlock label={extra ? "Save changes" : "Add extra"} pending={pending} error={error} />
         </>
       }
     >
       {extra && <input type="hidden" name="id" value={extra.id} />}
-      <TextField name="name" label="Name" placeholder="Locker" defaultValue={extra?.name} maxLength={255} required data-autofocus />
-      <TextField name="description" label="Description" placeholder="A locker with your own key" defaultValue={extra?.description ?? ""} />
-      <PriceFields value={price} onChange={setPrice} />
-      <MoreFields label="Deposit and amenity" defaultOpen={Boolean(extra && (extra.deposit > 0 || extra.amenityId))}>
-        <TextField
-          name="deposit"
-          label="Deposit, in TND"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.001"
-          defaultValue={extra?.deposit ?? 0}
-        />
-        <SelectField
-          name="amenityId"
-          label="Amenity"
-          value={amenityId}
-          onChange={(event) => setAmenityId(event.target.value)}
-          hint={amenities.failed ? "The amenities could not be loaded. Close the form and open it again to choose one." : "Gives the extra the same icon as the amenity."}
-        >
-          <option value="">None</option>
-          {extra?.amenityId && !listed.some(({ id }) => id === extra.amenityId) && (
-            <option value={extra.amenityId}>{extra.amenityName ?? "The amenity it has now"}</option>
-          )}
-          {listed.map(({ id, name }) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </SelectField>
-      </MoreFields>
+      <input type="hidden" name="amenityId" value={amenityId} />
     </FormDialog>
   )
 }

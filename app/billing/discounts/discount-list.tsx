@@ -4,7 +4,8 @@ import { StatusTag } from "@/components/status-tag"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { rowActions, SetupList, SetupName } from "@/components/setup/setup-list"
+import { SetupList } from "@/components/setup/setup-list"
+import { rowMenu, SetupName } from "@/components/setup/setup-table"
 import { useEditing } from "@/components/setup/use-editing"
 import {
   AlertDialog,
@@ -46,7 +47,6 @@ export function DiscountList({
     <>
       <SetupList
         title="Discounts"
-        about="Codes that lower the price of a membership or a booking."
         canManage={canManage}
         addLabel="New discount"
         onAdd={add}
@@ -54,17 +54,21 @@ export function DiscountList({
         emptyText="There are no discounts yet."
         searchLabel="Find a code or a name"
         searchText={(discount) => [discount.code, discount.name, target(discount)].join(" ")}
+        // The API refuses changes to an archived discount.
+        onRowClick={(discount) => (canManage && discount.status === "active" ? () => edit(discount) : undefined)}
+        startTab="Active"
         tabs={[
+          { label: "All", test: () => true },
           { label: "Active", test: ({ status }) => status === "active" },
           { label: "Archived", test: ({ status }) => status === "archived" },
         ]}
         columns={[
           {
             head: "Code",
+            stacked: "col-start-1 row-start-1 min-w-0",
             cell: (discount) => (
               <SetupName
                 below={discount.isPublic ? `${discount.name}, shown on the website` : discount.name}
-                // The API refuses changes to an archived discount.
                 onEdit={canManage && discount.status === "active" ? () => edit(discount) : undefined}
               >
                 {discount.code}
@@ -73,11 +77,13 @@ export function DiscountList({
           },
           {
             head: "Takes off",
+            stacked: "col-start-1 row-start-2",
             className: "tabular-nums whitespace-nowrap",
             cell: (discount) => <span className="font-bold">{formatDiscountValue(discount).replace(/ off$/, "")}</span>,
           },
           {
             head: "On",
+            stacked: "col-span-2 row-start-3",
             cell: (discount) => (
               <>
                 {discount.kind === "plan" ? "Memberships" : "Rooms"}
@@ -85,9 +91,10 @@ export function DiscountList({
               </>
             ),
           },
-          { head: "When", cell: validity },
+          { head: "When", stacked: "col-span-2 row-start-4", cell: validity },
           {
             head: "Status",
+            stacked: "col-start-2 row-start-2 justify-self-end",
             cell: (discount) => {
               const state = discountState(discount)
               return (
@@ -97,7 +104,7 @@ export function DiscountList({
               )
             },
           },
-          ...rowActions<DiscountDto>(
+          ...rowMenu<DiscountDto>(
             canManage,
             [
               { label: "Edit", onClick: edit },

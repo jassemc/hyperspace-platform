@@ -7,7 +7,7 @@ import { SelectField } from "@/components/form/fields"
 import { matches } from "@/components/setup/find"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { FindField, FormSection, focusRing, listMessage, SHORT } from "./room-form-parts"
+import { FindField, FormSection, focusRing, listMessage, SHORT } from "@/components/form/form-section"
 import { byName, childChoices, parentChoices, type RoomChoice } from "./room-form-place"
 
 function RoomText({ room }: Readonly<{ room: RoomChoice }>) {

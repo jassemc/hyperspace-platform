@@ -24,7 +24,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { SearchBox } from "@/components/list-search"
 import { NativeSelect } from "@/components/ui/native-select"
 import { LOAD_FAILED } from "@/app/today/section"
-import { listButton, listTab } from "@/components/list-button"
+import { listTab } from "@/components/list-button"
 import { isRowClick } from "@/components/row-click"
 import { cn } from "@/lib/utils"
 import {
@@ -38,8 +38,8 @@ import {
 } from "@/components/ui/pagination"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Loader2, SlidersHorizontal } from "lucide-react"
+import { FilterMenu } from "@/components/filter-menu"
+import { Loader2 } from "lucide-react"
 import { DateRangeFilter } from "@/components/pickers/date-range-filter"
 
 declare module "@tanstack/react-table" {
@@ -515,72 +515,47 @@ export function DataTable<TData, TValue>({
                     <div className="ml-auto flex items-center gap-2">
                         {tools}
                         {filters.length > 0 && (
-                            <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        title="Filters"
-                                        aria-label={activeFilters.length > 0 ? `Filters, ${activeFilters.length} chosen` : "Filters"}
-                                        className={cn(
-                                            listButton,
-                                            "relative w-11 px-0",
-                                            activeFilters.length > 0 &&
-                                                "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background"
-                                        )}
-                                    >
-                                        <SlidersHorizontal className="size-4" />
-                                        {activeFilters.length > 0 && (
-                                            <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full border border-foreground bg-background px-1 text-xs font-bold text-foreground tabular-nums">
-                                                {activeFilters.length}
-                                            </span>
-                                        )}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent
-                                    align="end"
-                                    className="max-h-(--radix-popover-content-available-height) w-88 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-xl"
-                                >
-                                    {filters.map((filter) =>
-                                        filter.kind === "dateRange" ? (
-                                            <DateRangeFilter
-                                                key={`${filter.fromKey}-${filter.toKey}`}
-                                                label={filter.label}
-                                                fromValue={filter.fromValue}
-                                                toValue={filter.toValue}
-                                                timeZone={timeZone}
-                                                presets={filter.presets}
-                                                onChange={(value) => applyRange(filter, value)}
-                                            />
-                                        ) : (
-                                            <label key={filter.key} className="grid gap-1.5">
-                                                <span className="text-sm font-bold">{filter.label}</span>
-                                                <NativeSelect
-                                                    className="h-11 rounded-lg"
-                                                    value={filter.value ?? ""}
-                                                    onChange={(event) =>
-                                                        applyFilter(filter.key, event.target.value)
-                                                    }
-                                                >
-                                                    <option value="">Any</option>
-                                                    {filter.options.map((option) => (
-                                                        <option key={option.value} value={option.value}>
-                                                            {option.label}
-                                                            {typeof option.count === "number"
-                                                                ? ` (${option.count})`
-                                                                : ""}
-                                                        </option>
-                                                    ))}
-                                                </NativeSelect>
-                                            </label>
-                                        )
-                                    )}
-                                    {hasFilters && (
-                                        <Button variant="outline" size="touch" onClick={clearFilters} className="w-full">
-                                            Clear all filters
-                                        </Button>
-                                    )}
-                                </PopoverContent>
-                            </Popover>
+                            <FilterMenu
+                                open={filtersOpen}
+                                onOpenChange={setFiltersOpen}
+                                chosen={activeFilters.length}
+                                onClear={hasFilters ? clearFilters : undefined}
+                            >
+                                {filters.map((filter) =>
+                                    filter.kind === "dateRange" ? (
+                                        <DateRangeFilter
+                                            key={`${filter.fromKey}-${filter.toKey}`}
+                                            label={filter.label}
+                                            fromValue={filter.fromValue}
+                                            toValue={filter.toValue}
+                                            timeZone={timeZone}
+                                            presets={filter.presets}
+                                            onChange={(value) => applyRange(filter, value)}
+                                        />
+                                    ) : (
+                                        <label key={filter.key} className="grid gap-1.5">
+                                            <span className="text-sm font-bold">{filter.label}</span>
+                                            <NativeSelect
+                                                className="h-11 rounded-lg"
+                                                value={filter.value ?? ""}
+                                                onChange={(event) =>
+                                                    applyFilter(filter.key, event.target.value)
+                                                }
+                                            >
+                                                <option value="">Any</option>
+                                                {filter.options.map((option) => (
+                                                    <option key={option.value} value={option.value}>
+                                                        {option.label}
+                                                        {typeof option.count === "number"
+                                                            ? ` (${option.count})`
+                                                            : ""}
+                                                    </option>
+                                                ))}
+                                            </NativeSelect>
+                                        </label>
+                                    )
+                                )}
+                            </FilterMenu>
                         )}
                     </div>
                 )}

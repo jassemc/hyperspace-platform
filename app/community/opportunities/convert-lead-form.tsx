@@ -1,9 +1,12 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { Choices, DayField, SelectField, TextField, type Choice } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { Choices, DayField, TextField, type Choice } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { FormSection } from "@/components/form/form-section"
+import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
+import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
@@ -12,6 +15,7 @@ import { businessToday, formatSum, formatTtc } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
+import { runs } from "../memberships/membership-dates"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
@@ -31,8 +35,6 @@ const PROBLEMS = {
 }
 
 const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
-const longDate = (day: string) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 /** Mount it only while open: it starts from the opportunity once. */
 export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFormProps>) {
@@ -57,6 +59,11 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const fitting = (rooms.items ?? []).filter(
     ({ id, active, resourceType, targetPlanIds }) => id === ownRoom?.id || (active && resourceType?.canAssign && targetPlanIds.includes(planId ?? ""))
   )
+  // The one kept for them stays on offer when the list does not have it.
+  const roomOptions: PickerOption[] = [
+    ...(ownRoom && !fitting.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
+    ...fitting.map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })),
+  ]
   const noRooms = rooms.items !== null && fitting.length === 0 && !ownRoom
 
   const code = { keep: theirCode, offer: offerCode, drop: null, replace: typedCode.trim().toUpperCase() || null }[codeMode]
@@ -108,8 +115,104 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       (credits.checking ? "Checking their bookings…" : null))
     : "Add a plan to this opportunity first. Close this and choose Edit."
 
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <div className="rounded-lg border bg-secondary px-3.5 py-3">
+            <p className="font-bold">{sold?.name ?? "No plan yet"}</p>
+            <p className="text-sm text-muted-foreground">
+              {[
+                `For ${opportunity.member?.fullName ?? "an unknown member"}`,
+                asked.length > 0 && `with ${asked.map(({ name }) => name).join(", ")}`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              . To change what they get, close this and choose Edit.
+            </p>
+            {plan && plan.benefits.length > 0 && <p className="mt-1.5 text-sm">Includes {sortBenefits(plan.benefits).map(benefitLabel).join(", ")}.</p>}
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <DayField
+              label="First day"
+              name="startsAt"
+              value={startsAt}
+              onChange={(day) => {
+                setStartsAt(day)
+                setEndsAt(endAfterStartChange(day, endsAt))
+              }}
+              hint={
+                first.adjusted
+                  ? `They asked for ${formatRequestedDates(wishedStart, wishedEnd)}.${startsAt === first.startsAt ? " That has passed, so it starts today." : ""}`
+                  : null
+              }
+            />
+            <DayField
+              label="Last day"
+              name="endsAt"
+              value={endsAt}
+              onChange={setEndsAt}
+              min={startsAt}
+              placeholder="Until cancelled"
+              hint="Leave it empty to run until it is cancelled."
+              clearable
+            />
+          </div>
+
+          {sold &&
+            (noRooms ? (
+              <FormSection title="Room or desk" message="This plan comes without a room of their own." />
+            ) : (
+              <ListPicker
+                label="Room or desk"
+                placeholder="Name or type of a room or desk"
+                name="requestedResourceId"
+                options={rooms.items && roomOptions}
+                failed={rooms.failed}
+                empty=""
+                value={roomOptions.find(({ id }) => id === roomId) ?? null}
+                onChange={(next) => setRoomId(next?.id ?? "")}
+                hint={roomId ? "It is theirs from the first day." : "Choose none to give one later, from the membership."}
+              />
+            ))}
+
+          <CreditBookings {...credits} />
+        </>
+      ),
+    },
+    ...(sold
+      ? [
+          {
+            value: "discount",
+            label: "Discount",
+            content: (
+              <div className="grid gap-3">
+                <Choices label="Discount" name="codeMode" value={codeMode} onChange={setCodeMode} options={codes} className="sm:grid-cols-2" />
+                {codeMode === "replace" && (
+                  <TextField
+                    name="typedCode"
+                    label="Code"
+                    placeholder="LOYAL10"
+                    value={typedCode}
+                    onChange={(event) => setTypedCode(event.target.value)}
+                    className="uppercase"
+                    fieldClassName="max-w-xs"
+                    autoComplete="off"
+                  />
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ]
+
   return (
     <FormDialog
+      tabs={tabs}
       title="Turn into a membership"
       description="This creates the membership with its credits and charges, and marks the opportunity as won."
       onClose={onClose}
@@ -120,7 +223,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
             facts={[
               { label: "Member", value: opportunity.member?.fullName, empty: "Unknown" },
               { label: "Plan", value: sold?.name, empty: "None yet" },
-              { label: "Runs", value: startsAt && `${longDate(startsAt)} ${endsAt ? `to ${longDate(endsAt)}` : "until cancelled"}` },
+              { label: "Runs", value: runs(startsAt, endsAt) },
             ]}
           />
           {quote ? (
@@ -139,93 +242,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     >
       <input type="hidden" name="opportunityId" value={opportunity.id} />
       <input type="hidden" name="previousResourceId" value={ownRoom?.id ?? ""} />
-      <input type="hidden" name="requestedResourceId" value={roomId} />
       <input type="hidden" name="discountCode" value={code ?? ""} />
-
-      <div className="rounded-lg border bg-secondary px-3.5 py-3">
-        <p className="font-bold">{sold?.name ?? "No plan yet"}</p>
-        <p className="text-sm text-muted-foreground">
-          {[
-            `For ${opportunity.member?.fullName ?? "an unknown member"}`,
-            asked.length > 0 && `with ${asked.map(({ name }) => name).join(", ")}`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          . To change what they get, close this and choose Edit.
-        </p>
-        {plan && plan.benefits.length > 0 && <p className="mt-1.5 text-sm">Includes {sortBenefits(plan.benefits).map(benefitLabel).join(", ")}.</p>}
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DayField
-          label="First day"
-          name="startsAt"
-          value={startsAt}
-          onChange={(day) => {
-            setStartsAt(day)
-            setEndsAt(endAfterStartChange(day, endsAt))
-          }}
-          hint={
-            first.adjusted
-              ? `They asked for ${formatRequestedDates(wishedStart, wishedEnd)}.${startsAt === first.startsAt ? " That has passed, so it starts today." : ""}`
-              : null
-          }
-        />
-        <DayField
-          label="Last day"
-          name="endsAt"
-          value={endsAt}
-          onChange={setEndsAt}
-          min={startsAt}
-          placeholder="Until cancelled"
-          hint="Leave it empty to run until it is cancelled."
-          clearable
-        />
-      </div>
-
-      {sold && (
-        <SelectField
-          // Sent by the hidden field above: a disabled one is left out.
-          name="roomChoice"
-          label="Room or desk"
-          value={roomId}
-          onChange={(event) => setRoomId(event.target.value)}
-          disabled={!rooms.items || noRooms}
-          hint={
-            rooms.failed
-              ? `The rooms could not be loaded. ${ownRoom ? `They still get ${ownRoom.name}.` : "You can give one later, from the membership."}`
-              : noRooms
-                ? "This plan comes without a room of their own."
-                : "It is theirs from the first day."
-          }
-        >
-          <option value="">{rooms.items || rooms.failed ? (noRooms ? "None" : "Give one later") : "Loading…"}</option>
-          {ownRoom && !fitting.some(({ id }) => id === ownRoom.id) && <option value={ownRoom.id}>{ownRoom.name}</option>}
-          {fitting.map(({ id, name }) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </SelectField>
-      )}
-
-      {sold && (
-        <div className="grid gap-3">
-          <Choices label="Discount" name="codeMode" value={codeMode} onChange={setCodeMode} options={codes} className="sm:grid-cols-2" />
-          {codeMode === "replace" && (
-            <TextField
-              name="typedCode"
-              label="Code"
-              placeholder="LOYAL10"
-              value={typedCode}
-              onChange={(event) => setTypedCode(event.target.value)}
-              className="uppercase"
-              fieldClassName="max-w-xs"
-              autoComplete="off"
-            />
-          )}
-        </div>
-      )}
-
-      <CreditBookings {...credits} />
     </FormDialog>
   )
 }

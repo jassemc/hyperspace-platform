@@ -4,8 +4,9 @@ import { useEffect, useState } from "react"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { DayField, Field, MoreFields, SelectField, TextArea, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { FormSection } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
@@ -17,14 +18,11 @@ import { getListMembers, getListPlans } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction } from "./actions"
 import { CreditBookings } from "./credit-bookings"
+import { runs } from "./membership-dates"
 import { membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanDiscounts } from "./use-plan-discounts"
-
-/** "26 Dec 2026", as the date fields write it. */
-const longDate = (day: string) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 const everyTime = (months: PlanDto["cycleMonths"]) => (!months ? "Price" : months === 1 ? "Every month" : `Every ${months} months`)
 
@@ -128,8 +126,131 @@ export function NewMembershipForm({
     onChange: (event: { target: { value: string } }) => setAgreed({ ...agreed, [field]: event.target.value }),
   })
 
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
+            <CustomerPicker
+              value={customer}
+              onChange={(next) => {
+                setCustomer(next)
+                setSeatId("")
+              }}
+            />
+            <div className="min-w-0">
+              <input type="hidden" name="planId" value={planId} />
+              <SearchPicker
+                label="Plan"
+                placeholder="Name of a plan"
+                chosen={plan ? planOption(plan) : null}
+                onChoose={({ id }) => {
+                  setPlanTerm("")
+                  setPlanId(id)
+                }}
+                onClear={() => setPlanId("")}
+                term={planTerm}
+                onTermChange={setPlanTerm}
+                options={planOptions}
+                message={planMessage()}
+              />
+            </div>
+          </div>
+
+          {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={setSeatId} />}
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <DayField label="First day" name="startsAt" value={startsAt} onChange={changeStart} />
+            <DayField
+              label="Last day"
+              hint="Leave it empty to run until it is cancelled."
+              name="endsAt"
+              value={endsAt}
+              onChange={setEndsAt}
+              min={startsAt}
+              placeholder="Until cancelled"
+              clearable
+            />
+          </div>
+
+          <CreditBookings {...credits} />
+        </>
+      ),
+    },
+    {
+      value: "extras",
+      label: "Extras",
+      ticked: extras.length,
+      content: (
+        <FormSection
+          title="Extras"
+          hint="They are paid together with the plan."
+          message={!plan ? "Choose a plan first." : offered.length === 0 ? "This plan has no extras." : null}
+        >
+          {offered.length > 0 && (
+            <div className="mt-3">
+              <ExtraTagPicker extras={offered} value={extraIds} name="extraIds" onChange={setExtraIds} />
+            </div>
+          )}
+        </FormSection>
+      ),
+    },
+    {
+      value: "price",
+      label: "Price",
+      content: (
+        <>
+          <SelectField
+            name="discountId"
+            label="Discount"
+            value={discount?.id ?? ""}
+            onChange={(event) => setDiscountId(event.target.value)}
+            disabled={fitting.length === 0}
+            hint={
+              discounts.failed
+                ? "The discounts could not be loaded. Close the form and open it again to use one."
+                : plan && !discounts.loading && fitting.length === 0
+                  ? "There is no discount for this plan."
+                  : null
+            }
+          >
+            <option value="">{plan ? "No discount" : "Choose a plan first"}</option>
+            {fitting.map((item) => (
+              <option key={item.id} value={item.id}>{`${item.code}, ${formatDiscountValue(item)}`}</option>
+            ))}
+          </SelectField>
+          <FormSection
+            title="Agreed amounts"
+            hint="In TND HT, for this membership only. Empty keeps the plan’s own amount; 0 waives it."
+          >
+            <div className="mt-3 grid gap-5 sm:grid-cols-3">
+              <TextField label="Agreed price" placeholder={plan ? String(plan.priceHt) : undefined} {...agree("priceHt")} />
+              <TextField label="Deposit" placeholder={plan ? String(plan.deposit) : undefined} {...agree("deposit")} />
+              <TextField label="Setup fee" placeholder={plan ? String(plan.setupFee) : undefined} {...agree("setupFee")} />
+            </div>
+          </FormSection>
+        </>
+      ),
+    },
+    {
+      value: "notes",
+      label: "Name and notes",
+      content: (
+        <>
+          <TextField name="name" label="Name" placeholder={plan?.name} hint="For example “Office 3”. Empty uses the name of the plan." />
+          <Field id="notes" label="Notes" hint="Only staff see these.">
+            <TextArea id="notes" name="notes" rows={6} />
+          </Field>
+        </>
+      ),
+    },
+  ]
+
   return (
     <FormDialog
+      tabs={tabs}
       title="New membership"
       onClose={onClose}
       onSubmit={save}
@@ -139,7 +260,7 @@ export function NewMembershipForm({
             facts={[
               { label: "Customer", value: customer?.title },
               { label: "Plan", value: plan?.name },
-              { label: "Runs", value: startsAt && `${longDate(startsAt)} ${endsAt ? `to ${longDate(endsAt)}` : "until cancelled"}` },
+              { label: "Runs", value: runs(startsAt, endsAt) },
             ]}
           />
           {plan && price && (
@@ -164,95 +285,7 @@ export function NewMembershipForm({
           <SaveBlock label="Create membership" pending={pending} missing={missing} error={error} />
         </>
       }
-    >
-      <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
-        <CustomerPicker
-          value={customer}
-          onChange={(next) => {
-            setCustomer(next)
-            setSeatId("")
-          }}
-        />
-        <div className="min-w-0">
-          <input type="hidden" name="planId" value={planId} />
-          <SearchPicker
-            label="Plan"
-            placeholder="Name of a plan"
-            chosen={plan ? planOption(plan) : null}
-            onChoose={({ id }) => {
-              setPlanTerm("")
-              setPlanId(id)
-            }}
-            onClear={() => setPlanId("")}
-            term={planTerm}
-            onTermChange={setPlanTerm}
-            options={planOptions}
-            message={planMessage()}
-          />
-        </div>
-      </div>
-
-      {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={setSeatId} />}
-
-      {offered.length > 0 && (
-        <div role="group" aria-labelledby="membership-extras">
-          <p id="membership-extras" className="text-lg font-bold">Extras</p>
-          <div className="mt-2">
-            <ExtraTagPicker extras={offered} value={extraIds} name="extraIds" onChange={setExtraIds} />
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <DayField label="First day" name="startsAt" value={startsAt} onChange={changeStart} />
-        <DayField
-          label="Last day"
-          hint="Leave it empty to run until it is cancelled."
-          name="endsAt"
-          value={endsAt}
-          onChange={setEndsAt}
-          min={startsAt}
-          placeholder="Until cancelled"
-          clearable
-        />
-      </div>
-
-      <CreditBookings {...credits} />
-
-      <MoreFields label="Discount, agreed price, name and notes">
-        <SelectField
-          name="discountId"
-          label="Discount"
-          value={discount?.id ?? ""}
-          onChange={(event) => setDiscountId(event.target.value)}
-          disabled={fitting.length === 0}
-          hint={
-            discounts.failed
-              ? "The discounts could not be loaded. Close the form and open it again to use one."
-              : plan && !discounts.loading && fitting.length === 0
-                ? "There is no discount for this plan."
-                : null
-          }
-        >
-          <option value="">{plan ? "No discount" : "Choose a plan first"}</option>
-          {fitting.map((item) => (
-            <option key={item.id} value={item.id}>{`${item.code}, ${formatDiscountValue(item)}`}</option>
-          ))}
-        </SelectField>
-        <div className="grid gap-5 sm:grid-cols-3">
-          <TextField label="Agreed price" placeholder={plan ? String(plan.priceHt) : undefined} {...agree("priceHt")} />
-          <TextField label="Deposit" placeholder={plan ? String(plan.deposit) : undefined} {...agree("deposit")} />
-          <TextField label="Setup fee" placeholder={plan ? String(plan.setupFee) : undefined} {...agree("setupFee")} />
-          <p className="text-sm text-muted-foreground sm:col-span-3">
-            In TND HT, for this membership only. Empty keeps the plan’s own amount; 0 waives it.
-          </p>
-        </div>
-        <TextField name="name" label="Name" placeholder={plan?.name} hint="For example “Office 3”. Empty uses the name of the plan." />
-        <Field id="notes" label="Notes" hint="Only staff see these.">
-          <TextArea id="notes" name="notes" />
-        </Field>
-      </MoreFields>
-    </FormDialog>
+    />
   )
 }
 
