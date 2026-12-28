@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { lostText, pickRate, priceRows, sectionsOf, whatIsSent, splitPlans } from "./room-form-sections"
+import { lostText, pickRate, priceRows, sectionsOf, typeChangeNote, whatIsSent, splitPlans } from "./room-form-sections"
 
 const type = (id: string, canBook: boolean, canAssign = false) =>
   ({ id, slug: id, name: id, canBook, canAssign, bookingMode: canBook ? "hourly" : "none" }) as ResourceTypeDto
@@ -82,6 +82,18 @@ describe("whatIsSent", () => {
   it("keeps everything of a room whose type could not be loaded", () => {
     const sent = whatIsSent({ ...answers, room: room(meeting), type: undefined, typeId: meeting.id })
     expect(sent).toEqual({ rateIds: ["h"], planIds: ["p"], clearHours: false, lost: { prices: 0, plans: 0, hours: false } })
+  })
+})
+
+describe("typeChangeNote", () => {
+  it("warns when a room that is booked by time no longer is", () => {
+    expect(typeChangeNote(type("room", true), type("desk", false, true))).toMatch(/^Bookings it already has stay/)
+  })
+
+  it("has nothing to say otherwise", () => {
+    expect(typeChangeNote(type("room", true), type("booth", true))).toBeNull()
+    expect(typeChangeNote(type("desk", false, true), type("room", true))).toBeNull()
+    expect(typeChangeNote(type("room", true), undefined)).toBeNull()
   })
 })
 

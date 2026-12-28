@@ -22,7 +22,7 @@ import { childChanges, type RoomChoice } from "./room-form-place"
 import { RoomFormPlans } from "./room-form-plans"
 import { RoomFormPrices } from "./room-form-prices"
 import { RoomFormRelatives } from "./room-form-relatives"
-import { lostText, sectionsOf, typeHint, whatIsSent } from "./room-form-sections"
+import { lostText, sectionsOf, typeChangeNote, typeHint, whatIsSent } from "./room-form-sections"
 import { RoomHours } from "./room-hours"
 import { type BookingRules, RoomRules, rulesProblem } from "./room-rules"
 
@@ -85,13 +85,17 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
   const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
   const rooms = useList<RoomChoice>(loadRooms)
-  // A room goes by the name of its type, which can still be changed for a new one.
+  // A room goes by the name of its type, which can be changed here.
   const typeLabel =
     types.items?.find(({ id }) => id === typeId)?.name ??
     (room ? room.resourceType?.name : typeId === startType?.id ? startType?.name : undefined)
   const { save, pending, error } = useFormSave<RoomState>({
     action: room ? updateResourceAction : addRoom,
-    done: `${typeLabel ?? "Room"} ${room ? "saved" : "added"}`,
+    // Its card leaves the page of the old type, so this says where it went.
+    done:
+      room && typeId !== room.resourceTypeId
+        ? `Saved. ${room.name} is now under ${typeLabel ?? "its new type"}.`
+        : `${typeLabel ?? "Room"} ${room ? "saved" : "added"}`,
     problems: {
       availability_periods_invalid: "Two of the dates it can be used overlap.",
       resource_parent_invalid: "A room cannot be inside itself, also not through another one. Check the linked rooms.",
@@ -157,15 +161,11 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               label="Room type"
               value={typeId}
               onChange={(event) => setTypeId(event.target.value)}
-              // The API keeps the old type but drops what does not fit the new one.
-              disabled={Boolean(room)}
               hint={
-                room
-                  ? `It cannot be changed later. ${type ? typeHint(type) : ""}`
-                  : types.failed
+                types.failed
                   ? "The room types could not be loaded. Close the form and open it again."
                   : type
-                    ? typeHint(type)
+                    ? [typeHint(type), typeChangeNote(room?.resourceType, type)].filter(Boolean).join(" ")
                     : !typeId && "Choose it first. It decides whether you fill in prices or plans."
               }
             >
@@ -326,7 +326,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   return (
     <FormDialog
       tabs={tabs}
-      title={`${room ? "Edit" : "New"} ${typeLabel ?? "room"}`}
+      title={room ? `Edit ${room.resourceType?.name ?? "room"}` : `New ${typeLabel ?? "room"}`}
       description="A room, a desk or anything else people use in the space."
       onClose={onClose}
       onSubmit={(data) => {

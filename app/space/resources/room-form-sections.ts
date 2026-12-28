@@ -45,6 +45,11 @@ export function typeHint(type: ResourceTypeDto): string {
   return "Goes with its office, so it has no prices, plans or opening hours of its own."
 }
 
+/** What changing the type does to the bookings of a room, or null. */
+export function typeChangeNote(from: ResourceTypeDto | undefined, to: ResourceTypeDto | undefined): string | null {
+  return from?.canBook && to && !to.canBook ? "Bookings it already has stay, but the calendar no longer shows this room." : null
+}
+
 export interface Lost {
   prices: number
   plans: number
