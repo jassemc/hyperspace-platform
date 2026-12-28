@@ -1,86 +1,81 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
-import { getBookingCalendar, getListResourceTypes } from "@/lib/service"
-import type { BookingCalendarDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { firstParam, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
-import { rangeFor, todayIn, type CalendarView } from "@/components/booking/calendar/types"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { getBookingCalendar, getListLocations, getListResourceTypes } from "@/lib/service"
+import type { BookingCalendarDto, LocationDto, ResourceTypeDto } from "@/lib/service/HsService"
+import { pageResult, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
+import { CalendarFilters } from "@/components/booking/calendar/calendar-filters"
+import { calendarState } from "@/components/booking/calendar/calendar-state"
 import { CalendarViews } from "@/components/booking/calendar/calendar-views"
+import { rangeFor, todayIn } from "@/components/booking/calendar/types"
 import { bookingLookups } from "./lookups"
+import { ViewToggle } from "./view-toggle"
+
+const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
 
 export async function BookingCalendarSection({
   searchParams,
-  timeZone,
+  timeZone: primaryZone,
 }: Readonly<{ searchParams?: SearchParamsInput; timeZone: string }>) {
-  const params = await resolveSearchParams(searchParams)
-
-  const view = (firstParam(params.calendarView) ?? "day") as CalendarView
-  const date = firstParam(params.date) ?? todayIn(timeZone)
-  // `resourceId` is the table's room filter, and the toggle's promise is
-  // that filters survive the switch. The week view already narrows to one
-  // room on it, so leaving it unread dropped the filter silently on the way
-  // over — and only reading it here would honour it in the week view alone.
-  // It is also sent to the request (as `resourceIds`, which the endpoint
-  // takes), so the day columns and the month's counts describe the same
-  // room the table was filtered to.
-  const state = {
-    view,
-    date,
-    resourceTypeId: firstParam(params.resourceTypeId),
-    resourceId: firstParam(params.resourceId),
-    locationId: firstParam(params.locationId),
-  }
-
-  // Bounded in the grid's zone, not the reader's — the whole point of
-  // carrying a timezone rather than assuming one.
-  const { from, to } = rangeFor(state, timeZone)
-
-  // canBook is the flag, not bookingMode, which describes pricing rather
-  // than whether a thing can be booked at all.
-  const [typePage, lookups] = await Promise.all([
-    getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" }).catch(() => null),
-    // Seeds the cell-click booking dialog, so opening it fetches nothing.
+  const [params, typePage, locationPage, lookups] = await Promise.all([
+    resolveSearchParams(searchParams),
+    loadOrNull("resource types", getListResourceTypes(PAGE)),
+    loadOrNull("locations", getListLocations(PAGE)),
+    // Seeds the booking form, so opening it fetches nothing.
     bookingLookups(),
   ])
-  const bookableTypes = ((typePage?.results ?? []) as ResourceTypeDto[]).filter(
-    (type) => type.canBook
+  // canBook is the flag, not bookingMode, which describes pricing.
+  const types = pageResult<ResourceTypeDto>(typePage).results.filter((type) => type.canBook)
+  const locations = pageResult<LocationDto>(locationPage).results.filter((location) => location.active)
+
+  const asked = calendarState(params, todayIn(primaryZone))
+  // The API refuses rooms of two locations at once, so the first one opens. A
+  // room picked in the list names its location by itself.
+  const locationId =
+    asked.locationId ?? (locations.length > 1 && !asked.resourceId ? locations[0].id : undefined)
+  const timeZone = locations.find(({ id }) => id === locationId)?.timezone ?? primaryZone
+  const state = { ...calendarState(params, todayIn(timeZone)), locationId }
+
+  const filters = (
+    <CalendarFilters types={types} typeId={state.resourceTypeId} locations={locations} locationId={locationId}>
+      <ViewToggle />
+    </CalendarFilters>
   )
 
-  let calendar: BookingCalendarDto | null = null
-  let error: string | null = null
-
+  let calendar: BookingCalendarDto
   try {
+    // Bounded in the location's zone, not the reader's.
     calendar = (await getBookingCalendar({
-      from,
-      to,
+      ...rangeFor(state, timeZone),
       resourceTypeId: state.resourceTypeId,
       resourceIds: state.resourceId,
-      locationId: state.locationId,
+      locationId,
     })) as BookingCalendarDto
   } catch (cause) {
-    // A room set spanning timezones is refused rather than drawn wrong;
-    // say so instead of showing an empty grid.
-    const problem = cause as { error?: { type?: string }; message?: string }
-    error =
-      problem?.error?.type === "mixed_location_calendar"
-        ? "This selection spans more than one location. Pick a location to see its calendar."
-        : (problem?.message ?? "The calendar could not be loaded.")
     escalateAuthError(cause)
     console.warn("Failed to load booking calendar", cause)
-  }
-
-  if (error) {
+    const type = (cause as { error?: { type?: string } })?.error?.type
     return (
-      <div className="mx-4 rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-        {error}
-      </div>
+      <>
+        {filters}
+        <p className="mx-4 rounded-xl bg-accent p-6 text-destructive">
+          {type === "mixed_location_calendar"
+            ? "These rooms are in more than one location. Choose a location to see its calendar."
+            : "Could not load the calendar. Reload to try again."}
+        </p>
+      </>
     )
   }
 
   return (
-    <CalendarViews
-      calendar={calendar!}
-      state={state}
-      bookableTypes={bookableTypes}
-      lookups={lookups}
-    />
+    <>
+      {filters}
+      <CalendarViews
+        // Without rooms the API answers in UTC, which is nobody's day.
+        calendar={calendar.resources.length > 0 ? calendar : { ...calendar, timezone: timeZone }}
+        state={state}
+        lookups={lookups}
+        renderedAt={Date.now()}
+      />
+    </>
   )
 }

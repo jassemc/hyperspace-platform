@@ -1,14 +1,14 @@
 "use client"
 
-import type { MouseEvent } from "react"
+import { StatusTag } from "@/components/status-tag"
 import type { ColumnDef } from "@tanstack/react-table"
-import { RowButton, RowLink } from "@/components/row-link"
+import { RowButton, RowOpener } from "@/components/row-link"
 import type { BookingDto } from "@/lib/service/HsService"
-import { formatEnumLabel } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
+import { formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { bookingPrice } from "./booking-price"
 import { BookingRowActions } from "./booking-row-actions"
-import { BOOKING_STATUS_CLASSES, BOOKING_STATUS_LABELS } from "./booking-status"
+import { BOOKING_STATUS_TONES, BOOKING_STATUS_LABELS } from "./booking-status"
 import { bookingWhen } from "./booking-when"
 
 interface ColumnsProps {
@@ -20,10 +20,6 @@ interface ColumnsProps {
   onEdit: (booking: BookingDto) => void
   timeZone: string
 }
-
-/** A new tab or window is the browser's to open. */
-const opensElsewhere = (event: MouseEvent) =>
-  event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 
 export const createColumns = ({
   onOpen,
@@ -45,17 +41,9 @@ export const createColumns = ({
       return (
         <div className="flex flex-col items-start text-base">
           {hrefFor ? (
-            <RowLink
-              href={hrefFor(booking.id)}
-              data-booking={booking.id}
-              onClick={(event) => {
-                if (opensElsewhere(event)) return
-                event.preventDefault()
-                onOpen(booking)
-              }}
-            >
+            <RowOpener id={booking.id} href={hrefFor(booking.id)} onOpen={() => onOpen(booking)}>
               {name}
-            </RowLink>
+            </RowOpener>
           ) : (
             <RowButton onClick={() => onOpen(booking)}>{name}</RowButton>
           )}
@@ -93,15 +81,32 @@ export const createColumns = ({
     },
   },
   {
+    accessorKey: "unpaidTtc",
+    header: "Unpaid (TTC)",
+    meta: { className: "text-right @2xl:pr-8", stacked: "col-start-2 row-start-3 justify-self-end" },
+    cell: ({ row }) => {
+      const { unpaidTtc } = row.original
+      // Nothing to pay and paid look the same here: the price says which.
+      if (!unpaidTtc) return <NoValue />
+      return (
+        <span className="text-base font-bold tabular-nums">
+          <StackedLabel>Unpaid</StackedLabel>
+          {formatPriceHt(unpaidTtc)}
+          <span className="hidden @max-2xl:inline"> TTC</span>
+        </span>
+      )
+    },
+  },
+  {
     accessorKey: "status",
     header: "Status",
     meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
       const { status } = row.original
       return (
-        <span className={cn("inline-block rounded-md px-2 py-0.5 text-base font-bold", BOOKING_STATUS_CLASSES[status])}>
+        <StatusTag tone={BOOKING_STATUS_TONES[status] ?? "off"}>
           {BOOKING_STATUS_LABELS[status] ?? formatEnumLabel(status)}
-        </span>
+        </StatusTag>
       )
     },
   },
@@ -110,11 +115,7 @@ export const createColumns = ({
     header: () => <span className="sr-only">Actions</span>,
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => (
-      <BookingRowActions
-        booking={row.original}
-        onDetails={() => onOpen(row.original)}
-        onEdit={() => onEdit(row.original)}
-      />
+      <BookingRowActions booking={row.original} onEdit={() => onEdit(row.original)} />
     ),
   },
 ]

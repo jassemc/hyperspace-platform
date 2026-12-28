@@ -28,7 +28,7 @@ export function ViewToggle() {
     } else {
       params.delete("view")
     }
-    // The calendar has no pages and no booking open beside it.
+    // Neither the page nor the open booking belongs to the other view.
     params.delete("page")
     params.delete("booking")
     const query = params.toString()
@@ -37,7 +37,7 @@ export function ViewToggle() {
 
   return (
     <div
-      className="inline-flex items-center rounded-md border p-0.5"
+      className="inline-flex h-11 items-center rounded-lg border border-input p-1"
       role="group"
       aria-label="View"
     >
@@ -53,15 +53,17 @@ export function ViewToggle() {
           size="sm"
           variant="ghost"
           disabled={isPending}
+          title={label}
           aria-pressed={view === value}
           onClick={() => select(value)}
           className={cn(
-            "h-8 gap-2 px-3",
+            "h-full gap-2 rounded-md px-3 text-base font-bold",
             view === value && "bg-accent text-accent-foreground"
           )}
         >
           <Icon className="h-4 w-4" />
-          {label}
+          {/* Only the icons where the words would push the filters to a line of their own. */}
+          <span className="sm:max-[1400px]:sr-only">{label}</span>
         </Button>
       ))}
     </div>

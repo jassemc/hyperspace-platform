@@ -1,12 +1,14 @@
-import { ListPage } from "@/components/list-page"
-import type { ListPageProps } from "@/lib/search-params"
-import { AddResourceRateButton } from "./add-resource-rate-button"
-import { ResourceRateTableSection } from "./table-section"
+import { isAdmin } from "@/lib/auth/role"
+import { loadAll } from "@/lib/load-all"
+import { getListResourceRates, getListResourceTypes } from "@/lib/service"
+import type { ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
+import { RoomPriceList } from "./room-price-list"
 
-export default function BillingResourceRatesPage({ searchParams }: Readonly<ListPageProps>) {
-  return (
-    <ListPage title="Rates" action={<AddResourceRateButton />}>
-      <ResourceRateTableSection searchParams={searchParams} />
-    </ListPage>
-  )
+export default async function RoomPricesPage() {
+  const [rates, types, canManage] = await Promise.all([
+    loadAll<ResourceRateDto>("room prices", getListResourceRates),
+    loadAll<ResourceTypeDto>("room types", getListResourceTypes),
+    isAdmin(),
+  ])
+  return <RoomPriceList rates={rates} types={types} canManage={canManage} />
 }

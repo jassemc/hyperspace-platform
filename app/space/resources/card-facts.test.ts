@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest"
+import type { ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
+import { customerOf, deskHolderFact, roomDay, roomHolder, holderFact, planTiles, plansFact, priceFact, roomsInside, todayFact } from "./card-facts"
+
+const TODAY = "2026-12-28"
+const at = (time: string) => Date.parse(`${TODAY}T${time}:00Z`)
+const block = (from: string, to: string) => ({ startMs: at(from), endMs: at(to) })
+const day = (...blocks: ReturnType<typeof block>[]) => ({
+  startMs: at("08:00"),
+  endMs: at("18:00"),
+  closed: false,
+  timeZone: "UTC",
+  blocks,
+})
+
+describe("todayFact", () => {
+  it("says whether it is free now, and how much is booked", () => {
+    expect(todayFact(day(block("14:00", "15:00")), at("10:00"))).toEqual({ value: "Free until 14:00", note: "1 booking today" })
+    expect(todayFact(day(), at("10:00"))).toEqual({ value: "Free for the rest of the day", note: "No bookings today" })
+  })
+
+  it("says why nothing is on outside the hours of the day", () => {
+    expect(todayFact(day(block("09:00", "10:00")), at("07:00"))).toEqual({ value: "Not open yet", note: "1 booking today" })
+    expect(todayFact(day(), at("19:00")).value).toBe("Closed for the night")
+  })
+
+  it("says it is closed today without counting nothing", () => {
+    expect(todayFact({ ...day(), closed: true }, at("10:00"))).toEqual({ value: "Closed today", note: null })
+  })
+})
+
+describe("holderFact", () => {
+  const held = (startsAt: string, endsAt: string | null, customer: string | null) => ({ startsAt, endsAt, customer })
+
+  it("names who has it, and until when", () => {
+    expect(holderFact([held("2026-12-01", null, "Acme")], TODAY)).toEqual({ value: "Acme", note: "No end date" })
+    // The end is the first day without the room.
+    expect(holderFact([held("2026-12-01", "2027-02-01", "Acme")], TODAY)).toEqual({
+      value: "Acme",
+      note: expect.stringMatching(/^Until 31 Jan/),
+    })
+  })
+
+  it("names who gets it next", () => {
+    expect(holderFact([held("2027-01-03", null, "Bolt")], TODAY)).toEqual({
+      value: "Nobody now",
+      note: expect.stringMatching(/^Bolt from 3 Jan/),
+    })
+  })
+
+  it("leaves out who had it before", () => {
+    expect(holderFact([held("2026-01-01", "2026-12-01", "Old")], TODAY)).toBeNull()
+  })
+
+  it("counts the others when several have it", () => {
+    expect(holderFact([held("2026-12-01", null, "Acme"), held("2026-12-02", null, "Bolt")], TODAY)?.value).toBe("Acme and 1 more")
+  })
+
+  it("still says it is taken when the customer could not be loaded", () => {
+    expect(holderFact([held("2026-12-01", null, null)], TODAY)?.value).toBe("A membership")
+  })
+})
+
+describe("deskHolderFact", () => {
+  const acme = { startsAt: "2026-12-01", endsAt: "2027-02-01", customer: "Acme" }
+  const bolt = { startsAt: "2026-12-01", endsAt: null, customer: "Bolt" }
+
+  it("names who has the office a desk is in", () => {
+    expect(deskHolderFact({ own: [], around: [acme] }, TODAY)).toEqual({
+      value: "Acme",
+      note: "Has the whole office. Until 31 January 2027",
+    })
+  })
+
+  it("prefers who has the desk itself", () => {
+    expect(deskHolderFact({ own: [bolt], around: [acme] }, TODAY)?.value).toBe("Bolt")
+  })
+
+  it("has nothing to say when nobody has either", () => {
+    expect(deskHolderFact({ own: [], around: [] }, TODAY)).toBeNull()
+  })
+})
+
+describe("plansFact", () => {
+  const plan = (name: string, priceHt: number, cycleMonths: number | null = 1) => ({ id: name, name, priceHt, cycleMonths })
+
+  it("gives the price of the one plan a desk comes with", () => {
+    expect(plansFact([plan("Full time +", 240)])).toEqual({ names: "Full time +", price: { value: "240 TND HT", note: "a month" } })
+  })
+
+  it("gives the lowest price of several, and every name", () => {
+    expect(plansFact([plan("Full time", 160), plan("Day pass", 20, null)])).toEqual({
+      names: "Full time, Day pass",
+      price: { value: "From 20 TND HT", note: "Day pass" },
+    })
+  })
+
+  it("is null when no plan is left to sell", () => {
+    expect(plansFact([])).toBeNull()
+  })
+})
+
+describe("priceFact", () => {
+  const rate = (id: string, intervalType: string, priceHt: number) => ({ id, intervalType, priceHt, isWeekendRate: false }) as ResourceRateDto
+
+  it("shows the price of the shortest time and counts the others", () => {
+    expect(priceFact([rate("a", "day", 120), rate("b", "hour", 20), rate("c", "half_day", 70)])).toEqual({
+      value: "20 TND HT",
+      note: "per hour, 2 more prices",
+    })
+    expect(priceFact([rate("a", "day", 120), rate("b", "hour", 20)])?.note).toBe("per hour, 1 more price")
+    expect(priceFact([rate("b", "hour", 20)])?.note).toBe("per hour")
+    // A weekend price of the same length is one more too.
+    expect(priceFact([rate("b", "hour", 20), { ...rate("c", "hour", 25), isWeekendRate: true }])?.note).toBe("per hour, 1 more price")
+  })
+
+  it("is null when none is set", () => {
+    expect(priceFact([])).toBeNull()
+  })
+})
+
+describe("planTiles", () => {
+  it("has one for each plan, the cheapest first, with how often it is paid", () => {
+    expect(
+      planTiles([
+        { id: "a", name: "Full time", priceHt: 160, cycleMonths: 1 },
+        { id: "b", name: "Quarter", priceHt: 400, cycleMonths: 3 },
+        { id: "c", name: "Day pass", priceHt: 14, cycleMonths: null },
+      ]),
+    ).toEqual([
+      { id: "c", label: "Day pass", price: "14 TND HT", note: "One-off" },
+      { id: "a", label: "Full time", price: "160 TND HT", note: "a month" },
+      { id: "b", label: "Quarter", price: "400 TND HT", note: "every 3 months" },
+    ])
+  })
+})
+
+describe("customerOf", () => {
+  const membership = { id: "m", name: "Private Office", company: null, member: null }
+
+  it("is the company, else the person, else what the membership is called", () => {
+    const member = { id: "p", fullName: "Amira" }
+    expect(customerOf({ ...membership, member, company: { id: "c", name: "Acme" } })).toBe("Acme")
+    expect(customerOf({ ...membership, member })).toBe("Amira")
+    expect(customerOf(membership)).toBe("Private Office")
+  })
+})
+
+describe("roomDay", () => {
+  const today = {
+    date: "2026-12-28",
+    timezone: "Africa/Tunis",
+    windows: [{ open: "08:30", close: "00:00" }],
+    bookings: [
+      { id: "b", startsAt: "2026-12-28T09:00:00Z", endsAt: "2026-12-28T10:00:00Z", status: "pending" as const, title: null, customerName: "Amira" },
+    ],
+  }
+
+  it("draws the bookings that came with the room, and is open until midnight", () => {
+    const day = roomDay({ id: "r", name: "Carthage", today })
+    expect(day?.closed).toBe(false)
+    expect(day?.blocks).toMatchObject([{ id: "b", name: "Amira", waiting: true }])
+    expect(day?.open).toEqual([{ startMs: Date.parse("2026-12-28T07:30:00Z"), endMs: Date.parse("2026-12-28T23:00:00Z") }])
+  })
+
+  it("is closed without hours, and nothing for a room nobody can book", () => {
+    expect(roomDay({ id: "r", name: "Carthage", today: { ...today, windows: [], bookings: [] } })?.closed).toBe(true)
+    expect(roomDay({ id: "r", name: "Hot desk" })).toBeUndefined()
+  })
+})
+
+describe("roomHolder", () => {
+  it("tells the desk from the office around it", () => {
+    const one = (resourceId: string) => ({
+      id: resourceId,
+      resourceId,
+      state: "current" as const,
+      startsAt: "2020-01-01",
+      endsAt: null,
+      notes: null,
+      membership: { id: "m", name: "Plan", company: { id: "c", name: "Acme" }, member: null },
+    })
+    expect(roomHolder({ id: "desk", assignments: [one("desk")] }, TODAY)?.note).toBe("No end date")
+    expect(roomHolder({ id: "desk", assignments: [one("office")] }, TODAY)?.note).toBe("Has the whole office. No end date")
+    expect(roomHolder({ id: "desk" }, TODAY)).toBeNull()
+  })
+})
+
+describe("roomsInside", () => {
+  const inside = (name: string, typeName = "Office Desk") =>
+    ({ id: name, name, resourceTypeId: typeName, typeName, capacity: 1, status: "reserved", active: true, hidden: true }) as ResourceRelativeDto
+
+  it("drops the repeated office, and puts desk 2 before desk 10", () => {
+    const [group, ...others] = roomsInside([inside("Office 1 — Desk 10"), inside("Office 1 — Desk 2")])
+    expect(others).toEqual([])
+    expect(group.typeName).toBe("Office Desk")
+    expect(group.rooms.map(({ label }) => label)).toEqual(["Desk 2", "Desk 10"])
+  })
+
+  it("keeps whole names when the first part differs, or there is only one", () => {
+    const labels = (names: string[]) => roomsInside(names.map((name) => inside(name)))[0].rooms.map(({ label }) => label)
+    expect(labels(["East — Desk 1", "West — Desk 1"])).toEqual(["East — Desk 1", "West — Desk 1"])
+    expect(labels(["Office 1 — Desk 1"])).toEqual(["Office 1 — Desk 1"])
+  })
+
+  it("groups them by type", () => {
+    const groups = roomsInside([inside("Desk 1"), inside("Booth", "Phone Booth"), inside("Desk 2")])
+    expect(groups.map(({ typeName, rooms }) => [typeName, rooms.length])).toEqual([["Phone Booth", 1], ["Office Desk", 2]])
+  })
+})

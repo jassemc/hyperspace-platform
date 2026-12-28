@@ -30,8 +30,7 @@ export function ArchiveResourceAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Archive &quot;{resourceName}&quot;?</AlertDialogTitle>
           <AlertDialogDescription>
-            It stops being bookable and drops out of the active list. You can restore it later —
-            the API has no permanent delete for resources.
+            Nobody can book it or be given it any more. You can restore it later.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

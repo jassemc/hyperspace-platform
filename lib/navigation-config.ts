@@ -7,50 +7,59 @@ export interface NavItem {
 
 export interface NavGroup {
   title?: string
+  /** Open until someone closes it. The others open on their own pages. */
+  startsOpen?: boolean
   items: NavItem[]
-  /** Closed unless you are on one of its pages. */
-  collapsed?: boolean
 }
+
+export const ROOMS_URL = "/space/resources"
+
+/** The rooms of one type. */
+export const roomTypeUrl = (slug: string) => `${ROOMS_URL}?type=${slug}`
+
+/** One room, open in its list. Without its type it opens in the list of all rooms. */
+export const roomUrl = (id: string, typeSlug?: string) =>
+  typeSlug ? `${roomTypeUrl(typeSlug)}&room=${id}` : `${ROOMS_URL}?room=${id}`
 
 export const navigation: NavGroup[] = [
   {
     items: [
       { title: "Today", url: "/today" },
-      { title: "Bookings", url: "/booking/bookings" },
-      { title: "Check-ins", url: "/booking/checkins" },
-      { title: "Opportunities", url: "/community/opportunities" },
+      { title: "Reports", url: "/reports", adminOnly: true },
     ],
   },
   {
-    title: "People",
+    title: "Operations",
+    startsOpen: true,
     items: [
+      { title: "Bookings", url: "/booking/bookings" },
+      { title: "Check-ins", url: "/booking/checkins" },
+      { title: "Opportunities", url: "/community/opportunities" },
       { title: "Members", url: "/community/members" },
       { title: "Companies", url: "/community/companies" },
       { title: "Memberships", url: "/community/memberships" },
     ],
   },
   {
-    title: "Money",
+    title: "Billing",
     items: [
       { title: "Invoices", url: "/billing/invoices" },
       { title: "Charges", url: "/billing/charges" },
-      { title: "Credits", url: "/billing/credits" },
-      { title: "Reports", url: "/reports", adminOnly: true },
+      { title: "Plans", url: "/space/plan" },
+      { title: "Plan categories", url: "/settings/plan-categories" },
+      { title: "Room prices", url: "/billing/resource-rates" },
+      { title: "Extras", url: "/settings/extras" },
+      { title: "Discounts", url: "/billing/discounts" },
     ],
   },
   {
-    title: "Set up",
-    collapsed: true,
+    title: "Space",
     items: [
-      { title: "Rooms and desks", url: "/space/resources" },
-      { title: "Resource types", url: "/settings/resource-types" },
-      { title: "Plans", url: "/space/plan" },
-      { title: "Plan categories", url: "/settings/plan-categories" },
-      { title: "Rates", url: "/billing/resource-rates" },
-      { title: "Extras", url: "/settings/extras" },
-      { title: "Discounts", url: "/billing/discounts" },
-      { title: "Amenities", url: "/settings/amenities" },
       { title: "Location", url: "/settings/locations" },
+      // The menu shows an entry for each room type in its place.
+      { title: "Rooms and desks", url: ROOMS_URL },
+      { title: "Room types", url: "/settings/resource-types" },
+      { title: "Amenities", url: "/settings/amenities" },
     ],
   },
 ]
@@ -63,8 +72,19 @@ export const phoneTabs: NavItem[] = [
 ]
 
 /** The entry a page belongs to: its own list, or the list it was opened from. */
-export function activeUrl(pathname: string): string | undefined {
+export function activeUrl(pathname: string, roomType?: string | null): string | undefined {
+  if (pathname === ROOMS_URL && roomType) return roomTypeUrl(roomType)
   return navigation
     .flatMap((group) => group.items)
     .find(({ url }) => pathname === url || pathname.startsWith(`${url}/`))?.url
+}
+
+/** Whether this page is one of the section's. */
+export const isWithin = ({ items }: NavGroup, active: string | undefined) =>
+  items.some(({ url }) => active === url || active?.startsWith(`${url}?`))
+
+/** `chosen` is what was opened or closed by hand, by title. */
+export function isOpen(group: NavGroup, active: string | undefined, chosen: Record<string, boolean>): boolean {
+  if (!group.title) return true
+  return chosen[group.title] ?? (Boolean(group.startsOpen) || isWithin(group, active))
 }

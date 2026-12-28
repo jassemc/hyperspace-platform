@@ -1,16 +1,17 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
-import { Badge } from "@/components/ui/badge"
+import { NoValue } from "@/components/stacked-label"
+import { companyPath } from "@/app/community/companies/[id]/company-route"
+import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { FileText, Download } from "lucide-react"
-import { formatDate, formatPriceHt } from "@/lib/format"
-import { INVOICE_STATUS_CLASSES, INVOICE_STATUS_LABELS } from "./invoice-status"
+import { formatDate, formatPriceHt, todayInTunis } from "@/lib/format"
+import { dueWords } from "@/components/record/account"
+import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "./invoice-status"
 import { leftToPay } from "./left-to-pay"
-import { InvoiceActionButtons } from "./invoice-actions-buttons"
+import { InvoiceRowMenu } from "./invoice-row-menu"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
@@ -20,13 +21,17 @@ interface ColumnsProps {
 export const createColumns = ({
   hideCustomer = false,
 }: ColumnsProps): ColumnDef<InvoiceDto>[] => {
+  // Stacked, the customer takes the second line and moves the rest down.
+  const [second, third] = hideCustomer ? ["row-start-2", "row-start-3"] : ["row-start-3", "row-start-4"]
   const columns: ColumnDef<InvoiceDto>[] = [
   {
     accessorKey: "number",
     header: "Number",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => (
       <RowLink
         href={`/billing/invoices/${row.original.id}`}
+        className="text-base"
       >
         {row.original.number ?? "Draft invoice"}
       </RowLink>
@@ -37,14 +42,19 @@ export const createColumns = ({
     // An invoice is billed to a member XOR a company.
     accessorFn: (invoice) => invoice.companyName ?? invoice.memberName ?? "",
     header: "Billed to",
+    meta: { stacked: "col-span-2 row-start-2 min-w-0" },
     cell: ({ row }) => {
-      const value = row.getValue<string>("billedTo")
-      return value ? <span>{value}</span> : <span className="text-muted-foreground">-</span>
+      const { companyId, memberId } = row.original
+      const name = row.getValue<string>("billedTo")
+      const href = companyId ? companyPath(companyId) : memberId ? memberPath(memberId) : null
+      if (!name) return <NoValue />
+      return href ? <RowLink href={href} className="font-normal">{name}</RowLink> : <span>{name}</span>
     },
   },
   {
     accessorKey: "issuedAt",
     header: "Dates",
+    meta: { stacked: `col-start-1 ${second}` },
     cell: ({ row }) => {
       const invoice = row.original
       return (
@@ -58,6 +68,7 @@ export const createColumns = ({
   {
     accessorKey: "totalTtc",
     header: "Total",
+    meta: { stacked: `col-start-1 ${third}` },
     cell: ({ row }) => {
       const invoice = row.original
       return (
@@ -73,12 +84,16 @@ export const createColumns = ({
   {
     accessorKey: "paid",
     header: "Paid",
+    meta: { stacked: `col-start-2 ${third} justify-self-end @max-2xl:text-right` },
     cell: ({ row }) => {
       const invoice = row.original
       const outstanding = leftToPay(invoice)
       return (
         <div className="flex flex-col">
-          <span>{formatPriceHt(invoice.paid)}</span>
+          <span>
+            {formatPriceHt(invoice.paid)}
+            <span className="hidden @max-2xl:inline"> paid</span>
+          </span>
           {outstanding > 0 && (
             <span className="text-xs text-muted-foreground">{formatPriceHt(outstanding)} left</span>
           )}
@@ -87,54 +102,26 @@ export const createColumns = ({
     },
   },
   {
-    id: "charges",
-    accessorFn: (invoice) => (invoice.charges ?? []).length,
-    header: "Lines",
-    cell: ({ row }) => <span className="tabular-nums">{(row.original.charges ?? []).length}</span>,
-  },
-  {
     accessorKey: "status",
     header: "Status",
+    meta: { stacked: `col-start-2 ${second} justify-self-end` },
     cell: ({ row }) => {
       const value = row.getValue<InvoiceStatus>("status")
+      if (row.original.totalTtc > 0 && dueWords(row.original, todayInTunis()).late) {
+        return <StatusTag tone="bad">Overdue</StatusTag>
+      }
       return (
-        <Badge variant="secondary" className={`${INVOICE_STATUS_CLASSES[value] ?? ""} border-0`}>
+        <StatusTag tone={INVOICE_STATUS_TONES[value] ?? "off"}>
           {INVOICE_STATUS_LABELS[value] ?? value}
-        </Badge>
+        </StatusTag>
       )
     },
   },
   {
     id: "actions",
-    header: "Actions",
-    cell: ({ row }) => {
-      const invoice = row.original
-      const outstanding = leftToPay(invoice)
-      return (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" asChild title="Open and print">
-            <Link href={`/billing/invoices/${invoice.id}`}>
-              <FileText className="h-4 w-4" />
-              <span className="sr-only">Open invoice</span>
-            </Link>
-          </Button>
-          {/* The API renders the PDF; this is a plain link so the browser saves it. */}
-          <Button variant="outline" size="sm" asChild title="Download PDF">
-            <a href={`/api/invoices/${invoice.id}/download`}>
-              <Download className="h-4 w-4" />
-              <span className="sr-only">Download PDF</span>
-            </a>
-          </Button>
-          <InvoiceActionButtons
-            invoiceId={invoice.id}
-            invoiceNumber={invoice.number}
-            outstanding={outstanding}
-            canPay={invoice.status === "sent" && outstanding > 0}
-            canVoid={invoice.status !== "void" && invoice.status !== "paid"}
-          />
-        </div>
-      )
-    },
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
+    cell: ({ row }) => <InvoiceRowMenu invoice={row.original} />,
   },
   ]
   return columns.filter((column) => !(hideCustomer && column.id === "billedTo"))

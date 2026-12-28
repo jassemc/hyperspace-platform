@@ -1,30 +1,23 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DayField, Field, MoreFields, TextArea } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { ListPicker } from "@/components/form/list-picker"
+import { chooseFirst } from "@/components/form/missing"
+import type { PickerOption } from "@/components/form/search-picker"
+import { SaveBlock } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
+import type { ActionState } from "@/lib/action-state"
+import { businessToday, nextDay } from "@/lib/format"
 import { getListMemberships, getListResources } from "@/lib/service"
 import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { createAssignmentAction } from "./actions"
+import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 
-const selectClassName = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-
-/**
- * One side of the assignment is fixed by where the dialog was opened from —
- * a membership picks a resource, a resource picks a membership — so only
- * the other side is fetched and offered.
- */
+/** Where the form was opened from: that side is fixed, the other one is chosen. */
 export type AssignmentAnchor =
   | { kind: "membership"; membership: MembershipDto }
   | { kind: "resource"; resource: ResourceDto }
@@ -37,163 +30,111 @@ interface AssignmentFormDialogProps {
   onCreated?: () => void
 }
 
-export function AssignmentFormDialog({ anchor, open, onOpenChange, onCreated }: Readonly<AssignmentFormDialogProps>) {
+const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
+const loadMemberships = () => getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active" })
+
+export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>) {
+  return props.open ? <AssignmentForm {...props} /> : null
+}
+
+function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<AssignmentFormDialogProps>) {
   const router = useRouter()
-  const [resources, setResources] = useState<ResourceDto[]>([])
-  const [memberships, setMemberships] = useState<MembershipDto[]>([])
-  const [loading, setLoading] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // The calendar pickers are controlled; a fresh open starts blank.
-  const [startsAt, setStartsAt] = useState("")
+  const forMembership = anchor.kind === "membership"
+  const rooms = useList<ResourceDto>(forMembership ? loadRooms : null)
+  const memberships = useList<MembershipDto>(forMembership ? null : loadMemberships)
+  const [chosen, setChosen] = useState<PickerOption | null>(null)
+  const [startsAt, setStartsAt] = useState(() => businessToday())
   const [endsAt, setEndsAt] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      setStartsAt("")
-      setEndsAt("")
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    setLoading(true)
-    const load =
-      anchor.kind === "membership"
-        ? getListResources({ limit: 100, offset: 0, sort: "ASC" }).then((page) => {
-            if (!cancelled) setResources((page.results ?? []) as ResourceDto[])
-          })
-        : getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active" }).then((page) => {
-            if (!cancelled) setMemberships((page.results ?? []) as MembershipDto[])
-          })
-    load
-      .catch(() => {
-        if (!cancelled) toast.error("Could not load the options")
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, anchor.kind])
-
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setPending(true)
-    setError(null)
-    try {
-      const formData = new FormData(event.currentTarget)
-      if (anchor.kind === "membership") formData.set("membershipId", anchor.membership.id)
-      else formData.set("resourceId", anchor.resource.id)
-      const result = await createAssignmentAction({}, formData)
-      if (result.success) {
-        toast.success("Assignment created")
-        onCreated?.()
-        router.refresh()
-        onOpenChange(false)
-      } else {
-        setError(result.error ?? "Failed to create assignment")
-      }
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const anchorLabel =
-    anchor.kind === "membership" ? anchor.membership.name || "this membership" : anchor.resource.name
+  const { save, pending, error, state } = useFormSave<ActionState>({
+    action: createAssignmentAction,
+    done: "Room given",
+    problems: ASSIGNMENT_PROBLEMS,
+    fallback: "The room could not be given.",
+    onClose: () => {
+      onCreated?.()
+      router.refresh()
+      onOpenChange(false)
+    },
+  })
+  // Only rooms people keep; the rest is booked by time.
+  const roomOptions =
+    rooms.items
+      ?.filter(({ active, resourceType }) => active && resourceType?.canAssign)
+      .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })) ?? null
+  const membershipOptions =
+    memberships.items?.map(({ id, name, member, company }) => ({ id, title: member?.fullName ?? company?.name ?? name, detail: name })) ?? null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{anchor.kind === "membership" ? "Assign a resource" : "Assign a membership"}</DialogTitle>
-          <DialogDescription>
-            {anchor.kind === "membership"
-              ? `Allocate a resource to ${anchorLabel} for a period.`
-              : `Allocate ${anchorLabel} to a membership for a period.`}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="grid gap-4">
-          {anchor.kind === "membership" ? (
-            <div className="grid gap-2">
-              <Label htmlFor="assign-resourceId">Resource</Label>
-              <select id="assign-resourceId" name="resourceId" className={selectClassName} required disabled={loading}>
-                <option value="">{loading ? "Loading..." : "Select resource"}</option>
-                {resources.map((resource) => (
-                  <option key={resource.id} value={resource.id}>
-                    {resource.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <Label htmlFor="assign-membershipId">Membership</Label>
-              <select id="assign-membershipId" name="membershipId" className={selectClassName} required disabled={loading}>
-                <option value="">{loading ? "Loading..." : "Select membership"}</option>
-                {memberships.map((membership) => (
-                  <option key={membership.id} value={membership.id}>
-                    {membership.name}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-muted-foreground">Only active memberships are listed.</p>
-            </div>
-          )}
-
-          <div className="grid gap-2">
-            <Label htmlFor="assign-startsAt">Starts at</Label>
-            {/* In a modal layer already, so the calendar renders in place. */}
-            <DateField
-              id="assign-startsAt"
-              name="startsAt"
-              value={startsAt}
-              onChange={setStartsAt}
-              required
-              portalled={false}
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="assign-endsAt">Ends at</Label>
-            <DateField
-              id="assign-endsAt"
-              name="endsAt"
-              value={endsAt}
-              onChange={setEndsAt}
-              min={startsAt}
-              placeholder="Open-ended"
-              clearable
-              portalled={false}
-            />
-            <p className="text-xs text-muted-foreground">Optional planned end. Leave blank for open-ended.</p>
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="assign-notes">Notes</Label>
-            <textarea
-              id="assign-notes"
-              name="notes"
-              rows={3}
-              className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending || loading}>
-              {pending ? "Creating..." : "Create assignment"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      small
+      title={forMembership ? "Give a room or desk" : `Give ${anchor.resource.name} to someone`}
+      description={forMembership ? `For the membership ${anchor.membership.name}.` : undefined}
+      onClose={() => onOpenChange(false)}
+      onSubmit={save}
+      aside={
+        <SaveBlock
+          label="Give room"
+          pending={pending || Boolean(state.success)}
+          missing={chooseFirst([!chosen && (forMembership ? "a room" : "a membership"), !startsAt && "a first day"])}
+          error={error}
+        />
+      }
+    >
+      {forMembership ? (
+        <>
+          <input type="hidden" name="membershipId" value={anchor.membership.id} />
+          <ListPicker
+            label="Room"
+            placeholder="Name of a room or desk"
+            name="resourceId"
+            options={roomOptions}
+            failed={rooms.failed}
+            empty="There is no room to give. Room types that are given to a membership are set under Space."
+            value={chosen}
+            onChange={setChosen}
+          />
+        </>
+      ) : (
+        <>
+          <input type="hidden" name="resourceId" value={anchor.resource.id} />
+          <ListPicker
+            label="Membership"
+            placeholder="Name of a member, company or plan"
+            name="membershipId"
+            options={membershipOptions}
+            failed={memberships.failed}
+            empty="There is no active membership."
+            value={chosen}
+            onChange={setChosen}
+          />
+        </>
+      )}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <DayField
+          label="First day"
+          name="startsAt"
+          value={startsAt}
+          onChange={(day) => {
+            setStartsAt(day)
+            if (endsAt && endsAt <= day) setEndsAt("")
+          }}
+        />
+        <DayField
+          label="Free again on"
+          hint="Leave it empty to keep it as long as the membership runs."
+          name="endsAt"
+          value={endsAt}
+          onChange={setEndsAt}
+          min={startsAt && nextDay(startsAt)}
+          placeholder="No end"
+          clearable
+        />
+      </div>
+      <MoreFields label="Notes">
+        <Field id="notes" label="Notes" hint="Only staff see these.">
+          <TextArea id="notes" name="notes" />
+        </Field>
+      </MoreFields>
+    </FormDialog>
   )
 }

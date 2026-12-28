@@ -13,7 +13,7 @@ import type {
   MemberStatusUpdate,
   UpdateMemberDto,
 } from "@/lib/service/HsService"
-import { type ActionState, problem, text, clearableText, tags } from "@/lib/action-state"
+import { type ActionState, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 import { MEMBER_ROUTE_PATTERN } from "./[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 
@@ -24,6 +24,7 @@ function revalidate() {
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   // A member's employer change moves company figures too.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
 }
 
 /**
@@ -38,7 +39,6 @@ function parseMemberPayload(formData: FormData): UpdateMemberDto {
 
   return {
     fullName,
-    // Format-validated by the API: "" fails @IsEmail/@IsUrl, so a blank field is omitted rather than cleared.
     email: text(formData, "email"),
     phone: clearableText(formData, "phone"),
     notes: clearableText(formData, "notes"),
@@ -93,7 +93,12 @@ export async function updateMemberAction(
       return { success: false, error: "Member id is required" }
     }
 
-    const data: UpdateMemberDto = parseMemberPayload(formData)
+    const data = {
+      ...parseMemberPayload(formData),
+      email: textOrNull(formData, "email"),
+      segment: textOrNull(formData, "segment"),
+      tags: tags(formData) ?? [],
+    } as UpdateMemberDto
     const companyId = text(formData, "companyId")
 
     const roleError = roleWithoutCompany(data, companyId)

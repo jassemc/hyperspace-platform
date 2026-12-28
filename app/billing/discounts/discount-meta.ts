@@ -1,15 +1,6 @@
-import type { DiscountDto, DiscountKind } from "@/lib/service/HsService"
-import { formatPriceHt, todayInTunis } from "@/lib/format"
-
-export const DISCOUNT_KIND_LABELS: Record<DiscountKind, string> = {
-  plan: "Plan discount",
-  resource_rate: "Resource rate discount",
-}
-
-export const DISCOUNT_KIND_HELP: Record<DiscountKind, string> = {
-  plan: "Chosen per membership. Reduces the cycle fee (and plan extras) on every future, non-invoiced cycle.",
-  resource_rate: "Attached to billing plans, or claimed by code at booking confirm. Every member on those plans — or anyone typing the code — pays less for the selected rates.",
-}
+import type { StatusTone } from "@/components/status-tag"
+import type { DiscountDto } from "@/lib/service/HsService"
+import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
 
 export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt">): string {
   if (d.percentOff !== null && d.percentOff !== undefined) return `${d.percentOff} %`
@@ -23,6 +14,32 @@ export function isInWindow(
   today = todayInTunis()
 ): boolean {
   return (!d.validFrom || d.validFrom <= today) && (!d.validUntil || d.validUntil >= today)
+}
+
+/** When it can be used, in words. */
+export function validity({ validFrom, validUntil }: Pick<DiscountDto, "validFrom" | "validUntil">): string {
+  if (validFrom && validUntil) return `${formatCalendarDate(validFrom)} to ${formatCalendarDate(validUntil)}`
+  if (validFrom) return `From ${formatCalendarDate(validFrom)}`
+  return validUntil ? `Until ${formatCalendarDate(validUntil)}` : "Always"
+}
+
+type DiscountState = "Can be used" | "Not started" | "Ended" | "Archived"
+
+export const DISCOUNT_STATE_TONES: Record<DiscountState, StatusTone> = {
+  "Can be used": "good",
+  "Not started": "coming",
+  Ended: "off",
+  Archived: "off",
+}
+
+/** Whether a code works today, and if not, why. */
+export function discountState(
+  d: Pick<DiscountDto, "status" | "validFrom" | "validUntil">,
+  today = todayInTunis()
+): DiscountState {
+  if (d.status === "archived") return "Archived"
+  if (d.validUntil && d.validUntil < today) return "Ended"
+  return d.validFrom && d.validFrom > today ? "Not started" : "Can be used"
 }
 
 /**

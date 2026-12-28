@@ -3,11 +3,12 @@
 import { RowButton } from "@/components/row-link"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { CreditTransactionDto } from "@/lib/service/HsService"
-import { Button } from "@/components/ui/button"
-import { Edit } from "lucide-react"
 import { formatDate, formatEnumLabel } from "@/lib/format"
 import { apiName, apiString } from "@/lib/api-value"
-import { DeleteCreditButton } from "./delete-credit-button"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
+import { CreditAmount } from "@/components/credit-amount"
+import { creditReason } from "@/components/record/account"
+import { CreditRowMenu } from "./credit-row-menu"
 
 interface ColumnsProps {
   onEdit: (credit: CreditTransactionDto) => void
@@ -21,8 +22,9 @@ export const createColumns = ({
   {
     accessorKey: "creditType",
     header: "Type",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => (
-      <RowButton className="capitalize" onClick={() => onEdit(row.original)}>
+      <RowButton className="text-base capitalize" onClick={() => onEdit(row.original)}>
         {formatEnumLabel(row.getValue<string>("creditType"))}
       </RowButton>
     ),
@@ -30,28 +32,14 @@ export const createColumns = ({
   {
     accessorKey: "delta",
     header: "Amount",
-    cell: ({ row }) => {
-      // A grant is positive, a consumption negative.
-      const value = row.getValue<number>("delta")
-      const isGrant = value >= 0
-      return (
-        <span
-          className={
-            isGrant
-              ? "tabular-nums text-green-700 dark:text-green-400"
-              : "tabular-nums text-red-700 dark:text-red-400"
-          }
-        >
-          {isGrant ? "+" : ""}
-          {value}
-        </span>
-      )
-    },
+    meta: { stacked: "col-start-1 row-start-2" },
+    cell: ({ row }) => <CreditAmount delta={row.getValue<number>("delta")} />,
   },
   {
     id: "scope",
     accessorFn: (credit) => apiName(credit.resourceTypeId, resourceTypeNames) ?? "",
-    header: "Scope",
+    header: "Room type",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
       const value = row.getValue<string>("scope")
       return value ? (
@@ -63,18 +51,21 @@ export const createColumns = ({
   },
   {
     accessorKey: "occurredAt",
-    header: "Occurred",
+    header: "Date",
+    meta: { stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => <span>{formatDate(row.getValue<string>("occurredAt"))}</span>,
   },
   {
     accessorKey: "expiresAt",
     header: "Expires",
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
     cell: ({ row }) => {
       const value = row.getValue<string | null>("expiresAt")
-      if (!value) return <span className="text-muted-foreground">Never</span>
+      if (!value) return <span className="text-muted-foreground"><StackedLabel>Expires</StackedLabel>Never</span>
       const expired = new Date(value).getTime() < Date.now()
       return (
         <span className={expired ? "text-muted-foreground line-through" : undefined}>
+          <StackedLabel>Expires</StackedLabel>
           {formatDate(value)}
         </span>
       )
@@ -84,34 +75,20 @@ export const createColumns = ({
     id: "reason",
     accessorFn: (credit) => apiString(credit.reason) ?? "",
     header: "Reason",
+    meta: { className: "whitespace-normal", stacked: "col-span-2 row-start-4 min-w-0" },
     cell: ({ row }) => {
-      const value = row.getValue<string>("reason")
-      return value ? <span className="text-sm">{value}</span> : <span className="text-muted-foreground">-</span>
+      const value = creditReason(row.getValue<string>("reason"))
+      return value ? <span className="inline-block text-sm first-letter:uppercase">{value}</span> : <NoValue />
     },
   },
   {
     id: "actions",
-    header: "Actions",
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => {
       const credit = row.original
-      // Only grants are removable; consumption follows a booking or check-in.
-      if (credit.delta < 0) return <span className="text-muted-foreground">-</span>
-      return (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onEdit(credit)}
-            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-950 dark:border-blue-800"
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <DeleteCreditButton
-            creditId={credit.id}
-            creditLabel={`${credit.delta} ${credit.creditType}`}
-          />
-        </div>
-      )
+      // Only grants can be changed; consumption follows a booking or check-in.
+      return credit.delta < 0 ? null : <CreditRowMenu credit={credit} onEdit={() => onEdit(credit)} />
     },
   },
 ]

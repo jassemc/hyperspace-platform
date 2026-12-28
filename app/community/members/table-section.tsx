@@ -23,7 +23,7 @@ export async function MemberTableSection({
   const [{ results, total }, stats] = await Promise.all([
     loadPage<MemberDto>(
       "members",
-      getListMembers({ limit, offset, sort: "ASC", q, status, createdFrom, createdTo }),
+      getListMembers({ limit, offset, sort: "DESC", q, status, createdFrom, createdTo }),
     ),
     memberStats(q, undefined, createdFrom, createdTo),
   ])
@@ -33,7 +33,6 @@ export async function MemberTableSection({
       data={results}
       totalCount={total}
       stats={stats}
-      activeStatus={status}
       activeCreatedFrom={createdFrom}
       activeCreatedTo={createdTo}
     />

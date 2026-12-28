@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
+import { cn } from "@/lib/utils"
 
 /** A titled part of a details page. `aside` sits at the far end of the title. */
 export function RecordSection({
@@ -8,13 +9,27 @@ export function RecordSection({
   children,
 }: Readonly<{ title: string; aside?: ReactNode; children: ReactNode }>) {
   return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <section data-slot="record-section">
+      <div data-slot="record-title" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-[1.375rem] leading-tight font-extrabold tracking-tight">{title}</h2>
         {aside}
       </div>
       <div className="pt-2">{children}</div>
     </section>
+  )
+}
+
+/** Draws the parts inside it as cards, framed like the tables. */
+export function RecordCards({ className, children }: Readonly<{ className?: string; children: ReactNode }>) {
+  return (
+    <div
+      className={cn(
+        "space-y-4 *:data-[slot=record-section]:rounded-xl *:data-[slot=record-section]:border *:data-[slot=record-section]:px-4 *:data-[slot=record-section]:pt-2.5 *:data-[slot=record-section]:pb-1.5 md:*:data-[slot=record-section]:px-5 **:data-[slot=record-title]:min-h-11 [&_li:last-child]:border-b-0 [&_dl>div:last-child]:border-b-0",
+        className,
+      )}
+    >
+      {children}
+    </div>
   )
 }
 

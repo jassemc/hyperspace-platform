@@ -10,9 +10,9 @@ export function AddCompanyButton() {
 
   return (
     <>
-      <Button onClick={() => setIsDrawerOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
-        Add Company
+      <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
+        <Plus />
+        New company
       </Button>
       {isDrawerOpen && (
         <CompanyFormDialog

@@ -1,6 +1,8 @@
 "use client"
 
-import { DataTable } from "@/components/data-table"
+import { useRouter } from "next/navigation"
+import { memberPath } from "@/app/community/members/[id]/member-route"
+import { DataTable, type TableFilter } from "@/components/data-table"
 import type { CheckinDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 
@@ -10,9 +12,11 @@ interface CheckinTableProps {
   totalCount?: number
   locationNames?: Record<string, string>
   timeZone: string
+  /** ISO instants of the Dates filter. */
+  activeFrom?: string
+  activeTo?: string
   /** Member page: every row is theirs. */
   hideMember?: boolean
-  showTabs?: boolean
 }
 
 export function CheckinTable({
@@ -20,19 +24,42 @@ export function CheckinTable({
   totalCount,
   locationNames = {},
   timeZone,
+  activeFrom,
+  activeTo,
   hideMember = false,
-  showTabs = false,
 }: Readonly<CheckinTableProps>) {
+  const router = useRouter()
+  const filters: TableFilter[] = [
+    {
+      kind: "dateRange",
+      label: "Dates",
+      fromKey: "from",
+      toKey: "to",
+      fromValue: activeFrom,
+      toValue: activeTo,
+      presets: [
+        { label: "Today", days: 0 },
+        { label: "Last 7 days", days: 7 },
+        { label: "Last 30 days", days: 30 },
+      ],
+    },
+  ]
+
   return (
     <DataTable
       columns={createColumns({ locationNames, hideMember, timeZone })}
       data={data}
       totalCount={totalCount}
-      showStatusTabs={showTabs}
+      filters={filters}
+      timeZone={timeZone}
+      // One person is here or not: their page says so at the top.
+      showStatusTabs={!hideMember}
       statusTabOptions={[{ value: "open", label: "Here now" }]}
       serverSearch
-      searchPlaceholder={hideMember ? "Find a check-in" : "Find a member"}
+      searchElsewhere
       stacked
+      framed
+      onRowClick={hideMember ? undefined : ({ memberId }) => router.push(memberPath(memberId))}
     />
   )
 }

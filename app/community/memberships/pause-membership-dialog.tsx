@@ -1,105 +1,66 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { DateField } from "@/components/ui/date-field"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { todayInTunis } from "@/lib/format"
+import { useState } from "react"
+import { DayField, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { chooseFirst } from "@/components/form/missing"
+import { SaveBlock } from "@/components/form/summary"
+import { businessToday, nextDay } from "@/lib/format"
 import type { PauseFields } from "./use-membership-mutations"
 
-/**
- * Pausing collects a span rather than a single flag, so it is a full dialog
- * (not an alert). The three fields reset whenever it opens so a previous
- * pause's choices never leak into the next one.
- */
+/** Mount it only while open, so an earlier pause's answers never come back. */
 export function PauseMembershipDialog({
-  open,
   onOpenChange,
   pending,
   onConfirm,
 }: Readonly<{
-  open: boolean
   onOpenChange: (open: boolean) => void
   pending: boolean
   onConfirm: (fields: PauseFields) => void
 }>) {
-  const [startsAt, setStartsAt] = useState(todayInTunis)
+  const [startsAt, setStartsAt] = useState(() => businessToday())
   const [endsAt, setEndsAt] = useState("")
   const [reason, setReason] = useState("")
 
-  useEffect(() => {
-    if (open) {
-      setStartsAt(todayInTunis())
-      setEndsAt("")
-      setReason("")
-    }
-  }, [open])
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Pause this membership?</DialogTitle>
-          <DialogDescription>
-            Billing stops for the pause. Leave the end blank for an open-ended pause.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-2">
-          <Label htmlFor="pauseStartsAt">Starts</Label>
-          {/* Already inside a modal layer, so the calendar renders in
-              place rather than through a portal. */}
-          <DateField
-            id="pauseStartsAt"
-            name="startsAt"
-            value={startsAt}
-            onChange={setStartsAt}
-            required
-            portalled={false}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="pauseEndsAt">Ends</Label>
-          <DateField
-            id="pauseEndsAt"
-            name="endsAt"
-            value={endsAt}
-            onChange={setEndsAt}
-            min={startsAt}
-            placeholder="Open-ended"
-            clearable
-            portalled={false}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="pauseReason">Reason (optional)</Label>
-          <Input
-            id="pauseReason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why the membership is pausing"
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={pending || !startsAt}
-            onClick={() => onConfirm({ startsAt, endsAt, reason })}
-          >
-            {pending ? "Pausing..." : "Pause"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      small
+      title="Pause this membership?"
+      description="Nothing is charged for the time it is paused."
+      onClose={() => onOpenChange(false)}
+      onSubmit={() => onConfirm({ startsAt, endsAt, reason })}
+      aside={
+        <SaveBlock
+          label="Pause membership"
+          pending={pending}
+          pendingLabel="Pausing…"
+          missing={chooseFirst([!startsAt && "when it starts"])}
+          error={null}
+        />
+      }
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <DayField
+          label="Pause starts"
+          name="startsAt"
+          value={startsAt}
+          onChange={(day) => {
+            setStartsAt(day)
+            if (endsAt && endsAt <= day) setEndsAt("")
+          }}
+        />
+        <DayField
+          label="Runs again on"
+          hint="Leave it empty to pause until someone resumes it."
+          name="endsAt"
+          value={endsAt}
+          onChange={setEndsAt}
+          min={startsAt && nextDay(startsAt)}
+          placeholder="Not known yet"
+          clearable
+        />
+      </div>
+      <TextField name="reason" label="Why" hint="Only staff see this." value={reason} onChange={(event) => setReason(event.target.value)} />
+    </FormDialog>
   )
 }

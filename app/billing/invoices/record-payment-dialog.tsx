@@ -3,18 +3,10 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { SelectField, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { SaveBlock } from "@/components/form/summary"
+import { formatSum } from "@/lib/format"
 import type { PaymentMethod } from "@/lib/service/HsService"
 import { recordPaymentAction } from "./actions"
 
@@ -46,9 +38,8 @@ export function RecordPaymentDialog({
   onClose,
 }: Readonly<{ invoice: InvoiceToPay; onClose: () => void }>) {
   const router = useRouter()
-  // Without a trigger of its own, the dialog must hand focus back itself.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [amount, setAmount] = useState(String(invoice.outstanding))
   const [method, setMethod] = useState<PaymentMethod>("virement")
   const [reference, setReference] = useState("")
@@ -64,6 +55,7 @@ export function RecordPaymentDialog({
 
   const submit = async () => {
     setPending(true)
+    setError(null)
     try {
       const formData = new FormData()
       formData.set("id", invoice.id)
@@ -80,7 +72,7 @@ export function RecordPaymentDialog({
       } else if (result.unsure) {
         unsure()
       } else {
-        toast.error(PAYMENT_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "Failed to record payment")
+        setError(PAYMENT_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "The payment could not be recorded.")
       }
     } catch {
       unsure()
@@ -89,59 +81,45 @@ export function RecordPaymentDialog({
     }
   }
 
+  const paid = Number(amount)
+  const rest = Math.round((invoice.outstanding - paid) * 1000) / 1000
+  const wrong = amount.trim() === "" || !(paid > 0) ? "Type an amount above 0." : rest < 0 ? `Only ${formatSum(invoice.outstanding)} is left to pay.` : null
+
   return (
-    <AlertDialog open onOpenChange={(open) => !open && !pending && onClose()}>
-      <AlertDialogContent onCloseAutoFocus={() => opener?.focus()}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Record a payment</AlertDialogTitle>
-          <AlertDialogDescription>
-            Against {invoice.label}. Partial payments are allowed.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="grid gap-3 py-2">
-          <div className="grid gap-2">
-            <Label htmlFor={`amount-${invoice.id}`}>Amount (TND)</Label>
-            <Input
-              id={`amount-${invoice.id}`}
-              type="number"
-              min="0"
-              step="0.001"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`method-${invoice.id}`}>Method</Label>
-            <select
-              id={`method-${invoice.id}`}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-            >
-              {PAYMENT_METHODS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`reference-${invoice.id}`}>Reference</Label>
-            <Input
-              id={`reference-${invoice.id}`}
-              placeholder="Transfer or receipt number"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </div>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <Button disabled={pending || !amount} onClick={submit}>
-            {pending ? "Recording..." : "Record payment"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <FormDialog
+      small
+      title="Record a payment"
+      description={`For ${invoice.label}. A part of it is fine too.`}
+      // The answer decides what happens next, so it cannot be closed before.
+      onClose={() => !pending && onClose()}
+      onSubmit={submit}
+      aside={<SaveBlock label="Record payment" pending={pending} missing={wrong} error={error} />}
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          name="amount"
+          label="Amount, in TND"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.001"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          hint={!wrong && rest > 0 ? `${formatSum(rest)} stays open.` : `${formatSum(invoice.outstanding)} is left to pay.`}
+        />
+        <SelectField name="method" label="Paid by" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+          {PAYMENT_METHODS.map(({ value, label }) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </SelectField>
+      </div>
+      <TextField
+        name="reference"
+        label="Reference"
+        hint="The number of the transfer or the receipt."
+        value={reference}
+        onChange={(event) => setReference(event.target.value)}
+      />
+    </FormDialog>
   )
 }

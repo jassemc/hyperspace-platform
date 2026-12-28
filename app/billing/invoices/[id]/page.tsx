@@ -1,3 +1,4 @@
+import { StatusTag } from "@/components/status-tag"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, Download } from "lucide-react"
@@ -6,7 +7,6 @@ import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
 import { apiString } from "@/lib/api-value"
 import { formatDate, formatPriceHt, formatVatRate } from "@/lib/format"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
     Table,
@@ -17,7 +17,7 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { leftToPay } from "../left-to-pay"
-import { INVOICE_STATUS_CLASSES, INVOICE_STATUS_LABELS } from "../invoice-status"
+import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "../invoice-status"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
 function lineVat(charge: ChargeDto): number {
@@ -79,12 +79,9 @@ export default async function InvoicePage({
                             <h1 className="font-mono text-2xl font-semibold">{invoice.number}</h1>
                             <p className="pt-1 text-sm text-muted-foreground">Billed to {billedTo}</p>
                         </div>
-                        <Badge
-                            variant="secondary"
-                            className={`${INVOICE_STATUS_CLASSES[invoice.status] ?? ""} border-0`}
-                        >
+                        <StatusTag tone={INVOICE_STATUS_TONES[invoice.status] ?? "off"}>
                             {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
-                        </Badge>
+                        </StatusTag>
                     </div>
 
                     <dl className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">

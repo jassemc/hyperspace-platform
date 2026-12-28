@@ -1,88 +1,98 @@
 "use client"
 
+import { panelIconButton } from "@/components/beside/panel"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Edit, Eye, Loader2, MoreHorizontal, UserPlus } from "lucide-react"
+import { ArrowRight, Edit, Loader2, MoreHorizontal, UserPlus } from "lucide-react"
 import type { OpportunityDto } from "@/lib/service/HsService"
-import { apiString } from "@/lib/api-value"
-import type { OptionsLoading } from "./use-opportunity-options"
+import { conversionBlocker, OPPORTUNITY_STAGE_EDITABLE_VALUES, OPPORTUNITY_STAGE_LABELS } from "./opportunity-meta"
+import { useOpportunityStage } from "./use-opportunity-stage"
 
 interface OpportunityRowActionsProps {
   opportunity: OpportunityDto
-  onDetails: (opportunity: OpportunityDto) => void
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
-  /** The row and the button waiting on data, if any. */
-  loading: OptionsLoading | null
-}
-
-/** Why the conversion is unavailable matters more than that it is. */
-function convertHint(closed: boolean, hasPlan: boolean): string {
-  if (closed) return "Already closed — reopen it to convert"
-  if (!hasPlan) return "Add a requested plan before converting"
-  return "Convert to a membership and assignment"
+  /** Drawn on the blue head of the panel instead of in a row. */
+  onPanel?: boolean
+  /** It is being read again, so what can be done may change. */
+  disabled?: boolean
+  /** It was moved to another stage. */
+  onDone?: () => void
 }
 
 /**
- * One "⋯" trigger per row; the actions live in a dropdown, matching the
- * bookings table. The dialogs themselves stay owned by the table, since edit
- * and convert first load their options before anything opens.
+ * What can be done with an opportunity, behind one "⋯", in its row and in its
+ * panel. The table owns the dialogs, so they outlive the menu.
  */
 export function OpportunityRowActions({
   opportunity,
-  onDetails,
   onEdit,
   onConvert,
-  loading,
+  onPanel = false,
+  disabled = false,
+  onDone,
 }: Readonly<OpportunityRowActionsProps>) {
-  const busy = loading !== null
-  const waiting = loading?.id === opportunity.id
-  // Converting a closed lead is refused: won/lost stamps closed_at.
-  const closed = Boolean(opportunity.closedAt)
-  // No plan, nothing to bill — onboarding refuses it. Shown but disabled,
-  // so the action stays discoverable and the hint says what is missing.
-  const hasPlan = Boolean(apiString(opportunity.requestedPlanId))
-  const label = opportunity.member?.fullName ?? "this opportunity"
+  const { id, member, stage } = opportunity
+  const { pending, moveTo } = useOpportunityStage({ id, name: member?.fullName || "Unnamed customer" })
+  const busy = disabled || pending
+  const Icon = pending ? Loader2 : MoreHorizontal
+  const label = <span className="sr-only">Open actions for {member?.fullName || "this opportunity"}</span>
 
   return (
     // Non-modal: a modal menu that hands off to a dialog races on the body's
     // pointer-events lock and can leave the whole page unclickable once the
     // dialog closes.
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8" disabled={busy}>
-          {waiting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <MoreHorizontal className="h-4 w-4" />
-          )}
-          <span className="sr-only">Open actions for {label}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onDetails(opportunity)}>
-          <Eye />
-          Details
-        </DropdownMenuItem>
+      {onPanel ? (
+        <DropdownMenuTrigger disabled={busy} className={panelIconButton}>
+          <Icon className={pending ? "size-5 animate-spin" : "size-5"} />
+          {label}
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-11" disabled={busy}>
+            <Icon className={pending ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            {label}
+          </Button>
+        </DropdownMenuTrigger>
+      )}
+      {/* On a phone the panel is a sheet, which turns off clicks on all that is drawn outside it. */}
+      <DropdownMenuContent align="end" className="pointer-events-auto">
         <DropdownMenuItem onSelect={() => onEdit(opportunity)}>
           <Edit />
           Edit
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={closed || !hasPlan}
-          onSelect={() => onConvert(opportunity)}
-          title={convertHint(closed, hasPlan)}
-        >
-          <UserPlus />
-          Convert
-        </DropdownMenuItem>
+        {!conversionBlocker(opportunity) && (
+          <DropdownMenuItem onSelect={() => onConvert(opportunity)}>
+            <UserPlus />
+            Turn into a membership
+          </DropdownMenuItem>
+        )}
+        {/* Won comes from a membership, and is never left from here. */}
+        {stage !== "won" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Move to</DropdownMenuLabel>
+            {OPPORTUNITY_STAGE_EDITABLE_VALUES.filter((value) => value !== stage).map((value) => (
+              <DropdownMenuItem
+                key={value}
+                onSelect={async () => {
+                  if (await moveTo(value)) onDone?.()
+                }}
+              >
+                <ArrowRight />
+                {OPPORTUNITY_STAGE_LABELS[value]}
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

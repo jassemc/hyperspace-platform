@@ -8,14 +8,15 @@ import { AddCreditForm } from "./add-credit-form"
 export function AddCreditButton({
   defaultMemberId,
   defaultCompanyId,
-}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string }> = {}) {
+  defaultCustomerName,
+}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string; defaultCustomerName?: string }> = {}) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   return (
     <>
-      <Button onClick={() => setIsDrawerOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
-        Add Credit
+      <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
+        <Plus />
+        Add credit
       </Button>
       {isDrawerOpen && (
         <AddCreditForm
@@ -23,6 +24,7 @@ export function AddCreditButton({
           onClose={() => setIsDrawerOpen(false)}
           defaultMemberId={defaultMemberId}
           defaultCompanyId={defaultCompanyId}
+          defaultCustomerName={defaultCustomerName}
         />
       )}
     </>

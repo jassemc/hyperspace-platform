@@ -19,11 +19,13 @@ const comparablePhone = (phone: string) =>
 
 /**
  * What was typed with this request and differs from the member's record: one
- * member can hold several leads, one per website request.
+ * member can hold several leads, one per website request. The company is always
+ * given, since a lead's member carries none to compare it with.
  */
 export function differentContact(opportunity: OpportunityDto): {
   name: string | null
   phone: string | null
+  company: string | null
 } {
   const name = apiString(opportunity.contactName)?.trim() || null
   const memberName = opportunity.member?.fullName ?? ""
@@ -32,5 +34,6 @@ export function differentContact(opportunity: OpportunityDto): {
   return {
     name: name && comparable(name) !== comparable(memberName) ? name : null,
     phone: phone && comparablePhone(phone) !== comparablePhone(memberPhone) ? phone : null,
+    company: apiString(opportunity.contactCompany)?.trim() || null,
   }
 }

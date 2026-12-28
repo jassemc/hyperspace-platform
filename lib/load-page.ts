@@ -10,6 +10,12 @@ export async function loadPage<T>(
   return page === null ? { results: null, total: 0 } : pageResult<T>(page)
 }
 
+/** How many rows a list has, without the rows; undefined when they could not be counted. Ask with `limit: 1`. */
+export async function loadCount(what: string, load: Promise<unknown>): Promise<number | undefined> {
+  const page = await loadOrNull(what, load)
+  return page === null ? undefined : pageResult(page).total
+}
+
 /** Names by id, for rows that carry only the id. Empty when they could not be loaded. */
 export async function loadNames(
   what: string,

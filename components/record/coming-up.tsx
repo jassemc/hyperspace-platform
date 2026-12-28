@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { useOpenBooking } from "@/components/shell/open-booking"
 import type { BookingDto } from "@/lib/service/HsService"
 import { formatTimeOfDay } from "@/lib/format"
@@ -9,7 +10,7 @@ import { RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 type Block = { results: BookingDto[]; total: number }
 
 function Waiting() {
-  return <span className="rounded-md bg-waiting px-2 py-0.5 font-semibold">Not confirmed</span>
+  return <StatusTag tone="waiting">Not confirmed</StatusTag>
 }
 
 /** The next bookings, confirmed or waiting for an answer; each opens its details in place. */
@@ -20,12 +21,13 @@ export function ComingUp({
   timeZone,
   allHref,
 }: Readonly<{ confirmed: Block; waiting: Block | null; today: string; timeZone: string; allHref: string }>) {
-  const { openBooking, bookingDialog } = useOpenBooking()
   const bookings = [...confirmed.results, ...(waiting?.results ?? [])]
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
     .slice(0, 5)
   const total = confirmed.total + (waiting?.total ?? 0)
-  if (bookings.length === 0) return null
+  const { openBooking, bookingSheet } = useOpenBooking({ rows: bookings, version: confirmed, timeZone })
+  // The last one cancelled stays open to read.
+  if (bookings.length === 0) return bookingSheet
 
   return (
     <RecordSection
@@ -51,7 +53,7 @@ export function ComingUp({
           )
         })}
       </RecordRows>
-      {bookingDialog}
+      {bookingSheet}
     </RecordSection>
   )
 }

@@ -1,10 +1,12 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { CheckinDto, CheckinMethod } from "@/lib/service/HsService"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { RowLink } from "@/components/row-link"
+import { StackedLabel } from "@/components/stacked-label"
 import { formatDateTime, formatEnumLabel } from "@/lib/format"
 import { CheckoutButton } from "./checkout-button"
 
@@ -15,11 +17,6 @@ interface ColumnsProps {
   hideMember?: boolean
   locationNames?: Record<string, string>
   timeZone: string
-}
-
-/** Names a time once its column heading is gone. */
-function StackedLabel({ children }: Readonly<{ children: string }>) {
-  return <span className="hidden text-muted-foreground @max-2xl:inline">{children} </span>
 }
 
 /** Minutes between check-in and check-out, or since check-in when still open. */
@@ -68,22 +65,22 @@ export const createColumns = ({
   },
   {
     accessorKey: "checkedInAt",
-    meta: { stacked: "col-start-1 row-start-2" },
+    meta: { stacked: hideMember ? "col-start-1 row-start-1" : "col-start-1 row-start-2" },
     header: "Checked in",
     cell: ({ row }) => <span><StackedLabel>In</StackedLabel>{formatDateTime(row.original.checkedInAt, timeZone)}</span>,
   },
   {
     accessorKey: "checkedOutAt",
-    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
+    meta: { stacked: hideMember ? "col-start-2 row-start-1 justify-self-end" : "col-start-2 row-start-2 justify-self-end" },
     header: "Checked out",
     cell: ({ row }) => {
       const value = row.getValue<string | null>("checkedOutAt")
       return value ? (
         <span><StackedLabel>Out</StackedLabel>{formatDateTime(value, timeZone)}</span>
       ) : (
-        <Badge variant="secondary" className="border-0 bg-tint text-foreground">
+        <StatusTag tone="good">
           Here now
-        </Badge>
+        </StatusTag>
       )
     },
   },
@@ -112,12 +109,12 @@ export const createColumns = ({
   },
   {
     id: "actions",
-    meta: { stacked: "col-start-2 row-start-1 justify-self-end" },
-    header: "Actions",
+    meta: { className: "text-right", stacked: hideMember ? "col-start-2 row-start-5 justify-self-end" : "col-start-2 row-start-1 justify-self-end" },
+    header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const checkin = row.original
       // Only an open interval can be closed.
-      if (checkin.checkedOutAt) return <span className="text-muted-foreground @max-2xl:hidden">-</span>
+      if (checkin.checkedOutAt) return null
       return (
         <CheckoutButton
           checkinId={checkin.id}
@@ -127,5 +124,8 @@ export const createColumns = ({
     },
   },
   ]
-  return columns.filter((column) => !(hideMember && column.id === "member"))
+  if (!hideMember) return columns
+  // Without the member, a visit is known by its day.
+  const [, location, checkedIn, ...rest] = columns
+  return [checkedIn, location, ...rest]
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
+import { creditReason, cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
 
 const TUNIS = "Africa/Tunis" // UTC+1, no summer time
 const TODAY = "2026-12-28"
@@ -53,11 +53,15 @@ describe("creditsLeft", () => {
     expect(creditsLeft(blocks, memberships)[0]).toMatchObject({ left: 7, of: 10 })
   })
 
-  it("gives no total when a membership is unknown, more is left than the plan gives, or it is too many to draw", () => {
+  it("gives no total when a membership is unknown, or more is left than the plan gives", () => {
     const blocks = [{ membershipId: "a", balances: [balance()] }]
     expect(creditsLeft(blocks, [])[0].of).toBeNull()
     expect(creditsLeft(blocks, [granting("a", { meeting_room: 5 })])[0].of).toBeNull()
-    expect(creditsLeft(blocks, [granting("a", { meeting_room: 40 })])[0].of).toBeNull()
+      })
+
+  it("keeps a large total, which is drawn as piles", () => {
+    const blocks = [{ membershipId: "a", balances: [balance()] }]
+    expect(creditsLeft(blocks, [granting("a", { meeting_room: 40 })])[0].of).toBe(40)
   })
 
   it("puts the kinds with credits left first and drops those never granted", () => {
@@ -153,5 +157,13 @@ describe("shortDay", () => {
 describe("lastDay", () => {
   it("is the day before an exclusive end", () => {
     expect(lastDay("2027-01-01")).toBe("2026-12-31")
+  })
+})
+
+describe("creditReason", () => {
+  it("leaves out the id of the booking", () => {
+    expect(creditReason("booking 4b88b6c0-009e-4e52-a637-16ca5f83eb2f")).toBe("booking")
+    expect(creditReason("membership created — Full time +")).toBe("membership created — Full time +")
+    expect(creditReason(null)).toBe("")
   })
 })

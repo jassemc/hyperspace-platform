@@ -5,12 +5,11 @@ import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Ban, Check, Edit, Eye, MoreHorizontal, UserX } from "lucide-react"
+import { MoreHorizontal } from "lucide-react"
 import type { BookingDto } from "@/lib/service/HsService"
+import { BookingActionItems, type BookingQuestion } from "./booking-action-items"
 import { CancelBookingAlert } from "./cancel-booking-alert"
 import { ConfirmBookingDialog } from "./confirm-booking-dialog"
 import { MarkNoShowAlert } from "./mark-no-show-alert"
@@ -18,7 +17,6 @@ import { useBookingMutations } from "./use-booking-mutations"
 
 interface BookingRowActionsProps {
   booking: BookingDto
-  onDetails: () => void
   onEdit: () => void
 }
 
@@ -28,28 +26,13 @@ interface BookingRowActionsProps {
  * because the menu unmounts its content on close and would take an inline
  * dialog down with it.
  */
-export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<BookingRowActionsProps>) {
-  const {
-    label,
-    pending,
-    canConfirm,
-    canCancel,
-    canMarkNoShow,
-    noShowHint,
-    confirm,
-    cancel,
-    markNoShow,
-  } = useBookingMutations(booking)
-  const [cancelOpen, setCancelOpen] = useState(false)
-  const [noShowOpen, setNoShowOpen] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
-
-  const confirmHint = canConfirm ? undefined : "Only a waiting booking can be confirmed"
-  const cancelHint = canCancel
-    ? undefined
-    : booking.status === "no_show"
-      ? "Marked as a no-show"
-      : "Already cancelled"
+export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowActionsProps>) {
+  const can = useBookingMutations(booking)
+  const { label, pending, confirm, cancel, markNoShow } = can
+  const [asking, setAsking] = useState<BookingQuestion | null>(null)
+  const close = (open: boolean) => {
+    if (!open) setAsking(null)
+  }
 
   return (
     <>
@@ -64,48 +47,18 @@ export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<Booki
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onDetails}>
-            <Eye />
-            Details
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onEdit}>
-            <Edit />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!canConfirm} onSelect={() => setConfirmOpen(true)} title={confirmHint}>
-            <Check />
-            Confirm
-          </DropdownMenuItem>
-          {/* One-way status change, so it asks first. */}
-          <DropdownMenuItem
-            disabled={!canMarkNoShow}
-            onSelect={() => setNoShowOpen(true)}
-            title={noShowHint}
-          >
-            <UserX />
-            Mark as no-show
-          </DropdownMenuItem>
-          {/* Cancelling frees the slot and cannot be undone here, so it asks first. */}
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={!canCancel}
-            onSelect={() => setCancelOpen(true)}
-            title={cancelHint}
-          >
-            <Ban />
-            {canConfirm ? "Decline" : "Cancel booking"}
-          </DropdownMenuItem>
+          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} />
         </DropdownMenuContent>
       </DropdownMenu>
 
       <CancelBookingAlert
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
+        open={asking === "cancel"}
+        onOpenChange={close}
+        booking={booking}
         label={label}
         pending={pending === "cancel"}
         onConfirm={async () => {
-          if (await cancel()) setCancelOpen(false)
+          if (await cancel()) setAsking(null)
         }}
       />
 
@@ -114,10 +67,9 @@ export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<Booki
           reuses this component instance for whichever row sits at this
           position — without the gate, a previous booking's free choice
           would survive into the next row's dialog. */}
-      {confirmOpen && (
+      {asking === "confirm" && (
         <ConfirmBookingDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
+          onOpenChange={close}
           booking={booking}
           pending={pending === "confirm"}
           // BookingCompanyDto on the row only carries id/name — no `tags` —
@@ -125,18 +77,20 @@ export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<Booki
           // field on that summary DTO would enable it; out of scope here.
           partnerTagged={false}
           onConfirm={async (opts) => {
-            if (await confirm(opts)) setConfirmOpen(false)
+            const answer = await confirm(opts)
+            if (answer === true) setAsking(null)
+            return answer
           }}
         />
       )}
 
       <MarkNoShowAlert
-        open={noShowOpen}
-        onOpenChange={setNoShowOpen}
+        open={asking === "no_show"}
+        onOpenChange={close}
         label={label}
         pending={pending === "no_show"}
         onConfirm={async () => {
-          if (await markNoShow()) setNoShowOpen(false)
+          if (await markNoShow()) setAsking(null)
         }}
       />
     </>

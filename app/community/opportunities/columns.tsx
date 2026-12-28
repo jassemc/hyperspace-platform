@@ -1,217 +1,87 @@
 "use client"
 
-import { RowButton } from "@/components/row-link"
-import { Badge } from "@/components/ui/badge"
+import { RowOpener } from "@/components/row-link"
+import { StatusTag } from "@/components/status-tag"
 import type { ColumnDef } from "@tanstack/react-table"
-import type { OpportunityDto, OpportunityInterest, OpportunityStage } from "@/lib/service/HsService"
-import { formatDate, formatDateTime, formatPriceHt } from "@/lib/format"
-import type { OptionsLoading } from "./use-opportunity-options"
-import { apiNumber, apiString } from "@/lib/api-value"
+import type { OpportunityDto } from "@/lib/service/HsService"
+import { formatDate, formatPriceHt } from "@/lib/format"
+import { cn } from "@/lib/utils"
+import { OPPORTUNITY_STAGE_LABELS, OPPORTUNITY_STAGE_TONES, opportunityValue } from "./opportunity-meta"
+import { RequestedAs, Wants } from "./opportunity-parts"
 import { OpportunityRowActions } from "./opportunity-row-actions"
-import {
-  OPPORTUNITY_INTEREST_LABELS,
-  OPPORTUNITY_STAGE_CLASSES,
-  OPPORTUNITY_STAGE_LABELS,
-  opportunityValue,
-  valueBreakdown,
-} from "./opportunity-meta"
-import { formatRequestedDates } from "./requested-dates"
-import { differentContact } from "./request-contact"
-import { BOOKING_STATUS_LABELS } from "@/app/booking/bookings/booking-status"
 
 interface ColumnsProps {
-  onDetails: (opportunity: OpportunityDto) => void
+  /** Where the opportunity opens beside the list. */
+  hrefFor: (id: string) => string
+  onOpen: (opportunity: OpportunityDto) => void
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
-  /** The row and the button waiting on data, if any. */
-  loading?: OptionsLoading | null
 }
 
 export const createColumns = ({
-  onDetails,
+  hrefFor,
+  onOpen,
   onEdit,
   onConvert,
-  loading = null,
 }: ColumnsProps): ColumnDef<OpportunityDto>[] => [
   {
     id: "member",
-    // The row names its own member now; no lookup table, no "Unknown" past
-    // the first hundred.
-    accessorFn: (opportunity) => opportunity.member?.fullName ?? "",
-    header: "Member",
-    cell: ({ row }) => {
-      const member = row.original.member
-      if (!member?.fullName) {
-        return <RowButton onClick={() => onDetails(row.original)}>Unknown</RowButton>
-      }
-      const typedName = differentContact(row.original).name
-      return (
-        <div className="flex flex-col">
-          <RowButton onClick={() => onDetails(row.original)}>{member.fullName}</RowButton>
-          {member.email && (
-            <span className="text-xs text-muted-foreground">{member.email}</span>
-          )}
-          {typedName && (
-            <span className="text-xs text-muted-foreground">
-              Requested as {typedName}
-            </span>
-          )}
-        </div>
-      )
-    },
+    header: "Customer",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
+    cell: ({ row }) => (
+      <div className="flex flex-col items-start text-base">
+        <RowOpener id={row.original.id} href={hrefFor(row.original.id)} onOpen={() => onOpen(row.original)}>
+          {row.original.member?.fullName || "Unnamed customer"}
+        </RowOpener>
+        <span className="text-muted-foreground">
+          <RequestedAs opportunity={row.original} />
+        </span>
+      </div>
+    ),
   },
   {
     id: "requested",
-    header: "Requested",
-    cell: ({ row }) => {
-      const { requestedPlan, requestedResource, booking } = row.original
-      // The days the visitor asked for — a trial day, a meeting, a whole stay.
-      const requestedDates = formatRequestedDates(
-        apiString(row.original.requestedDate),
-        apiString(row.original.requestedEndDate)
-      )
-      // A booking request already holds a space and a time: show those.
-      if (booking) {
-        // A cancelled or missed booking must not read like a live one.
-        const live = booking.status === "pending" || booking.status === "confirmed"
-        return (
-          <div className="flex flex-col">
-            {requestedPlan && <span>{requestedPlan.name}</span>}
-            {requestedResource && (
-              <span className="text-xs text-muted-foreground">
-                {requestedResource.name}
-              </span>
-            )}
-            {requestedDates && (
-              <span className="text-xs text-muted-foreground">
-                {requestedDates}
-              </span>
-            )}
-            <span>{booking.resourceName}</span>
-            <span className="text-xs text-muted-foreground">
-              {formatDateTime(booking.startsAt, booking.timezone)} –{" "}
-              {formatDateTime(booking.endsAt, booking.timezone)}
-            </span>
-            {!live && (
-              <span className="text-xs text-destructive">
-                {BOOKING_STATUS_LABELS[booking.status]}
-              </span>
-            )}
-          </div>
-        )
-      }
-      const hasPlanOrSpace = Boolean(requestedPlan || requestedResource)
-      if (!hasPlanOrSpace && !requestedDates) {
-        return <span className="text-muted-foreground">-</span>
-      }
-      // Same shape whether or not a plan was asked for: the plan line
-      // leads, the date sits under it like the space does.
-      return (
-        <div className="flex flex-col">
-          <span>{requestedPlan?.name ?? "No plan"}</span>
-          {hasPlanOrSpace && (
-            <span className="text-xs text-muted-foreground">
-              {requestedResource?.name ?? "Space to assign"}
-            </span>
-          )}
-          {requestedDates && (
-            <span className="text-xs text-muted-foreground">
-              {requestedDates}
-            </span>
-          )}
-        </div>
-      )
-    },
+    header: "Wants",
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-2 min-w-0" },
+    cell: ({ row }) => <Wants opportunity={row.original} />,
   },
   {
-    accessorKey: "interest",
-    header: "Interest",
+    id: "expectedValue",
+    header: "Worth (HT)",
+    meta: { className: "text-right", stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => {
-      const value = row.getValue<OpportunityInterest>("interest")
+      // Shared with the panel, so the two cannot disagree.
+      const { total } = opportunityValue(row.original)
       return (
-        <Badge variant="outline" className="font-normal">
-          {OPPORTUNITY_INTEREST_LABELS[value] ?? value}
-        </Badge>
+        <span className={cn("text-base tabular-nums", total === null && "text-muted-foreground")}>
+          {total === null ? "No price yet" : formatPriceHt(total)}
+        </span>
       )
     },
   },
   {
     accessorKey: "stage",
     header: "Stage",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
-      const value = row.getValue<OpportunityStage>("stage")
+      const { stage } = row.original
       return (
-        <Badge variant="secondary" className={`${OPPORTUNITY_STAGE_CLASSES[value] ?? ""} border-0`}>
-          {OPPORTUNITY_STAGE_LABELS[value] ?? value}
-        </Badge>
+        <StatusTag tone={OPPORTUNITY_STAGE_TONES[stage] ?? "off"}>{OPPORTUNITY_STAGE_LABELS[stage] ?? stage}</StatusTag>
       )
-    },
-  },
-  {
-    id: "expectedValue",
-    accessorFn: (opportunity) => apiNumber(opportunity.expectedValue) ?? 0,
-    header: "Expected value",
-    cell: ({ row }) => {
-      // Shared with the details dialog, so the two cannot disagree.
-      const value = opportunityValue(row.original)
-      if (value.total === null) {
-        return <span className="text-muted-foreground">-</span>
-      }
-      const breakdown = valueBreakdown(value)
-
-      return (
-        <div className="flex flex-col">
-          <span>{formatPriceHt(value.total)}</span>
-          {breakdown && (
-            <span className="text-xs text-muted-foreground">{breakdown}</span>
-          )}
-        </div>
-      )
-    },
-  },
-  {
-    id: "source",
-    accessorFn: (opportunity) => apiString(opportunity.source) ?? "",
-    header: "Source",
-    cell: ({ row }) => {
-      const value = row.getValue<string>("source")
-      return value ? <span>{value}</span> : <span className="text-muted-foreground">-</span>
-    },
-  },
-  {
-    id: "code",
-    accessorFn: (opportunity) => apiString(opportunity.requestedDiscountCode) ?? "",
-    header: "Code",
-    cell: ({ row }) => {
-      const value = row.getValue<string>("code")
-      if (!value) return <span className="text-muted-foreground">-</span>
-      return <code className="rounded bg-muted px-1 text-xs">{value}</code>
-    },
-  },
-  {
-    accessorKey: "closedAt",
-    header: "Closed",
-    cell: ({ row }) => {
-      const value = row.getValue<string | null>("closedAt")
-      return value ? <span>{formatDate(value)}</span> : <span className="text-muted-foreground">Open</span>
     },
   },
   {
     accessorKey: "createdAt",
-    header: "Created",
-    cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
+    header: "Came in",
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
+    cell: ({ row }) => (
+      <span className="text-base text-muted-foreground tabular-nums">{formatDate(row.original.createdAt)}</span>
+    ),
   },
   {
     id: "actions",
-    header: "Actions",
-    cell: ({ row }) => (
-      <OpportunityRowActions
-        opportunity={row.original}
-        onDetails={onDetails}
-        onEdit={onEdit}
-        onConvert={onConvert}
-        loading={loading}
-      />
-    ),
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
+    cell: ({ row }) => <OpportunityRowActions opportunity={row.original} onEdit={onEdit} onConvert={onConvert} />,
   },
 ]

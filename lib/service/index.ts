@@ -9,6 +9,7 @@ import type {
   BookingQuoteRequestDto,
   CompanyStatsParams,
   ConfirmBookingDto,
+  CoverableBookingsQueryDto,
   CreateAmenityDto,
   CreateAssignmentDto,
   CreateBookingDto,
@@ -70,6 +71,7 @@ import type {
   PublicResourceAvailabilityParams,
   RelocateAssignmentDto,
   ResumeMembershipDto,
+  SetBookingCreditsDto,
   UpdateAmenityDto,
   UpdateBookingDto,
   UpdateCompanyDto,
@@ -433,6 +435,10 @@ export async function relocateAssignment(id: string, data: RelocateAssignmentDto
   return hsService.api.relocateAssignment(id, data, params);
 }
 
+export async function deleteAssignment(id: string, params?: RequestParams) {
+  return hsService.api.deleteAssignment(id, params);
+}
+
 export async function checkIn(data: CreateCheckinDto, params?: RequestParams) {
   return hsService.api.checkIn(data, params);
 }
@@ -477,6 +483,26 @@ export async function validateBooking(data: CreateBookingDto, params?: RequestPa
   return hsService.api.validateBooking(data, params);
 }
 
+export async function getCreateBookingCreditChoice(data: CreateBookingDto, params?: RequestParams) {
+  return hsService.api.getCreateBookingCreditChoice(data, params);
+}
+
+export async function getUpdateBookingCreditChoice(id: string, data: UpdateBookingDto, params?: RequestParams) {
+  return hsService.api.getUpdateBookingCreditChoice(id, data, params);
+}
+
+export async function getConfirmBookingCreditChoice(id: string, data: ConfirmBookingDto, params?: RequestParams) {
+  return hsService.api.getConfirmBookingCreditChoice(id, data, params);
+}
+
+export async function getBookingCreditOptions(id: string, params?: RequestParams) {
+  return hsService.api.getBookingCreditOptions(id, params);
+}
+
+export async function setBookingCredits(id: string, data: SetBookingCreditsDto, params?: RequestParams) {
+  return hsService.api.setBookingCredits(id, data, params);
+}
+
 export async function cancelBooking(id: string, params?: RequestParams) {
   return hsService.api.cancelBooking(id, params);
 }
@@ -511,6 +537,10 @@ export async function onboardLead(data: OnboardLeadDto, params?: RequestParams) 
 
 export async function quoteOnboarding(data: OnboardingQuoteDto, params?: RequestParams) {
   return hsService.api.quoteOnboarding(data, params);
+}
+
+export async function listCoverableBookings(data: CoverableBookingsQueryDto, params?: RequestParams) {
+  return hsService.api.listCoverableBookings(data, params);
 }
 
 export async function getAnalyticsOccupancy(query: AnalyticsOccupancyParams, params?: RequestParams) {

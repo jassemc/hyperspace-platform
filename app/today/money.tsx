@@ -53,8 +53,8 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
           "Nothing is overdue"
         )}
       </Figure>
-      <Figure title="Ready to invoice" href="/billing/charges?uninvoiced=true" amount={charges?.uninvoicedHt} className="bg-accent">
-        Before tax, not on an invoice yet
+      <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges?.uninvoicedHt} unit="TND HT" className="bg-accent">
+        Not on an invoice yet
       </Figure>
     </div>
   )
@@ -65,9 +65,10 @@ function Figure({
   title,
   href,
   amount,
+  unit = "TND",
   className,
   children,
-}: Readonly<{ title: string; href: string; amount: number | undefined; className: string; children: ReactNode }>) {
+}: Readonly<{ title: string; href: string; amount: number | undefined; unit?: string; className: string; children: ReactNode }>) {
   return (
     <div className={cn("relative px-4.5 py-4", className)}>
       <h3 className="font-semibold">
@@ -84,7 +85,7 @@ function Figure({
       ) : (
         <>
           <p className="text-[2rem] leading-tight font-extrabold tracking-[-0.03em] tabular-nums">
-            {formatAmount(amount)} <span className="font-extralight">TND</span>
+            {formatAmount(amount)} <span className="font-extralight">{unit}</span>
           </p>
           <p>{children}</p>
         </>

@@ -2,8 +2,8 @@ import { membershipSnapshot } from "@/app/community/memberships/membership-snaps
 import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto } from "@/lib/service/HsService"
 import { dayKey, formatEnumLabel, formatTimeOfDay } from "@/lib/format"
 
-/** More hexagons than this say less than the number beside them. */
-export const MAX_HEXAGONS = 12
+/** More credits than this are a bar instead of a hexagon each. */
+export const MAX_HEXAGONS = 9
 
 /** "Ines Mabrouk" as its heavy and its light part. */
 export function splitName(name: string): [string, string] {
@@ -15,8 +15,8 @@ export interface CreditsLeft {
   type: string
   left: number
   /**
-   * What the plans give, to read `left` against. Null unless it is true and
-   * readable. The API's `granted` cannot serve: it counts every credit ever
+   * What the plans give, to read `left` against. Null unless it is
+   * true. The API's `granted` cannot serve: it counts every credit ever
    * given, so it doubles with the first renewal.
    */
   of: number | null
@@ -46,7 +46,7 @@ export function creditsLeft(blocks: MembershipCreditBalancesDto[], memberships: 
     .map(([type, { left, allowance, nextExpiry }]) => ({
       type,
       left,
-      of: allowance && allowance >= left && allowance <= MAX_HEXAGONS ? allowance : null,
+      of: allowance && allowance >= left ? allowance : null,
       nextExpiry,
     }))
     .sort((a, b) => Number(b.left > 0) - Number(a.left > 0))
@@ -145,6 +145,11 @@ export function dueWords(
 export function sentence(value: string): string {
   const words = formatEnumLabel(value)
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** Why credits moved, without the id of the booking behind it. */
+export function creditReason(reason: string | null | undefined): string {
+  return (reason ?? "").replace(/\s*\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "").trim()
 }
 
 /** How often a plan bills, to follow a price: "240 TND a month". */

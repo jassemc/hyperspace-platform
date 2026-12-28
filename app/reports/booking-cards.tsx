@@ -5,7 +5,7 @@ import { weekLabels } from "@/lib/stats"
 import { bookingStats, bookingTotals } from "@/app/booking/bookings/stats"
 
 export async function BookingCards() {
-  const stats = await bookingStats(undefined, undefined, undefined, undefined, undefined)
+  const stats = await bookingStats()
   const totals = bookingTotals(stats)
   // Unknown is not zero: without stats every figure is a dash.
   const figure = (value: number | undefined) => (value === undefined ? "–" : value)

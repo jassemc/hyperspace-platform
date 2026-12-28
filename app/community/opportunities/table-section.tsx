@@ -41,15 +41,16 @@ export async function OpportunityTableSection({
   const createdTo = firstParam(params.createdTo)
 
   const filters = { q, interest, source, createdFrom, createdTo }
-  const [{ results, total }, stats, waiting] = await Promise.all([
+  const [{ results, total }, stats, everySource, waiting] = await Promise.all([
     loadPage<OpportunityDto>(
       "opportunities",
       getListOpportunities({ limit, offset, sort: "DESC", stage, awaitingBooking: false, ...filters }),
     ),
-    // One grouped read behind the tab counts and the source options, narrowed
-    // by the same search, interest and dates as the rows, so the counts always
-    // describe the rows on screen.
-    opportunityStats(q, interest, createdFrom, createdTo, "listed"),
+    // Narrowed like the rows, so the tab counts always describe them.
+    opportunityStats(q, interest, createdFrom, createdTo, "listed", source),
+    // Without the source: a chosen one would be the only one left to choose.
+    // With none chosen this is the same read as the one above.
+    opportunityStats(q, interest, createdFrom, createdTo, "listed", undefined),
     // Only new leads wait behind a booking, so the other tabs miss none.
     stage && stage !== "new"
       ? null
@@ -65,12 +66,12 @@ export async function OpportunityTableSection({
       <OpportunityTable
         data={results}
         totalCount={total}
-        activeStage={stage}
         activeInterest={interest}
         activeSource={source}
         activeCreatedFrom={createdFrom}
         activeCreatedTo={createdTo}
         stats={stats}
+        sources={(everySource?.bySource ?? []).map((entry) => entry.source)}
       />
     </>
   )

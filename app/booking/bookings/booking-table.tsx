@@ -1,30 +1,24 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   BookingDto,
   BookingSource,
   BookingStatsDto,
-  BookingStatus,
   CompanyDto,
   MemberDto,
   ResourceDto,
 } from "@/lib/service/HsService"
 import type { BookingTab } from "./list-view"
-import { BookingDetailsDialog } from "./booking-details-dialog"
-import { BookingPanel } from "./booking-panel"
+import { useOpenBooking } from "@/components/shell/open-booking"
 import { useSelectedBooking } from "./use-selected-booking"
-import { useWideScreen } from "./use-wide-screen"
+import { useBookingBeside } from "./use-booking-beside"
 import { createColumns } from "./columns"
+import { ViewToggle } from "./view-toggle"
 import { BookingFormDialog } from "./booking-form-dialog"
-import { BOOKING_PAGE_TABS, BOOKING_STATUS_TABS } from "./booking-status"
+import { BOOKING_PAGE_TABS, BOOKING_SOURCE_LABELS, BOOKING_SOURCE_VALUES, BOOKING_STATUS_TABS } from "./booking-status"
 import { bookingTotals } from "./totals"
-import { formatEnumLabel } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 interface BookingTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -35,14 +29,13 @@ interface BookingTableProps {
   companies?: CompanyDto[]
   timeZone: string
   stats?: BookingStatsDto | null
-  activeStatus?: BookingStatus
   /**
    * The tab the Bookings page chose. Set there only: its rows then open
    * beside the list instead of over it.
    */
   tab?: BookingTab
-  /** The live number of waiting requests, as in the heading; the other counts are cached. */
-  waiting?: number | null
+  /** How many are confirmed and not over yet; the stats do not say. */
+  upcoming?: number | null
   activeSource?: BookingSource
   activeResourceId?: string
   activeFrom?: string
@@ -50,12 +43,16 @@ interface BookingTableProps {
   /** Creation-time window (#87). */
   activeCreatedFrom?: string
   activeCreatedTo?: string
-  /** Member page: every row is theirs, so no Customer column and no filters. */
+  /** Member page: every row is theirs, so no Customer column. */
   hideCustomer?: boolean
   showFilters?: boolean
+  /** The page has its own search box. */
+  searchElsewhere?: boolean
   /** Forwarded to the create dialog so the customer starts on them. */
   defaultMemberId?: string
   defaultCompanyId?: string
+  /** Their name, which the first hundred names may lack. */
+  defaultCustomerName?: string
 }
 
 export function BookingTable({
@@ -66,9 +63,8 @@ export function BookingTable({
   companies,
   timeZone,
   stats,
-  activeStatus,
   tab,
-  waiting,
+  upcoming,
   activeSource,
   activeResourceId,
   activeFrom,
@@ -77,8 +73,10 @@ export function BookingTable({
   activeCreatedTo,
   hideCustomer = false,
   showFilters = true,
+  searchElsewhere = false,
   defaultMemberId,
   defaultCompanyId,
+  defaultCustomerName,
 }: Readonly<BookingTableProps>) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [editingBooking, setEditingBooking] = useState<BookingDto | null>(null)
@@ -93,38 +91,22 @@ export function BookingTable({
     setEditingBooking(null)
   }
 
-  const [dialogBooking, setDialogBooking] = useState<BookingDto | null>(null)
-  const selected = useSelectedBooking(data, tab)
-  const wide = useWideScreen()
-  // A booking opened from here or from the search takes the focus; one the
-  // page was loaded with does not.
-  const [loadedWith] = useState(selected.id)
-  const [clicked, setClicked] = useState<string | null>(null)
-  const closePanel = () => {
-    const id = selected.id
-    selected.select(null)
-    setClicked(null)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-booking="${id}"]`)?.focus())
-  }
+  const over = useOpenBooking({ rows: data, timeZone, onEdit: handleEdit })
+  const selected = useSelectedBooking({ rows: data, tab, enabled: Boolean(tab) })
+  const beside = useBookingBeside({ selected, timeZone, onEdit: handleEdit })
 
+  const openDetails = ({ id }: BookingDto) => (tab ? beside.open(id) : over.openBooking(id))
   const columns = createColumns({
-    onOpen: tab
-      ? (booking) => {
-          setClicked(booking.id)
-          selected.select(booking.id)
-        }
-      : setDialogBooking,
+    onOpen: openDetails,
     hrefFor: tab ? selected.hrefFor : undefined,
     onEdit: handleEdit,
     timeZone,
     hideCustomer,
   })
 
-  // The counts cannot follow the "Requested" filter, so none is shown beside it.
-  const totals = bookingTotals(activeCreatedFrom || activeCreatedTo ? null : (stats ?? null))
+  const totals = bookingTotals(stats ?? null)
   const countFor = (status: string) => {
-    if (status === "upcoming") return undefined
-    if (status === "pending" && typeof waiting === "number") return waiting
+    if (status === "upcoming") return upcoming ?? undefined
     return totals.countFor(status)
   }
   const statusTabs = tab ? BOOKING_PAGE_TABS : BOOKING_STATUS_TABS
@@ -134,23 +116,14 @@ export function BookingTable({
       key: "resourceId",
       label: "Resource",
       value: activeResourceId,
-      options: resources.map((resource) => ({
-        value: resource.id,
-        label: resource.name,
-        count: (stats?.byResource ?? []).find(
-          (row) => row.resourceId === resource.id
-        )?.count,
-      })),
+      // No counts here: the API's are for every tab, not for the one shown.
+      options: resources.map(({ id, name }) => ({ value: id, label: name })),
     },
     {
       key: "source",
       label: "Source",
       value: activeSource,
-      options: (stats?.bySource ?? []).map((entry) => ({
-        value: entry.source,
-        label: formatEnumLabel(entry.source),
-        count: entry.count,
-      })),
+      options: BOOKING_SOURCE_VALUES.map((value) => ({ value, label: BOOKING_SOURCE_LABELS[value] })),
     },
     {
       kind: "dateRange",
@@ -182,35 +155,9 @@ export function BookingTable({
     },
   ]
 
-  const panel =
-    selected.booking === undefined ? (
-      <Skeleton className="h-96 w-full rounded-xl" />
-    ) : selected.booking === null ? (
-      <div className="rounded-xl bg-accent p-5">
-        {wide === false && <SheetTitle>Booking</SheetTitle>}
-        <p className="pb-3">Could not open this booking. It may no longer exist.</p>
-        <Button variant="outline" size="touch" onClick={closePanel}>
-          Close
-        </Button>
-      </div>
-    ) : (
-      <BookingPanel
-        key={selected.booking.id}
-        booking={selected.booking}
-        timeZone={timeZone}
-        inSheet={wide === false}
-        focusOnOpen={clicked === selected.booking.id || selected.booking.id !== loadedWith}
-        checking={selected.checking}
-        onEdit={handleEdit}
-        onClose={closePanel}
-      />
-    )
-
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${tab ?? activeStatus ?? "all"}-${activeResourceId ?? "any"}-${activeSource ?? "any"}-${activeFrom ?? ""}-${activeTo ?? ""}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}
@@ -218,6 +165,7 @@ export function BookingTable({
         timeZone={timeZone}
         showStatusTabs
         statusTab={tab}
+        recordParam="booking"
         statusTabOptions={statusTabs.map((option) => ({
           ...option,
           count: countFor(option.value),
@@ -231,44 +179,17 @@ export function BookingTable({
               : undefined
         }
         serverSearch
+        searchElsewhere={searchElsewhere || Boolean(tab)}
         searchPlaceholder={hideCustomer ? "Find a title or note" : "Find a customer, title or note"}
         stacked
-        aside={
-          selected.id && wide ? (
-            <aside aria-label="Booking" className="sticky top-4 max-h-[calc(100dvh-2rem)] w-96 shrink-0 overflow-y-auto pr-4">
-              {panel}
-            </aside>
-          ) : undefined
-        }
+        framed
+        tools={tab && <ViewToggle />}
+        aside={beside.aside}
+        onRowClick={openDetails}
         selectedRow={tab ? (booking) => booking.id === selected.id : undefined}
       />
-      {selected.id && wide === false && (
-        <Sheet open onOpenChange={(open) => !open && closePanel()}>
-          <SheetContent
-            aria-describedby={undefined}
-            className={cn(
-              "w-full gap-0 overflow-y-auto sm:max-w-md [&>button:last-child]:top-3 [&>button:last-child]:right-3 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center [&>button:last-child]:opacity-100",
-              // The close button sits on the blue head once the booking is there.
-              selected.booking && "[&>button:last-child]:text-white",
-            )}
-          >
-            {selected.booking === undefined && <SheetTitle className="sr-only">Booking</SheetTitle>}
-            {panel}
-          </SheetContent>
-        </Sheet>
-      )}
-      {dialogBooking && (
-        <BookingDetailsDialog
-          booking={dialogBooking}
-          timeZone={timeZone}
-          open
-          onOpenChange={(open) => !open && setDialogBooking(null)}
-          onEdit={() => {
-            setDialogBooking(null)
-            handleEdit(dialogBooking)
-          }}
-        />
-      )}
+      {beside.sheet}
+      {over.bookingSheet}
       {/* Mounted only while open, like add-booking-button.tsx and the
           calendar: the form's children fetch their lookups (members,
           companies, availability) in mount effects, so a permanently
@@ -287,7 +208,7 @@ export function BookingTable({
           timeZone={timeZone}
           prefill={
             defaultMemberId || defaultCompanyId
-              ? { memberId: defaultMemberId, companyId: defaultCompanyId }
+              ? { memberId: defaultMemberId, companyId: defaultCompanyId, customerName: defaultCustomerName }
               : undefined
           }
         />

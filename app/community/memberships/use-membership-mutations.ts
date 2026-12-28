@@ -34,7 +34,7 @@ export function pauseBlocker(m: MembershipDto): string | null {
 }
 /** Resources are allocated against a running membership only. */
 export function assignBlocker(m: MembershipDto): string | null {
-  if (m.status !== "active") return "Only an active membership can be assigned a resource"
+  if (m.status !== "active") return "Only an active membership can be given a room"
   return null
 }
 export function resumeBlocker(m: MembershipDto): string | null {
@@ -50,7 +50,7 @@ function messageFor(result: ActionState, fallback: string): string {
     case "membership_cancelled": return "A cancelled membership cannot be renewed."
     case "membership_not_pausable": return "Only an active membership can be paused."
     case "pause_outside_membership": return "The pause must fall inside the membership's term."
-    case "pause_end_before_start": return "The pause ends before it starts."
+    case "pause_end_before_start": return "A pause lasts at least one day. Choose a later day to run again."
     case "pause_overlap": return "That pause overlaps an existing one."
     case "membership_not_paused": return "Only a paused membership can be resumed."
     default: return result.error ?? fallback

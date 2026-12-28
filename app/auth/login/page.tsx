@@ -1,72 +1,68 @@
-import { LoginForm } from "@/components/login-form";
-import { createClient } from "@/lib/supabase/server";
-import { GalleryVerticalEnd } from "lucide-react";
-import Image from "next/image";
-import { redirect } from "next/navigation";
+import type { Metadata } from "next"
+import Image from "next/image"
+import { redirect } from "next/navigation"
+import { Logo } from "@/components/logo"
+import { nextPath } from "@/lib/auth/next-path"
+import { createClient } from "@/lib/supabase/server"
+import { LoginForm } from "./login-form"
+import { Spacewalker } from "./spacewalker"
+import { Stars } from "./stars"
 
-/** Why the user is looking at this page, when they did not ask to be. */
-const SIGN_IN_REASONS: Record<string, string> = {
-  expired: "Your session has expired. Please sign in again.",
-};
+export const metadata: Metadata = { title: "Log in" }
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  // #75 (S-11): an expired session used to drop the user here — or worse,
-  // leave them on a shell of empty tables — with nothing to explain it,
-  // which reads as an unprompted logout or as lost permissions.
-  const params = (await searchParams) ?? {};
-  const rawReason = params.reason;
-  const reason =
-    typeof rawReason === "string" ? SIGN_IN_REASONS[rawReason] : undefined;
+export default async function LoginPage({ searchParams }: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
+  const params = await searchParams
+  const next = nextPath(params.next)
+  const expired = params.reason === "expired"
 
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.getClaims();
-  if (!error && data?.claims) {
-    redirect("/today");
+  // An expired session can still look fine here while the API refuses it, and
+  // sending it back to Today would go round in a circle.
+  if (!expired) {
+    const { data } = await (await createClient()).auth.getClaims()
+    if (data?.claims) redirect(next)
   }
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
-        <div className="flex justify-center gap-2 md:justify-start">
-          <a href="#" className="flex items-center gap-2 font-medium">
-            <div className="text-primary-foreground flex size-6 items-center justify-center rounded-md">
-              <Image
-                src='/logo.png'
-                alt="logo"
-                width={24}
-                height={24}
-                className="object-contain"
-              />
-            </div>
-            Hyperspace
-          </a>
+      <div className="relative isolate flex flex-col gap-6 overflow-x-clip p-5 md:p-10">
+        <Stars />
+        <div role="img" aria-label="Hyperspace" className="flex justify-center lg:justify-start">
+          <Logo />
         </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-xs space-y-4">
-            {reason && (
-              <p
-                role="status"
-                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-              >
-                {reason}
+        <main className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-md">
+            <h1 className="text-center text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              Welcome back, {/* Two lines wherever one would leave the astronaut no room. */}
+              <br className="md:hidden lg:block xl:hidden" />
+              <span className="relative inline-block">
+                spacewalker
+                <Spacewalker />
+              </span>
+            </h1>
+            <p className="mt-3 text-center text-muted-foreground">Enter your email and password to come aboard.</p>
+            {expired && (
+              <p role="status" className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                Your session has expired. Please log in again.
               </p>
             )}
-            <LoginForm />
+            <div className="mt-8 md:mt-10">
+              <LoginForm next={next} />
+            </div>
           </div>
-        </div>
+        </main>
+        <footer className="text-center text-sm text-muted-foreground lg:text-left">
+          Copyright © {new Date().getFullYear()} Hyperspace
+        </footer>
       </div>
-      <div className="bg-muted relative hidden lg:block">
+      <div className="relative m-5 hidden overflow-hidden rounded-2xl bg-muted lg:ml-0 lg:block">
         <Image
-          src="/login.jpg"
-          alt="Image"
-          className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
-          width={500}
-          height={500}
+          src="/login-photo.jpg"
+          alt=""
+          fill
+          priority
+          // As wide as its half, or wider when the height decides: the photo is 3 by 2.
+          sizes="(min-width: 64rem) max(50vw, 150vh), 1px"
+          className="object-cover object-right"
         />
       </div>
     </div>

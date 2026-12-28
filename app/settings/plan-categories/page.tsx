@@ -1,12 +1,19 @@
-import { ListPage } from "@/components/list-page"
-import type { ListPageProps } from "@/lib/search-params"
-import { AddPlanCategoryButton } from "./add-plan-category-button"
-import { PlanCategoryTableSection } from "./table-section"
+import { isAdmin } from "@/lib/auth/role"
+import { loadAll } from "@/lib/load-all"
+import { getListPlanCategories, getListPlans } from "@/lib/service"
+import type { PlanCategoryDto, PlanDto } from "@/lib/service/HsService"
+import { PlanCategoryList } from "./plan-category-list"
 
-export default function PlanCategoriesPage({ searchParams }: Readonly<ListPageProps>) {
-  return (
-    <ListPage title="Plan categories" action={<AddPlanCategoryButton />}>
-      <PlanCategoryTableSection searchParams={searchParams} />
-    </ListPage>
-  )
+export default async function PlanCategoriesPage() {
+  const [categories, plans, canManage] = await Promise.all([
+    // The API returns them in display order.
+    loadAll<PlanCategoryDto>("plan categories", getListPlanCategories),
+    loadAll<PlanDto>("plans", getListPlans),
+    isAdmin(),
+  ])
+  const plansIn: Record<string, string[]> = {}
+  for (const { categoryId, name, status, hidden } of plans ?? []) {
+    if (categoryId && status === "active") (plansIn[categoryId] ??= []).push(hidden ? `${name} (hidden)` : name)
+  }
+  return <PlanCategoryList categories={categories} plansIn={plans && plansIn} canManage={canManage} />
 }

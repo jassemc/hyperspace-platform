@@ -1,18 +1,19 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { createCompany, updateCompany } from "@/lib/service"
 import type {
   AddressDto,
   CreateCompanyDto,
   UpdateCompanyDto,
 } from "@/lib/service/HsService"
-import { type ActionState, problem, text, clearableText, tags } from "@/lib/action-state"
+import { type ActionState, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 
 
 function revalidate(id?: string) {
   revalidatePath("/community/companies")
   if (id) revalidatePath(`/community/companies/${id}`)
+  revalidateTag("stats:companies")
 }
 
 function parseAddress(formData: FormData): AddressDto | undefined {
@@ -37,10 +38,8 @@ function parseCompanyPayload(formData: FormData): CreateCompanyDto {
   return {
     name,
     taxId: clearableText(formData, "taxId"),
-    // Format-validated by the API: "" fails @IsEmail/@IsUrl, so a blank field is omitted rather than cleared.
     email: text(formData, "email"),
     phone: clearableText(formData, "phone"),
-    // Format-validated by the API: "" fails @IsEmail/@IsUrl, so a blank field is omitted rather than cleared.
     website: text(formData, "website"),
     description: clearableText(formData, "description"),
     billingName: clearableText(formData, "billingName"),
@@ -76,11 +75,16 @@ export async function updateCompanyAction(
       return { success: false, error: "Company id is required" }
     }
 
-    const data: UpdateCompanyDto = {
-      ...parseCompanyPayload(formData),
+    const payload = parseCompanyPayload(formData)
+    const data = {
+      ...payload,
+      email: textOrNull(formData, "email"),
+      website: textOrNull(formData, "website"),
+      tags: payload.tags ?? [],
+      billingAddress: payload.billingAddress ?? null,
       // A blank date clears it; the DTO takes `null` for that, not "".
       startDate: clearableText(formData, "startDate") || null,
-    }
+    } as UpdateCompanyDto
     await updateCompany(id, data)
     revalidate(id)
     return { success: true }

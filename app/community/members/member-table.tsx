@@ -1,9 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { MemberFormDialog } from "./member-form-dialog"
-import type { MemberDto, MemberStatsDto, MemberStatus } from "@/lib/service/HsService"
+import type { MemberDto, MemberStatsDto } from "@/lib/service/HsService"
+import { memberPath } from "./[id]/member-route"
 import { createColumns } from "./columns"
 import { MEMBER_STATUS_TABS } from "./member-status"
 import { memberTotals } from "./totals"
@@ -13,20 +15,24 @@ interface MemberTableProps {
   data: MemberDto[] | null
   totalCount?: number
   stats?: MemberStatsDto | null
-  activeStatus?: MemberStatus
   /** ISO instants owned by the Created range filter. */
   activeCreatedFrom?: string
   activeCreatedTo?: string
+  /** On a company's page. */
+  hideCompany?: boolean
+  actions?: (member: MemberDto, onEdit: () => void) => ReactNode
 }
 
 export function MemberTable({
   data,
   totalCount,
   stats,
-  activeStatus,
   activeCreatedFrom,
   activeCreatedTo,
+  hideCompany,
+  actions,
 }: Readonly<MemberTableProps>) {
+  const router = useRouter()
   const [editingMember, setEditingMember] = useState<MemberDto | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
 
@@ -40,8 +46,11 @@ export function MemberTable({
     setEditingMember(null)
   }
 
-
-  const columns = createColumns({ onEdit: handleEdit })
+  const columns = createColumns({
+    onEdit: handleEdit,
+    hideCompany,
+    actions: actions && ((member) => actions(member, () => handleEdit(member))),
+  })
 
   const totals = memberTotals(stats ?? null)
 
@@ -63,9 +72,7 @@ export function MemberTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStatus ?? "all"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}
@@ -77,8 +84,10 @@ export function MemberTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        inlineFilters
-        searchPlaceholder="Search members..."
+        searchElsewhere
+        stacked
+        framed
+        onRowClick={({ id }) => router.push(memberPath(id))}
       />
       {isFormOpen && (
         <MemberFormDialog

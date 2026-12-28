@@ -24,6 +24,22 @@ export function formatPriceHt(value: number | null | undefined): string {
     return `${PRICE_FORMAT.format(value)} TND`
 }
 
+/** The same with the word for it, where a reader could take it for the price with VAT: `240 TND HT`. */
+export function formatHt(value: number | null | undefined): string {
+    const price = formatPriceHt(value)
+    return price === "-" ? price : `${price} HT`
+}
+
+/** A sum of prices: sums pick up float noise that would print as a third decimal. */
+export function formatSum(value: number): string {
+    return formatPriceHt(Math.round(value * 1000) / 1000)
+}
+
+/** What is paid in the end, VAT included, e.g. `190.4 TND TTC`. */
+export function formatTtc(value: number): string {
+    return `${formatSum(value)} TTC`
+}
+
 /** VAT rate as a percentage, e.g. `19%`. */
 export function formatVatRate(value: number | null | undefined): string {
     if (value === null || value === undefined || Number.isNaN(value)) return "-"
@@ -40,11 +56,15 @@ export function formatEnumLabel(value: string): string {
     return value.replaceAll("-", " ").replaceAll("_", " ")
 }
 
+/** "11 Jan 2027", the same in every browser and on the server. */
+const shortDate = (date: Date) =>
+    date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+
 /** Short date for table cells; `-` when the value is missing or unparseable. */
 export function formatDate(value: string | null | undefined): string {
     if (!value) return "-"
     const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString()
+    return Number.isNaN(date.getTime()) ? "-" : shortDate(date)
 }
 
 /**
@@ -56,7 +76,7 @@ export function formatCalendarDate(value: string | null | undefined): string {
     if (!value) return "-"
     const [year, month, day] = value.slice(0, 10).split("-").map(Number)
     if (!year || !month || !day) return "-"
-    return new Date(year, month - 1, day).toLocaleDateString()
+    return shortDate(new Date(year, month - 1, day))
 }
 
 /**
@@ -69,6 +89,13 @@ export function formatCalendarDate(value: string | null | undefined): string {
  */
 export function businessToday(timeZone: string = DEFAULT_TIMEZONE): string {
     return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
+}
+
+/** The day after a `YYYY-MM-DD` day. */
+export function nextDay(day: string): string {
+    const date = new Date(`${day}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + 1)
+    return date.toISOString().slice(0, 10)
 }
 
 /** @deprecated Named for one region; use businessToday(). */

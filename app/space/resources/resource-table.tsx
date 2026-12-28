@@ -3,24 +3,29 @@
 import { useState } from "react"
 import { DataTable } from "@/components/data-table"
 import { AddResourceForm } from "./add-resource-form"
-import { ResourceDetailsDialog } from "./resource-details-dialog"
-import type { ResourceDto, ResourceStatus } from "@/lib/service/HsService"
-import { createColumns } from "./columns"
-import { RESOURCE_STATUS_TABS } from "./resource-status"
+import { useAddressRecord } from "@/components/beside/use-address-record"
+import { useOpenCards } from "@/components/cards/use-open-cards"
+import { openRoomAction } from "./panel-data"
+import type { ResourceDto } from "@/lib/service/HsService"
+import type { statusTabs } from "./resource-status"
+import type { Clock } from "./card-facts"
+import { RoomCard } from "./room-card"
 
 interface ResourceTableProps {
     /** Null when they could not be loaded, which must not read as none. */
     data: ResourceDto[] | null
+    clock: Clock
     totalCount?: number
-    resourceTypeNames?: Record<string, string>
-    activeResourceTypeId?: string
-    activeStatus?: ResourceStatus
+    /** The statuses with their numbers, and the number of all rooms, whatever tab is open. */
+    tabs: ReturnType<typeof statusTabs>
+    allCount?: number
+    /** Only admins may change or archive a room. */
+    canManage: boolean
 }
 
-export function ResourceTable({ data, totalCount, resourceTypeNames = {}, activeResourceTypeId, activeStatus }: Readonly<ResourceTableProps>) {
+export function ResourceTable({ data, clock, totalCount, tabs, allCount, canManage }: Readonly<ResourceTableProps>) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
-    const [detailsResource, setDetailsResource] = useState<ResourceDto | null>(null)
 
     const handleEdit = (resource: ResourceDto) => {
         setEditingResource(resource)
@@ -32,31 +37,33 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
         setEditingResource(null)
     }
 
-    const columns = createColumns({
-        onDetails: setDetailsResource,
-        onEdit: handleEdit,
-        resourceTypeNames,
-    })
+    const selected = useAddressRecord({ param: "room", rows: data, load: openRoomAction })
+    const { cardProps, pinned } = useOpenCards(selected, "room")
+    const card = (room: ResourceDto) => (
+        <RoomCard
+            key={room.id}
+            room={room}
+            clock={clock}
+            canManage={canManage}
+            onEdit={handleEdit}
+            {...cardProps(room.id)}
+        />
+    )
 
     return (
         <>
-            {/* Remount on filter change so the table re-reads pagination from the URL. */}
             <DataTable
-                key={`${activeResourceTypeId ?? "all"}-${activeStatus ?? "all"}`}
-                columns={columns}
+                card={card}
+                // The room of a link or the search, when it is not on this page of the list.
+                pinned={pinned(data, card)}
+                serverSearch
                 data={data}
                 totalCount={totalCount}
                 showStatusTabs={true}
-                statusTabOptions={RESOURCE_STATUS_TABS}
-                inlineFilters
-                filters={[
-                    {
-                        key: "resourceTypeId",
-                        label: "Type",
-                        value: activeResourceTypeId,
-                        options: Object.entries(resourceTypeNames).map(([value, label]) => ({ value, label })),
-                    },
-                ]}
+                statusTabOptions={tabs}
+                statusAllCount={allCount}
+                searchElsewhere
+                keepParams={["type"]}
             />
             <AddResourceForm
                 key={editingResource?.id || 'create'}
@@ -64,25 +71,6 @@ export function ResourceTable({ data, totalCount, resourceTypeNames = {}, active
                 onClose={handleClose}
                 editingResource={editingResource}
             />
-            {detailsResource && (
-                <ResourceDetailsDialog
-                    key={detailsResource.id}
-                    resource={detailsResource}
-                    open
-                    onOpenChange={(next) => {
-                        if (!next) setDetailsResource(null)
-                    }}
-                    // Hand over: the details dialog closes first so the two never stack.
-                    onEdit={() => {
-                        const resource = detailsResource
-                        setDetailsResource(null)
-                        handleEdit(resource)
-                    }}
-                    resourceTypeName={resourceTypeNames[detailsResource.resourceTypeId]}
-                />
-            )}
         </>
     )
 }
-
-

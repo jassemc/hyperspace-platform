@@ -1,448 +1,259 @@
 "use client"
 
-import { useActionState, useState } from "react"
-import { useFormStatus } from "react-dom"
-import { Button } from "@/components/ui/button"
+import { useState } from "react"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
-import { Input } from "@/components/ui/input"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
-import { X } from "lucide-react"
-import type {
-  ExtraDto,
-  OpportunityDto,
-  RequestedExtraDto,
-} from "@/lib/service/HsService"
-import type { OpportunityOptions } from "./use-opportunity-options"
-import { apiNumber, apiString } from "@/lib/api-value"
-import { formatPriceHt } from "@/lib/format"
-import {
-  createOpportunityAction,
-  updateOpportunityAction,
-} from "./actions"
-import { benefitLabel } from "@/lib/benefits"
-import { endAfterStartChange } from "./requested-dates"
+import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
+import { DayField, Field, MoreFields, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { ListPicker } from "@/components/form/list-picker"
+import { chooseFirst } from "@/components/form/missing"
+import type { PickerOption } from "@/components/form/search-picker"
+import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
+import { cycleWords } from "@/components/record/account"
+import type { ActionState } from "@/lib/action-state"
+import { benefitLabel, sortBenefits } from "@/lib/benefits"
+import { formatPriceHt, formatSum } from "@/lib/format"
+import { getListPlans, getListResources } from "@/lib/service"
+import type { OpportunityDto, OpportunityInterest, PlanDto, ResourceDto } from "@/lib/service/HsService"
+import { createOpportunityAction, updateOpportunityAction } from "./actions"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
   OPPORTUNITY_STAGE_EDITABLE_VALUES,
   OPPORTUNITY_STAGE_LABELS,
 } from "./opportunity-meta"
-import { useActionToast } from "./use-action-toast"
+import { endAfterStartChange } from "./requested-dates"
+import { offeredExtras } from "./requested-extras"
 
 interface AddOpportunityFormProps {
   isOpen: boolean
   onClose: () => void
-  /** Loaded by the caller before opening, so no select starts out empty. */
-  options: OpportunityOptions
   editingOpportunity?: OpportunityDto | null
 }
 
-const selectClassName =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+const loadPlans = () => getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
+const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
 
-function SubmitButton({ editingOpportunity }: Readonly<{ editingOpportunity?: OpportunityDto | null }>) {
-  const { pending } = useFormStatus()
-
-  const getButtonText = () => {
-    if (pending) return editingOpportunity ? "Updating..." : "Creating..."
-    return editingOpportunity ? "Update" : "Create opportunity"
-  }
-
-  return (
-    <Button type="submit" disabled={pending} className="flex-1">
-      {getButtonText()}
-    </Button>
-  )
+export function AddOpportunityForm(props: Readonly<AddOpportunityFormProps>) {
+  return props.isOpen ? <OpportunityForm {...props} /> : null
 }
 
-export function AddOpportunityForm({
-  isOpen,
-  onClose,
-  options,
-  editingOpportunity,
-}: Readonly<AddOpportunityFormProps>) {
-  const { members, plans, resources } = options
-  const [createState, createFormAction] = useActionState(createOpportunityAction, {})
-  const [updateState, updateFormAction] = useActionState(updateOpportunityAction, {})
-  // Controlled rather than defaultValue: the plan drives which add-ons are
-  // offered, and the selection has to survive that changing.
-  const [memberId, setMemberId] = useState(editingOpportunity?.memberId ?? "")
-  const [planId, setPlanId] = useState(apiString(editingOpportunity?.requestedPlanId) ?? "")
-  const [resourceId, setResourceId] = useState(
-    apiString(editingOpportunity?.requestedResourceId) ?? ""
-  )
-  const [extraIds, setExtraIds] = useState<string[]>(
-    editingOpportunity?.requestedExtras?.map((extra) => extra.extraId) ?? []
-  )
-  const [quotedPrice, setQuotedPrice] = useState(
-    apiNumber(editingOpportunity?.requestedPlanPriceHt)?.toString() ?? ""
-  )
-  // The days they asked for; DateField is controlled and posts them hidden.
-  const [requestedDate, setRequestedDate] = useState(
-    apiString(editingOpportunity?.requestedDate) ?? ""
-  )
-  const [requestedEndDate, setRequestedEndDate] = useState(
-    apiString(editingOpportunity?.requestedEndDate) ?? ""
-  )
+function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<AddOpportunityFormProps>) {
+  const asked = opportunity?.requestedExtras ?? []
+  const [member, setMember] = useState(() => openingCustomer({ memberId: opportunity?.memberId, name: opportunity?.member?.fullName }))
+  const [interest, setInterest] = useState<OpportunityInterest>(opportunity?.interest ?? "coworking")
+  const [plan, setPlan] = useState<PickerOption | null>(() => {
+    const own = opportunity?.requestedPlan
+    return own ? { id: own.id, title: own.name, detail: formatPriceHt(own.priceHt) } : null
+  })
+  const [extraIds, setExtraIds] = useState(() => asked.map(({ extraId }) => extraId))
+  const [quoted, setQuoted] = useState(String(opportunity?.requestedPlanPriceHt ?? ""))
+  const [roomId, setRoomId] = useState(opportunity?.requestedResourceId ?? "")
+  const [start, setStart] = useState(opportunity?.requestedDate ?? "")
+  const [end, setEnd] = useState(opportunity?.requestedEndDate ?? "")
+  const plans = useList<PlanDto>(loadPlans)
+  const rooms = useList<ResourceDto>(loadRooms)
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: opportunity ? updateOpportunityAction : createOpportunityAction,
+    done: opportunity ? "Opportunity saved" : "Opportunity added",
+    fallback: "The opportunity could not be saved.",
+    onClose,
+  })
 
-  useActionToast(createState, "Opportunity created", onClose)
-  useActionToast(updateState, "Opportunity updated", onClose)
+  const planChanged = (plan?.id ?? "") !== (opportunity?.requestedPlanId ?? "")
+  const details = plans.items?.find(({ id }) => id === plan?.id)
+  const offered = plan ? offeredExtras(details?.extras ?? [], planChanged ? [] : asked) : []
+  const extras = offered.filter(({ extraId }) => extraIds.includes(extraId))
+  const planFee = quoted.trim() !== "" ? Number(quoted) : (details?.priceHt ?? (planChanged ? undefined : opportunity?.requestedPlan?.priceHt))
+  const known = plan !== null && planFee !== undefined && Number.isFinite(planFee)
+  const value = known ? planFee + extras.reduce((sum, { priceHt }) => sum + priceHt, 0) : null
+  // The website works out its own value, less its offer. Only a new price replaces it.
+  const revalued =
+    !opportunity ||
+    planChanged ||
+    quoted !== String(opportunity.requestedPlanPriceHt ?? "") ||
+    extras.length !== asked.length ||
+    extras.some(({ extraId }) => !asked.some((other) => other.extraId === extraId))
 
-  const currentState = editingOpportunity ? updateState : createState
-  const formAction = editingOpportunity ? updateFormAction : createFormAction
-
-  const selectedPlan = plans.find((plan) => plan.id === planId) ?? null
-  const planExtras: ExtraDto[] = selectedPlan?.extras ?? []
-  // Onboarding assigns desks and offices; bookable spaces are refused. Each
-  // resource carries its type, so knowing that costs nothing.
-  const assignableResources = resources.filter(
-    (resource) => resource.resourceType?.canAssign
-  )
-
-  // Stored by value, the way a website plan request stores them.
-  const selectedExtras: RequestedExtraDto[] = planExtras
-    .filter((extra) => extraIds.includes(extra.id))
-    .map((extra) => ({
-      extraId: extra.id,
-      name: extra.name,
-      priceHt: extra.priceHt,
-      vatRate: extra.vatRate,
-    }))
-
-  const extrasTotal = selectedExtras.reduce((sum, extra) => sum + extra.priceHt, 0)
-
-  // What the deal is worth: the plan fee actually quoted, plus the add-ons that
-  // bill alongside it. Typing a third number by hand only invited it to drift
-  // from the two it is made of.
-  const planFee = quotedPrice.trim()
-    ? Number(quotedPrice)
-    : (selectedPlan?.priceHt ?? null)
-  const expectedValue =
-    planFee === null || Number.isNaN(planFee) ? null : planFee + extrasTotal
+  const ownRoom = opportunity?.requestedResource
+  const keptRooms = (rooms.items ?? []).filter(({ id, active, resourceType }) => id === ownRoom?.id || (active && resourceType?.canAssign))
+  const longDate = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
   return (
-    <Drawer open={isOpen} onOpenChange={onClose} direction="right">
-      <DrawerContent className="h-full w-[460px] ml-auto">
-        <div className="flex h-full flex-col">
-          <div className="flex justify-end p-4 pb-0">
-            <DrawerClose asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DrawerClose>
+    <FormDialog
+      title={opportunity ? "Edit opportunity" : "New opportunity"}
+      onClose={onClose}
+      onSubmit={save}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Member", value: member?.title },
+              { label: "Interested in", value: OPPORTUNITY_INTEREST_LABELS[interest] },
+              { label: "Plan", value: plan?.title, empty: "None yet" },
+              { label: "Days", value: start && (end && end !== start ? `${longDate(start)} to ${longDate(end)}` : longDate(start)), empty: "None yet" },
+            ]}
+          />
+          {known && value !== null && (
+            <SummarySection>
+              {revalued ? (
+                <SummaryPrice
+                  lines={[{ label: "Plan", amount: formatSum(planFee) }, ...extras.map(({ name, priceHt }) => ({ label: name, amount: formatSum(priceHt) }))]}
+                  totalLabel="Worth"
+                  total={`${formatSum(value)} HT`}
+                  note={details?.cycleMonths ? `The price is ${cycleWords(details.cycleMonths)}.` : undefined}
+                />
+              ) : (
+                <SummaryPrice lines={[]} totalLabel="Worth" total={`${formatSum(opportunity?.expectedValue ?? value)} HT`} />
+              )}
+            </SummarySection>
+          )}
+          <SaveBlock
+            label={opportunity ? "Save changes" : "Add opportunity"}
+            pending={pending}
+            missing={chooseFirst([!member && "a member"])}
+            error={error}
+          />
+        </>
+      }
+    >
+      {opportunity && <input type="hidden" name="id" value={opportunity.id} />}
+      <input type="hidden" name="requestedExtras" value={JSON.stringify(extras)} />
+      {revalued && <input type="hidden" name="expectedValue" value={value ?? ""} />}
+
+      <CustomerPicker
+        only="member"
+        value={member}
+        onChange={setMember}
+        locked={opportunity ? "An opportunity stays with its member." : undefined}
+      />
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <SelectField name="interest" label="Interested in" value={interest} onChange={(event) => setInterest(event.target.value as OpportunityInterest)}>
+          {OPPORTUNITY_INTEREST_VALUES.map((option) => (
+            <option key={option} value={option}>{OPPORTUNITY_INTEREST_LABELS[option]}</option>
+          ))}
+        </SelectField>
+        {opportunity?.stage !== "won" && (
+          <SelectField name="stage" label="Stage" defaultValue={opportunity?.stage ?? "new"} hint="It becomes won when you turn it into a membership.">
+            {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
+              <option key={option} value={option}>{OPPORTUNITY_STAGE_LABELS[option]}</option>
+            ))}
+          </SelectField>
+        )}
+      </div>
+
+      <div>
+        <ListPicker
+          label="Plan they want"
+          placeholder="Name of a plan"
+          name="requestedPlanId"
+          options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
+          failed={plans.failed}
+          empty="No plan is on sale. Plans are added under Billing."
+          value={plan}
+          onChange={(next) => {
+            setPlan(next)
+            // A price and extras belong to the plan they were agreed for.
+            setExtraIds([])
+            setQuoted("")
+          }}
+        />
+        {details && details.benefits.length > 0 && (
+          <p className="mt-1.5 text-sm text-muted-foreground">Includes {sortBenefits(details.benefits).map(benefitLabel).join(", ")}.</p>
+        )}
+      </div>
+
+      {offered.length > 0 && (
+        <div role="group" aria-labelledby="opportunity-extras">
+          <p id="opportunity-extras" className="text-lg font-bold">Extras</p>
+          <div className="mt-2">
+            <ExtraTagPicker
+              extras={offered.map(({ extraId, ...extra }) => ({
+                id: extraId,
+                ...extra,
+                amenityIcon: details?.extras.find(({ id }) => id === extraId)?.amenityIcon,
+              }))}
+              value={extraIds}
+              onChange={setExtraIds}
+            />
           </div>
-
-          <DrawerHeader className="px-6 pb-4">
-            <DrawerTitle>
-              {editingOpportunity ? "Edit opportunity" : "Add opportunity"}
-            </DrawerTitle>
-            <DrawerDescription>
-              {editingOpportunity
-                ? "Move it through the pipeline as the conversation progresses."
-                : "Track a member's interest from first contact to won or lost."}
-            </DrawerDescription>
-          </DrawerHeader>
-
-          <form
-            key={editingOpportunity?.id || "create"}
-            action={formAction}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-              {editingOpportunity && <input type="hidden" name="id" value={editingOpportunity.id} />}
-              <input type="hidden" name="requestedExtras" value={JSON.stringify(selectedExtras)} />
-              <div className="space-y-6">
-                <div className="grid gap-2">
-                  <Label htmlFor="memberId">Member</Label>
-                  <select
-                    id="memberId"
-                    name="memberId"
-                    className={selectClassName}
-                    value={memberId}
-                    onChange={(event) => setMemberId(event.target.value)}
-                    disabled={Boolean(editingOpportunity)}
-                    required={!editingOpportunity}
-                  >
-                    <option value="">Select member</option>
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.fullName}
-                      </option>
-                    ))}
-                  </select>
-                  {editingOpportunity && (
-                    <p className="text-xs text-muted-foreground">
-                      An opportunity stays with the member it was opened for.
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="interest">Interest</Label>
-                  <select
-                    id="interest"
-                    name="interest"
-                    className={selectClassName}
-                    defaultValue={editingOpportunity?.interest || "coworking"}
-                    required
-                  >
-                    {OPPORTUNITY_INTEREST_VALUES.map((value) => (
-                      <option key={value} value={value}>
-                        {OPPORTUNITY_INTEREST_LABELS[value]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="stage">Stage</Label>
-                  <select
-                    id="stage"
-                    name="stage"
-                    className={selectClassName}
-                    defaultValue={
-                      editingOpportunity?.stage === "won" ? "quote" : editingOpportunity?.stage || "new"
-                    }
-                  >
-                    {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((value) => (
-                      <option key={value} value={value}>
-                        {OPPORTUNITY_STAGE_LABELS[value]}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-muted-foreground">
-                    Won is set by converting the opportunity, not from here.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedPlanId">Requested plan</Label>
-                  <select
-                    id="requestedPlanId"
-                    name="requestedPlanId"
-                    className={selectClassName}
-                    value={planId}
-                    onChange={(event) => {
-                      setPlanId(event.target.value)
-                      // Add-ons belong to a plan; the old ones would be refused.
-                      setExtraIds([])
-                    }}
-                  >
-                    <option value="">None</option>
-                    {plans.map((plan) => (
-                      <option key={plan.id} value={plan.id}>
-                        {plan.name} — {formatPriceHt(plan.priceHt)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {selectedPlan && selectedPlan.benefits.length > 0 && (
-                  <div className="rounded-md border bg-muted/40 p-3">
-                    <p className="text-xs font-medium">Included with this plan</p>
-                    <ul className="pt-2 space-y-1">
-                      {selectedPlan.benefits.map((benefit) => (
-                        <li key={benefit.id} className="text-xs text-muted-foreground">
-                          {benefitLabel(benefit)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {selectedPlan && (
-                  <div className="grid gap-2">
-                    <Label>Extras</Label>
-                    {planExtras.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        This plan offers no extras.
-                      </p>
-                    ) : (
-                      <ExtraTagPicker
-                        extras={planExtras}
-                        value={extraIds}
-                        onChange={setExtraIds}
-                      />
-                    )}
-                  </div>
-                )}
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedResourceId">Requested space</Label>
-                  <select
-                    id="requestedResourceId"
-                    name="requestedResourceId"
-                    className={selectClassName}
-                    value={resourceId}
-                    onChange={(event) => setResourceId(event.target.value)}
-                  >
-                    <option value="">None</option>
-                    {assignableResources.map((resource) => (
-                      <option key={resource.id} value={resource.id}>
-                        {resource.name}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-muted-foreground">
-                    Assignable desks and offices. Converting holds this space from
-                    day one; leave it unset and assign one later.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedPlanPriceHt">Quoted price (TND)</Label>
-                  <Input
-                    id="requestedPlanPriceHt"
-                    name="requestedPlanPriceHt"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    value={quotedPrice}
-                    onChange={(event) => setQuotedPrice(event.target.value)}
-                    placeholder={
-                      selectedPlan ? String(selectedPlan.priceHt) : "Plan price"
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    The plan fee for this opportunity. Empty means the plan&apos;s own
-                    price. Extras bill on top of it.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="expectedValue">Expected value (TND)</Label>
-                  <Input
-                    id="expectedValue"
-                    type="text"
-                    value={expectedValue === null ? "" : formatPriceHt(expectedValue)}
-                    placeholder="Pick a plan below"
-                    disabled
-                    readOnly
-                  />
-                  {/* Disabled inputs submit nothing, so the figure travels here. */}
-                  <input
-                    type="hidden"
-                    name="expectedValue"
-                    value={expectedValue ?? ""}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {expectedValue === null
-                      ? "Set by the requested plan and its extras."
-                      : `Quoted plan fee${
-                          selectedExtras.length > 0
-                            ? ` + ${selectedExtras.length} extra${
-                                selectedExtras.length > 1 ? "s" : ""
-                              } (${formatPriceHt(extrasTotal)})`
-                            : ""
-                        }.`}
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedDate">Requested start date</Label>
-                  {/* In place, not portalled: inside the vaul drawer a portalled
-                      calendar renders but eats every click (see convert-lead-form). */}
-                  <DateField
-                    id="requestedDate"
-                    name="requestedDate"
-                    value={requestedDate}
-                    onChange={(start) => {
-                      setRequestedDate(start)
-                      setRequestedEndDate(endAfterStartChange(start, requestedEndDate))
-                    }}
-                    placeholder="No date"
-                    clearable
-                    portalled={false}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    The day they asked for — a trial day, a meeting, a move-in. A wish
-                    to confirm, not a booking.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedEndDate">Requested end date (optional)</Label>
-                  <DateField
-                    id="requestedEndDate"
-                    name="requestedEndDate"
-                    value={requestedEndDate}
-                    onChange={setRequestedEndDate}
-                    min={requestedDate}
-                    placeholder="No date"
-                    disabled={!requestedDate}
-                    clearable
-                    portalled={false}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {requestedDate
-                      ? "The last day of the stay, included. Leave empty if there is no end date yet. For a single day, choose the same day."
-                      : "Choose a start date first."}
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="requestedDiscountCode">Discount code</Label>
-                  <Input
-                    id="requestedDiscountCode"
-                    name="requestedDiscountCode"
-                    placeholder="What the visitor typed, if anything"
-                    defaultValue={apiString(editingOpportunity?.requestedDiscountCode) ?? ""}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Never validated or priced here — staff keep, clear or correct it
-                    before converting the opportunity.
-                  </p>
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="source">Source</Label>
-                  <Input
-                    id="source"
-                    name="source"
-                    placeholder="Website, referral, walk-in"
-                    defaultValue={apiString(editingOpportunity?.source) ?? ""}
-                  />
-                </div>
-
-                <div className="grid gap-2">
-                  <Label htmlFor="notes">Notes</Label>
-                  <textarea
-                    id="notes"
-                    name="notes"
-                    rows={3}
-                    defaultValue={apiString(editingOpportunity?.notes) ?? ""}
-                    className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-
-                {currentState.error && <div className="text-sm text-red-600">{currentState.error}</div>}
-              </div>
-            </div>
-
-            <DrawerFooter className="shrink-0 border-t pt-4 px-6 pb-6">
-              <div className="flex gap-3">
-                <SubmitButton editingOpportunity={editingOpportunity} />
-                <DrawerClose asChild>
-                  <Button variant="outline" className="flex-1">
-                    Cancel
-                  </Button>
-                </DrawerClose>
-              </div>
-            </DrawerFooter>
-          </form>
         </div>
-      </DrawerContent>
-    </Drawer>
+      )}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <DayField
+          label="First day they asked for"
+          hint="A wish, not a booking."
+          name="requestedDate"
+          value={start}
+          onChange={(day) => {
+            setStart(day)
+            setEnd(endAfterStartChange(day, end))
+          }}
+          placeholder="No day yet"
+          clearable
+        />
+        <DayField
+          label="Last day"
+          hint={start ? "The same day for one day only. Empty if there is no end yet." : "Choose the first day before this."}
+          name="requestedEndDate"
+          value={end}
+          onChange={setEnd}
+          min={start}
+          placeholder="No end yet"
+          disabled={!start}
+          clearable
+        />
+      </div>
+
+      <Field id="notes" label="Notes" hint="Only staff see these.">
+        <TextArea id="notes" name="notes" defaultValue={opportunity?.notes ?? ""} />
+      </Field>
+
+      <MoreFields
+        label="Room, agreed price, discount and source"
+        defaultOpen={Boolean(opportunity?.requestedResourceId || opportunity?.requestedDiscountCode)}
+      >
+        <SelectField
+          name="requestedResourceId"
+          label="Room or desk to keep for them"
+          value={roomId}
+          onChange={(event) => setRoomId(event.target.value)}
+          hint={rooms.failed ? "The rooms could not be loaded. Close the form and open it again to choose one." : "They get it when this becomes a membership."}
+        >
+          <option value="">None</option>
+          {ownRoom && !keptRooms.some(({ id }) => id === ownRoom.id) && <option value={ownRoom.id}>{ownRoom.name}</option>}
+          {keptRooms.map(({ id, name }) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </SelectField>
+        <TextField
+          name="requestedPlanPriceHt"
+          label="Agreed price of the plan, in TND HT"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.001"
+          value={quoted}
+          onChange={(event) => setQuoted(event.target.value)}
+          placeholder={details ? String(details.priceHt) : undefined}
+          disabled={!plan}
+          hint={plan ? "Empty keeps the usual price." : "Choose a plan first."}
+        />
+        <TextField
+          name="requestedDiscountCode"
+          label="Discount code"
+          defaultValue={opportunity?.requestedDiscountCode ?? ""}
+          autoComplete="off"
+          hint="The code they gave. It is checked when this becomes a membership."
+        />
+        <TextField name="source" label="How they found us" placeholder="Website, a friend, walked in" defaultValue={opportunity?.source ?? ""} />
+      </MoreFields>
+      {/* A disabled field is not sent, and a price without a plan must go. */}
+      {!plan && <input type="hidden" name="requestedPlanPriceHt" value="" />}
+    </FormDialog>
   )
 }

@@ -5,6 +5,7 @@ import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
   createMembership,
+  listCoverableBookings,
   updateMembership,
   cancelMembership,
   renewMembership,
@@ -12,12 +13,16 @@ import {
   resumeMembership,
 } from "@/lib/service"
 import type {
+  CoverableBookingDto,
+  CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num } from "@/lib/action-state"
+import { chosenBookings, postedBookings } from "./credit-booking-options"
+import { membershipCustomer } from "./membership-customer"
 
 
 function revalidate() {
@@ -31,6 +36,26 @@ function revalidate() {
   revalidateTag("stats:memberships")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
+}
+
+/** What decides which credits a sale brings. */
+export type SaleTerms = Omit<CoverableBookingsQueryDto, "creditBookingIds">
+
+/**
+ * The confirmed bookings this sale could pay for, sharing the credits among
+ * those not left out. Null when they cannot be worked out.
+ */
+export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[]): Promise<CoverableBookingDto[] | null> {
+  try {
+    const all = (await listCoverableBookings(terms)) as CoverableBookingDto[]
+    const chosen = chosenBookings(all, leftOut)
+    if (chosen.length === all.length) return all
+    return (await listCoverableBookings({ ...terms, creditBookingIds: chosen })) as CoverableBookingDto[]
+  } catch (error) {
+    console.error("Failed to work out the bookings a plan could pay for", error)
+    return null
+  }
 }
 
 export async function createMembershipAction(
@@ -40,20 +65,18 @@ export async function createMembershipAction(
   try {
     const planId = text(formData, "planId")
     const startsAt = text(formData, "startsAt")
-    const memberId = text(formData, "memberId")
-    const companyId = text(formData, "companyId")
+    const customer = membershipCustomer({
+      memberId: text(formData, "memberId"),
+      companyId: text(formData, "companyId"),
+      billTo: text(formData, "billTo"),
+    })
 
     if (!planId) return { success: false, error: "Select a plan" }
     if (!startsAt) return { success: false, error: "Start date is required" }
-    // The API validates customer as member XOR company.
-    if (!memberId && !companyId) return { success: false, error: "Select a member or a company" }
-    if (memberId && companyId) {
-      return { success: false, error: "A membership belongs to a member or a company, not both" }
-    }
+    if (!customer) return { success: false, error: "Select a member or a company" }
 
     const data: CreateMembershipDto = {
-      memberId,
-      companyId,
+      ...customer,
       planId,
       startsAt,
       endsAt: text(formData, "endsAt"),
@@ -65,6 +88,7 @@ export async function createMembershipAction(
       setupFee: num(formData, "setupFee"),
       extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
       discountId: text(formData, "discountId"),
+      creditBookingIds: postedBookings(formData),
     }
 
     await createMembership(data)

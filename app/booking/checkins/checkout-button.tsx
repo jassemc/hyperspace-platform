@@ -11,11 +11,12 @@ interface CheckoutButtonProps {
   memberName: string
 }
 
-export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButtonProps>) {
+export function useCheckout({ checkinId, memberName }: { checkinId?: string; memberName: string }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
 
-  const onCheckout = async () => {
+  const checkOut = async () => {
+    if (!checkinId) return
     setPending(true)
     try {
       const formData = new FormData()
@@ -32,12 +33,18 @@ export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButto
     }
   }
 
+  return { pending, checkOut }
+}
+
+export function CheckoutButton({ checkinId, memberName }: Readonly<CheckoutButtonProps>) {
+  const { pending, checkOut } = useCheckout({ checkinId, memberName })
+
   return (
     <Button
       variant="outline"
       size="touch"
       disabled={pending}
-      onClick={onCheckout}
+      onClick={checkOut}
       aria-label={`Check out ${memberName}`}
     >
       Check out

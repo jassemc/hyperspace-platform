@@ -8,14 +8,15 @@ import { AddInvoiceForm } from "./add-invoice-form"
 export function AddInvoiceButton({
   defaultMemberId,
   defaultCompanyId,
-}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string }> = {}) {
+  defaultCustomerName,
+}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string; defaultCustomerName?: string }> = {}) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   return (
     <>
-      <Button onClick={() => setIsDrawerOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
-        Add Invoice
+      <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
+        <Plus />
+        New invoice
       </Button>
       {isDrawerOpen && (
         <AddInvoiceForm
@@ -23,6 +24,7 @@ export function AddInvoiceButton({
           onClose={() => setIsDrawerOpen(false)}
           defaultMemberId={defaultMemberId}
           defaultCompanyId={defaultCompanyId}
+          defaultCustomerName={defaultCustomerName}
         />
       )}
     </>

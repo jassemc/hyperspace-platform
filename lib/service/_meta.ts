@@ -1122,6 +1122,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "DELETE",
+      usage: "deleteAssignment",
+      path: "/api/v1/assignments/${id}",
+      functionName: "deleteAssignment",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "void",
+    },
+
+    {
+      namespace: "api",
       method: "POST",
       usage: "checkIn",
       path: "/api/v1/checkins",
@@ -1266,6 +1279,71 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "getCreateBookingCreditChoice",
+      path: "/api/v1/bookings/credit-choice",
+      functionName: "getCreateBookingCreditChoice",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CreateBookingDto" },
+      responseType: "(BookingCreditChoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "getUpdateBookingCreditChoice",
+      path: "/api/v1/bookings/${id}/credit-choice",
+      functionName: "getUpdateBookingCreditChoice",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdateBookingDto" },
+      responseType: "(BookingCreditChoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "getConfirmBookingCreditChoice",
+      path: "/api/v1/bookings/${id}/confirm/credit-choice",
+      functionName: "getConfirmBookingCreditChoice",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ConfirmBookingDto" },
+      responseType: "(BookingCreditChoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getBookingCreditOptions",
+      path: "/api/v1/bookings/${id}/credits",
+      functionName: "getBookingCreditOptions",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(BookingCreditOptionsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PUT",
+      usage: "setBookingCredits",
+      path: "/api/v1/bookings/${id}/credits",
+      functionName: "setBookingCredits",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "SetBookingCreditsDto" },
+      responseType: "(BookingDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "cancelBooking",
       path: "/api/v1/bookings/${id}/cancel",
       functionName: "cancelBooking",
@@ -1380,6 +1458,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "OnboardingQuoteDto" },
       responseType: "(MembershipQuoteDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "listCoverableBookings",
+      path: "/api/v1/memberships/coverable-bookings",
+      functionName: "listCoverableBookings",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CoverableBookingsQueryDto" },
+      responseType: "Array<CoverableBookingDto>",
     },
 
     {

@@ -1,120 +1,91 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createPlan, updatePlan } from "@/lib/service"
-import type { CreatePlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
+import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { createPlan, getPlan, updatePlan } from "@/lib/service"
+import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
+import { withoutUnchangedTerms, type PlanTerms } from "./plan-changes"
+import { readBenefits } from "./plan-includes"
 
-export type ActionState = {
-  success?: boolean
-  error?: string
+/** `planId` is the plan as saved, which is a new one when the old one was replaced. */
+export type PlanActionState = ActionState & { planId?: string }
+
+/** One plan on its own, for a link to one that is not in the list. */
+export async function openPlanAction(id: string): Promise<PlanDto | null> {
+  return loadOrNull("the plan", getPlan(id) as Promise<PlanDto>)
 }
 
-function text(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" && value.trim() ? value.trim() : undefined
-}
-
-function num(formData: FormData, field: string): number | undefined {
-  const raw = text(formData, field)
-  if (raw === undefined) return undefined
-  const value = Number(raw)
-  return Number.isFinite(value) ? value : undefined
-}
-
-function extraIds(formData: FormData): string[] {
-  return formData
-    .getAll("extraIds")
-    .map((value) => String(value).trim())
-    .filter(Boolean)
-}
-
-function rateDiscountIds(formData: FormData): string[] {
-  return formData
-    .getAll("rateDiscountIds")
-    .map((value) => String(value).trim())
-    .filter(Boolean)
-}
-
-/**
- * `cycleMonths` is required for recurring plans and forbidden for one-off ones,
- * so it is dropped rather than sent as 0 when the kind is one_off.
- */
-function planFields(formData: FormData, kind: PlanKind | undefined) {
+function planFields(formData: FormData) {
+  const kind = text(formData, "kind") as PlanKind | undefined
   return {
     name: text(formData, "name"),
-    code: text(formData, "code"),
     kind,
-    cycleMonths: kind === "one_off" ? undefined : num(formData, "cycleMonths"),
-    // null = uncategorized; the select submits "" for that.
-    categoryId: text(formData, "categoryId"),
+    // The API refuses a cycle on a one-time plan.
+    cycleMonths: kind === "recurring" ? num(formData, "cycleMonths") : undefined,
     priceHt: num(formData, "priceHt"),
     vatRate: num(formData, "vatRate"),
-    deposit: num(formData, "deposit"),
-    cancellationDays: num(formData, "cancellationDays"),
+    // Emptied amounts are none, not "as it was".
+    deposit: num(formData, "deposit") ?? 0,
+    setupFee: num(formData, "setupFee") ?? 0,
+    cancellationDays: num(formData, "cancellationDays") ?? 0,
     hidden: formData.get("hidden") === "on",
-    description: text(formData, "description"),
-    extraIds: extraIds(formData),
-    rateDiscountIds: rateDiscountIds(formData),
+    extraIds: textList(formData, "extraIds"),
+    benefits: readBenefits(text(formData, "benefits")),
   }
 }
 
-export async function createPlanAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+function readBefore(formData: FormData): PlanTerms {
   try {
-    const kind = text(formData, "kind") as PlanKind | undefined
-    const fields = planFields(formData, kind)
-
-    if (!fields.name) return { success: false, error: "Plan name is required" }
-    if (!kind) return { success: false, error: "Plan kind is required" }
-    if (fields.priceHt === undefined || fields.priceHt < 0) {
-      return { success: false, error: "Price must be a number of 0 or more" }
-    }
-    if (kind === "recurring" && fields.cycleMonths === undefined) {
-      return { success: false, error: "Cycle months is required for recurring plans" }
-    }
-
-    const data: CreatePlanDto = {
-      ...fields,
-      name: fields.name,
-      kind,
-      priceHt: fields.priceHt,
-    }
-
-    await createPlan(data)
-    revalidatePath("/space/plan")
-    return { success: true }
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to create plan",
-    }
+    return JSON.parse(text(formData, "before") ?? "{}") as PlanTerms
+  } catch {
+    return {}
   }
 }
 
-export async function updatePlanAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function createPlanAction(prevState: PlanActionState, formData: FormData): Promise<PlanActionState> {
+  try {
+    const { name, kind, priceHt, ...fields } = planFields(formData)
+    if (!name) return { success: false, error: "Give it a name." }
+    if (!kind) return { success: false, error: "Choose how often it is paid." }
+    if (priceHt === undefined || priceHt < 0) return { success: false, error: "Enter a price of 0 or more." }
+    if (kind === "recurring" && !fields.cycleMonths) return { success: false, error: "Enter the months between payments." }
+
+    const { id: planId } = (await createPlan({
+      name,
+      kind,
+      priceHt,
+      ...fields,
+      code: text(formData, "code"),
+      categoryId: text(formData, "categoryId"),
+      description: text(formData, "description"),
+      rateDiscountIds: textList(formData, "rateDiscountIds"),
+    })) as PlanDto
+    revalidatePath("/space/plan")
+    return { success: true, planId }
+  } catch (error) {
+    return problem(error, "The plan could not be saved.")
+  }
+}
+
+export async function updatePlanAction(prevState: PlanActionState, formData: FormData): Promise<PlanActionState> {
   try {
     const id = text(formData, "id")
-    if (!id) return { success: false, error: "Plan ID is required" }
+    if (!id) return { success: false, error: "The plan is missing. Reload the page." }
+    const fields = planFields(formData)
+    if (fields.kind === "recurring" && !fields.cycleMonths) return { success: false, error: "Enter the months between payments." }
 
-    const kind = text(formData, "kind") as PlanKind | undefined
-    if (kind === "recurring" && num(formData, "cycleMonths") === undefined) {
-      return { success: false, error: "Cycle months is required for recurring plans" }
+    const data = {
+      ...withoutUnchangedTerms(fields, readBefore(formData)),
+      code: textOrNull(formData, "code"),
+      categoryId: textOrNull(formData, "categoryId"),
+      description: textOrNull(formData, "description"),
+      rateDiscountIds: textList(formData, "rateDiscountIds"),
     }
-
-    const data: UpdatePlanDto = planFields(formData, kind)
-
-    await updatePlan(id, data)
+    const { id: planId } = (await updatePlan(id, data as UpdatePlanDto)) as PlanDto
     revalidatePath("/space/plan")
-    return { success: true }
+    return { success: true, planId }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to update plan",
-    }
+    return problem(error, "The plan could not be saved.")
   }
 }

@@ -2,9 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react"
 import dynamic from "next/dynamic"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
-import { updateOpportunityAction } from "@/app/community/opportunities/actions"
+import { useOpportunityStage } from "@/app/community/opportunities/use-opportunity-stage"
 import { Button } from "@/components/ui/button"
 import type { InvoiceToPay } from "@/app/billing/invoices/record-payment-dialog"
 import type { CustomerCharges } from "./waiting"
@@ -20,29 +18,10 @@ const RecordPaymentDialog = dynamic(() =>
 const action = { variant: "outline", size: "touch", className: "max-md:flex-1" } as const
 
 export function MarkContacted({ id, name }: Readonly<{ id: string; name: string }>) {
-  const router = useRouter()
-  const [pending, setPending] = useState(false)
-
-  const mark = async () => {
-    setPending(true)
-    try {
-      const formData = new FormData()
-      formData.set("id", id)
-      formData.set("stage", "contacted")
-      const result = await updateOpportunityAction({}, formData)
-      if (result.success) {
-        toast.success(`${name} marked as contacted`)
-        router.refresh()
-      } else {
-        toast.error(result.error ?? "Could not mark this opportunity as contacted")
-      }
-    } finally {
-      setPending(false)
-    }
-  }
+  const { pending, moveTo } = useOpportunityStage({ id, name })
 
   return (
-    <Button {...action} disabled={pending} onClick={mark} aria-label={`Mark ${name} contacted`}>
+    <Button {...action} disabled={pending} onClick={() => moveTo("contacted")} aria-label={`Mark ${name} contacted`}>
       Mark contacted
     </Button>
   )

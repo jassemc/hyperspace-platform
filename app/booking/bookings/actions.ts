@@ -8,9 +8,14 @@ import {
   updateBooking,
   cancelBooking,
   confirmBooking,
+  setBookingCredits,
+  getConfirmBookingCreditChoice,
+  getCreateBookingCreditChoice,
+  getUpdateBookingCreditChoice,
   validateBooking,
   getResource,
   getBookingCalendar,
+  getBookingCreditOptions,
   getCompany,
   getListCredits,
   getListOpportunities,
@@ -18,6 +23,8 @@ import {
 } from "@/lib/service"
 import type {
   BookingCalendarDto,
+  BookingCreditChoiceDto,
+  BookingCreditOptionsDto,
   BookingDto,
   ConfirmBookingDto,
   CreateBookingDto,
@@ -42,6 +49,24 @@ export type ActionState = {
   status?: number
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
+  /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */
+  creditQuestion?: BookingCreditChoiceDto
+}
+
+/** The answer to `creditQuestion`; undefined while it was not asked. */
+function creditAnswer(formData: FormData): boolean | undefined {
+  const answer = formData.get("useCredits")
+  return answer === null ? undefined : answer === "yes"
+}
+
+/** The question to put before saving, or null when there is none or it is answered. */
+async function questionFor(
+  answer: boolean | undefined,
+  ask: () => Promise<BookingCreditChoiceDto>,
+): Promise<ActionState | null> {
+  if (answer !== undefined) return null
+  const choice = await ask()
+  return choice.newCredits > 0 ? { creditQuestion: choice } : null
 }
 
 /**
@@ -102,8 +127,9 @@ function revalidate() {
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   revalidateTag("stats:bookings")
-  // Member status considers booking charges.
+  // Member and company status consider booking charges.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
   // Answering a website request wins its lead or brings it back.
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
@@ -154,6 +180,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     // "No discount" posts "" — `text` turns that into `undefined`, which
     // is exactly what an absent discountId means to the API.
     discountId: text(formData, "discountId"),
+    useCredits: creditAnswer(formData),
   }
 }
 
@@ -180,6 +207,12 @@ export async function createBookingAction(
   try {
     const payload = bookingPayload(formData)
     if ("error" in payload) return { success: false, error: payload.error }
+
+    // A free booking uses no credits.
+    const question = payload.isFree
+      ? null
+      : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
+    if (question) return question
 
     await createBooking(payload)
     revalidate()
@@ -240,14 +273,18 @@ export async function updateBookingAction(
       status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
       startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
       endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,
-      // Only when the picker was rendered: `[]` then means "remove all",
-      // whereas a form without it must leave the extras alone.
+      // Only when they were changed: `[]` then means "remove all". Sent as
+      // they were, a booking marked as a no-show would refuse the whole edit.
       extraIds:
         formData.get("extrasEdited") === "1"
           ? formData.getAll("extraIds").map(String).filter(Boolean)
           : undefined,
       discountId,
+      useCredits: creditAnswer(formData),
     }
+
+    const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
+    if (question) return question
 
     await updateBooking(id, data)
     revalidate()
@@ -273,14 +310,37 @@ export async function confirmBookingAction(
     // `discountCode`: staff pick a discount from the select now, not a
     // visitor-typed code kept or replaced.
     const discountId = text(formData, "discountId")
-    await confirmBooking(id, {
+    const data: ConfirmBookingDto = {
       ...(isFree ? { isFree, freeReason: freeReason as ConfirmBookingDto["freeReason"] } : {}),
       ...(discountId ? { discountId } : {}),
-    })
+      useCredits: creditAnswer(formData),
+    }
+    const question = isFree
+      ? null
+      : await questionFor(data.useCredits, () => getConfirmBookingCreditChoice(id, data))
+    if (question) return question
+
+    await confirmBooking(id, data)
     revalidate()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to confirm booking")
+  }
+}
+
+/** Read again when it is asked: another booking may have used the credits since the panel opened. */
+export async function getCreditOptionsAction(id: string): Promise<BookingCreditOptionsDto | null> {
+  return loadOrNull("the credits of the booking", getBookingCreditOptions(id))
+}
+
+/** Pays a confirmed booking with credits, or in money again. */
+export async function setBookingCreditsAction(id: string, useCredits: boolean): Promise<ActionState> {
+  try {
+    await setBookingCredits(id, { useCredits })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to change the credits")
   }
 }
 
@@ -332,7 +392,7 @@ export type BookingDetails = {
 
 /**
  * The booking row only carries `resource: { id, name }` and nothing
- * about credits, so the details dialog fetches both on open. The two
+ * about credits, so the panel fetches both on open. The two
  * reads are independent and fail independently — a missing photo must
  * not hide the credit ledger and vice versa.
  */
@@ -362,12 +422,14 @@ export type BookingPanelData = {
    * What the website request typed where it differs from the member's record.
    * It is kept on the lead, which is not listed while the booking waits.
    */
-  typed: { name: string | null; phone: string | null } | null
+  typed: ReturnType<typeof differentContact> | null
+  /** What can change about its credits; null when nothing can, or it could not be loaded. */
+  creditOptions: BookingCreditOptionsDto | null
 }
 
 /** Everything the panel shows beyond the row itself. Each part fails on its own. */
 export async function getBookingPanelAction(
-  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source">,
+  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source" | "status" | "isFree">,
   timeZone: string
 ): Promise<BookingPanelData> {
   const date = dayKey(booking.startsAt, timeZone)
@@ -377,7 +439,7 @@ export async function getBookingPanelAction(
       ? getCompany(booking.companyId)
       : Promise.resolve({ phone: null })
 
-  const [details, reached, calendar, leads] = await Promise.all([
+  const [details, reached, calendar, leads, creditOptions] = await Promise.all([
     getBookingDetailsAction(booking.id, booking.resourceId),
     loadOrNull("the customer's phone number", customer as Promise<{ phone?: string | null }>),
     loadOrNull(
@@ -393,6 +455,10 @@ export async function getBookingPanelAction(
           getListOpportunities({ memberId: booking.memberId, limit: 100, offset: 0, sort: "DESC" })
         )
       : null,
+    // The API offers nothing on any other booking, so there is no need to ask.
+    booking.status === "confirmed" && !booking.isFree && new Date(booking.startsAt) > new Date()
+      ? getCreditOptionsAction(booking.id)
+      : null,
   ])
   const lead =
     leads && pageResult<OpportunityDto>(leads).results.find((one) => one.booking?.id === booking.id)
@@ -402,5 +468,6 @@ export async function getBookingPanelAction(
     phone: reached === null ? undefined : reached.phone || null,
     day: calendar && buildBoard(calendar, date),
     typed: lead ? differentContact(lead) : null,
+    creditOptions,
   }
 }

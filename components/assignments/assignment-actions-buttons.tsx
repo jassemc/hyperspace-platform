@@ -1,175 +1,171 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { DateField } from "@/components/ui/date-field"
-import { Label } from "@/components/ui/label"
-import { toast } from "sonner"
 import { useRouter } from "next/navigation"
-import {
-  AlertDialog,
-  AlertDialogTrigger,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog"
-import type { ResourceDto } from "@/lib/service/HsService"
+import { ArrowLeftRight, Trash2, Undo2 } from "lucide-react"
+import { Choices, DayField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { ListPicker } from "@/components/form/list-picker"
+import { chooseFirst } from "@/components/form/missing"
+import type { PickerOption } from "@/components/form/search-picker"
+import { SaveBlock } from "@/components/form/summary"
+import { useFormSave } from "@/components/form/use-form-save"
+import { RecordMenu } from "@/components/record/record-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { useList } from "@/components/form/use-list"
+import type { ActionState } from "@/lib/action-state"
+import { getListResources } from "@/lib/service"
+import type { AssignmentDto, ResourceDto } from "@/lib/service/HsService"
 import { endAssignmentAction, relocateAssignmentAction } from "./actions"
+import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
+import { assignmentChanges, assignmentState, type Days } from "./assignment-state"
+import { RemoveAssignmentAlert } from "./remove-assignment-alert"
 
 interface AssignmentActionButtonsProps {
-  assignmentId: string
+  assignment: Pick<AssignmentDto, "id" | "startsAt" | "endsAt" | "resourceId">
   resourceName: string
-  resources: ResourceDto[]
-  /** Fired after a successful end or relocate so an inline list can refetch. */
+  today: string
+  /** Fired after a successful change so an inline list can refetch. */
   onChanged?: () => void
 }
 
-export function AssignmentActionButtons({
-  assignmentId,
-  resourceName,
-  resources,
-  onChanged,
-}: Readonly<AssignmentActionButtonsProps>) {
-  const router = useRouter()
-  const [pending, setPending] = useState<"end" | "relocate" | null>(null)
-  const [endsAt, setEndsAt] = useState("")
-  const [targetResourceId, setTargetResourceId] = useState("")
-  const [effectiveDate, setEffectiveDate] = useState("")
+type FormProps = Readonly<AssignmentActionButtonsProps & { days: Days; onClose: () => void }>
 
-  const submitEnd = async () => {
-    setPending("end")
-    try {
-      const formData = new FormData()
-      formData.set("id", assignmentId)
-      formData.set("endsAt", endsAt)
-      const result = await endAssignmentAction({}, formData)
-      if (result.success) {
-        toast.success("Assignment ended")
-        onChanged?.()
-        router.refresh()
-      } else {
-        toast.error(result.error ?? "Failed to end assignment")
-      }
-    } finally {
-      setPending(null)
-    }
-  }
-
-  const submitRelocate = async () => {
-    setPending("relocate")
-    try {
-      const formData = new FormData()
-      formData.set("id", assignmentId)
-      formData.set("resourceId", targetResourceId)
-      formData.set("effectiveDate", effectiveDate)
-      const result = await relocateAssignmentAction({}, formData)
-      if (result.success) {
-        toast.success("Assignment relocated")
-        onChanged?.()
-        router.refresh()
-      } else {
-        toast.error(result.error ?? "Failed to relocate assignment")
-      }
-    } finally {
-      setPending(null)
-    }
-  }
+/** The "⋯" of one given room; nothing once it can no longer be changed. */
+export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsProps>) {
+  const [open, setOpen] = useState<"move" | "end" | "remove" | null>(null)
+  const close = () => setOpen(null)
+  const changes = assignmentChanges(props.assignment, props.today)
+  if (!changes) return null
+  const { move, giveBack, remove } = changes
 
   return (
     <>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="outline" size="sm" title="Relocate to another resource">
-            Relocate
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Relocate assignment</AlertDialogTitle>
-            <AlertDialogDescription>
-              Closes the assignment on {resourceName} and opens one on the destination from the
-              effective date.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="grid gap-3 py-2">
-            <div className="grid gap-2">
-              <Label htmlFor={`target-${assignmentId}`}>Destination resource</Label>
-              <select
-                id={`target-${assignmentId}`}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={targetResourceId}
-                onChange={(e) => setTargetResourceId(e.target.value)}
-              >
-                <option value="">Select resource</option>
-                {resources.map((resource) => (
-                  <option key={resource.id} value={resource.id}>
-                    {resource.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`effective-${assignmentId}`}>Effective date</Label>
-              <DateField
-                id={`effective-${assignmentId}`}
-                name="effectiveDate"
-                value={effectiveDate}
-                onChange={setEffectiveDate}
-                portalled={false}
-              />
-            </div>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending !== null}>Cancel</AlertDialogCancel>
-            <Button
-              disabled={pending !== null || !targetResourceId || !effectiveDate}
-              onClick={submitRelocate}
-            >
-              {pending === "relocate" ? "Relocating..." : "Relocate"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            title="End assignment"
-            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950 dark:border-red-800"
-          >
-            End
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>End this assignment?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The end date is exclusive — the last active day is the day before it.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="grid gap-2 py-2">
-            <Label htmlFor={`ends-${assignmentId}`}>End date</Label>
-            <DateField
-              id={`ends-${assignmentId}`}
-              name="endsAt"
-              value={endsAt}
-              onChange={setEndsAt}
-              portalled={false}
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending !== null}>Keep it</AlertDialogCancel>
-            <Button variant="destructive" disabled={pending !== null || !endsAt} onClick={submitEnd}>
-              {pending === "end" ? "Ending..." : "End assignment"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RecordMenu label={props.resourceName}>
+        {move && (
+          <DropdownMenuItem onSelect={() => setOpen("move")}>
+            <ArrowLeftRight />
+            Move
+          </DropdownMenuItem>
+        )}
+        {giveBack && (
+          <DropdownMenuItem onSelect={() => setOpen("end")}>
+            <Undo2 />
+            Give back
+          </DropdownMenuItem>
+        )}
+        {remove && (
+          <DropdownMenuItem variant="destructive" onSelect={() => setOpen("remove")}>
+            <Trash2 />
+            Remove
+          </DropdownMenuItem>
+        )}
+      </RecordMenu>
+      {open === "move" && move && <MoveForm {...props} days={move} onClose={close} />}
+      {open === "end" && giveBack && <EndForm {...props} days={giveBack} onClose={close} />}
+      <RemoveAssignmentAlert {...props} open={open === "remove"} onClose={close} />
     </>
+  )
+}
+
+const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
+
+function MoveForm({ assignment, resourceName, days, onChanged, onClose }: FormProps) {
+  const router = useRouter()
+  const rooms = useList<ResourceDto>(loadRooms)
+  const [room, setRoom] = useState<PickerOption | null>(null)
+  const [day, setDay] = useState("")
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: relocateAssignmentAction,
+    done: "Moved to the other room",
+    problems: ASSIGNMENT_PROBLEMS,
+    fallback: "The move could not be saved.",
+    onClose: () => {
+      onClose()
+      onChanged?.()
+      router.refresh()
+    },
+  })
+  const options = rooms.items
+    ?.filter(({ id, active, resourceType }) => id !== assignment.resourceId && active && resourceType?.canAssign)
+    .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" }))
+
+  return (
+    <FormDialog
+      small
+      title="Move to another room"
+      description={`They keep ${resourceName} until then.`}
+      onClose={onClose}
+      onSubmit={save}
+      aside={<SaveBlock label="Move" pending={pending} missing={chooseFirst([!room && "a room", !day && "a first day"])} error={error} />}
+    >
+      <input type="hidden" name="id" value={assignment.id} />
+      <ListPicker
+        label="New room"
+        placeholder="Name of a room or desk"
+        name="resourceId"
+        options={options ?? null}
+        failed={rooms.failed}
+        empty="There is no other room to give."
+        value={room}
+        onChange={setRoom}
+      />
+      <DayField label="First day in the new room" name="effectiveDate" value={day} onChange={setDay} {...days} className="sm:max-w-xs" />
+    </FormDialog>
+  )
+}
+
+const NOW = { value: "now", label: "Now", detail: "The room is free from today." } as const
+
+function EndForm({ assignment, resourceName, today, days, onChanged, onClose }: FormProps) {
+  const router = useRouter()
+  const theirs = assignmentState(assignment, today) === "now"
+  const [when, setWhen] = useState<"now" | "day">(theirs ? "now" : "day")
+  const [day, setDay] = useState("")
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: endAssignmentAction,
+    done: `${resourceName} given back`,
+    problems: ASSIGNMENT_PROBLEMS,
+    fallback: "This could not be saved.",
+    onClose: () => {
+      onClose()
+      onChanged?.()
+      router.refresh()
+    },
+  })
+
+  return (
+    <FormDialog
+      small
+      title={`Give back ${resourceName}`}
+      onClose={onClose}
+      onSubmit={save}
+      aside={<SaveBlock label="Give back" pending={pending} missing={chooseFirst([when === "day" && !day && "a day"])} error={error} />}
+    >
+      <input type="hidden" name="id" value={assignment.id} />
+      {theirs && (
+        <Choices
+          label="When"
+          name="when"
+          value={when}
+          onChange={setWhen}
+          options={days.min === days.max ? [NOW] : [NOW, { value: "day", label: "On another day" }]}
+          className="sm:grid-cols-2"
+        />
+      )}
+      {when === "now" ? (
+        <input type="hidden" name="endsAt" value={today} />
+      ) : (
+        <DayField
+          label="Free again on"
+          hint="They have it up to and including the day before."
+          name="endsAt"
+          value={day}
+          onChange={setDay}
+          {...days}
+          className="sm:max-w-xs"
+        />
+      )}
+    </FormDialog>
   )
 }

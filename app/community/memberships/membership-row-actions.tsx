@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,10 +9,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Armchair, Ban, Edit, Eye, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
+import { Armchair, Ban, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
-import { membershipPath } from "./[id]/membership-route"
 import { CancelMembershipAlert } from "./cancel-membership-alert"
 import { PauseMembershipDialog } from "./pause-membership-dialog"
 import { RenewMembershipAlert } from "./renew-membership-alert"
@@ -72,26 +70,20 @@ export function MembershipRowActions({
           once the dialog closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={pending !== null}>
+          <Button variant="ghost" size="icon" className="size-11" disabled={pending !== null}>
             {pending !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
             <span className="sr-only">Open actions for {label}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link href={membershipPath(membership.id)} prefetch={false}>
-              <Eye />
-              Details
-            </Link>
-          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onEdit(membership)}>
             <Edit />
             Edit
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={assignHint !== null} title={assignHint ?? "Allocate a resource for a period"} onSelect={() => setAssignOpen(true)}>
+          <DropdownMenuItem disabled={assignHint !== null} title={assignHint ?? "Give a room or desk for a while"} onSelect={() => setAssignOpen(true)}>
             <Armchair />
             <span className="flex flex-col">
-              <span>Assign resource</span>
+              <span>Give a room or desk</span>
               {assignHint && <span className="text-xs text-muted-foreground">{assignHint}</span>}
             </span>
           </DropdownMenuItem>
@@ -164,7 +156,6 @@ export function MembershipRowActions({
           than needing an effect to clear them for the next row. */}
       {pauseOpen && (
         <PauseMembershipDialog
-          open={pauseOpen}
           onOpenChange={setPauseOpen}
           pending={pending === "pause"}
           onConfirm={async (fields) => {
@@ -175,7 +166,6 @@ export function MembershipRowActions({
 
       {resumeOpen && (
         <ResumeMembershipAlert
-          open={resumeOpen}
           onOpenChange={setResumeOpen}
           label={label}
           pending={pending === "resume"}

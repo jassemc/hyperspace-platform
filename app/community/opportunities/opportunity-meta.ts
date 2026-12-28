@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type {
     OpportunityDto,
     OpportunityInterest,
@@ -5,6 +6,7 @@ import type {
     OpportunityStatsDto,
     RequestedExtraDto,
 } from "@/lib/service/HsService"
+import type { PriceTile } from "@/components/cards/parts"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
 import { changeIn } from "@/lib/stats"
@@ -18,13 +20,14 @@ export const OPPORTUNITY_STAGE_LABELS: Record<OpportunityStage, string> = {
     lost: "Lost",
 }
 
-export const OPPORTUNITY_STAGE_CLASSES: Record<OpportunityStage, string> = {
-    new: "bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200",
-    contacted: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    tour: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    quote: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    won: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    lost: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+/** Yellow only for the one that waits on staff; the word says the rest. */
+export const OPPORTUNITY_STAGE_TONES: Record<OpportunityStage, StatusTone> = {
+    new: "waiting",
+    contacted: "coming",
+    tour: "coming",
+    quote: "coming",
+    won: "good",
+    lost: "off",
 }
 
 export const OPPORTUNITY_STAGE_VALUES = Object.keys(OPPORTUNITY_STAGE_LABELS) as OpportunityStage[]
@@ -73,8 +76,8 @@ export interface OpportunityValue {
 }
 
 /**
- * One definition of what a lead is worth, so the table cell and the details
- * dialog cannot drift apart. The API's own `expectedValue` wins when it has
+ * One definition of what a lead is worth, so the list
+ * and the panel cannot drift apart. The API's own `expectedValue` wins when it has
  * one; otherwise it is the quoted plan fee plus the add-ons billing with it.
  *
  * A website lead's expectedValue is net of the public offer that was live
@@ -114,26 +117,21 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
 }
 
 /**
- * Says what the figure is made of, so a total nobody recognises can be traced
- * back to the plan fee, the add-ons that make it up, and the offer taken off.
+ * What the figure is made of, so a total nobody recognises can be traced back
+ * to the plan fee, the extras and the offer taken off. Only the total when it
+ * is just one amount, and nothing without a price.
  */
-export function valueBreakdown({
-    planFee,
-    extras,
-    extrasTotal,
-    discountHt,
-    discountCode,
-}: OpportunityValue): string | null {
-    if (planFee === null) return null
-    const addOns =
-        extras.length > 0
-            ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatPriceHt(extrasTotal)})`
-            : ""
-    const offer =
-        discountHt > 0
-            ? ` − ${formatPriceHt(discountHt)}${discountCode ? ` (${discountCode})` : " offer"}`
-            : ""
-    return `${formatPriceHt(planFee)} plan${addOns}${offer}`
+export function valueTiles({ planFee, extras, discountHt, discountCode, total }: OpportunityValue): PriceTile[] {
+    if (total === null) return []
+    const tile = (id: string, label: string, price: string): PriceTile => ({ id, label, price: `${price} HT`, note: null })
+    const inTotal = tile("total", "In total", formatPriceHt(total))
+    if (extras.length === 0 && discountHt === 0) return [inTotal]
+    return [
+        ...(planFee === null ? [] : [tile("plan", "Plan", formatPriceHt(planFee))]),
+        ...extras.map(({ extraId, name, priceHt }) => tile(`extra-${extraId}`, name, formatPriceHt(priceHt))),
+        ...(discountHt > 0 ? [tile("discount", discountCode ?? "Offer", `−${formatPriceHt(discountHt)}`)] : []),
+        inTotal,
+    ]
 }
 
 /** Won is money made, lost is money gone; neither is still in play. */
@@ -202,4 +200,14 @@ export function opportunityTotals(
             : null,
         countFor: (stage) => counts.get(stage) ?? 0,
     }
+}
+
+/** Why it cannot be turned into a membership yet, or null when it can. */
+export function conversionBlocker(
+    opportunity: Pick<OpportunityDto, "closedAt" | "stage" | "requestedPlanId">
+): string | null {
+    if (opportunity.stage === "won") return "Already won."
+    if (opportunity.closedAt) return "It is closed. Set it back to an open stage first."
+    if (!apiString(opportunity.requestedPlanId)) return "Add a plan first."
+    return null
 }

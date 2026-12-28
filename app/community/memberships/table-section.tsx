@@ -23,7 +23,7 @@ export async function MembershipTableSection({
   const [{ results, total }, stats, planOptionsStats] = await Promise.all([
     loadPage<MembershipDto>(
       "memberships",
-      getListMemberships({ limit, offset, sort: "ASC", q, status, planId }),
+      getListMemberships({ limit, offset, sort: "DESC", q, status, planId }),
     ),
     membershipStats(q, planId, undefined, undefined),
     // A second, unfiltered-by-plan call: once a plan is picked, `stats.byPlan`
@@ -39,7 +39,6 @@ export async function MembershipTableSection({
       totalCount={total}
       stats={stats}
       planOptions={planOptionsStats?.byPlan}
-      activeStatus={status}
       activePlanId={planId}
     />
   )

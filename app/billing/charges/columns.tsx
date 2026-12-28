@@ -1,8 +1,10 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { RowLink } from "@/components/row-link"
+import { NoValue } from "@/components/stacked-label"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { ChargeDto } from "@/lib/service/HsService"
@@ -17,26 +19,40 @@ interface ColumnsProps {
 export const createColumns = ({
   hideCustomer = false,
 }: ColumnsProps): ColumnDef<ChargeDto>[] => {
+  // Stacked, the customer takes the second line and moves the rest down.
+  const [second, third] = hideCustomer ? ["row-start-2", "row-start-3"] : ["row-start-3", "row-start-4"]
   const columns: ColumnDef<ChargeDto>[] = [
   {
     accessorKey: "description",
     header: "Description",
-    cell: ({ row }) => <span>{row.getValue<string>("description")}</span>,
+    meta: { className: "whitespace-normal", stacked: "col-span-2 row-start-1 min-w-0" },
+    cell: ({ row }) => {
+      const description = row.getValue<string>("description")
+      const code = apiString(row.original.discountCode)
+      return (
+        <div className="flex flex-col wrap-anywhere">
+          <span className="text-base font-bold">{description}</span>
+          {code && <span className="text-xs text-muted-foreground">Discount code {code}</span>}
+        </div>
+      )
+    },
   },
   {
     id: "customer",
     // A charge belongs to a member XOR a company.
     accessorFn: (charge) => charge.company?.name ?? charge.member?.fullName ?? "",
     header: "Customer",
+    meta: { stacked: "col-span-2 row-start-2 min-w-0" },
     cell: ({ row }) => {
       const { company, member } = row.original
-      if (company) return <RowLink href={companyPath(company.id)}>{company.name}</RowLink>
-      if (member) return <RowLink href={memberPath(member.id)}>{member.fullName}</RowLink>
-      return <span className="text-muted-foreground">-</span>
+      if (company) return <RowLink href={companyPath(company.id)} className="font-normal">{company.name}</RowLink>
+      if (member) return <RowLink href={memberPath(member.id)} className="font-normal">{member.fullName}</RowLink>
+      return <NoValue />
     },
   },
   {
     accessorKey: "kind",
+    meta: { stacked: `col-start-1 ${second}` },
     header: "Kind",
     cell: ({ row }) => (
       <Badge variant="secondary" className="border-0 capitalize">
@@ -46,6 +62,7 @@ export const createColumns = ({
   },
   {
     accessorKey: "amountHt",
+    meta: { stacked: `col-start-1 ${third}` },
     header: "Amount (HT)",
     cell: ({ row }) => {
       const charge = row.original
@@ -63,47 +80,26 @@ export const createColumns = ({
     id: "invoiced",
     accessorFn: (charge) => (apiString(charge.invoiceId) ? "invoiced" : "uninvoiced"),
     header: "Invoiced",
+    meta: { stacked: `col-start-2 ${second} justify-self-end` },
     cell: ({ row }) => {
-      const invoiced = Boolean(apiString(row.original.invoiceId))
-      return (
-        <Badge
-          variant="secondary"
-          className={
-            invoiced
-              ? "border-0 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-              : "border-0 bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200"
-          }
-        >
-          {invoiced ? "On an invoice" : "Uninvoiced"}
-        </Badge>
+      const invoiceId = apiString(row.original.invoiceId)
+      const tag = (
+        <StatusTag tone={invoiceId ? "good" : "waiting"}>
+          {invoiceId ? "On an invoice" : "To invoice"}
+        </StatusTag>
       )
-    },
-  },
-  {
-    id: "code",
-    // A discount line names its campaign, and so does the fee line it
-    // reduced (backend #55); anything else shows its accounting code. One
-    // column, because a row only ever carries one of the two.
-    accessorFn: (charge) =>
-      apiString(charge.discountCode) ?? apiString(charge.accountingCode) ?? "",
-    header: "Code",
-    cell: ({ row }) => {
-      const discountCode = apiString(row.original.discountCode)
-      const value = discountCode ?? apiString(row.original.accountingCode)
-      return value ? (
-        <code
-          className="rounded bg-muted px-1.5 py-0.5 text-xs"
-          title={discountCode ? "Discount code" : "Accounting code"}
-        >
-          {value}
-        </code>
+      return invoiceId ? (
+        <RowLink href={`/billing/invoices/${invoiceId}`} className="inline-block rounded-full">
+          {tag}
+        </RowLink>
       ) : (
-        <span className="text-muted-foreground">-</span>
+        tag
       )
     },
   },
   {
     accessorKey: "createdAt",
+    meta: { stacked: `col-start-2 ${third} justify-self-end text-muted-foreground` },
     header: "Created",
     cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
   },

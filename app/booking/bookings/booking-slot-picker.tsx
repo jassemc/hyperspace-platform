@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
 import { getResourceAvailability } from "@/lib/service"
 import { toAvailability, type Availability } from "@/lib/availability"
 import type { AvailabilityDayDto } from "@/lib/service/HsService"
@@ -16,9 +17,11 @@ import {
 // "today, in the location's zone" helper is how one of them drifts. The
 // range cap comes from the same module for the same reason — the month
 // grid clamps to it too, and one of the two would drift.
-import { addMonths, MAX_RANGE_MS, todayIn } from "@/components/booking/calendar/types"
+import { MAX_RANGE_MS, todayIn } from "@/components/booking/calendar/types"
+import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { draftDurationMinutes } from "./slot-draft"
 
 export interface SlotValue {
   /** Wall-clock in the location's zone, "YYYY-MM-DDTHH:mm" — the shape
@@ -106,12 +109,6 @@ function durationLabel(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`
 }
 
-/** A local calendar date (midnight, no timezone conversion) from "YYYY-MM-DD". */
-function toLocalDate(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number)
-  return new Date(year, month - 1, day)
-}
-
 /**
  * What a day's zero free starts actually means — "N free" otherwise, so a
  * screen-reader user (and the count printed in the cell) can tell "fully
@@ -130,17 +127,7 @@ function dayStatusLabel(
   return nowMs >= dayEnd ? "Past" : "Fully booked"
 }
 
-const LONG_DAY_LABEL = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long", day: "numeric", month: "long", year: "numeric",
-})
-
-/** Mon–Sun column headers (2024-01-01 is a Monday) — the public
- *  wizard's derivation, verbatim. */
-const WEEKDAY_LABELS = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(
-    new Date(Date.UTC(2024, 0, 1 + i))
-  )
-)
+const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
 
 /**
  * The day's shape at a glance: open windows as ground, busy blocks
@@ -236,7 +223,7 @@ function DayTimeline({
           />
         )}
       </div>
-      <div className="relative mt-1 h-4 text-[10px] text-muted-foreground">
+      <div className="relative mt-1 h-4 text-xs text-muted-foreground">
         {ticks.map((t) => (
           <span key={t} className="absolute -translate-x-1/2 tabular-nums" style={{ left: pct(t) }}>
             {formatTimeOfDay(new Date(t).toISOString(), timeZone)}
@@ -244,7 +231,7 @@ function DayTimeline({
         ))}
       </div>
       {hasPending && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className={cn("inline-block h-2.5 w-4 rounded-sm", BUSY_HATCH)} />
             Booked
@@ -272,22 +259,28 @@ export function BookingSlotPicker({
   value,
   onChange,
   excludeBookingId,
+  reloadOn,
 }: Readonly<{
   resourceId: string
   timeZone: string
   value: SlotValue | null
   onChange: (value: SlotValue | null) => void
   excludeBookingId?: string
+  /** Reads the free times again when it changes. */
+  reloadOn?: unknown
 }>) {
   const today = todayIn(timeZone)
   const [month, setMonth] = useState(() => monthOf(value?.startsAt ?? today))
   const [date, setDate] = useState<string | null>(
-    value ? value.startsAt.slice(0, 10) : null
+    // Today until told otherwise: most bookings at the desk are for today.
+    value ? value.startsAt.slice(0, 10) : today
   )
   const [availability, setAvailability] = useState<Availability | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const [durationMin, setDurationMin] = useState<number | null>(null)
+  const [durationMin, setDurationMin] = useState<number | null>(() =>
+    draftDurationMinutes(value)
+  )
 
   // Captured once per mount: clips the past out of today's free ranges.
   // Not re-read on an interval — a slot list that silently drops its
@@ -329,7 +322,7 @@ export function BookingSlotPicker({
     return () => {
       cancelled = true
     }
-  }, [resourceId, month, timeZone, excludeBookingId])
+  }, [resourceId, month, timeZone, excludeBookingId, reloadOn])
 
   // The invariant "a slot belongs to the resource it was picked for" lives
   // here, not in the caller: switching resources already invalidates the
@@ -392,13 +385,13 @@ export function BookingSlotPicker({
       : (durations[0] ?? 60)
 
   const freeStartsOn = useCallback(
-    (day: string): Slot[] => {
+    (day: string, minutes: number = activeDuration): Slot[] => {
       if (!availability) return []
       const dayWindows = availability.days.find((entry) => entry.date === day)
       if (!dayWindows) return []
       return startOptionsForDuration(
         freeRangesForDay(dayWindows, availability.bookings, nowMs, timeZone),
-        activeDuration
+        minutes
       ).filter(
         // Both edges, not just the start: a slot whose start lands
         // outside the fall-back's repeated hour but whose end lands
@@ -426,51 +419,23 @@ export function BookingSlotPicker({
     return counts
   }, [availability, freeStartsOn])
 
-  const dayStatusByKey = useMemo(() => {
-    const statuses = new Map<string, { count: number; label: string }>()
-    for (const day of availability?.days ?? []) {
-      const count = countByDay.get(day.date) ?? 0
-      statuses.set(day.date, {
-        count,
-        label: dayStatusLabel(day.date, count, day, nowMs, timeZone),
-      })
-    }
-    return statuses
-  }, [availability, countByDay, nowMs, timeZone])
-
-  // The month grid's cells: leading blanks align the 1st under its
-  // weekday (Monday-first), then one cell per day with its free-start
-  // count and status label — the public wizard's monthGrid, minus the
-  // slot maths it inlined (countByDay/dayStatusByKey already hold it).
-  const monthCells = useMemo(() => {
-    const [year, m] = month.split("-").map(Number)
-    const lead = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7
-    const daysInMonth = new Date(Date.UTC(year, m, 0)).getUTCDate()
-    const cells: ({ date: string; count: number; label: string } | null)[] =
-      Array.from({ length: lead }, () => null)
-    for (let i = 1; i <= daysInMonth; i += 1) {
-      const key = `${month}-${String(i).padStart(2, "0")}`
-      const entry = dayStatusByKey.get(key)
-      cells.push({
-        date: key,
-        count: entry?.count ?? 0,
-        label: entry?.label ?? "Closed",
-      })
-    }
-    return cells
-  }, [month, dayStatusByKey])
+  const dayStatusByKey = useMemo(
+    () =>
+      new Map(
+        (availability?.days ?? []).map((day) => [
+          day.date,
+          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, nowMs, timeZone),
+        ])
+      ),
+    [availability, countByDay, nowMs, timeZone]
+  )
 
   // Where to send the user when the selected day has nothing left —
   // the month's next day with bookable time (public wizard's rule).
   const nextOpenDay = useMemo(() => {
-    const open = monthCells.filter(
-      (cell): cell is { date: string; count: number; label: string } =>
-        cell !== null && cell.count > 0
-    )
-    return (
-      open.find((cell) => !date || cell.date > date)?.date ?? open[0]?.date ?? null
-    )
-  }, [monthCells, date])
+    const open = [...countByDay].filter(([day, count]) => count > 0 && day.startsWith(month)).map(([day]) => day)
+    return open.find((day) => !date || day > date) ?? open[0] ?? null
+  }, [countByDay, month, date])
 
   const selectedSlot: Slot | null = useMemo(() => {
     if (!value) return null
@@ -489,7 +454,12 @@ export function BookingSlotPicker({
 
   const pickDuration = (next: number) => {
     setDurationMin(next)
-    onChange(null)
+    // The start stays when the room is still free that long.
+    const kept = date && selectedSlot
+      ? freeStartsOn(date, next).find((slot) => slot.startUtc === selectedSlot.startUtc)
+      : undefined
+    if (kept) pickSlot(kept)
+    else onChange(null)
   }
 
   const pickSlot = (slot: Slot) =>
@@ -499,224 +469,130 @@ export function BookingSlotPicker({
     })
 
   if (!resourceId) {
-    return (
-      <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Pick a resource to see when it is free.
-      </p>
-    )
+    return <p className="mt-1 text-muted-foreground">Choose a room to see when it is free.</p>
   }
 
   if (failed) {
     return (
-      <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Availability could not be loaded. Use “Set times manually” above.
+      <p className="mt-1 text-muted-foreground">
+        The free times could not be loaded. Use “Type a time instead”.
       </p>
     )
   }
 
+  const shownDay = date?.startsWith(month) ? date : null
+  const otherZone = Intl.DateTimeFormat().resolvedOptions().timeZone !== timeZone
+
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className={cn("space-y-5", loading && "opacity-50")}>
-        <div role="group" aria-label="Duration">
-          <h3 className="text-lg font-semibold">Choose duration</h3>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {durations.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === activeDuration}
-                onClick={() => pickDuration(option)}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
-                  option === activeDuration
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input hover:border-primary/50"
-                )}
-              >
-                {durationLabel(option)}
-              </button>
-            ))}
-          </div>
+    <div className="mt-2 grid gap-x-8 gap-y-6 md:grid-cols-[19.25rem_minmax(0,1fr)]">
+      <div className={cn("max-w-88", loading && "opacity-50")}>
+        <RangeCalendar
+          range={date ? { from: date, to: null } : null}
+          today={today}
+          min={`${minMonth}-01`}
+          month={month}
+          autoFocus={false}
+          // No counts yet while the month loads: allow the pick rather than
+          // showing a dead grid on every page-turn.
+          blocked={(day) => (loading ? day < today : !countByDay.get(day))}
+          note={loading ? undefined : (day) => dayStatusByKey.get(day) ?? "Closed"}
+          onPick={pickDay}
+          onMonth={setMonth}
+        />
+      </div>
+
+      <div className={cn("min-w-0 space-y-4", loading && "pointer-events-none opacity-50")}>
+        <div role="group" aria-label="How long" className="flex flex-wrap gap-2">
+          {durations.map((option) => (
+            <Choice key={option} active={option === activeDuration} onClick={() => pickDuration(option)}>
+              {durationLabel(option)}
+            </Choice>
+          ))}
         </div>
 
-        {/* The public wizard's month grid, verbatim in structure and
-            translated onto this app's tokens: round tinted cells for days
-            with free starts, ‹ › paging, Monday-first. Hand-rolled — the
-            react-day-picker this replaced fought every container it was
-            put in. */}
-        <div>
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold capitalize">
-              {new Intl.DateTimeFormat("en-US", {
-                timeZone: "UTC",
-                month: "long",
-                year: "numeric",
-              }).format(new Date(`${month}-01T12:00:00Z`))}
-            </h3>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                disabled={month <= minMonth}
-                onClick={() => setMonth(addMonths(`${month}-01`, -1).slice(0, 7))}
-                aria-label="Previous month"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-input transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:border-border/50 disabled:text-muted-foreground/40"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonth(addMonths(`${month}-01`, 1).slice(0, 7))}
-                aria-label="Next month"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-input transition-colors hover:border-primary hover:text-primary"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-          <div className="mt-2 grid grid-cols-7 gap-y-1 text-center">
-            {WEEKDAY_LABELS.map((label) => (
-              <span
-                key={label}
-                className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground"
-              >
-                {label}
-              </span>
-            ))}
-            {monthCells.map((cell, index) =>
-              cell === null ? (
-                <span key={`blank-${index}`} />
-              ) : (
-                <button
-                  key={cell.date}
-                  type="button"
-                  // While the month is in flight there are no counts yet —
-                  // allow the pick (the list shows "Loading…") instead of
-                  // rendering a dead grid on every page-turn.
-                  disabled={loading ? cell.date < today : cell.count === 0}
-                  onClick={() => pickDay(cell.date)}
-                  aria-label={`${LONG_DAY_LABEL.format(toLocalDate(cell.date))} — ${
-                    cell.label
-                  }${date === cell.date ? ", selected" : ""}`}
-                  className={cn(
-                    "mx-auto flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors",
-                    date === cell.date
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : cell.count > 0 || (loading && cell.date >= today)
-                        ? "bg-primary/10 text-primary hover:bg-primary/20"
-                        : "cursor-not-allowed text-muted-foreground/40",
-                    cell.date === today && date !== cell.date && "ring-1 ring-foreground/25"
-                  )}
-                >
-                  {Number(cell.date.slice(8, 10))}
-                </button>
-              )
-            )}
-          </div>
-        </div>
+        <h3 className="font-bold">
+          {shownDay ? DAY_LABEL.format(new Date(`${shownDay}T12:00:00Z`)) : "Choose a day"}
+        </h3>
 
-        {availability && date && (
+        {availability && shownDay && (
           <DayTimeline
             availability={availability}
-            date={date}
+            date={shownDay}
             selected={selectedSlot}
             timeZone={timeZone}
             nowMs={nowMs}
           />
         )}
-        <p className="text-xs text-muted-foreground">
-          Times are the location’s, not yours ({timeZone}).
-        </p>
-      </div>
 
-      <div className={cn("min-w-0", loading && "pointer-events-none opacity-50")}>
-        <h3 className="text-lg font-semibold capitalize">
-          {/* A date from a previously viewed month is stale here, not
-              "full" — prompt for a day instead of naming it. Formatted
-              in UTC from the string's own calendar day (it is already
-              the location's day). */}
-          {date && date.startsWith(month)
-            ? new Intl.DateTimeFormat("en-US", {
-                timeZone: "UTC",
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-              }).format(new Date(`${date}T12:00:00Z`))
-            : "Choose a day"}
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {durationLabel(activeDuration)}
-        </p>
-
-        <div
-          role="group"
-          aria-label={date ? `Available start times for ${date}` : "Available start times"}
-          className="mt-4 max-h-[26rem] space-y-4 overflow-y-auto pr-1"
-        >
-          {startOptions.length === 0 ? (
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {loading
-                  ? "Loading…"
-                  : date && date.startsWith(month)
-                    ? "Nothing free that day at this length."
-                    : "Pick a day with free time."}
-              </p>
-              {/* The public wizard's escape hatch: send the user to the
-                  month's next day that still has bookable time. */}
-              {!loading && nextOpenDay && (
-                <button
-                  type="button"
-                  onClick={() => pickDay(nextOpenDay)}
-                  className="mt-2 rounded-full border border-primary/40 px-4 py-1.5 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary/10"
-                >
-                  Next available{" "}
-                  {new Intl.DateTimeFormat("en-US", {
-                    timeZone: "UTC",
-                    month: "short",
-                    day: "numeric",
-                  }).format(new Date(`${nextOpenDay}T12:00:00Z`))}{" "}
-                  →
-                </button>
-              )}
-            </div>
-          ) : (
-            PERIODS.map((period) => {
-              const slots = startOptions.filter(
-                (slot) => periodOf(slot, timeZone) === period
-              )
+        {startOptions.length === 0 ? (
+          <div>
+            <p className="text-muted-foreground">
+              {loading
+                ? "Loading the free times…"
+                : shownDay
+                  ? `Nothing free for ${durationLabel(activeDuration)} on this day.`
+                  : "Pick a day with free time."}
+            </p>
+            {!loading && nextOpenDay && (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                className="mt-3"
+                onClick={() => pickDay(nextOpenDay)}
+              >
+                Go to {DAY_LABEL.format(new Date(`${nextOpenDay}T12:00:00Z`))}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div role="group" aria-label="Free start times" className="space-y-3">
+            {PERIODS.map((period) => {
+              const slots = startOptions.filter((slot) => periodOf(slot, timeZone) === period)
               if (slots.length === 0) return null
               return (
                 <div key={period}>
-                  <h4 className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {period}
-                  </h4>
-                  <div className="mt-1.5 space-y-1.5">
-                    {slots.map((slot) => {
-                      const active = selectedSlot?.startUtc === slot.startUtc
-                      return (
-                        <button
-                          key={slot.startUtc}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => pickSlot(slot)}
-                          className={cn(
-                            "w-full rounded-xl py-2.5 text-sm font-semibold tabular-nums transition-colors",
-                            active
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "border border-primary/40 text-primary hover:border-primary hover:bg-primary/10"
-                          )}
-                        >
-                          {formatTimeOfDay(slot.startUtc, timeZone)}
-                        </button>
-                      )
-                    })}
+                  <h4 className="text-sm text-muted-foreground">{period}</h4>
+                  <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
+                    {slots.map((slot) => (
+                      <Choice
+                        key={slot.startUtc}
+                        active={selectedSlot?.startUtc === slot.startUtc}
+                        onClick={() => pickSlot(slot)}
+                      >
+                        {formatTimeOfDay(slot.startUtc, timeZone)}
+                      </Choice>
+                    ))}
                   </div>
                 </div>
               )
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
+        {otherZone && (
+          <p className="text-sm text-muted-foreground">These are the times at the location ({timeZone}), not yours.</p>
+        )}
       </div>
     </div>
+  )
+}
+
+function Choice({
+  active,
+  onClick,
+  children,
+}: Readonly<{ active: boolean; onClick: () => void; children: ReactNode }>) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "min-h-11 rounded-lg border px-3 font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        active ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary hover:bg-accent"
+      )}
+    >
+      {children}
+    </button>
   )
 }

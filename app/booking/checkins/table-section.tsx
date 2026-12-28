@@ -10,6 +10,8 @@ export async function CheckinTableSection({
 }: Readonly<{ searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
+  const from = firstParam(params.from)
+  const to = firstParam(params.to)
   const hereNow = firstParam(params.status) === "open"
 
   const [{ results, total }, locationNames, timeZone] = await Promise.all([
@@ -20,8 +22,8 @@ export async function CheckinTableSection({
         offset,
         sort: "DESC",
         q,
-        from: firstParam(params.from),
-        to: firstParam(params.to),
+        from,
+        to,
         memberId: firstParam(params.memberId),
         open: hereNow || undefined,
       }),
@@ -38,7 +40,8 @@ export async function CheckinTableSection({
       totalCount={total}
       locationNames={locationNames}
       timeZone={timeZone}
-      showTabs
+      activeFrom={from}
+      activeTo={to}
     />
   )
 }

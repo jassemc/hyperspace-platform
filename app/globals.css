@@ -10,6 +10,14 @@
   --color-waiting: var(--waiting);
   --color-tint: var(--tint);
   --color-finished: var(--finished);
+  --color-free: var(--free);
+  --color-free-tint: var(--free-tint);
+  --color-later: var(--later);
+  --color-later-tint: var(--later-tint);
+  --color-soon: var(--soon);
+  --color-soon-tint: var(--soon-tint);
+  --color-taken: var(--taken);
+  --color-taken-tint: var(--taken-tint);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -35,6 +43,30 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --animate-star: star 0.9s ease-out backwards;
+  @keyframes star {
+    from {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+  }
+
+  --animate-meteor: meteor 1.4s ease-in both;
+  @keyframes meteor {
+    0% {
+      transform: scaleX(0.2);
+      opacity: 0;
+    }
+    25%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(var(--fall));
+      opacity: 0;
+    }
+  }
 }
 :root {
   --radius: 0.5rem;
@@ -67,14 +99,15 @@
   --tint: #dbe8fd;
   /* A booking that is over, on the blue board. */
   --finished: #a9c3f8;
-  /* What the shell takes from the viewport's height: top bar, and on a phone the bottom bar. */
-  --shell-chrome: 8.5rem;
-}
-
-@media (width >= 48rem) {
-  :root {
-    --shell-chrome: 5rem;
-  }
+  /* How a room stands, in the colours of the booking page. */
+  --free: #166534;
+  --free-tint: #dcf3e3;
+  --later: #1d4ed8;
+  --later-tint: #dbe8fd;
+  --soon: #85540a;
+  --soon-tint: #fdeecb;
+  --taken: #a83832;
+  --taken-tint: #fae3e1;
 }
 
 .dark {

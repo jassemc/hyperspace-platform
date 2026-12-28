@@ -6,7 +6,7 @@ import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { businessToday, formatHt, formatPriceHt, formatRelativeTime } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import { getListCharges, getListInvoices, getListMemberships, getListOpportunities } from "@/lib/service"
@@ -63,7 +63,11 @@ export async function AlsoWaiting() {
           <Row
             key={lead.id}
             title={
-              <Link href={`/community/members/${lead.memberId}`} prefetch={false} className="hover:underline">
+              <Link
+                href={`/community/opportunities?status=new&opportunity=${lead.id}`}
+                prefetch={false}
+                className="hover:underline"
+              >
                 {lead.member.fullName}
               </Link>
             }
@@ -72,12 +76,12 @@ export async function AlsoWaiting() {
           />
         ))}
       </Group>
-      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?uninvoiced=true">
+      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?status=uninvoiced">
         {customers?.slice(0, SHOWN).map((customer) => (
           <Row
             key={customer.id}
             title={customer.name}
-            detail={`${customer.count} ${customer.count === 1 ? "charge" : "charges"}, ${formatPriceHt(customer.totalHt)} before tax`}
+            detail={`${customer.count} ${customer.count === 1 ? "charge" : "charges"}, ${formatHt(customer.totalHt)}`}
             action={<CreateInvoice customer={customer} />}
           />
         ))}

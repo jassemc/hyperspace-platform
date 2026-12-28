@@ -62,19 +62,21 @@ export function RequestAnswer({
       </div>
       {asking === "confirm" && (
         <ConfirmBookingDialog
-          open
           onOpenChange={(open) => !open && ask(null)}
           booking={booking}
           pending={pending === "confirm"}
           partnerTagged={false}
           onConfirm={async (opts) => {
-            if (await confirm(opts)) ask(null)
+            const answer = await confirm(opts)
+            if (answer === true) ask(null)
+            return answer
           }}
         />
       )}
       <CancelBookingAlert
         open={asking === "decline"}
         onOpenChange={(open) => !open && ask(null)}
+        booking={booking}
         label={`${customer}'s booking of ${booking.resource.name}`}
         pending={pending === "cancel"}
         onConfirm={async () => {

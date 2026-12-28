@@ -1,14 +1,15 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
-import { Button } from "@/components/ui/button"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { Badge } from "@/components/ui/badge"
 import type { CompanyDto, CompanyStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowUpDown } from "lucide-react"
 import { formatDate } from "@/lib/format"
+import { CurrentPlans } from "../current-plans"
 import { companyPath } from "./[id]/company-route"
-import { COMPANY_STATUS_CLASSES, COMPANY_STATUS_LABELS } from "./company-status"
+import { COMPANY_STATUS_TONES, COMPANY_STATUS_LABELS } from "./company-status"
 import { CompanyRowActions } from "./company-row-actions"
 
 interface ColumnsProps {
@@ -19,88 +20,77 @@ function formatWebsite(value: string) {
   return value.replace(/^https?:\/\//, "").replace(/\/$/, "")
 }
 
+/**
+ * Email and phone share a cell and the website sits under the name: each is
+ * often blank. The tax ID is only for invoices, so it stays on the company page.
+ */
 export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[] => [
   {
     id: "name",
     accessorKey: "name",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Name
-        <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
-    cell: ({ row }) => (
-      <RowLink
-        href={companyPath(row.original.id)}
-      >
-        {row.original.name}
-      </RowLink>
-    ),
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-1 min-w-0" },
+    header: "Company",
     cell: ({ row }) => {
-      const value = row.getValue<CompanyStatus>("status")
+      const { id, name, website } = row.original
       return (
-        <Badge variant="secondary" className={`${COMPANY_STATUS_CLASSES[value] ?? ""} border-0`}>
-          {COMPANY_STATUS_LABELS[value] ?? value}
-        </Badge>
+        <div className="flex flex-col items-start">
+          <RowLink href={companyPath(id)} className="text-base">
+            {name}
+          </RowLink>
+          {website && (
+            <a
+              href={website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-muted-foreground hover:underline"
+            >
+              {formatWebsite(website)}
+            </a>
+          )}
+        </div>
       )
     },
   },
   {
-    accessorKey: "taxId",
-    header: "Tax ID",
+    id: "plan",
+    header: "Plan",
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-2 min-w-0" },
+    cell: ({ row }) => <CurrentPlans plans={row.original.currentPlans} row="company" />,
+  },
+  {
+    accessorKey: "memberCount",
+    header: "Members",
+    meta: { stacked: "col-start-1 row-start-4" },
     cell: ({ row }) => {
-      const value = row.getValue<string | null>("taxId")
-      return <span>{value || "-"}</span>
+      const { memberCount } = row.original
+      // Zero says something here; an older API that sends none does not.
+      if (memberCount === undefined) return <NoValue />
+      return <span className="tabular-nums"><StackedLabel>Members</StackedLabel>{memberCount}</span>
     },
   },
   {
-    accessorKey: "email",
-    header: "Email",
+    id: "contact",
+    accessorFn: (company) => [company.email, company.phone].filter(Boolean).join(" "),
+    header: "Contact",
+    meta: { stacked: "col-start-1 row-start-3 min-w-0" },
     cell: ({ row }) => {
-      const value = row.getValue<string | null>("email")
-      return <span>{value || "-"}</span>
-    },
-  },
-  {
-    accessorKey: "phone",
-    header: "Phone",
-    cell: ({ row }) => {
-      const value = row.getValue<string | null>("phone")
-      return <span>{value || "-"}</span>
-    },
-  },
-  {
-    accessorKey: "website",
-    header: "Website",
-    cell: ({ row }) => {
-      const value = row.getValue<string | null>("website")
-      if (!value) return <span>-</span>
-
+      const { email, phone } = row.original
+      if (!email && !phone) return <NoValue />
       return (
-        <a
-          href={value}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-600 hover:underline dark:text-blue-400"
-        >
-          {formatWebsite(value)}
-        </a>
+        <div className="flex flex-col">
+          {email && <span>{email}</span>}
+          {phone && <span className={email ? "text-xs text-muted-foreground" : undefined}>{phone}</span>}
+        </div>
       )
     },
   },
   {
     accessorKey: "tags",
     header: "Tags",
+    meta: { stacked: "col-start-1 row-start-5" },
     cell: ({ row }) => {
       const tags = row.getValue<string[] | undefined>("tags") ?? []
-      if (tags.length === 0) return <span>-</span>
+      if (tags.length === 0) return <NoValue />
 
       return (
         <div className="flex flex-wrap items-center gap-1">
@@ -117,13 +107,28 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
     },
   },
   {
+    accessorKey: "status",
+    header: "Status",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
+    cell: ({ row }) => {
+      const value = row.getValue<CompanyStatus>("status")
+      return (
+        <StatusTag tone={COMPANY_STATUS_TONES[value] ?? "off"}>
+          {COMPANY_STATUS_LABELS[value] ?? value}
+        </StatusTag>
+      )
+    },
+  },
+  {
     accessorKey: "createdAt",
     header: "Created",
-    cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
+    cell: ({ row }) => <span><StackedLabel>Since</StackedLabel>{formatDate(row.getValue<string>("createdAt"))}</span>,
   },
   {
     id: "actions",
-    header: "Actions",
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => <CompanyRowActions company={row.original} onEdit={onEdit} />,
   },
 ]

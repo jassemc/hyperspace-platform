@@ -68,6 +68,7 @@ export async function createInvoiceAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to create invoice",
+      problemType: (error as { error?: { type?: string } })?.error?.type,
     }
   }
 }

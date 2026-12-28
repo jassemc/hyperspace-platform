@@ -3,10 +3,21 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import type { BookingDto, BookingFreeReason } from "@/lib/service/HsService"
-import { cancelBookingAction, confirmBookingAction, markNoShowAction } from "./actions"
+import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
+import { cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction } from "./actions"
 
-export type BookingMutationKind = "confirm" | "cancel" | "no_show"
+export interface ConfirmOptions {
+  isFree: boolean
+  freeReason?: BookingFreeReason
+  discountId?: string
+  /** The answer to the credit question; left out until it is asked. */
+  useCredits?: boolean
+}
+
+/** True when done, false when refused, or the question to answer before it is. */
+export type ConfirmResult = boolean | BookingCreditChoiceDto
+
+export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "credits"
 
 /**
  * Why a booking cannot be flagged as a no-show right now, or null when it
@@ -24,6 +35,8 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
 const BOOKING_PROBLEMS: Record<string, string> = {
   booking_conflict: "That slot was just taken, or someone changed this booking at the same moment. Reload and try again.",
   booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
+  booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
+  booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",
   booking_already_cancelled: "This booking is already cancelled.",
   discount_code_invalid:
     "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
@@ -46,7 +59,7 @@ function messageFor(result: { error?: string; problemType?: string }, fallback: 
 
 /**
  * Confirm / cancel / no-show for one booking, shared by the row menu and
- * the details dialog so the two cannot drift. Resolves to true on success
+ * the panel so the two cannot drift. Resolves to true on success
  * so a caller can close whatever it had open.
  */
 export function useBookingMutations(booking: BookingDto) {
@@ -54,19 +67,20 @@ export function useBookingMutations(booking: BookingDto) {
   const [pending, setPending] = useState<BookingMutationKind | null>(null)
   const label = booking.title || "This booking"
 
-  const run = async (
+  const send = async (
     kind: BookingMutationKind,
     action: typeof confirmBookingAction,
     done: string,
     failed: string,
     fields: Record<string, string> = {}
-  ): Promise<boolean> => {
+  ): Promise<ConfirmResult> => {
     setPending(kind)
     try {
       const formData = new FormData()
       formData.set("id", booking.id)
       for (const [key, value] of Object.entries(fields)) formData.set(key, value)
       const result = await action({}, formData)
+      if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
         toast.success(`${label} ${done}`)
         router.refresh()
@@ -79,22 +93,52 @@ export function useBookingMutations(booking: BookingDto) {
     }
   }
 
+  const setCredits = async (useCredits: boolean): Promise<boolean> => {
+    setPending("credits")
+    try {
+      const result = await setBookingCreditsAction(booking.id, useCredits)
+      if (!result.success) {
+        toast.error(messageFor(result, "The credits could not be changed"))
+        return false
+      }
+      toast.success(useCredits ? "Paid with credits" : "Credits given back")
+      router.refresh()
+      return true
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const run = async (...sent: Parameters<typeof send>) => (await send(...sent)) === true
+
   const noShowHint = noShowBlocker(booking)
+  const canConfirm = booking.status === "pending"
+  const canCancel = booking.status !== "cancelled" && booking.status !== "no_show"
 
   return {
     label,
     pending,
-    canConfirm: booking.status === "pending",
-    canCancel: booking.status !== "cancelled" && booking.status !== "no_show",
+    canEdit: booking.status !== "cancelled",
+    editHint: booking.status === "cancelled" ? "A cancelled booking cannot be edited" : undefined,
+    canConfirm,
+    canCancel,
     canMarkNoShow: noShowHint === null,
     /** Set only when `canMarkNoShow` is false; suitable as a tooltip. */
     noShowHint: noShowHint ?? undefined,
-    confirm: (opts: { isFree: boolean; freeReason?: BookingFreeReason; discountId?: string } = { isFree: false }) =>
-      run("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
+    confirmHint: canConfirm ? undefined : "Only a waiting booking can be confirmed",
+    cancelHint: canCancel
+      ? undefined
+      : booking.status === "no_show"
+        ? "Marked as a no-show"
+        : "Already cancelled",
+    confirm: (opts: ConfirmOptions = { isFree: false }) =>
+      send("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
         ...(opts.isFree ? { isFree: "on", freeReason: opts.freeReason ?? "" } : {}),
         // Omitted entirely when nothing was picked — see confirmBookingAction.
         ...(opts.discountId ? { discountId: opts.discountId } : {}),
+        ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
+    setCredits,
     cancel: () => run("cancel", cancelBookingAction, "cancelled", "Failed to cancel"),
     markNoShow: () =>
       run("no_show", markNoShowAction, "marked as a no-show", "Failed to mark as no-show"),

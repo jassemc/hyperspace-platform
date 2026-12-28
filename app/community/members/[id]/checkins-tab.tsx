@@ -2,19 +2,22 @@ import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListCheckins, getListLocations } from "@/lib/service"
 import type { CheckinDto, LocationDto, MemberDetailsDto } from "@/lib/service/HsService"
 import { primaryTimeZone } from "@/lib/locations"
-import { pageQuery, pageResult, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
+import { firstParam, pageQuery, pageResult, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { CheckinTable } from "@/app/booking/checkins/checkin-table"
 import { AddCheckinButton } from "@/app/booking/checkins/add-checkin-button"
+import { TabHeader } from "@/components/record/tab-header"
 
 export async function CheckinsTab({
   member,
   searchParams,
 }: Readonly<{ member: MemberDetailsDto; searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
-  const { limit, offset, q } = pageQuery(params)
+  const { limit, offset } = pageQuery(params)
+  const from = firstParam(params.from)
+  const to = firstParam(params.to)
 
   const [response, locations, timeZone] = await Promise.all([
-    getListCheckins({ limit, offset, sort: "DESC", q, memberId: member.id }).catch((error) => {
+    getListCheckins({ limit, offset, sort: "DESC", from, to, memberId: member.id }).catch((error) => {
       escalateAuthError(error)
       console.warn("Failed to load member check-ins", error)
       return null
@@ -31,14 +34,12 @@ export async function CheckinsTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Check-ins</h2>
-          <p className="text-sm text-muted-foreground">Visits by {member.fullName}, newest first.</p>
-        </div>
-        <AddCheckinButton defaultMemberId={member.id} />
-      </div>
+      <TabHeader title="Check-ins">
+        <AddCheckinButton defaultMemberId={member.id} defaultMemberName={member.fullName} />
+      </TabHeader>
       <CheckinTable
+        activeFrom={from}
+        activeTo={to}
         data={results}
         totalCount={total}
         locationNames={locationNames}

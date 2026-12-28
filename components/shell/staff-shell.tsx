@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react"
 import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
+import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
@@ -16,10 +17,14 @@ export async function StaffShell({
   flush?: boolean
 }>) {
   const user = await getAuthenticatedUser()
+  // Not awaited: a slow answer must not hold back the page.
+  const admin = isAdmin()
+  // An account without a role is sent away, maybe before the menu looks at this.
+  admin.catch(() => {})
   const nav = {
     user,
-    // Not awaited: a slow answer must not hold back the page.
-    admin: isAdmin(),
+    admin,
+    roomTypes: roomTypes(),
     badges: {
       "/booking/bookings": (
         <Suspense fallback={null}>

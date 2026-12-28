@@ -1,3 +1,4 @@
+import { TabHeader } from "@/components/record/tab-header"
 import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto, ChargeKind, CompanyDetailsDto } from "@/lib/service/HsService"
@@ -30,7 +31,7 @@ export async function ChargesTab({
       q,
       companyId: company.id,
       kind: asEnum<ChargeKind>(firstParam(params.kind), CHARGE_KINDS),
-      uninvoiced: firstParam(params.uninvoiced) === "true" ? true : undefined,
+      uninvoiced: firstParam(params.status) === "uninvoiced" || undefined,
     })
     ;({ results, total } = pageResult<ChargeDto>(response))
   } catch (error) {
@@ -40,19 +41,14 @@ export async function ChargesTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Charges</h2>
-          <p className="text-sm text-muted-foreground">
-            Charged to {company.name}, newest first.
-          </p>
-        </div>
-        <AddChargeButton defaultCompanyId={company.id} />
-      </div>
+      <TabHeader title="Charges" search="Find a charge">
+        <AddChargeButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
+      </TabHeader>
       <ChargeTable
         data={results}
         totalCount={total}
         hideCustomer
+        counts={q ? undefined : company.charges}
       />
     </div>
   )

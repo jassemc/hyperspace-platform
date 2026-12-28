@@ -1,15 +1,13 @@
-import { Suspense } from "react"
 import { getCompany } from "@/lib/service"
 import type { CompanyDetailsDto } from "@/lib/service/HsService"
-import { splitName } from "@/components/record/account"
-import { RecordFailed, RecordHeader } from "@/components/record/record-header"
+import { RecordFailed } from "@/components/record/record-header"
+import { tabCounts } from "@/components/record/tab-counts"
 import { loadRecord } from "@/lib/auth/load-or-null"
-import { TableSkeleton } from "@/components/table-skeleton"
+import { primaryTimeZone } from "@/lib/locations"
 import { firstParam } from "@/lib/search-params"
 import { resolveCompanyTab } from "./company-route"
-import { CompanyTabs, type CompanyTabCounts } from "./company-tabs"
-import { COMPANY_STATUS_LABELS } from "../company-status"
-import { CompanyActions } from "./company-actions"
+import { CompanyTabs } from "./company-tabs"
+import { CompanyHeader } from "./company-header"
 import { OverviewTab } from "./overview-tab"
 import { MembersTab } from "./members-tab"
 import { MembershipsTab } from "./memberships-tab"
@@ -30,43 +28,24 @@ export default async function CompanyDetailsPage({
   const activeTab = resolveCompanyTab(firstParam(resolvedSearchParams?.tab))
 
   // One request: the company row plus every Overview block.
-  const company = await loadRecord("company", getCompany(id) as Promise<CompanyDetailsDto>)
+  const [company, timeZone] = await Promise.all([
+    loadRecord("company", getCompany(id) as Promise<CompanyDetailsDto>),
+    primaryTimeZone(),
+  ])
   if (!company) return <RecordFailed what="company" />
-  const [first, rest] = splitName(company.name)
-
-  const counts: CompanyTabCounts = {
-    members: company.members.total,
-    memberships: company.memberships.total,
-    bookings: company.bookings.upcoming,
-    credits: company.credits.recent.length,
-    charges: company.charges.uninvoiced,
-    invoices: company.invoices.open,
-  }
 
   return (
     <div className="w-full">
-      <RecordHeader title={first} light={rest} actions={<CompanyActions company={company} />}>
-        <p>
-          {COMPANY_STATUS_LABELS[company.status] ?? company.status}.{company.phone && ` Phone ${company.phone}`}
-        </p>
-      </RecordHeader>
+      <CompanyHeader company={company} timeZone={timeZone} />
 
       <div className="min-w-0">
-        <CompanyTabs activeTab={activeTab} counts={counts}>
+        <CompanyTabs activeTab={activeTab} counts={tabCounts(company)}>
           {activeTab === "overview" && <OverviewTab company={company} />}
           {activeTab === "members" && (
-            <Suspense fallback={<TableSkeleton rows={5} />}>
-              <MembersTab companyId={id} searchParams={resolvedSearchParams} />
-            </Suspense>
+            <MembersTab companyId={id} searchParams={resolvedSearchParams} />
           )}
           {activeTab === "memberships" && (
-            <Suspense fallback={<TableSkeleton rows={5} />}>
-              <MembershipsTab
-                companyId={id}
-                companyName={company.name}
-                searchParams={resolvedSearchParams}
-              />
-            </Suspense>
+            <MembershipsTab company={company} searchParams={resolvedSearchParams} />
           )}
           {activeTab === "bookings" && (
             <BookingsTab company={company} searchParams={resolvedSearchParams} />

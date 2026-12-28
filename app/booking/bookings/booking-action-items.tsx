@@ -1,0 +1,68 @@
+import type { ReactNode } from "react"
+import { Ban, Check, Edit, UserX } from "lucide-react"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import type { useBookingMutations } from "./use-booking-mutations"
+
+export type BookingQuestion = "confirm" | "cancel" | "no_show"
+
+/** The same list behind the "⋯" of a row and of the details. A row greys out what cannot be done now, the details leave it out. */
+export function BookingActionItems({
+  can,
+  onEdit,
+  onAsk,
+  onlyPossible = false,
+  children,
+}: Readonly<{
+  can: Pick<
+    ReturnType<typeof useBookingMutations>,
+    "canEdit" | "editHint" | "canConfirm" | "canCancel" | "canMarkNoShow" | "confirmHint" | "cancelHint" | "noShowHint"
+  >
+  /** Left out where the page has no booking form. */
+  onEdit?: () => void
+  /** None of these can be undone here, so each asks first. */
+  onAsk: (question: BookingQuestion) => void
+  /** Leave out what cannot be done now, instead of greying it out. */
+  onlyPossible?: boolean
+  /** More items, under "Edit". */
+  children?: ReactNode
+}>) {
+  const shows = (possible: boolean) => possible || !onlyPossible
+  const edits = onEdit && shows(can.canEdit)
+  const asks = shows(can.canConfirm || can.canMarkNoShow || can.canCancel)
+
+  return (
+    <>
+      {edits && (
+        <DropdownMenuItem disabled={!can.canEdit} onSelect={onEdit} title={can.editHint}>
+          <Edit />
+          Edit
+        </DropdownMenuItem>
+      )}
+      {children}
+      {(edits || children) && asks && <DropdownMenuSeparator />}
+      {shows(can.canConfirm) && (
+        <DropdownMenuItem disabled={!can.canConfirm} onSelect={() => onAsk("confirm")} title={can.confirmHint}>
+          <Check />
+          Confirm
+        </DropdownMenuItem>
+      )}
+      {shows(can.canMarkNoShow) && (
+        <DropdownMenuItem disabled={!can.canMarkNoShow} onSelect={() => onAsk("no_show")} title={can.noShowHint}>
+          <UserX />
+          Mark as no-show
+        </DropdownMenuItem>
+      )}
+      {shows(can.canCancel) && (
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={!can.canCancel}
+          onSelect={() => onAsk("cancel")}
+          title={can.cancelHint}
+        >
+          <Ban />
+          {can.canConfirm ? "Decline" : "Cancel booking"}
+        </DropdownMenuItem>
+      )}
+    </>
+  )
+}

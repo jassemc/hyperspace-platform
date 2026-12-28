@@ -40,7 +40,14 @@ export function CreditTable({
         data={data}
         totalCount={totalCount}
         serverSearch
-        searchPlaceholder="Find a member or company"
+        searchElsewhere
+        showStatusTabs
+        statusTabOptions={[
+          { value: "grant", label: "Added" },
+          { value: "consumption", label: "Used" },
+        ]}
+        stacked
+        framed
       />
       <EditCreditForm
         key={editingCredit?.id || "none"}
