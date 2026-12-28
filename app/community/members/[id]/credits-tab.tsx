@@ -57,7 +57,7 @@ export async function CreditsTab({
       <TabHeader title="Credits">
         <AddCreditButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
       </TabHeader>
-      <CreditTable key={kind ?? "all"} framed data={results} totalCount={total} resourceTypeNames={resourceTypeNames} />
+      <CreditTable data={results} totalCount={total} resourceTypeNames={resourceTypeNames} />
     </div>
   )
 }

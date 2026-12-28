@@ -3,34 +3,28 @@
 import { RowButton } from "@/components/row-link"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { CreditTransactionDto } from "@/lib/service/HsService"
-import { Button } from "@/components/ui/button"
-import { Edit } from "lucide-react"
 import { formatDate, formatEnumLabel } from "@/lib/format"
 import { apiName, apiString } from "@/lib/api-value"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { CreditAmount } from "@/components/credit-amount"
 import { creditReason } from "@/components/record/account"
 import { CreditRowMenu } from "./credit-row-menu"
-import { DeleteCreditButton } from "./delete-credit-button"
 
 interface ColumnsProps {
   onEdit: (credit: CreditTransactionDto) => void
   resourceTypeNames?: Record<string, string>
-  /** One menu a row instead of buttons. */
-  framed?: boolean
 }
 
 export const createColumns = ({
   onEdit,
   resourceTypeNames = {},
-  framed = false,
 }: ColumnsProps): ColumnDef<CreditTransactionDto>[] => [
   {
     accessorKey: "creditType",
     header: "Type",
     meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => (
-      <RowButton className={framed ? "text-base capitalize" : "capitalize"} onClick={() => onEdit(row.original)}>
+      <RowButton className="text-base capitalize" onClick={() => onEdit(row.original)}>
         {formatEnumLabel(row.getValue<string>("creditType"))}
       </RowButton>
     ),
@@ -44,7 +38,7 @@ export const createColumns = ({
   {
     id: "scope",
     accessorFn: (credit) => apiName(credit.resourceTypeId, resourceTypeNames) ?? "",
-    header: framed ? "Room type" : "Scope",
+    header: "Room type",
     meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
       const value = row.getValue<string>("scope")
@@ -57,7 +51,7 @@ export const createColumns = ({
   },
   {
     accessorKey: "occurredAt",
-    header: framed ? "Date" : "Occurred",
+    header: "Date",
     meta: { stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => <span>{formatDate(row.getValue<string>("occurredAt"))}</span>,
   },
@@ -81,38 +75,20 @@ export const createColumns = ({
     id: "reason",
     accessorFn: (credit) => apiString(credit.reason) ?? "",
     header: "Reason",
-    meta: { className: framed ? "whitespace-normal" : undefined, stacked: "col-span-2 row-start-4 min-w-0" },
+    meta: { className: "whitespace-normal", stacked: "col-span-2 row-start-4 min-w-0" },
     cell: ({ row }) => {
-      const reason = row.getValue<string>("reason")
-      const value = framed ? creditReason(reason) : reason
+      const value = creditReason(row.getValue<string>("reason"))
       return value ? <span className="inline-block text-sm first-letter:uppercase">{value}</span> : <NoValue />
     },
   },
   {
     id: "actions",
-    header: framed ? () => <span className="sr-only">Actions</span> : "Actions",
-    meta: { className: framed ? "text-right" : undefined, stacked: "col-start-2 row-start-1 justify-self-end" },
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => {
       const credit = row.original
-      // Only grants are removable; consumption follows a booking or check-in.
-      if (credit.delta < 0) return framed ? null : <span className="text-muted-foreground">-</span>
-      if (framed) return <CreditRowMenu credit={credit} onEdit={() => onEdit(credit)} />
-      return (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onEdit(credit)}
-            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-950 dark:border-blue-800"
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <DeleteCreditButton
-            creditId={credit.id}
-            creditLabel={`${credit.delta} ${credit.creditType}`}
-          />
-        </div>
-      )
+      // Only grants can be changed; consumption follows a booking or check-in.
+      return credit.delta < 0 ? null : <CreditRowMenu credit={credit} onEdit={() => onEdit(credit)} />
     },
   },
 ]

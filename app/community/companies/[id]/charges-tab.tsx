@@ -45,11 +45,9 @@ export async function ChargesTab({
         <AddChargeButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
       </TabHeader>
       <ChargeTable
-        key={firstParam(params.status) ?? "all"}
         data={results}
         totalCount={total}
         hideCustomer
-        framed
         counts={q ? undefined : company.charges}
       />
     </div>

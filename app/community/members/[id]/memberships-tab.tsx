@@ -53,7 +53,6 @@ export async function MembershipsTab({
         data={results}
         totalCount={total}
         stats={stats as MembershipStatsDto | null}
-        activeStatus={status}
         hideCustomer
         showPlanFilter={false}
         defaultMemberId={member.id}

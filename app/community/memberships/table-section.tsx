@@ -39,7 +39,6 @@ export async function MembershipTableSection({
       totalCount={total}
       stats={stats}
       planOptions={planOptionsStats?.byPlan}
-      activeStatus={status}
       activePlanId={planId}
     />
   )

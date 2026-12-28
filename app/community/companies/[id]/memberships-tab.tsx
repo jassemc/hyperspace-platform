@@ -58,7 +58,6 @@ export async function MembershipsTab({
         data={results}
         totalCount={total}
         companyId={company.id}
-        activeStatus={status}
         stats={stats}
       />
     </div>

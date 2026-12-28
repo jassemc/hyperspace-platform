@@ -53,7 +53,7 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
           "Nothing is overdue"
         )}
       </Figure>
-      <Figure title="Ready to invoice" href="/billing/charges?uninvoiced=true" amount={charges?.uninvoicedHt} unit="TND HT" className="bg-accent">
+      <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges?.uninvoicedHt} unit="TND HT" className="bg-accent">
         Not on an invoice yet
       </Figure>
     </div>

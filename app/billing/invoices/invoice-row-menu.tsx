@@ -5,7 +5,7 @@ import { Ban, Banknote, Download } from "lucide-react"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { InvoiceDto } from "@/lib/service/HsService"
-import { VoidInvoiceAlert } from "./invoice-actions-buttons"
+import { VoidInvoiceAlert } from "./void-invoice-alert"
 import { leftToPay } from "./left-to-pay"
 import { RecordPaymentDialog } from "./record-payment-dialog"
 

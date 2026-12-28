@@ -7,7 +7,6 @@ import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   OpportunityDto,
   OpportunityInterest,
-  OpportunityStage,
   OpportunityStatsDto,
 } from "@/lib/service/HsService"
 import { openOpportunityAction } from "./actions"
@@ -28,7 +27,6 @@ interface OpportunityTableProps {
   /** Null when they could not be loaded, which must not read as none. */
   data: OpportunityDto[] | null
   totalCount?: number
-  activeStage?: OpportunityStage
   activeInterest?: OpportunityInterest
   activeSource?: string
   activeCreatedFrom?: string
@@ -41,7 +39,6 @@ interface OpportunityTableProps {
 export function OpportunityTable({
   data,
   totalCount,
-  activeStage,
   activeInterest,
   activeSource,
   activeCreatedFrom,
@@ -110,9 +107,7 @@ export function OpportunityTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStage ?? "all"}-${activeInterest ?? "any"}-${activeSource ?? "any"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}

@@ -76,7 +76,7 @@ export async function AlsoWaiting() {
           />
         ))}
       </Group>
-      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?uninvoiced=true">
+      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?status=uninvoiced">
         {customers?.slice(0, SHOWN).map((customer) => (
           <Row
             key={customer.id}

@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { CompanyFormDialog } from "./company-form-dialog"
-import type { CompanyDto, CompanyStatsDto, CompanyStatus } from "@/lib/service/HsService"
+import type { CompanyDto, CompanyStatsDto } from "@/lib/service/HsService"
 import { companyPath } from "./[id]/company-route"
 import { COMPANY_STATUS_TABS } from "./company-status"
 import { createColumns } from "./columns"
@@ -15,7 +15,6 @@ interface CompanyTableProps {
   totalCount?: number
   /** Null when they could not be loaded: the tabs then show no counts. */
   stats: CompanyStatsDto | null
-  activeStatus?: CompanyStatus
   /** ISO instants owned by the Created range filter. */
   activeCreatedFrom?: string
   activeCreatedTo?: string
@@ -25,7 +24,6 @@ export function CompanyTable({
   data,
   totalCount,
   stats,
-  activeStatus,
   activeCreatedFrom,
   activeCreatedTo,
 }: Readonly<CompanyTableProps>) {
@@ -65,9 +63,7 @@ export function CompanyTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStatus ?? "all"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}

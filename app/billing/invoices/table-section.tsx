@@ -1,8 +1,8 @@
-import { loadPage } from "@/lib/load-page"
+import { loadCount, loadPage } from "@/lib/load-page"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListInvoices } from "@/lib/service"
 import type { InvoiceDto } from "@/lib/service/HsService"
-import { invoiceTab } from "./invoice-status"
+import { INVOICE_STATUS_TABS, invoiceTab, type InvoiceTab } from "./invoice-status"
 import { InvoiceTable } from "./invoice-table"
 
 export async function InvoiceTableSection({
@@ -12,10 +12,25 @@ export async function InvoiceTableSection({
   const { limit, offset, q } = pageQuery(params)
   const { tab, filter } = invoiceTab(firstParam(params.status))
 
-  const { results, total } = await loadPage<InvoiceDto>(
-    "invoices",
-    getListInvoices({ limit, offset, sort: "DESC", q, ...filter }),
-  )
+  // The API's own totals are for admins only, so each tab is counted by its list.
+  const count = (value?: InvoiceTab) =>
+    value === tab
+      ? undefined
+      : loadCount("invoice count", getListInvoices({ limit: 1, offset: 0, sort: "DESC", q, ...invoiceTab(value).filter }))
 
-  return <InvoiceTable data={results} totalCount={total} activeStatus={tab} />
+  const [{ results, total }, allCount, ...counted] = await Promise.all([
+    loadPage<InvoiceDto>("invoices", getListInvoices({ limit, offset, sort: "DESC", q, ...filter })),
+    count(),
+    ...INVOICE_STATUS_TABS.map(({ value }) => count(value)),
+  ])
+  const shown = results ? total : undefined
+
+  return (
+    <InvoiceTable
+      data={results}
+      totalCount={total}
+      counts={Object.fromEntries(INVOICE_STATUS_TABS.map(({ value }, index) => [value, value === tab ? shown : counted[index]]))}
+      allCount={tab ? allCount : shown}
+    />
+  )
 }

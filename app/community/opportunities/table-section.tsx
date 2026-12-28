@@ -66,7 +66,6 @@ export async function OpportunityTableSection({
       <OpportunityTable
         data={results}
         totalCount={total}
-        activeStage={stage}
         activeInterest={interest}
         activeSource={source}
         activeCreatedFrom={createdFrom}

@@ -7,7 +7,6 @@ import type {
   MembershipDto,
   MembershipPlanCountDto,
   MembershipStatsDto,
-  MembershipStatus,
 } from "@/lib/service/HsService"
 import { membershipPath } from "./[id]/membership-route"
 import { createColumns } from "./columns"
@@ -24,7 +23,6 @@ interface MembershipTableProps {
   // The full, unfiltered-by-plan `byPlan` list, so the Plan select keeps
   // every option even once a plan is picked and `stats` narrows to it.
   planOptions?: MembershipPlanCountDto[] | null
-  activeStatus?: MembershipStatus
   activePlanId?: string
   /** Member page: every row is theirs, so no Customer column and no Plan filter. */
   hideCustomer?: boolean
@@ -41,7 +39,6 @@ export function MembershipTable({
   totalCount,
   stats,
   planOptions,
-  activeStatus,
   activePlanId,
   hideCustomer = false,
   showPlanFilter = true,
@@ -79,9 +76,7 @@ export function MembershipTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStatus ?? "all"}-${activePlanId ?? "any"}`}
         columns={columns}
         data={data}
         totalCount={totalCount}

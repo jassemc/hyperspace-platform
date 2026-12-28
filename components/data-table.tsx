@@ -394,7 +394,11 @@ export function DataTable<TData, TValue>({
     const allTab: StatusTabOption = { value: "all", label: "All", count: statusAllCount }
     const statusTabs = [allTab, ...statusTabOptions]
 
+    // Each choice closes the menu, so the rows it changed are in view.
+    const [filtersOpen, setFiltersOpen] = React.useState(false)
+
     const applyFilter = (key: string, value: string) => {
+        setFiltersOpen(false)
         const params = otherRowsParams()
         if (value) {
             params.set(key, value)
@@ -408,6 +412,7 @@ export function DataTable<TData, TValue>({
         filter: TableDateRangeFilter,
         value: { fromIso?: string; toIso?: string }
     ) => {
+        setFiltersOpen(false)
         const params = otherRowsParams()
         for (const [key, next] of [
             [filter.fromKey, value.fromIso],
@@ -431,6 +436,7 @@ export function DataTable<TData, TValue>({
     }
 
     const clearFilters = () => {
+        setFiltersOpen(false)
         setSearch("")
         setColumnFilters([])
         // Kept: the tab the table sits in, on a member's or company's page, and
@@ -509,19 +515,25 @@ export function DataTable<TData, TValue>({
                     <div className="ml-auto flex items-center gap-2">
                         {tools}
                         {filters.length > 0 && (
-                            <Popover>
+                            <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
                                 <PopoverTrigger asChild>
                                     <Button
                                         variant="outline"
+                                        title="Filters"
+                                        aria-label={activeFilters.length > 0 ? `Filters, ${activeFilters.length} chosen` : "Filters"}
                                         className={cn(
                                             listButton,
+                                            "relative w-11 px-0",
                                             activeFilters.length > 0 &&
                                                 "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background"
                                         )}
                                     >
                                         <SlidersHorizontal className="size-4" />
-                                        Filters
-                                        {activeFilters.length > 0 && <TabCount value={activeFilters.length} />}
+                                        {activeFilters.length > 0 && (
+                                            <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full border border-foreground bg-background px-1 text-xs font-bold text-foreground tabular-nums">
+                                                {activeFilters.length}
+                                            </span>
+                                        )}
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent

@@ -48,11 +48,9 @@ export async function ChargesTab({
       </TabHeader>
       <EmployerNote company={member.company} what="Charges" tab="charges" />
       <ChargeTable
-        key={firstParam(params.status) ?? "all"}
         data={results}
         totalCount={total}
         hideCustomer
-        framed
         counts={q ? undefined : member.charges}
       />
     </div>

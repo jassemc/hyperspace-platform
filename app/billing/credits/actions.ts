@@ -8,7 +8,6 @@ import { grantCredit, updateCredit, deleteCredit } from "@/lib/service"
 import type { GrantCreditDto, UpdateCreditDto } from "@/lib/service/HsService"
 
 function revalidate() {
-  revalidatePath("/billing/credits")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
 }

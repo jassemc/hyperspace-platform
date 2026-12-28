@@ -6,7 +6,7 @@ import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { CreditTransactionDto } from "@/lib/service/HsService"
 import { formatEnumLabel } from "@/lib/format"
-import { DeleteCreditAlert } from "./delete-credit-button"
+import { DeleteCreditAlert } from "./delete-credit-alert"
 
 export function CreditRowMenu({ credit, onEdit }: Readonly<{ credit: CreditTransactionDto; onEdit: () => void }>) {
   const [deleting, setDeleting] = useState(false)

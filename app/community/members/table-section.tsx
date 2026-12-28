@@ -33,7 +33,6 @@ export async function MemberTableSection({
       data={results}
       totalCount={total}
       stats={stats}
-      activeStatus={status}
       activeCreatedFrom={createdFrom}
       activeCreatedTo={createdTo}
     />

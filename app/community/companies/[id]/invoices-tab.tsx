@@ -20,7 +20,7 @@ export async function InvoicesTab({
 }: Readonly<{ company: CompanyDetailsDto; searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
-  const { tab, filter } = invoiceTab(firstParam(params.status))
+  const { filter } = invoiceTab(firstParam(params.status))
 
   let results: InvoiceDto[] | null = null
   let total = 0
@@ -47,9 +47,7 @@ export async function InvoicesTab({
       <InvoiceTable
         data={results}
         totalCount={total}
-        activeStatus={tab}
         hideCustomer
-        framed
         counts={q ? undefined : invoiceCounts(company.invoices)}
         allCount={q ? undefined : company.invoices.total}
       />

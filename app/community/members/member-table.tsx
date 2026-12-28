@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { MemberFormDialog } from "./member-form-dialog"
-import type { MemberDto, MemberStatsDto, MemberStatus } from "@/lib/service/HsService"
+import type { MemberDto, MemberStatsDto } from "@/lib/service/HsService"
 import { memberPath } from "./[id]/member-route"
 import { createColumns } from "./columns"
 import { MEMBER_STATUS_TABS } from "./member-status"
@@ -15,7 +15,6 @@ interface MemberTableProps {
   data: MemberDto[] | null
   totalCount?: number
   stats?: MemberStatsDto | null
-  activeStatus?: MemberStatus
   /** ISO instants owned by the Created range filter. */
   activeCreatedFrom?: string
   activeCreatedTo?: string
@@ -28,7 +27,6 @@ export function MemberTable({
   data,
   totalCount,
   stats,
-  activeStatus,
   activeCreatedFrom,
   activeCreatedTo,
   hideCompany,
@@ -74,9 +72,7 @@ export function MemberTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${activeStatus ?? "all"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}

@@ -37,7 +37,6 @@ export async function CompanyTableSection({
       data={results}
       totalCount={total}
       stats={stats}
-      activeStatus={status}
       activeCreatedFrom={createdFrom}
       activeCreatedTo={createdTo}
     />
