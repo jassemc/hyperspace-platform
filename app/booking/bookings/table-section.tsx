@@ -1,9 +1,11 @@
 import { countBookings, pendingBookings } from "@/components/shell/counts"
 import { loadPage } from "@/lib/load-page"
-import { getListBookings } from "@/lib/service"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { getBookingStats, getListBookings } from "@/lib/service"
 import type {
   BookingDto,
   BookingSource,
+  BookingStatsDto,
 } from "@/lib/service/HsService"
 import {
   asEnum,
@@ -16,7 +18,6 @@ import { primaryTimeZone } from "@/lib/locations"
 import { BookingTable } from "./booking-table"
 import { BOOKING_SOURCE_VALUES } from "./booking-status"
 import { bookingListView } from "./list-view"
-import { bookingStats } from "./stats"
 import { bookingLookups } from "./lookups"
 
 export async function BookingTableSection({
@@ -44,7 +45,8 @@ export async function BookingTableSection({
       getListBookings({ ...filters, limit, offset, sort, status, from }),
     ),
     // The dates in the URL, not the ones a tab adds: the counts describe every tab.
-    bookingStats(q, resourceId, firstParam(params.from), to, source, createdFrom, createdTo),
+    // Asked anew each time, unlike in Reports: a booking from the website must count at once.
+    loadOrNull("booking counts", getBookingStats({ ...filters, from: firstParam(params.from) }) as Promise<BookingStatsDto>),
     // The stats count by status only. On its own tab the list already has the number.
     tab === "upcoming" ? null : countBookings({ ...filters, status: ahead.status, from: ahead.from }),
     // Only bookable rooms: a booking of a retired one stays in the list, it is
@@ -65,7 +67,6 @@ export async function BookingTableSection({
       stats={stats}
       tab={tab}
       upcoming={tab === "upcoming" ? (results && total) : upcomingElsewhere}
-      waiting={q || source || resourceId || params.from || to || createdFrom || createdTo ? undefined : waiting}
       activeSource={source}
       activeResourceId={resourceId}
       activeFrom={firstParam(params.from)}

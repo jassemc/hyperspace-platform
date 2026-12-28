@@ -4,7 +4,8 @@ import { StatusTag } from "@/components/status-tag"
 import type { ColumnDef } from "@tanstack/react-table"
 import { RowButton, RowOpener } from "@/components/row-link"
 import type { BookingDto } from "@/lib/service/HsService"
-import { formatEnumLabel } from "@/lib/format"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
+import { formatEnumLabel, formatPriceHt } from "@/lib/format"
 import { bookingPrice } from "./booking-price"
 import { BookingRowActions } from "./booking-row-actions"
 import { BOOKING_STATUS_TONES, BOOKING_STATUS_LABELS } from "./booking-status"
@@ -76,6 +77,23 @@ export const createColumns = ({
           <span>{price}</span>
           {estimate && <span className="text-muted-foreground">Estimate</span>}
         </div>
+      )
+    },
+  },
+  {
+    accessorKey: "unpaidTtc",
+    header: "Unpaid (TTC)",
+    meta: { className: "text-right @2xl:pr-8", stacked: "col-start-2 row-start-3 justify-self-end" },
+    cell: ({ row }) => {
+      const { unpaidTtc } = row.original
+      // Nothing to pay and paid look the same here: the price says which.
+      if (!unpaidTtc) return <NoValue />
+      return (
+        <span className="text-base font-bold tabular-nums">
+          <StackedLabel>Unpaid</StackedLabel>
+          {formatPriceHt(unpaidTtc)}
+          <span className="hidden @max-2xl:inline"> TTC</span>
+        </span>
       )
     },
   },

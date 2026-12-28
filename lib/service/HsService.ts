@@ -2689,6 +2689,12 @@ export interface BookingDto {
    * @example 40
    */
   roomListHt?: number | null;
+  /**
+   * The list only, and only for staff: what is still to be paid, TTC in dinars, invoiced
+   * or not. 0 when paid or when nothing was charged (DECISIONS #181).
+   * @example 47.6
+   */
+  unpaidTtc?: number;
   source: BookingSource;
   title?: string | null;
   notes?: string | null;
@@ -8287,7 +8293,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view.
+ * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view. Staff also get `unpaidTtc`, what is still to be paid on each.
  * @tags Bookings
  * @name ListBookings
  * @summary List bookings
@@ -12477,7 +12483,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view.
+ * @description Staff/admin see everything; member-role callers see their own and their employer company's bookings. Filters: resourceId, status, source, memberId, companyId, isFree, and from/to (interval overlap — a booking matches when it touches the range). `q` searches title, notes and the customer name. createdFrom/createdTo filter when the request CAME IN rather than when the room is used, and sortBy=createdAt orders by it — the Monday-morning "what arrived over the weekend" view. Staff also get `unpaidTtc`, what is still to be paid on each.
  *
  * @tags Bookings
  * @name ListBookings

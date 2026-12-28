@@ -60,7 +60,6 @@ export async function BookingsTab({
         members={lookups.members}
         companies={lookups.companies}
         timeZone={timeZone}
-        activeStatus={status}
         hideCustomer
         searchElsewhere
         stats={stats}

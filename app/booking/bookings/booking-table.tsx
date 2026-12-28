@@ -6,7 +6,6 @@ import type {
   BookingDto,
   BookingSource,
   BookingStatsDto,
-  BookingStatus,
   CompanyDto,
   MemberDto,
   ResourceDto,
@@ -30,14 +29,11 @@ interface BookingTableProps {
   companies?: CompanyDto[]
   timeZone: string
   stats?: BookingStatsDto | null
-  activeStatus?: BookingStatus
   /**
    * The tab the Bookings page chose. Set there only: its rows then open
    * beside the list instead of over it.
    */
   tab?: BookingTab
-  /** The live number of waiting requests, as in the heading; the other counts are cached. */
-  waiting?: number | null
   /** How many are confirmed and not over yet; the stats do not say. */
   upcoming?: number | null
   activeSource?: BookingSource
@@ -67,9 +63,7 @@ export function BookingTable({
   companies,
   timeZone,
   stats,
-  activeStatus,
   tab,
-  waiting,
   upcoming,
   activeSource,
   activeResourceId,
@@ -113,7 +107,6 @@ export function BookingTable({
   const totals = bookingTotals(stats ?? null)
   const countFor = (status: string) => {
     if (status === "upcoming") return upcoming ?? undefined
-    if (status === "pending" && typeof waiting === "number") return waiting
     return totals.countFor(status)
   }
   const statusTabs = tab ? BOOKING_PAGE_TABS : BOOKING_STATUS_TABS
@@ -164,9 +157,7 @@ export function BookingTable({
 
   return (
     <>
-      {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
-        key={`${tab ?? activeStatus ?? "all"}-${activeResourceId ?? "any"}-${activeSource ?? "any"}-${activeFrom ?? ""}-${activeTo ?? ""}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
         columns={columns}
         data={data}
         totalCount={totalCount}
