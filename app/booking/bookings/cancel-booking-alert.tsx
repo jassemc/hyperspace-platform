@@ -1,7 +1,7 @@
 "use client"
 
 import type { BookingDto } from "@/lib/service/HsService"
-import { cancelText } from "./booking-rules"
+import { cancelText, cancelWords } from "./booking-rules"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-/** Cancelling frees the slot and cannot be undone here, so it asks first. */
+/** Declining or cancelling frees the slot and cannot be undone here, so it asks first. */
 export function CancelBookingAlert({
   open,
   onOpenChange,
@@ -29,11 +29,12 @@ export function CancelBookingAlert({
   pending: boolean
   onConfirm: () => void
 }>) {
+  const words = cancelWords(booking.status)
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
+          <AlertDialogTitle>{words.title}</AlertDialogTitle>
           <AlertDialogDescription>
             {cancelText(booking, label)}
           </AlertDialogDescription>
@@ -41,7 +42,7 @@ export function CancelBookingAlert({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Keep it</AlertDialogCancel>
           <Button variant="destructive" disabled={pending} onClick={onConfirm}>
-            {pending ? "Cancelling..." : "Cancel booking"}
+            {pending ? words.busy : words.button}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

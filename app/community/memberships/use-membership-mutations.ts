@@ -50,7 +50,7 @@ function messageFor(result: ActionState, fallback: string): string {
     case "membership_cancelled": return "A cancelled membership cannot be renewed."
     case "membership_not_pausable": return "Only an active membership can be paused."
     case "pause_outside_membership": return "The pause must fall inside the membership's term."
-    case "pause_end_before_start": return "A pause lasts at least one day. Choose a later day to run again."
+    case "pause_end_before_start": return "It cannot run again before the pause starts. Choose a later day."
     case "pause_overlap": return "That pause overlaps an existing one."
     case "membership_not_paused": return "Only a paused membership can be resumed."
     default: return result.error ?? fallback

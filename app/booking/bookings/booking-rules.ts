@@ -15,6 +15,13 @@ export function cancelText(
   )
 }
 
+/** A booking that still waits is declined, any other is cancelled. The API does the same for both. */
+export function cancelWords(status: BookingDto["status"]) {
+  return status === "pending"
+    ? { title: "Decline this booking?", button: "Decline booking", busy: "Declining…", done: "declined", failed: "Failed to decline" }
+    : { title: "Cancel this booking?", button: "Cancel booking", busy: "Cancelling…", done: "cancelled", failed: "Failed to cancel" }
+}
+
 /** Whether an edit really changes the extras. Sent unchanged they count as a change, which a closed booking refuses. */
 export function extrasChanged(booked: string[], picked: string[]): boolean {
   const next = new Set(picked)

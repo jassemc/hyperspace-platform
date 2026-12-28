@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
+import { cancelWords } from "./booking-rules"
 import { cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction } from "./actions"
 
 export interface ConfirmOptions {
@@ -115,6 +116,8 @@ export function useBookingMutations(booking: BookingDto) {
   const canConfirm = booking.status === "pending"
   const canCancel = booking.status !== "cancelled" && booking.status !== "no_show"
 
+  const cancelling = cancelWords(booking.status)
+
   return {
     label,
     pending,
@@ -139,7 +142,7 @@ export function useBookingMutations(booking: BookingDto) {
         ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     setCredits,
-    cancel: () => run("cancel", cancelBookingAction, "cancelled", "Failed to cancel"),
+    cancel: () => run("cancel", cancelBookingAction, cancelling.done, cancelling.failed),
     markNoShow: () =>
       run("no_show", markNoShowAction, "marked as a no-show", "Failed to mark as no-show"),
   }
