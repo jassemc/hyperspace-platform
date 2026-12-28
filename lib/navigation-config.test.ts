@@ -11,7 +11,7 @@ describe("navigation", () => {
       ["Operations", ["Bookings", "Check-ins", "Opportunities", "Members", "Companies", "Memberships"]],
       [
         "Billing",
-        ["Invoices", "Charges", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
+        ["Invoices", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
       ],
       ["Space", ["Rooms and desks"]],
       ["Settings", ["Business", "Location & hours", "Billing", "Catalog"]],

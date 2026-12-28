@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import {
     Table,
     TableBody,
@@ -15,12 +16,13 @@ interface SummaryTableProps {
     /** Absent when they could not be loaded. */
     rows: string[][] | null | undefined
     emptyMessage: string
+    /** Drawn over the table, from the same figures. */
+    chart?: ReactNode
 }
 
 /**
- * Plain tabular presentation for the report endpoints. Deliberately not a
- * chart: the shapes the API returns are small series and breakdowns that read
- * fine as tables, and this avoids pulling in a charting dependency.
+ * The table is the report: the API returns small series and breakdowns that
+ * read fine as one. A chart over it is plain bars, without a charting dependency.
  */
 export function SummaryTable({
     title,
@@ -28,6 +30,7 @@ export function SummaryTable({
     headers,
     rows,
     emptyMessage,
+    chart,
 }: Readonly<SummaryTableProps>) {
     return (
         <section className="px-4">
@@ -36,6 +39,7 @@ export function SummaryTable({
                 {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
             </div>
 
+            {chart}
             {!rows ? (
                 <p className="text-destructive">{LOAD_FAILED}</p>
             ) : (

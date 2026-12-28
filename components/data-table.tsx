@@ -128,6 +128,10 @@ interface DataTableProps<TData, TValue> {
     aside?: React.ReactNode
     /** The row whose record is open beside the list. */
     selectedRow?: (row: TData) => boolean
+    /** Drawn in place of a row, over its whole width, e.g. the form that changes it. */
+    rowForm?: (row: TData) => React.ReactNode
+    /** Closes the list, under its last row, e.g. a total. */
+    footer?: React.ReactNode
     /** Opens the record from anywhere on its row. The name stays the way in by keyboard. */
     onRowClick?: (row: TData) => void
     /**
@@ -191,6 +195,8 @@ export function DataTable<TData, TValue>({
     tools,
     aside,
     selectedRow,
+    rowForm,
+    footer,
     onRowClick,
     serverSearch = false,
     searchPlaceholder = "Find a name",
@@ -613,7 +619,15 @@ export function DataTable<TData, TValue>({
                     </TableHeader>
                     <TableBody role="rowgroup" className={cn(stacked && "@max-2xl:block")}>
                         {table.getRowModel().rows?.length ? (
-                            table.getRowModel().rows.map((row) => (
+                            table.getRowModel().rows.map((row) => {
+                                const form = rowForm?.(row.original)
+                                return form ? (
+                                <TableRow key={row.id} role="row" className={cn("hover:bg-transparent", stacked && "@max-2xl:block")}>
+                                    <TableCell role="cell" colSpan={columns.length} className={cn("p-3! text-base whitespace-normal", stacked && "@max-2xl:block")}>
+                                        {form}
+                                    </TableCell>
+                                </TableRow>
+                                ) : (
                                 <TableRow
                                     key={row.id}
                                     role="row"
@@ -643,7 +657,8 @@ export function DataTable<TData, TValue>({
                                         </TableCell>
                                     ))}
                                 </TableRow>
-                            ))
+                                )
+                            })
                         ) : (
                             <TableRow role="row" className={cn(stacked && "@max-2xl:block")}>
                                 <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:grid @max-2xl:place-items-center")}>
@@ -653,6 +668,7 @@ export function DataTable<TData, TValue>({
                         )}
                     </TableBody>
                 </Table>
+                {data.length > 0 && footer}
                 </div>
                 )}
 
