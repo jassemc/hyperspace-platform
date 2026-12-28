@@ -3,12 +3,11 @@
 import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { CompanyDto, CompanyStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowUpDown } from "lucide-react"
 import { formatDate } from "@/lib/format"
+import { CurrentPlans } from "../current-plans"
 import { companyPath } from "./[id]/company-route"
 import { COMPANY_STATUS_TONES, COMPANY_STATUS_LABELS } from "./company-status"
 import { CompanyRowActions } from "./company-row-actions"
@@ -23,23 +22,14 @@ function formatWebsite(value: string) {
 
 /**
  * Email and phone share a cell and the website sits under the name: each is
- * often blank, and a column for every one pushed the table off the screen.
+ * often blank. The tax ID is only for invoices, so it stays on the company page.
  */
 export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[] => [
   {
     id: "name",
     accessorKey: "name",
-    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        className="-ml-3 px-3"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Company
-        <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-1 min-w-0" },
+    header: "Company",
     cell: ({ row }) => {
       const { id, name, website } = row.original
       return (
@@ -62,10 +52,27 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
     },
   },
   {
+    id: "plan",
+    header: "Plan",
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-2 min-w-0" },
+    cell: ({ row }) => <CurrentPlans plans={row.original.currentPlans} row="company" />,
+  },
+  {
+    accessorKey: "memberCount",
+    header: "Members",
+    meta: { stacked: "col-start-1 row-start-4" },
+    cell: ({ row }) => {
+      const { memberCount } = row.original
+      // Zero says something here; an older API that sends none does not.
+      if (memberCount === undefined) return <NoValue />
+      return <span className="tabular-nums"><StackedLabel>Members</StackedLabel>{memberCount}</span>
+    },
+  },
+  {
     id: "contact",
     accessorFn: (company) => [company.email, company.phone].filter(Boolean).join(" "),
     header: "Contact",
-    meta: { stacked: "col-start-1 row-start-2 min-w-0" },
+    meta: { stacked: "col-start-1 row-start-3 min-w-0" },
     cell: ({ row }) => {
       const { email, phone } = row.original
       if (!email && !phone) return <NoValue />
@@ -78,18 +85,9 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
     },
   },
   {
-    accessorKey: "taxId",
-    header: "Tax ID",
-    meta: { stacked: "col-start-1 row-start-4" },
-    cell: ({ row }) => {
-      const value = row.getValue<string | null>("taxId")
-      return value ? <span><StackedLabel>Tax ID</StackedLabel>{value}</span> : <NoValue />
-    },
-  },
-  {
     accessorKey: "tags",
     header: "Tags",
-    meta: { stacked: "col-start-1 row-start-3" },
+    meta: { stacked: "col-start-1 row-start-5" },
     cell: ({ row }) => {
       const tags = row.getValue<string[] | undefined>("tags") ?? []
       if (tags.length === 0) return <NoValue />

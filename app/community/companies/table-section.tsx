@@ -26,7 +26,7 @@ export async function CompanyTableSection({
   const [{ results, total }, stats] = await Promise.all([
     loadPage<CompanyDto>(
       "companies",
-      getListCompanies({ limit, offset, sort: "ASC", q, status, createdFrom, createdTo }),
+      getListCompanies({ limit, offset, sort: "DESC", q, status, createdFrom, createdTo }),
     ),
     // Narrowed like the rows, so the tab counts always describe them.
     companyStats(q, createdFrom, createdTo),

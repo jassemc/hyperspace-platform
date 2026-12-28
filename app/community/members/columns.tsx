@@ -9,6 +9,8 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { formatDate, formatEnumLabel } from "@/lib/format"
 import { MEMBER_STATUS_TONES, MEMBER_STATUS_LABELS } from "./member-status"
 import { MemberRowActions } from "./member-row-actions"
+import { CurrentPlans } from "../current-plans"
+import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "./[id]/member-route"
 
 interface ColumnsProps {
@@ -16,9 +18,8 @@ interface ColumnsProps {
 }
 
 /**
- * Six columns, each answering one question: who (name + segment), how to
- * reach them, who employs them, where they stand, since when, and what to
- * do. Email and phone share a cell — either is often blank — and the
+ * Each column answers one question: who (name + segment), what they pay for,
+ * how to reach them, who employs them, where they stand and since when. Email and phone share a cell — either is often blank — and the
  * company is named once, in its own column.
  */
 export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] => [
@@ -46,10 +47,16 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
     },
   },
   {
+    id: "plan",
+    header: "Plan",
+    meta: { stacked: "col-start-1 row-start-2 min-w-0" },
+    cell: ({ row }) => <CurrentPlans plans={row.original.currentPlans} row="member" />,
+  },
+  {
     id: "contact",
     accessorFn: (member) => [member.email, member.phone].filter(Boolean).join(" "),
     header: "Contact",
-    meta: { stacked: "col-start-1 row-start-2 min-w-0" },
+    meta: { stacked: "col-start-1 row-start-3 min-w-0" },
     cell: ({ row }) => {
       const { email, phone } = row.original
       if (!email && !phone) return <NoValue />
@@ -76,13 +83,15 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
     id: "company",
     accessorFn: (member) => (member.companyId ? member.company?.name ?? "" : ""),
     header: "Company",
-    meta: { stacked: "col-start-1 row-start-3 min-w-0" },
+    meta: { stacked: "col-start-1 row-start-4 min-w-0" },
     cell: ({ row }) => {
       const member = row.original
-      if (!member.companyId) return <span className="text-muted-foreground">Solo</span>
+      if (!member.companyId) return <NoValue />
       return (
-        <div className="flex flex-col">
-          <span>{row.getValue<string>("company") || "Unknown company"}</span>
+        <div className="flex flex-col items-start">
+          <RowLink href={companyPath(member.companyId)} className="font-normal">
+            {row.getValue<string>("company") || "Unknown company"}
+          </RowLink>
           {(member.isBillingPerson || member.isContactPerson) && (
             <span className="flex gap-1 pt-0.5">
               {member.isBillingPerson && (

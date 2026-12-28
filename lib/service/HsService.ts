@@ -219,6 +219,33 @@ export interface UpdateLocationDto {
  */
 export type CompanyStatus = "lead" | "drop-in" | "pending" | "active" | "former" | "inactive";
 
+/** Never `ended`. */
+export type MembershipStatus = "pending" | "active" | "paused" | "ended";
+
+/** Whether the member holds it or their company does. */
+export type CurrentPlanHolder = "member" | "company";
+
+export interface CurrentPlanDto {
+  /** @format uuid */
+  membershipId: string;
+  /**
+   * The membership's own label, else the name of its plan.
+   * @example "Full time +"
+   */
+  name: string;
+  /** Never `ended`. */
+  status: MembershipStatus;
+  /** @example "2026-08-01" */
+  startsAt: string;
+  /**
+   * The last active day, inclusive; null for open-ended.
+   * @example "2026-12-31"
+   */
+  endsAt: string | null;
+  /** Whether the member holds it or their company does. */
+  heldBy: CurrentPlanHolder;
+}
+
 export interface CompanyDto {
   /**
    * Unique identifier
@@ -249,6 +276,13 @@ export interface CompanyDto {
   status: CompanyStatus;
   tags: Array<string>;
   metadata: Record<string, any>;
+  /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
+  currentPlans?: Array<CurrentPlanDto>;
+  /**
+   * Lists only: its members, deleted ones aside.
+   * @example 4
+   */
+  memberCount?: number;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -424,6 +458,8 @@ export interface MemberDto {
   notes?: string | null;
   tags: Array<string>;
   metadata: Record<string, any>;
+  /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
+  currentPlans?: Array<CurrentPlanDto>;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -2153,9 +2189,6 @@ export interface MembershipPlanDto {
   code?: string | null;
 }
 
-/** Derived from dates on every read. */
-export type MembershipStatus = "pending" | "active" | "paused" | "ended";
-
 export interface MembershipDiscountDto {
   /** @format uuid */
   discountId: string;
@@ -2165,6 +2198,22 @@ export interface MembershipDiscountDto {
   percentOff?: number | null;
   /** @example null */
   amountOffHt?: number | null;
+}
+
+export interface MembershipResourceDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Office 3" */
+  name: string;
+  /** @example "private_office" */
+  typeSlug: string;
+  /** @example "2026-08-01" */
+  startsAt: string;
+  /**
+   * The first free day, as on an assignment; null for open-ended.
+   * @example "2027-01-01"
+   */
+  endsAt: string | null;
 }
 
 export interface MembershipDto {
@@ -2212,6 +2261,8 @@ export interface MembershipDto {
   discountId?: string | null;
   /** Snapshot copy of the applied discount (planSnapshot.plan.discount ?? null). */
   discount?: MembershipDiscountDto | null;
+  /** The list only: its rooms and desks, by start (DECISIONS #178). */
+  resources?: Array<MembershipResourceDto>;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -3538,6 +3589,8 @@ export interface MemberDetailsDto {
   notes?: string | null;
   tags: Array<string>;
   metadata: Record<string, any>;
+  /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
+  currentPlans?: Array<CurrentPlanDto>;
   memberships: MemberMembershipsSummaryDto;
   bookings: MemberBookingsSummaryDto;
   checkins: MemberCheckinsSummaryDto;
@@ -3600,6 +3653,13 @@ export interface CompanyDetailsDto {
   status: CompanyStatus;
   tags: Array<string>;
   metadata: Record<string, any>;
+  /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
+  currentPlans?: Array<CurrentPlanDto>;
+  /**
+   * Lists only: its members, deleted ones aside.
+   * @example 4
+   */
+  memberCount?: number;
   members: CompanyMembersSummaryDto;
   memberships: MemberMembershipsSummaryDto;
   bookings: MemberBookingsSummaryDto;
@@ -5418,7 +5478,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive.
+ * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive. Each row also carries `currentPlans` (its own and its members') and `memberCount`.
  * @tags Companies
  * @name ListCompanies
  * @summary List companies
@@ -7581,7 +7641,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name.
+ * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. Each row carries the `resources` it has now or gets later.
  * @tags Memberships
  * @name ListMemberships
  * @summary List memberships
@@ -9886,7 +9946,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive.
+ * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive. Each row also carries `currentPlans` (its own and its members') and `memberCount`.
  *
  * @tags Companies
  * @name ListCompanies
@@ -11821,7 +11881,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name.
+ * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. Each row carries the `resources` it has now or gets later.
  *
  * @tags Memberships
  * @name ListMemberships
