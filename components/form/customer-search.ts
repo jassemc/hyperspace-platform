@@ -5,6 +5,7 @@ import { getListCompanies, getListMembers } from "@/lib/service"
 import type { CompanyDto, MemberDto } from "@/lib/service/HsService"
 import { pageResult } from "@/lib/search-params"
 import type { Customer } from "./customer-picker"
+import { samePhone } from "./new-person"
 
 export interface CustomerSearch {
   customers: Customer[]
@@ -14,8 +15,17 @@ export interface CustomerSearch {
 
 const PAGE = { limit: 8, offset: 0, sort: "ASC" as const }
 
+/** The member who already has this phone or email, if any. */
+export async function personWithAction(contact: "phone" | "email", value: string): Promise<Customer | null> {
+  const found = pageResult<MemberDto>(await getListMembers({ ...PAGE, ...(contact === "email" ? { email: value } : { q: value }) })).results
+  const member = contact === "email" ? found[0] : found.find(({ phone }) => samePhone(phone, value))
+  return member
+    ? { id: member.id, kind: "member", title: member.fullName, detail: ["Member", member.company?.name || member.email || member.phone].filter(Boolean).join(", ") }
+    : null
+}
+
 /** Members and companies in one search: the desk knows a name, not which list it is in. */
-export async function customerSearchAction(q: string, only?: Customer["kind"]): Promise<CustomerSearch> {
+export async function customerSearchAction(q: string, only?: "member" | "company"): Promise<CustomerSearch> {
   const all: SearchSource[] = [
     {
       label: "Members",

@@ -33,6 +33,7 @@ import type {
   ResourceDto,
   UpdateBookingDto,
 } from "@/lib/service/HsService"
+import { postedPerson } from "@/components/form/new-person"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
@@ -124,6 +125,8 @@ function toUtcIso(value: string, timeZone: string | undefined): string {
 function revalidate() {
   revalidatePath("/today")
   revalidatePath("/booking/bookings")
+  // A new booking can bring a new person.
+  revalidatePath("/community/members")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   revalidateTag("stats:bookings")
@@ -141,6 +144,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
   const endsAt = text(formData, "endsAt")
   const memberId = text(formData, "memberId")
   const companyId = text(formData, "companyId")
+  const newPerson = postedPerson(formData)
   // Written unconditionally by the form — see booking-form-dialog.tsx.
   const timeZone = text(formData, "timeZone")
 
@@ -159,7 +163,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
   if (memberId && companyId) {
     return { error: "A booking belongs to a member or a company, not both" }
   }
-  if (!memberId && !companyId) {
+  if (!memberId && !companyId && !newPerson) {
     return { error: "Select a member or a company" }
   }
   const isFree = formData.get("isFree") === "on"
@@ -170,6 +174,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     resourceId,
     memberId,
     companyId,
+    newPerson,
     startsAt: startsAtUtc,
     endsAt: endsAtUtc,
     title: text(formData, "title"),
@@ -208,8 +213,8 @@ export async function createBookingAction(
     const payload = bookingPayload(formData)
     if ("error" in payload) return { success: false, error: payload.error }
 
-    // A free booking uses no credits.
-    const question = payload.isFree
+    // A free booking uses no credits, and someone new has none.
+    const question = payload.isFree || payload.newPerson
       ? null
       : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
     if (question) return question

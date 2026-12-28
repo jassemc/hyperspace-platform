@@ -8,6 +8,7 @@ import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
+import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -59,6 +60,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const { save, pending, error } = useFormSave<ActionState>({
     action: opportunity ? updateOpportunityAction : createOpportunityAction,
     done: opportunity ? "Opportunity saved" : "Opportunity added",
+    problems: { member_email_taken: EMAIL_TAKEN },
     fallback: "The opportunity could not be saved.",
     onClose,
   })
@@ -95,9 +97,10 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
         <>
           <CustomerPicker
             only="member"
+            addNew
             value={member}
             onChange={setMember}
-            locked={opportunity ? "An opportunity stays with its member." : undefined}
+            locked={opportunity ? "An opportunity stays with its person." : undefined}
           />
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -250,7 +253,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
         <>
           <SummaryFacts
             facts={[
-              { label: "Member", value: member?.title },
+              { label: "Person", value: member?.title },
               { label: "Interested in", value: OPPORTUNITY_INTEREST_LABELS[interest] },
               { label: "Plan", value: plan?.title, empty: "None yet" },
               { label: "Days", value: start && (end && end !== start ? `${longDate(start)} to ${longDate(end)}` : longDate(start)), empty: "None yet" },
@@ -273,7 +276,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           <SaveBlock
             label={opportunity ? "Save changes" : "Add opportunity"}
             pending={pending}
-            missing={chooseFirst([!member && "a member"])}
+            missing={chooseFirst([!member && "a person"]) ?? newPersonGap(member?.person)}
             error={error}
           />
         </>

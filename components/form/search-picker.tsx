@@ -28,6 +28,7 @@ export function SearchPicker({
   options,
   message,
   locked,
+  takeFocus = false,
 }: Readonly<{
   label: string
   placeholder: string
@@ -41,6 +42,8 @@ export function SearchPicker({
   message?: ReactNode
   /** Why the choice cannot be changed; set, it hides "Change". */
   locked?: string
+  /** It replaces something that had the focus. */
+  takeFocus?: boolean
 }>) {
   const id = useId()
   const [active, setActive] = useState(0)
@@ -48,7 +51,7 @@ export function SearchPicker({
   const changeRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   // The focused control disappears when a choice is made or reopened.
-  const moveFocus = useRef(false)
+  const moveFocus = useRef(takeFocus)
 
   useEffect(() => {
     if (!moveFocus.current) return
