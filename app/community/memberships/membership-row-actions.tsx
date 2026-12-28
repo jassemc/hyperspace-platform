@@ -26,6 +26,8 @@ interface MembershipRowActionsProps {
   onEdit: (membership: MembershipDto) => void
   actions?: MembershipActions
   companyId?: string
+  /** A click on the row opens the membership, so the menu does not offer it. */
+  rowOpens?: boolean
 }
 
 /**
@@ -39,6 +41,7 @@ export function MembershipRowActions({
   onEdit,
   actions,
   companyId,
+  rowOpens = false,
 }: Readonly<MembershipRowActionsProps>) {
   const {
     label,
@@ -72,18 +75,20 @@ export function MembershipRowActions({
           once the dialog closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={pending !== null}>
+          <Button variant="ghost" size="icon" className={rowOpens ? "size-11" : "h-8 w-8"} disabled={pending !== null}>
             {pending !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
             <span className="sr-only">Open actions for {label}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link href={membershipPath(membership.id)} prefetch={false}>
-              <Eye />
-              Details
-            </Link>
-          </DropdownMenuItem>
+          {!rowOpens && (
+            <DropdownMenuItem asChild>
+              <Link href={membershipPath(membership.id)} prefetch={false}>
+                <Eye />
+                Details
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => onEdit(membership)}>
             <Edit />
             Edit

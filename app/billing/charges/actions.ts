@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { num, problem, text, type ActionState } from "@/lib/action-state"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
@@ -41,6 +41,9 @@ export async function createChargeAction(
     revalidatePath("/billing/invoices")
     revalidatePath(MEMBER_ROUTE_PATTERN, "page")
     revalidatePath(COMPANY_ROUTE_PATTERN, "page")
+    // Member and company status consider charges.
+    revalidateTag("stats:members")
+    revalidateTag("stats:companies")
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to create charge")

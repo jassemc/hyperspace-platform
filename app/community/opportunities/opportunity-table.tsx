@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useAddressRecord } from "@/components/beside/use-address-record"
-import { useOpenCards } from "@/components/cards/use-open-cards"
+import { useBeside } from "@/components/beside/use-beside"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   OpportunityDto,
@@ -12,8 +12,9 @@ import type {
 } from "@/lib/service/HsService"
 import { openOpportunityAction } from "./actions"
 import { AddOpportunityForm } from "./add-opportunity-form"
+import { createColumns } from "./columns"
 import { ConvertLeadForm } from "./convert-lead-form"
-import { OpportunityCard } from "./opportunity-card"
+import { OpportunityPanel } from "./opportunity-panel"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -33,6 +34,8 @@ interface OpportunityTableProps {
   activeCreatedFrom?: string
   activeCreatedTo?: string
   stats?: OpportunityStatsDto | null
+  /** Every source among the leads, whichever is chosen. */
+  sources: string[]
 }
 
 export function OpportunityTable({
@@ -44,11 +47,12 @@ export function OpportunityTable({
   activeCreatedFrom,
   activeCreatedTo,
   stats,
+  sources,
 }: Readonly<OpportunityTableProps>) {
   const totals = opportunityTotals(stats)
 
   // Interest is a fixed vocabulary; source is whatever staff have typed, so
-  // its options come from the data with their counts.
+  // its options come from the data.
   const filters: TableFilter[] = [
     {
       key: "interest",
@@ -63,11 +67,8 @@ export function OpportunityTable({
       key: "source",
       label: "Source",
       value: activeSource,
-      options: (stats?.bySource ?? []).map((entry) => ({
-        value: entry.source,
-        label: entry.source,
-        count: entry.count,
-      })),
+      // No counts here: the API's are for every tab, not for the one shown.
+      options: sources.map((source) => ({ value: source, label: source })),
     },
     {
       kind: "dateRange",
@@ -86,25 +87,33 @@ export function OpportunityTable({
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
   const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
-  const { cardProps, pinned } = useOpenCards(selected, "opportunity")
-  const card = (opportunity: OpportunityDto) => (
-    <OpportunityCard
-      key={opportunity.id}
-      opportunity={opportunity}
-      onEdit={setEditingOpportunity}
-      onConvert={setConvertingOpportunity}
-      {...cardProps(opportunity.id)}
-    />
-  )
+  const beside = useBeside({
+    selected,
+    noun: "opportunity",
+    render: (opportunity, place) => (
+      <OpportunityPanel
+        key={opportunity.id}
+        opportunity={opportunity}
+        onEdit={setEditingOpportunity}
+        onConvert={setConvertingOpportunity}
+        {...place}
+      />
+    ),
+  })
+  const openDetails = ({ id }: OpportunityDto) => beside.open(id)
+  const columns = createColumns({
+    hrefFor: selected.hrefFor,
+    onOpen: openDetails,
+    onEdit: setEditingOpportunity,
+    onConvert: setConvertingOpportunity,
+  })
 
   return (
     <>
       {/* Remount on filter change so pagination is re-read from the URL. */}
       <DataTable
         key={`${activeStage ?? "all"}-${activeInterest ?? "any"}-${activeSource ?? "any"}-${activeCreatedFrom ?? ""}-${activeCreatedTo ?? ""}`}
-        card={card}
-        // One of a link or the search, or one that just left this tab.
-        pinned={pinned(data, card)}
+        columns={columns}
         data={data}
         totalCount={totalCount}
         filters={filters}
@@ -120,7 +129,14 @@ export function OpportunityTable({
         statusAllCount={totals.total}
         serverSearch
         searchElsewhere
+        recordParam="opportunity"
+        stacked
+        framed
+        aside={beside.aside}
+        onRowClick={openDetails}
+        selectedRow={(opportunity) => opportunity.id === selected.id}
       />
+      {beside.sheet}
       {editingOpportunity && (
         <AddOpportunityForm
           key={editingOpportunity.id}

@@ -27,12 +27,14 @@ export const opportunityStats = cachedStats(
     createdFrom: string | undefined,
     createdTo: string | undefined,
     /** "listed" counts what the Opportunities page lists; Reports counts every lead. */
-    scope: "listed" | undefined
+    scope: "listed" | undefined,
+    source?: string
   ) =>
     getOpportunityStats(
       {
         q,
         interest,
+        source,
         createdFrom,
         createdTo,
         awaitingBooking: scope === "listed" ? false : undefined,

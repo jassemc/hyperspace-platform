@@ -2,6 +2,7 @@
 
 import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { Badge } from "@/components/ui/badge"
 import type { MemberDto, MemberStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -18,23 +19,21 @@ interface ColumnsProps {
  * Six columns, each answering one question: who (name + segment), how to
  * reach them, who employs them, where they stand, since when, and what to
  * do. Email and phone share a cell — either is often blank — and the
- * company is named once, in its own column. Kind is not a column: it is
- * the inline filter, and the derived status already says more.
+ * company is named once, in its own column.
  */
 export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] => [
   {
     id: "name",
     accessorKey: "fullName",
     header: "Member",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => {
       const member = row.original
       return (
         <div className="flex flex-col">
           {/* The name opens the member page — the row's most common action,
               one click instead of a trip through the "⋯" menu. */}
-          <RowLink
-            href={memberPath(member.id)}
-          >
+          <RowLink href={memberPath(member.id)} className="text-base">
             {member.fullName}
           </RowLink>
           {member.segment && (
@@ -50,9 +49,10 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
     id: "contact",
     accessorFn: (member) => [member.email, member.phone].filter(Boolean).join(" "),
     header: "Contact",
+    meta: { stacked: "col-start-1 row-start-2 min-w-0" },
     cell: ({ row }) => {
       const { email, phone } = row.original
-      if (!email && !phone) return <span className="text-muted-foreground">-</span>
+      if (!email && !phone) return <NoValue />
       return (
         <div className="flex flex-col">
           {email && (
@@ -76,6 +76,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
     id: "company",
     accessorFn: (member) => (member.companyId ? member.company?.name ?? "" : ""),
     header: "Company",
+    meta: { stacked: "col-start-1 row-start-3 min-w-0" },
     cell: ({ row }) => {
       const member = row.original
       if (!member.companyId) return <span className="text-muted-foreground">Solo</span>
@@ -103,9 +104,10 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
   {
     accessorKey: "status",
     header: "Status",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
       const value = row.getValue<MemberStatus>("status")
-      if (!value) return <span className="text-muted-foreground">-</span>
+      if (!value) return <NoValue />
 
       return (
         <div className="flex items-center gap-1.5">
@@ -125,11 +127,13 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
   {
     accessorKey: "createdAt",
     header: "Created",
-    cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
+    cell: ({ row }) => <span><StackedLabel>Since</StackedLabel>{formatDate(row.getValue<string>("createdAt"))}</span>,
   },
   {
     id: "actions",
-    header: "Actions",
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => (
       <MemberRowActions member={row.original} onEdit={onEdit} />
     ),

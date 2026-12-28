@@ -127,8 +127,9 @@ function revalidate() {
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   revalidateTag("stats:bookings")
-  // Member status considers booking charges.
+  // Member and company status consider booking charges.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
   // Answering a website request wins its lead or brings it back.
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")

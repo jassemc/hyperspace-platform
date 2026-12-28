@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { existsSync } from "node:fs"
-import { activeUrl, isOpen, navigation, phoneTabs, roomTypeUrl } from "./navigation-config"
+import { activeUrl, isOpen, navigation, phoneTabs, roomTypeUrl, roomUrl } from "./navigation-config"
 
 const entries = navigation.flatMap((group) => group.items)
 
@@ -28,6 +28,13 @@ describe("navigation", () => {
 describe("admin entries", () => {
   it("are Reports and nothing else", () => {
     expect(entries.filter((item) => item.adminOnly).map((item) => item.title)).toEqual(["Reports"])
+  })
+})
+
+describe("roomUrl", () => {
+  it("opens a room in the list of its type, or among all rooms while that is unknown", () => {
+    expect(roomUrl("r1", "hot_desk")).toBe("/space/resources?type=hot_desk&room=r1")
+    expect(roomUrl("r1")).toBe("/space/resources?room=r1")
   })
 })
 

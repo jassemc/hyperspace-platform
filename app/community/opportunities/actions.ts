@@ -31,12 +31,13 @@ function clearable<T>(formData: FormData, field: string, value: T | undefined) {
   return formData.has(field) ? null : undefined
 }
 
-/** Open opportunities feed member status, so both tags move together. */
+/** Open opportunities feed member and company status, so the tags move together. */
 function revalidate() {
   revalidatePath("/today")
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
 }
 
 /**

@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import type { CheckinDto, CheckinMethod } from "@/lib/service/HsService"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { RowLink } from "@/components/row-link"
+import { StackedLabel } from "@/components/stacked-label"
 import { formatDateTime, formatEnumLabel } from "@/lib/format"
 import { CheckoutButton } from "./checkout-button"
 
@@ -16,11 +17,6 @@ interface ColumnsProps {
   hideMember?: boolean
   locationNames?: Record<string, string>
   timeZone: string
-}
-
-/** Names a time once its column heading is gone. */
-function StackedLabel({ children }: Readonly<{ children: string }>) {
-  return <span className="hidden text-muted-foreground @max-2xl:inline">{children} </span>
 }
 
 /** Minutes between check-in and check-out, or since check-in when still open. */
@@ -113,12 +109,12 @@ export const createColumns = ({
   },
   {
     id: "actions",
-    meta: { stacked: "col-start-2 row-start-1 justify-self-end" },
-    header: "Actions",
+    meta: { className: hideMember ? undefined : "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
+    header: hideMember ? "Actions" : () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const checkin = row.original
       // Only an open interval can be closed.
-      if (checkin.checkedOutAt) return <span className="text-muted-foreground @max-2xl:hidden">-</span>
+      if (checkin.checkedOutAt) return hideMember ? <span className="text-muted-foreground">-</span> : null
       return (
         <CheckoutButton
           checkinId={checkin.id}

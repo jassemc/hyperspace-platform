@@ -76,8 +76,8 @@ export interface OpportunityValue {
 }
 
 /**
- * One definition of what a lead is worth, so the closed
- * and the open card cannot drift apart. The API's own `expectedValue` wins when it has
+ * One definition of what a lead is worth, so the list
+ * and the panel cannot drift apart. The API's own `expectedValue` wins when it has
  * one; otherwise it is the quoted plan fee plus the add-ons billing with it.
  *
  * A website lead's expectedValue is net of the public offer that was live

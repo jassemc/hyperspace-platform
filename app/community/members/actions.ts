@@ -24,6 +24,7 @@ function revalidate() {
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   // A member's employer change moves company figures too.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
 }
 
 /**

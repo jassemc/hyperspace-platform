@@ -36,6 +36,7 @@ function revalidate() {
   revalidateTag("stats:memberships")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
+  revalidateTag("stats:companies")
 }
 
 /** What decides which credits a sale brings. */

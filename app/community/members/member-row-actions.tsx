@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,11 +9,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Edit, Eye, Loader2, MoreHorizontal, UserCog } from "lucide-react"
+import { Edit, Loader2, MoreHorizontal, UserCog } from "lucide-react"
 import type { MemberDto } from "@/lib/service/HsService"
 import { StatusDialog } from "./status-dialog"
 import { useMemberMutations } from "./use-member-mutations"
-import { memberPath } from "./[id]/member-route"
 
 interface MemberRowActionsProps {
   member: MemberDto
@@ -28,7 +26,6 @@ interface MemberRowActionsProps {
  * with it.
  */
 export function MemberRowActions({ member, onEdit }: Readonly<MemberRowActionsProps>) {
-  const router = useRouter()
   const { label, pending, setStatus } = useMemberMutations(member)
   const [statusOpen, setStatusOpen] = useState(false)
 
@@ -39,16 +36,12 @@ export function MemberRowActions({ member, onEdit }: Readonly<MemberRowActionsPr
           once the dialog closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={pending !== null}>
+          <Button variant="ghost" size="icon" className="size-11" disabled={pending !== null}>
             {pending !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
             <span className="sr-only">Open actions for {label}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => router.push(memberPath(member.id))}>
-            <Eye />
-            Details
-          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onEdit(member)}>
             <Edit />
             Edit

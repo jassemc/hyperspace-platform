@@ -4447,6 +4447,22 @@ export interface ListCompaniesParams {
   sort: Sort;
   /** Exact-match name filter (OfficeRnD-style); use `q` for fuzzy search. */
   name?: string;
+  /**
+   * Derived status. Not a column: the list resolves every candidate's status
+   * first and pages the matches, so totals stay true.
+   */
+  status?: CompanyStatus;
+  /**
+   * Inclusive lower bound, an instant (not a date): the client turns the day it
+   * means into instants, as for members.
+   * @example "2026-08-01T00:00:00Z"
+   */
+  createdFrom?: string;
+  /**
+   * Exclusive upper bound.
+   * @example "2026-08-08T00:00:00Z"
+   */
+  createdTo?: string;
   /** The search term to filter results. */
   q?: string;
 }
@@ -4456,6 +4472,17 @@ export interface CompanyStatsParams {
   name?: string;
   /** Matches name or email. */
   q?: string;
+  /**
+   * Inclusive lower bound, an instant (not a date): the client turns the day it
+   * means into instants, as for members.
+   * @example "2026-08-01T00:00:00Z"
+   */
+  createdFrom?: string;
+  /**
+   * Exclusive upper bound.
+   * @example "2026-08-08T00:00:00Z"
+   */
+  createdTo?: string;
 }
 
 export interface ListMembersParams {
@@ -5391,7 +5418,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored.
+ * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive.
  * @tags Companies
  * @name ListCompanies
  * @summary List companies
@@ -5428,6 +5455,22 @@ export namespace Api {
       sort: Sort;
       /** Exact-match name filter (OfficeRnD-style); use `q` for fuzzy search. */
       name?: string;
+      /**
+       * Derived status. Not a column: the list resolves every candidate's status
+       * first and pages the matches, so totals stay true.
+       */
+      status?: CompanyStatus;
+      /**
+       * Inclusive lower bound, an instant (not a date): the client turns the day it
+       * means into instants, as for members.
+       * @example "2026-08-01T00:00:00Z"
+       */
+      createdFrom?: string;
+      /**
+       * Exclusive upper bound.
+       * @example "2026-08-08T00:00:00Z"
+       */
+      createdTo?: string;
       /** The search term to filter results. */
       q?: string;
     };
@@ -5463,7 +5506,7 @@ export namespace Api {
   }
 
   /**
-   * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`) without pagination.
+   * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`, `createdFrom`, `createdTo`) without `status` and pagination.
    * @tags Companies
    * @name CompanyStats
    * @summary Company statistics
@@ -5484,6 +5527,17 @@ export namespace Api {
       name?: string;
       /** Matches name or email. */
       q?: string;
+      /**
+       * Inclusive lower bound, an instant (not a date): the client turns the day it
+       * means into instants, as for members.
+       * @example "2026-08-01T00:00:00Z"
+       */
+      createdFrom?: string;
+      /**
+       * Exclusive upper bound.
+       * @example "2026-08-08T00:00:00Z"
+       */
+      createdTo?: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -9832,7 +9886,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored.
+ * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive.
  *
  * @tags Companies
  * @name ListCompanies
@@ -9895,7 +9949,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`) without pagination.
+     * @description Counts by derived status plus companies with at least one member, plus an eight-week creation trend. Accepts the list filters (`name`, `q`, `createdFrom`, `createdTo`) without `status` and pagination.
      *
      * @tags Companies
      * @name CompanyStats

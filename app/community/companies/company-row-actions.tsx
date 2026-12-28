@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -8,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Edit, Eye, MoreHorizontal } from "lucide-react"
+import { Edit, MoreHorizontal } from "lucide-react"
 import type { CompanyDto } from "@/lib/service/HsService"
 
 interface CompanyRowActionsProps {
@@ -18,8 +17,7 @@ interface CompanyRowActionsProps {
 
 /**
  * One "⋯" trigger per row; the actions live in a dropdown, matching the
- * bookings table. The company page is the details view, so Details
- * navigates instead of opening a dialog.
+ * bookings table. The row itself opens the company page.
  */
 export function CompanyRowActions({ company, onEdit }: Readonly<CompanyRowActionsProps>) {
   return (
@@ -28,18 +26,12 @@ export function CompanyRowActions({ company, onEdit }: Readonly<CompanyRowAction
     // dialog closes.
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" className="size-11">
           <MoreHorizontal className="h-4 w-4" />
           <span className="sr-only">Open actions for {company.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href={`/community/companies/${company.id}`} prefetch={false}>
-            <Eye />
-            Details
-          </Link>
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onEdit(company)}>
           <Edit />
           Edit

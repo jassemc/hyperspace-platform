@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { MemberFormDialog } from "./member-form-dialog"
 import type { MemberDto, MemberStatsDto, MemberStatus } from "@/lib/service/HsService"
+import { memberPath } from "./[id]/member-route"
 import { createColumns } from "./columns"
 import { MEMBER_STATUS_TABS } from "./member-status"
 import { memberTotals } from "./totals"
@@ -27,6 +29,7 @@ export function MemberTable({
   activeCreatedFrom,
   activeCreatedTo,
 }: Readonly<MemberTableProps>) {
+  const router = useRouter()
   const [editingMember, setEditingMember] = useState<MemberDto | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
 
@@ -39,7 +42,6 @@ export function MemberTable({
     setIsFormOpen(false)
     setEditingMember(null)
   }
-
 
   const columns = createColumns({ onEdit: handleEdit })
 
@@ -77,8 +79,10 @@ export function MemberTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        inlineFilters
-        searchPlaceholder="Search members..."
+        searchElsewhere
+        stacked
+        framed
+        onRowClick={({ id }) => router.push(memberPath(id))}
       />
       {isFormOpen && (
         <MemberFormDialog

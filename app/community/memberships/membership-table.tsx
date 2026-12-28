@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   MembershipDto,
@@ -8,6 +9,7 @@ import type {
   MembershipStatsDto,
   MembershipStatus,
 } from "@/lib/service/HsService"
+import { membershipPath } from "./[id]/membership-route"
 import { createColumns } from "./columns"
 import { MembershipFormDialog } from "./membership-form-dialog"
 import { MEMBERSHIP_STATUS_TABS } from "./membership-status"
@@ -41,6 +43,7 @@ export function MembershipTable({
   showPlanFilter = true,
   defaultMemberId,
 }: Readonly<MembershipTableProps>) {
+  const router = useRouter()
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingMembership, setEditingMembership] = useState<MembershipDto | null>(null)
 
@@ -63,11 +66,8 @@ export function MembershipTable({
       key: "planId",
       label: "Plan",
       value: activePlanId,
-      options: (planOptions ?? totals.plans).map((plan) => ({
-        value: plan.planId,
-        label: plan.name,
-        count: plan.count,
-      })),
+      // No counts here: the API's are for every tab, not for the one shown.
+      options: (planOptions ?? totals.plans).map(({ planId, name }) => ({ value: planId, label: name })),
     },
   ]
 
@@ -87,8 +87,12 @@ export function MembershipTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        inlineFilters
+        // On a member's page the list keeps its own search and its plain look.
+        searchElsewhere={!hideCustomer}
         searchPlaceholder="Search memberships..."
+        stacked={!hideCustomer}
+        framed={!hideCustomer}
+        onRowClick={hideCustomer ? undefined : ({ id }) => router.push(membershipPath(id))}
       />
       {isFormOpen && (
         <MembershipFormDialog

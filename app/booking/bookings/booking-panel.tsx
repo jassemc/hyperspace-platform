@@ -2,7 +2,8 @@
 
 import { StatusTag } from "@/components/status-tag"
 import { useEffect, useRef, useState } from "react"
-import { DayStrip, PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, PhoneLink } from "@/components/beside/panel"
+import Link from "next/link"
+import { DayStrip, PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, panelLink, PhoneLink } from "@/components/beside/panel"
 import type { PanelPlace } from "@/components/beside/use-beside"
 import { NamedIcon } from "@/components/named-icon"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -10,6 +11,7 @@ import type { Board } from "@/app/today/board"
 import type { BookingDto } from "@/lib/service/HsService"
 import { creditText } from "@/lib/benefits"
 import { formatDateTime, formatRelativeTime } from "@/lib/format"
+import { roomUrl } from "@/lib/navigation-config"
 import { getBookingPanelAction, type BookingPanelData } from "./actions"
 import { BookingActions } from "./booking-actions"
 import { bookedExtras, bookingPrice } from "./booking-price"
@@ -120,7 +122,9 @@ export function BookingPanel({
           <PanelNote>{bookingDuration(booking)}</PanelNote>
         </PanelRow>
         <PanelRow label="Room">
-          {booking.resource.name}
+          <Link href={roomUrl(booking.resource.id, room?.resourceType?.slug)} prefetch={false} className={panelLink}>
+            {booking.resource.name}
+          </Link>
           {room && (
             <PanelNote>
               {room.resourceType?.name ?? "Room"}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}

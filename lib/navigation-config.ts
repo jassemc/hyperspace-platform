@@ -17,6 +17,10 @@ export const ROOMS_URL = "/space/resources"
 /** The rooms of one type. */
 export const roomTypeUrl = (slug: string) => `${ROOMS_URL}?type=${slug}`
 
+/** One room, open in its list. Without its type it opens in the list of all rooms. */
+export const roomUrl = (id: string, typeSlug?: string) =>
+  typeSlug ? `${roomTypeUrl(typeSlug)}&room=${id}` : `${ROOMS_URL}?room=${id}`
+
 export const navigation: NavGroup[] = [
   {
     items: [

@@ -12,7 +12,7 @@ import { useNow } from "@/components/booking/calendar/use-now"
 import { NamedIcon } from "@/components/named-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate, formatTimeOfDay } from "@/lib/format"
-import { roomTypeUrl } from "@/lib/navigation-config"
+import { roomUrl } from "@/lib/navigation-config"
 import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
@@ -129,7 +129,7 @@ function Today({ room, day }: Readonly<{ room: ResourceDto; day: RoomDay }>) {
 }
 
 /** The card of a room on the page of its type. */
-const cardOf = ({ id, typeSlug }: ResourceRelativeDto) => `${roomTypeUrl(typeSlug)}&room=${id}`
+const cardOf = ({ id, typeSlug }: ResourceRelativeDto) => roomUrl(id, typeSlug)
 
 /** The room around this one, with a link to its own card. */
 function Around({ room }: Readonly<{ room: ResourceRelativeDto }>) {
