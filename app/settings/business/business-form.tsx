@@ -94,6 +94,7 @@ function BusinessForm({ settings, onClose }: Readonly<{ settings: BusinessSettin
             type="number"
             inputMode="decimal"
             min="0"
+            max="100"
             step="0.001"
             required
             defaultValue={settings.stampDuty}
