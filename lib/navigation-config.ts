@@ -47,22 +47,20 @@ export const navigation: NavGroup[] = [
       { title: "Charges", url: "/billing/charges" },
       { title: "Retenue à la source", url: "/billing/withholdings", adminOnly: true },
       { title: "Plans", url: "/space/plan" },
-      { title: "Plan categories", url: "/settings/plan-categories" },
       { title: "Room prices", url: "/billing/resource-rates" },
       { title: "Extras", url: "/settings/extras" },
       { title: "Discounts", url: "/billing/discounts" },
-      { title: "Business", url: "/settings/business" },
     ],
   },
   {
     title: "Space",
     items: [
-      { title: "Location", url: "/settings/locations" },
       // The menu shows an entry for each room type in its place.
       { title: "Rooms and desks", url: ROOMS_URL },
-      { title: "Room types", url: "/settings/resource-types" },
-      { title: "Amenities", url: "/settings/amenities" },
     ],
+  },
+  {
+    items: [{ title: "Settings", url: "/settings" }],
   },
 ]
 

@@ -255,6 +255,11 @@ export interface BusinessSettingsDto {
   /** @example "HS" */
   invoicePrefix: string;
   /**
+   * Days from the issue date until an invoice is due.
+   * @example 30
+   */
+  paymentDays: number;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -306,6 +311,11 @@ export interface UpdateBusinessSettingsDto {
    * @example "HS"
    */
   invoicePrefix?: string;
+  /**
+   * Whole days from the issue date until an invoice is due, 0 for on receipt; used from the next invoice.
+   * @example 30
+   */
+  paymentDays?: number;
 }
 
 /**
@@ -2092,7 +2102,7 @@ export interface CreateInvoiceDto {
    */
   chargeIds?: Array<string>;
   /**
-   * Defaults to the issue date (due on receipt).
+   * Defaults to the issue date plus `paymentDays` of the business settings.
    * @example "2026-08-11"
    */
   dueAt?: string;

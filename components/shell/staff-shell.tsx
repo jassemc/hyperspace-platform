@@ -23,9 +23,9 @@ export async function StaffShell({
   const admin = isAdmin()
   // An account without a role is sent away, maybe before the menu looks at this.
   admin.catch(() => {})
-  // Only these two: the rest of the settings has no place in every page.
+  // Only these: the rest of the settings has no place in every page.
   const billing = businessSettings().then((settings) =>
-    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty } : undefined,
+    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty, paymentDays: settings.paymentDays } : undefined,
   )
   const nav = {
     user,

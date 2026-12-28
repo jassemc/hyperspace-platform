@@ -85,7 +85,7 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
               name="resourceTypeId"
               options={types.items?.map(typeOption) ?? null}
               failed={types.failed}
-              empty="There are no room types yet. Add them under Space."
+              empty="There are no room types yet. Add them under Settings, Catalog."
               value={type ? typeOption(type) : null}
               onChange={(next) => setTypeId(next?.id ?? "")}
               hint="Every room of this type can use the price."

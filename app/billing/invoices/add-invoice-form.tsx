@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useStampDuty } from "@/components/form/billing-defaults"
+import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -14,13 +14,14 @@ import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createInvoiceAction, type ActionState } from "./actions"
+import { dueWithoutChoice } from "./due-date"
 import { invoiceTotals } from "./invoice-selection"
 
 const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
-  business_settings_incomplete: "The business details under Billing, Business are not filled in yet. An administrator has to do that first.",
+  business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
 }
 
 interface AddInvoiceFormProps {
@@ -76,6 +77,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
   const stampDuty = useStampDuty()
+  const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
   const { save, pending, error, state } = useFormSave<ActionState>({
@@ -109,7 +111,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           <SummaryFacts
             facts={[
               { label: "Customer", value: customer?.title },
-              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : "Today" },
+              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label },
             ]}
           />
           {ticked.length > 0 && (
@@ -185,13 +187,13 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
 
       <DayField
         label="To pay by"
-        hint="Leave it empty and it is due today."
+        hint={due.hint}
         className="sm:max-w-xs"
         name="dueAt"
         value={dueAt}
         onChange={setDueAt}
         min={businessToday()}
-        placeholder="Today"
+        placeholder={due.label}
         clearable
       />
     </FormDialog>

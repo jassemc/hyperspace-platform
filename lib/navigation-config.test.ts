@@ -11,9 +11,10 @@ describe("navigation", () => {
       ["Operations", ["Bookings", "Check-ins", "Opportunities", "Members", "Companies", "Memberships"]],
       [
         "Billing",
-        ["Invoices", "Charges", "Retenue à la source", "Plans", "Plan categories", "Room prices", "Extras", "Discounts", "Business"],
+        ["Invoices", "Charges", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
       ],
-      ["Space", ["Location", "Rooms and desks", "Room types", "Amenities"]],
+      ["Space", ["Rooms and desks"]],
+      [undefined, ["Settings"]],
     ])
   })
 
@@ -53,6 +54,14 @@ describe("activeUrl", () => {
   it("does not take one entry for another that starts with the same letters", () => {
     expect(activeUrl("/community/memberships")).toBe("/community/memberships")
     expect(activeUrl("/space/planning")).toBeUndefined()
+  })
+})
+
+describe("settings", () => {
+  it("are marked on each of their tabs, but not on Extras", () => {
+    expect(activeUrl("/settings/business")).toBe("/settings")
+    expect(activeUrl("/settings/amenities")).toBe("/settings")
+    expect(activeUrl("/settings/extras")).toBe("/settings/extras")
   })
 })
 
