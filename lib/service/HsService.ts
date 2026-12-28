@@ -213,6 +213,101 @@ export interface UpdateLocationDto {
   active?: boolean;
 }
 
+export interface BusinessSettingsDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Hyperspace" */
+  legalName: string | null;
+  /**
+   * Matricule fiscal.
+   * @example "1234567/A/M/000"
+   */
+  taxId: string | null;
+  /**
+   * Registre de commerce (RC).
+   * @example "B0100002020"
+   */
+  registrationNumber: string | null;
+  address: AddressDto | null;
+  /** @example "contact@example.com" */
+  email: string | null;
+  /** @example "+216 00 000 000" */
+  phone: string | null;
+  /**
+   * Tunisian IBAN without spaces.
+   * @example "TN5910006035183598478831"
+   */
+  iban: string | null;
+  /**
+   * Default VAT rate, as a percentage.
+   * @example 19
+   */
+  vatRate: number;
+  /**
+   * Timbre fiscal, in TND.
+   * @example 1
+   */
+  stampDuty: number;
+  /** @example "HS" */
+  invoicePrefix: string;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface UpdateBusinessSettingsDto {
+  /** @example "Hyperspace" */
+  legalName?: string | null;
+  /**
+   * Matricule fiscal.
+   * @example "1234567/A/M/000"
+   */
+  taxId?: string | null;
+  /**
+   * Registre de commerce (RC).
+   * @example "B0100002020"
+   */
+  registrationNumber?: string | null;
+  address?: AddressDto | null;
+  /** @example "contact@example.com" */
+  email?: string | null;
+  /** @example "+216 00 000 000" */
+  phone?: string | null;
+  /**
+   * Tunisian IBAN: TN and 22 digits; spaces are removed.
+   * @example "TN5910006035183598478831"
+   */
+  iban?: string | null;
+  /**
+   * Default VAT rate for new prices: a percentage from 0 to 100, 2 decimals.
+   * @example 19
+   */
+  vatRate?: number;
+  /**
+   * Timbre fiscal in TND: 0 or more, 3 decimals.
+   * @example 1
+   */
+  stampDuty?: number;
+  /**
+   * 1 to 10 letters or digits, stored in upper case; used from the next invoice.
+   * @example "HS"
+   */
+  invoicePrefix?: string;
+}
+
 /**
  * DERIVED status (OfficeRnD vocabulary) — computed from membership,
  * charge and opportunity data, never stored, never manually set.
@@ -888,8 +983,8 @@ export interface CreatePlanDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -942,8 +1037,8 @@ export interface UpdatePlanDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1571,8 +1666,7 @@ export interface CreateResourceRateDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage. Defaults to 19 (19%).
-   * @default 19
+   * VAT rate as a percentage. Defaults to the rate in the business settings.
    * @example 19
    */
   vatRate?: number;
@@ -1598,8 +1692,7 @@ export interface UpdateResourceRateDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage. Defaults to 19 (19%).
-   * @default 19
+   * VAT rate as a percentage. Defaults to the rate in the business settings.
    * @example 19
    */
   vatRate?: number;
@@ -1644,8 +1737,8 @@ export interface CreateExtraDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1668,8 +1761,8 @@ export interface UpdateExtraDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1870,7 +1963,7 @@ export interface CreateChargeDto {
   amountHt?: number;
   /**
    * VAT rate as a percentage. When omitted: the plan's `vatRate` if `planId` is given,
-   * otherwise 19 (19%). A sent value always wins, with or without `planId`.
+   * otherwise the rate in the business settings. A sent value always wins, with or without `planId`.
    * @example 19
    */
   vatRate?: number;
@@ -1901,7 +1994,10 @@ export interface InvoiceDto {
    * @example "Lumina Dev Studio SARL"
    */
   companyName?: string | null;
-  /** @example "HS-2026-0042" */
+  /**
+   * The prefix comes from the business settings; null on a draft.
+   * @example "HS-2026-0042"
+   */
   number: string | null;
   /** @example "2026-07-12" */
   issuedAt: string;
@@ -1912,7 +2008,15 @@ export interface InvoiceDto {
   totalHt: number;
   /** @example 61.75 */
   totalVat: number;
-  /** @example 386.75 */
+  /**
+   * Timbre fiscal in dinars, included in `totalTtc`; 0 on credit notes and zero invoices.
+   * @example 1
+   */
+  stampDuty: number;
+  /**
+   * HT + VAT + timbre.
+   * @example 387.75
+   */
   totalTtc: number;
   /**
    * Σ recorded payments (settlement progress).
@@ -1979,7 +2083,7 @@ export interface CreateInvoiceDto {
   draft?: boolean;
 }
 
-export type PaymentMethod = "cash" | "virement" | "card" | "check";
+export type PaymentMethod = "cash" | "virement" | "card" | "check" | "withholding";
 
 export interface PaymentDto {
   /**
@@ -2034,7 +2138,10 @@ export interface CreatePaymentDto {
   /** @example 200 */
   amount: number;
   method: PaymentMethod;
-  /** @example "VIR-2026-4471" */
+  /**
+   * For `withholding`, the certificate number: required (422 `withholding_reference_required`), trimmed.
+   * @example "VIR-2026-4471"
+   */
   reference?: string;
   /**
    * Defaults to now.
@@ -2045,7 +2152,7 @@ export interface CreatePaymentDto {
 
 export interface PaymentStatsDto {
   /**
-   * Sum of the payments dated in the range, TTC in dinars.
+   * Sum of the payments dated in the range, TTC in dinars; `withholding` payments left out.
    * @example 2150
    */
   receivedTtc: number;
@@ -5507,6 +5614,52 @@ export namespace Api {
   }
 
   /**
+   * @description The seller's details on invoices and the invoice defaults.
+   * @tags Business settings
+   * @name GetBusinessSettings
+   * @summary Get the business settings
+   * @request GET:/api/v1/business-settings
+   * @secure
+   * @response `200` `(BusinessSettingsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BusinessSettingsDto`
+   */
+  export namespace GetBusinessSettings {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = BusinessSettingsDto;
+  }
+
+  /**
+   * @description Only the fields sent are changed; null clears a seller detail.
+   * @tags Business settings
+   * @name UpdateBusinessSettings
+   * @summary Update the business settings
+   * @request PATCH:/api/v1/business-settings
+   * @secure
+   * @response `200` `(BusinessSettingsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BusinessSettingsDto`
+   */
+  export namespace UpdateBusinessSettings {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = UpdateBusinessSettingsDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BusinessSettingsDto;
+  }
+
+  /**
  * @description Paginated list. `q` fuzzy-matches name/email; `name` is exact-match. `status` is derived from membership/charge/opportunity data — never stored — and can be filtered on. `createdFrom` is inclusive, `createdTo` exclusive. Each row also carries `currentPlans` (its own and its members') and `memberCount`.
  * @tags Companies
  * @name ListCompanies
@@ -7205,7 +7358,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line) and draws the next sequential HS-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
    * @tags Billing
    * @name CreateInvoice
    * @summary Issue an invoice (§6.4)
@@ -7331,7 +7484,7 @@ export namespace Api {
   }
 
   /**
-   * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals from the charges as they stand now. The invoice becomes immutable.
+   * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
    * @tags Billing
    * @name IssueInvoice
    * @summary Issue a draft invoice
@@ -7342,7 +7495,7 @@ export namespace Api {
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `InvoiceDto`
@@ -7385,7 +7538,7 @@ export namespace Api {
   }
 
   /**
-   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
+   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side. `withholding` (retenue à la source) is the amount on the client’s certificate: it settles the invoice without being money received, and needs the certificate number as `reference`.
    * @tags Billing
    * @name RecordPayment
    * @summary Record a payment against an invoice
@@ -7412,7 +7565,7 @@ export namespace Api {
   }
 
   /**
-   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
    * @tags Billing
    * @name PaymentStats
    * @summary Money received in a date range (admin only)
@@ -9066,7 +9219,7 @@ export namespace Api {
   }
 
   /**
-   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind.
+   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
    * @tags Analytics
    * @name AnalyticsRevenue
    * @summary Revenue by month or plan (accrual over charges)
@@ -9993,6 +10146,58 @@ export class HsService<SecurityDataType extends unknown> {
     updateLocation: (id: string, data: UpdateLocationDto, params: RequestParams = {}) =>
       this.http.request<LocationDto, ResponseErrorDto | LocationDto>({
         path: `/api/v1/locations/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The seller's details on invoices and the invoice defaults.
+     *
+     * @tags Business settings
+     * @name GetBusinessSettings
+     * @summary Get the business settings
+     * @request GET:/api/v1/business-settings
+     * @secure
+     * @response `200` `(BusinessSettingsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BusinessSettingsDto`
+     */
+    getBusinessSettings: (params: RequestParams = {}) =>
+      this.http.request<BusinessSettingsDto, ResponseErrorDto | BusinessSettingsDto>({
+        path: `/api/v1/business-settings`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Only the fields sent are changed; null clears a seller detail.
+     *
+     * @tags Business settings
+     * @name UpdateBusinessSettings
+     * @summary Update the business settings
+     * @request PATCH:/api/v1/business-settings
+     * @secure
+     * @response `200` `(BusinessSettingsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BusinessSettingsDto`
+     */
+    updateBusinessSettings: (data: UpdateBusinessSettingsDto, params: RequestParams = {}) =>
+      this.http.request<BusinessSettingsDto, ResponseErrorDto | BusinessSettingsDto>({
+        path: `/api/v1/business-settings`,
         method: "PATCH",
         body: data,
         secure: true,
@@ -11526,7 +11731,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line) and draws the next sequential HS-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
      *
      * @tags Billing
      * @name CreateInvoice
@@ -11656,7 +11861,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals from the charges as they stand now. The invoice becomes immutable.
+     * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
      *
      * @tags Billing
      * @name IssueInvoice
@@ -11668,7 +11873,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `InvoiceDto`
@@ -11710,7 +11915,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
+     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side. `withholding` (retenue à la source) is the amount on the client’s certificate: it settles the invoice without being money received, and needs the certificate number as `reference`.
      *
      * @tags Billing
      * @name RecordPayment
@@ -11739,7 +11944,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
      *
      * @tags Billing
      * @name PaymentStats
@@ -13129,7 +13334,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind.
+     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
      *
      * @tags Analytics
      * @name AnalyticsRevenue

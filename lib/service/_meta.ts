@@ -70,6 +70,32 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "getBusinessSettings",
+      path: "/api/v1/business-settings",
+      functionName: "getBusinessSettings",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(BusinessSettingsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PATCH",
+      usage: "updateBusinessSettings",
+      path: "/api/v1/business-settings",
+      functionName: "updateBusinessSettings",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdateBusinessSettingsDto" },
+      responseType: "(BusinessSettingsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "listCompanies",
       path: "/api/v1/companies",
       functionName: "getListCompanies",
