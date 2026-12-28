@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useAddressRecord } from "@/components/beside/use-address-record"
 import { useBeside } from "@/components/beside/use-beside"
 import { SetupList } from "@/components/setup/setup-list"
@@ -10,6 +11,7 @@ import { openPlanAction } from "./actions"
 import { AddPlanForm } from "./add-plan-form"
 import { planColumns } from "./plan-columns"
 import { PlanPanel } from "./plan-panel"
+import { StopSellingAlert } from "./stop-selling-alert"
 
 export function PlanList({
   plans,
@@ -18,11 +20,13 @@ export function PlanList({
 }: Readonly<{ plans: PlanDto[] | null; categories: PlanCategoryDto[] | null; canManage: boolean }>) {
   const { add, edit, editing, form } = useEditing<PlanDto>()
   const selected = useAddressRecord({ param: "plan", rows: plans, load: openPlanAction })
+  const [stopping, setStopping] = useState<PlanDto | null>(null)
   const onEdit = canManage ? edit : undefined
+  const onStop = canManage ? setStopping : undefined
   const beside = useBeside({
     selected,
     noun: "plan",
-    render: (plan, place) => <PlanPanel key={plan.id} plan={plan} onEdit={onEdit} {...place} />,
+    render: (plan, place) => <PlanPanel key={plan.id} plan={plan} onEdit={onEdit} onStop={onStop} {...place} />,
   })
   // In the order of the website. A plan carries its own category, so none is
   // lost when the list of them could not be loaded.
@@ -49,7 +53,7 @@ export function PlanList({
         emptyText="There are no plans yet."
         searchLabel="Find a plan"
         searchText={({ name, code, category, benefits }) => [name, code, category?.name, ...benefits.map(benefitLabel)].join(" ")}
-        columns={planColumns({ hrefFor: selected.hrefFor, onOpen: beside.open, onEdit, narrow: Boolean(beside.aside) })}
+        columns={planColumns({ hrefFor: selected.hrefFor, onOpen: beside.open, onEdit, onStop, narrow: Boolean(beside.aside) })}
         onRowClick={({ id }) => () => beside.open(id)}
         selectedId={selected.id}
         aside={beside.aside}
@@ -57,6 +61,7 @@ export function PlanList({
         onNarrow={() => selected.id && selected.select(null)}
       />
       {beside.sheet}
+      <StopSellingAlert plan={stopping} onClose={() => setStopping(null)} />
       <AddPlanForm
         key={editing?.id ?? "new"}
         {...form}

@@ -11,15 +11,16 @@ import { formatDate, formatHt, formatTtc, priceTtc } from "@/lib/format"
 import type { PlanDto } from "@/lib/service/HsService"
 import { startCosts } from "./plan-facts"
 import { PlanMenu } from "./plan-menu"
-import { membershipCount, paid, PLAN_STATUS } from "./plan-words"
+import { membershipCount, paid, PLAN_STATUS, planCode } from "./plan-words"
 
 /** The open plan at the side of the list: all that the front desk is asked about it. */
 export function PlanPanel({
   plan,
   onEdit,
+  onStop,
   checking,
   ...place
-}: Readonly<PanelPlace & { plan: PlanDto; onEdit?: (plan: PlanDto) => void }>) {
+}: Readonly<PanelPlace & { plan: PlanDto; onEdit?: (plan: PlanDto) => void; onStop?: (plan: PlanDto) => void }>) {
   const heading = useRef<HTMLHeadingElement>(null)
   const { activeMemberships, cancellationDays, category, code, description, extras, hidden, id, name, priceHt, rateDiscounts, status, vatRate } = plan
   const includes = sortBenefits(plan.benefits).map(benefitLabel)
@@ -31,7 +32,7 @@ export function PlanPanel({
       badge={<StatusTag tone={PLAN_STATUS[status].tone}>{PLAN_STATUS[status].label}</StatusTag>}
       title={name}
       below={category?.name}
-      actions={<PlanMenu plan={plan} onEdit={onEdit} onPanel busy={checking} />}
+      actions={<PlanMenu plan={plan} onEdit={onEdit} onStop={onStop} onPanel busy={checking} />}
     >
       {description && <p className="pt-3 whitespace-pre-wrap wrap-anywhere">{description}</p>}
       {hidden && <p className="pt-3">Hidden from the website and from staff who are not admins.</p>}
@@ -87,7 +88,7 @@ export function PlanPanel({
         <PanelRow label="Notice to cancel">
           {cancellationDays > 0 ? `${cancellationDays} ${cancellationDays === 1 ? "day" : "days"}` : "None"}
         </PanelRow>
-        {code && <PanelRow label="Code">{code}</PanelRow>}
+        {code && <PanelRow label="Code">{planCode(code)}</PanelRow>}
       </dl>
       <PanelFoot id={id} noun="plan">
         Added {formatDate(plan.createdAt)}

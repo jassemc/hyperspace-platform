@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cancelText, extrasChanged } from "./booking-rules"
+import { cancelText, cancelWords, extrasChanged } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -19,6 +19,15 @@ describe("cancelText", () => {
   it("speaks of no money where none was charged", () => {
     for (const none of [{ ...started, isFree: true }, { ...started, status: "pending" as const }])
       expect(cancelText(none, "Workshop", now)).toBe("Workshop has already started. Nothing was charged for it.")
+  })
+})
+
+describe("cancelWords", () => {
+  it("declines a booking that still waits for an answer", () => {
+    expect(cancelWords("pending")).toMatchObject({ title: "Decline this booking?", button: "Decline booking" })
+  })
+  it("cancels one that was confirmed", () => {
+    expect(cancelWords("confirmed")).toMatchObject({ title: "Cancel this booking?", button: "Cancel booking" })
   })
 })
 
