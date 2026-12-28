@@ -6,7 +6,7 @@ import Image from "next/image"
 import { ImagePlus, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { focusRing } from "./room-form-parts"
+import { focusRing } from "@/components/form/form-section"
 import { firstPhoto, PHOTO_TYPES, readyToSend } from "./room-photo"
 
 const CANNOT_USE = "This file cannot be used. Choose a photo in JPG, PNG or WebP."

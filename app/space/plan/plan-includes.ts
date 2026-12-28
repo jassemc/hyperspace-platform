@@ -24,6 +24,8 @@ export interface PlanIncludes {
 export interface IncludeOption {
   value: string
   label: string
+  /** The drawing of an amenity. */
+  icon?: string | null
   benefit: CreatePlanBenefitDto
 }
 
@@ -66,7 +68,7 @@ export function startIncludes(benefits: Benefit[] = []): PlanIncludes {
 }
 
 /** Everything to tick. What the plan has now stays on offer, even when no list names it. */
-export function includeOptions(amenities: Pick<AmenityDto, "id" | "slug" | "name">[], own: Benefit[] = []) {
+export function includeOptions(amenities: (Pick<AmenityDto, "id" | "slug" | "name"> & Partial<Pick<AmenityDto, "icon">>)[], own: Benefit[] = []) {
   const kept = own
     .filter(({ benefitKind }) => benefitKind !== "credit")
     .map((benefit): IncludeOption => {
@@ -74,6 +76,7 @@ export function includeOptions(amenities: Pick<AmenityDto, "id" | "slug" | "name
       return {
         value: keyOf(benefit),
         label: benefitLabel(benefit),
+        icon: benefit.amenityIcon,
         benefit: { benefitKind, benefitType, config: config ?? {}, ...(amenityId ? { amenityId } : {}) },
       }
     })
@@ -92,9 +95,10 @@ export function includeOptions(amenities: Pick<AmenityDto, "id" | "slug" | "name
       "entitlement"
     ),
     amenities: merge(
-      amenities.map(({ id, slug, name }) => ({
+      amenities.map(({ id, slug, name, icon }) => ({
         value: `amenity:${id}`,
         label: name,
+        icon,
         benefit: { benefitKind: "amenity", benefitType: slug.slice(0, 64), amenityId: id, config: {} },
       })),
       "amenity"

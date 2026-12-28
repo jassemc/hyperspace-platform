@@ -1,7 +1,7 @@
 "use client"
 
 import { SelectField } from "@/components/form/fields"
-import { FormSection } from "./room-form-parts"
+import { FormSection } from "@/components/form/form-section"
 import { duration } from "./room-facts"
 
 export interface BookingRules {

@@ -1,16 +1,17 @@
 "use client"
 
 import { useState } from "react"
-import { CheckField, MoreFields, SelectField, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
+import { ExtrasField } from "@/components/form/extras-field"
+import { Choices, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { FormSection } from "@/components/form/form-section"
+import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
-import { SaveBlock } from "@/components/form/summary"
-import { TickList } from "@/components/form/tick-list"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
-import { formatPriceHt } from "@/lib/format"
 import { getListExtras, getListResourceTypes } from "@/lib/service"
 import type { ExtraDto, RateIntervalType, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createResourceRateAction, updateResourceRateAction } from "./actions"
@@ -25,7 +26,7 @@ interface AddResourceRateFormProps {
 
 const loadTypes = () => getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })
 const loadExtras = () => getListExtras({ limit: 100, offset: 0, sort: "ASC" })
-const extraOption = ({ id, name, priceHt }: ExtraDto) => ({ value: id, label: name, amount: formatPriceHt(priceHt) })
+const typeOption = ({ id, name }: ResourceTypeDto) => ({ id, title: name, detail: "" })
 
 export function AddResourceRateForm(props: Readonly<AddResourceRateFormProps>) {
   return props.isOpen ? <ResourceRateForm {...props} /> : null
@@ -34,8 +35,10 @@ export function AddResourceRateForm(props: Readonly<AddResourceRateFormProps>) {
 function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }: Readonly<AddResourceRateFormProps>) {
   const types = useList<ResourceTypeDto>(rate ? null : loadTypes)
   const extras = useList<ExtraDto>(loadExtras)
+  const [name, setName] = useState(rate?.name ?? "")
   const [typeId, setTypeId] = useState("")
   const [wanted, setWanted] = useState<RateIntervalType>("hour")
+  const [onWeekends, setOnWeekends] = useState(false)
   const [price, setPrice] = useState(() => startPrice(rate))
   const [extraIds, setExtraIds] = useState(() => (rate?.extras ?? []).map(({ id }) => id))
   const { save, pending, error } = useFormSave<ActionState>({
@@ -51,17 +54,115 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
   const intervals = type ? INTERVALS_BY_BOOKING_MODE[type.bookingMode] : []
   const interval = intervals.includes(wanted) ? wanted : intervals[0]
   const shown = rate?.intervalType ?? interval
+  const weekend = rate ? rate.isWeekendRate : Boolean(interval && supportsWeekendVariant(interval) && onWeekends)
+  const typeName = rate ? (resourceTypeNames[rate.resourceTypeId] ?? "Room type") : type?.name
+  const paid = shown && `${RATE_INTERVAL_LABELS[shown]}${weekend ? ", on weekends" : ""}`
+
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <TextField
+            name="name"
+            label="Name"
+            placeholder="Meeting room, by the hour"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={255}
+            required
+            data-autofocus
+          />
+          {rate ? (
+            <Fixed title={typeName!} note="For another room type, add a new price." />
+          ) : (
+            <ListPicker
+              label="Room type"
+              placeholder="Name of a room type"
+              name="resourceTypeId"
+              options={types.items?.map(typeOption) ?? null}
+              failed={types.failed}
+              empty="There are no room types yet. Add them under Space."
+              value={type ? typeOption(type) : null}
+              onChange={(next) => setTypeId(next?.id ?? "")}
+              hint="Every room of this type can use the price."
+            />
+          )}
+          <TextField name="description" label="Description" placeholder="The usual price on weekdays" defaultValue={rate?.description ?? ""} maxLength={2000} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField name="code" label="Code" placeholder="ROOM-H" defaultValue={rate?.code ?? ""} maxLength={64} hint="Stands on the lines of exported invoices." />
+          </div>
+        </>
+      ),
+    },
+    {
+      value: "price",
+      label: "Price",
+      content: (
+        <>
+          {rate ? (
+            <Fixed title={paid!} note="To charge for another length of time, add a new price." />
+          ) : interval ? (
+            <>
+              <div>
+                <Choices
+                  label="How it is paid"
+                  name="intervalType"
+                  value={interval}
+                  onChange={setWanted}
+                  options={intervals.map((value) => ({ value, label: RATE_INTERVAL_LABELS[value] }))}
+                  className="grid-cols-2"
+                />
+                {type?.bookingMode === "none" && (
+                  <p className="mt-2 text-sm text-muted-foreground">This type is not booked by time, so it has one price.</p>
+                )}
+              </div>
+              {supportsWeekendVariant(interval) && (
+                <Choices
+                  label="When it counts"
+                  name="isWeekendRate"
+                  value={onWeekends ? "on" : "off"}
+                  onChange={(when) => setOnWeekends(when === "on")}
+                  options={[
+                    { value: "off", label: "The usual price" },
+                    { value: "on", label: "Only Saturday and Sunday", detail: "In place of the usual price." },
+                  ]}
+                  className="sm:grid-cols-2"
+                />
+              )}
+            </>
+          ) : (
+            <FormSection title="How it is paid" message="Choose a room type under Details first. It decides how the price can be paid." />
+          )}
+          <PriceFields value={price} onChange={setPrice} />
+        </>
+      ),
+    },
+    {
+      value: "extras",
+      label: "Extras",
+      ticked: extraIds.length,
+      content: <ExtrasField list={extras} own={rate?.extras} value={extraIds} onChange={setExtraIds} />,
+    },
+  ]
 
   return (
     <FormDialog
-      small
+      tabs={tabs}
       title={rate ? "Edit room price" : "New room price"}
-      description="A price that rooms of one type can share."
       onClose={onClose}
       onSubmit={save}
       aside={
         <>
-          <PriceWithVat value={price} every={shown && RATE_INTERVAL_LABELS[shown].toLowerCase()} />
+          <SummaryFacts
+            facts={[
+              { label: "Name", value: name.trim(), empty: "No name yet" },
+              { label: "Room type", value: typeName, empty: "Not chosen yet" },
+              { label: "Paid", value: paid, empty: "Not chosen yet" },
+            ]}
+          />
+          <PriceWithVat value={price} />
           <SaveBlock
             label={rate ? "Save changes" : "Add price"}
             pending={pending}
@@ -72,65 +173,16 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
       }
     >
       {rate && <input type="hidden" name="id" value={rate.id} />}
-      <TextField name="name" label="Name" placeholder="Meeting room, by the hour" defaultValue={rate?.name} maxLength={255} required data-autofocus />
-      {rate ? (
-        <div className="rounded-lg border bg-secondary px-3.5 py-3">
-          <p className="font-bold">{resourceTypeNames[rate.resourceTypeId] ?? "Room type"}</p>
-          <p className="text-sm text-muted-foreground">
-            {RATE_INTERVAL_LABELS[rate.intervalType]}
-            {rate.isWeekendRate ? ", on weekends" : ""}. For another room type or time, add a new price.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <SelectField
-              name="resourceTypeId"
-              label="Room type"
-              value={typeId}
-              onChange={(event) => setTypeId(event.target.value)}
-              disabled={!types.items}
-              hint={types.failed ? "The room types could not be loaded. Close the form and open it again." : null}
-            >
-              <option value="">{types.items || types.failed ? "Choose a room type" : "Loading…"}</option>
-              {types.items?.map(({ id, name }) => (
-                <option key={id} value={id}>{name}</option>
-              ))}
-            </SelectField>
-            <SelectField
-              name="intervalType"
-              label="Paid"
-              value={interval ?? ""}
-              onChange={(event) => setWanted(event.target.value as RateIntervalType)}
-              disabled={!type}
-              hint={type?.bookingMode === "none" ? "This type is not booked by time, so it has one price." : null}
-            >
-              {!type && <option value="">Choose a room type first</option>}
-              {intervals.map((value) => (
-                <option key={value} value={value}>{RATE_INTERVAL_LABELS[value]}</option>
-              ))}
-            </SelectField>
-          </div>
-          {interval && supportsWeekendVariant(interval) && (
-            <CheckField name="isWeekendRate">Only on Saturday and Sunday, in place of the usual price</CheckField>
-          )}
-        </>
-      )}
-      <PriceFields value={price} onChange={setPrice} />
-      <TickList
-        label="Extras people can add"
-        name="extraIds"
-        options={extras.items?.map(extraOption) ?? null}
-        own={rate?.extras?.map(extraOption)}
-        failed={extras.failed}
-        empty="There are no extras yet. Add them under Billing."
-        value={extraIds}
-        onChange={setExtraIds}
-      />
-      <MoreFields label="Description and code">
-        <TextField name="description" label="Description" placeholder="The usual price on weekdays" defaultValue={rate?.description ?? ""} maxLength={2000} />
-        <TextField name="code" label="Code" placeholder="ROOM-H" defaultValue={rate?.code ?? ""} maxLength={64} hint="Stands on the lines of exported invoices." />
-      </MoreFields>
     </FormDialog>
+  )
+}
+
+/** Something a price keeps for good. */
+function Fixed({ title, note }: Readonly<{ title: string; note: string }>) {
+  return (
+    <div className="rounded-lg border bg-secondary px-3.5 py-3">
+      <p className="font-bold">{title}</p>
+      <p className="text-sm text-muted-foreground">{note}</p>
+    </div>
   )
 }
