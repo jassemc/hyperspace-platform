@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CreditBar, CreditHexagons } from "@/components/hexagon"
+import { CreditBar, CreditHexagon, CreditHexagons } from "@/components/hexagon"
 import type { BookingDto, MemberChargesSummaryDto, MemberInvoicesSummaryDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { longDate, MAX_HEXAGONS, sentence, whenParts, type CreditsLeft } from "./account"
@@ -64,7 +64,12 @@ export function CreditItems({
       <BandItem
         key={type}
         label={`${sentence(type)} credits`}
-        value={left}
+        value={
+          <>
+            {!countable && total > 0 && <CreditHexagon left={left} />}
+            {left}
+          </>
+        }
         light={of === null ? "left" : `of ${of} left`}
       >
         {countable ? <CreditHexagons left={left} of={total} /> : of !== null && <CreditBar left={left} of={of} />}

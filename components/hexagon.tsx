@@ -49,6 +49,16 @@ export function CreditHexagons({ left, of }: Readonly<{ left: number; of: number
   )
 }
 
+/** One hexagon for them all, on the blue band before the figure: faint when none is left. */
+export function CreditHexagon({ left }: Readonly<{ left: number }>) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("mr-2 inline-block h-[1.05em] w-[0.92em] align-[-0.16em]", shape, left > 0 ? "bg-white" : "bg-white/35")}
+    />
+  )
+}
+
 /** Too many credits for a hexagon each, on the blue band: how much of them is left, in white. */
 export function CreditBar({ left, of }: Readonly<{ left: number; of: number }>) {
   return (

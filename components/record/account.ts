@@ -3,7 +3,7 @@ import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto } from "@/l
 import { dayKey, formatEnumLabel, formatTimeOfDay } from "@/lib/format"
 
 /** More credits than this are a bar instead of a hexagon each. */
-export const MAX_HEXAGONS = 10
+export const MAX_HEXAGONS = 9
 
 /** "Ines Mabrouk" as its heavy and its light part. */
 export function splitName(name: string): [string, string] {
