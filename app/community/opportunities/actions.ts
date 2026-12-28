@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { postedPerson } from "@/components/form/new-person"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import { postedBookings } from "../memberships/credit-booking-options"
@@ -34,6 +35,8 @@ function clearable<T>(formData: FormData, field: string, value: T | undefined) {
 /** Open opportunities feed member and company status, so the tags move together. */
 function revalidate() {
   revalidatePath("/today")
+  // A new opportunity can bring a new person.
+  revalidatePath("/community/members")
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
   revalidateTag("stats:members")
@@ -113,7 +116,9 @@ export async function createOpportunityAction(
   try {
     const fields = opportunityFields(formData)
 
-    if (!fields.memberId) return { success: false, error: "Choose a member." }
+    const newPerson = postedPerson(formData)
+
+    if (!fields.memberId && !newPerson) return { success: false, error: "Choose a person." }
     if (!fields.interest) return { success: false, error: "Choose what they are interested in." }
 
     const data: CreateOpportunityDto = {
@@ -129,6 +134,7 @@ export async function createOpportunityAction(
       requestedDate: fields.requestedDate ?? undefined,
       requestedEndDate: fields.requestedEndDate ?? undefined,
       memberId: fields.memberId,
+      newPerson,
       interest: fields.interest,
       // Required by the schema; an opportunity always carries a list.
       requestedExtras: fields.requestedExtras ?? [],

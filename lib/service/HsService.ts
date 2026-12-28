@@ -2871,17 +2871,34 @@ export interface BookingCalendarDto {
   resources: Array<CalendarResourceDto>;
 }
 
+export interface NewPersonDto {
+  /** @example "Mohamed Ali May" */
+  fullName: string;
+  /**
+   * Required without a phone. One a member already has → 409 member_email_taken.
+   * @example "mohamed@example.tn"
+   */
+  email?: string;
+  /**
+   * Required without an email.
+   * @example "+21622123456"
+   */
+  phone?: string;
+}
+
 export interface CreateBookingDto {
   /** @format uuid */
   resourceId: string;
   /**
-   * Customer (member XOR company) — staff/admin only; member-role
-   * callers book for themselves and must omit both.
+   * Customer (member XOR company XOR `newPerson`) — staff/admin only;
+   * member-role callers book for themselves and must omit all three.
    * @format uuid
    */
   memberId?: string;
   /** @format uuid */
   companyId?: string;
+  /** Someone not on record yet: added as a member together with the booking. */
+  newPerson?: NewPersonDto;
   /** @example "2026-07-14T09:00:00Z" */
   startsAt: string;
   /** @example "2026-07-14T11:00:00Z" */
@@ -3408,8 +3425,13 @@ export interface OpportunityStatsDto {
 }
 
 export interface CreateOpportunityDto {
-  /** @format uuid */
-  memberId: string;
+  /**
+   * Exactly one of `memberId` and `newPerson`, else 422 person_xor_violation.
+   * @format uuid
+   */
+  memberId?: string;
+  /** Someone not on record yet: added as a member together with the opportunity. */
+  newPerson?: NewPersonDto;
   interest: OpportunityInterest;
   /** @default "new" */
   stage?: OpportunityStage;
@@ -3462,7 +3484,10 @@ export interface CreateOpportunityDto {
 }
 
 export interface UpdateOpportunityDto {
-  /** @format uuid */
+  /**
+   * Exactly one of `memberId` and `newPerson`, else 422 person_xor_violation.
+   * @format uuid
+   */
   memberId?: string;
   interest?: OpportunityInterest;
   /** @default "new" */
@@ -8372,7 +8397,7 @@ export namespace Api {
   }
 
   /**
-   * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+   * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
    * @tags Bookings
    * @name CreateBooking
    * @summary Create a booking (§6.3 credit-first pricing)
@@ -8382,7 +8407,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -8860,7 +8885,7 @@ export namespace Api {
   }
 
   /**
-   * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
+   * @description Always attached to a member record, an existing one or `newPerson`, who is added with it or not at all; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
    * @tags CRM
    * @name CreateOpportunity
    * @summary Create an opportunity
@@ -8869,6 +8894,7 @@ export namespace Api {
    * @response `201` `(OpportunityDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12519,7 +12545,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Members book for themselves (source=portal); staff book for any member XOR company (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+     * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
      *
      * @tags Bookings
      * @name CreateBooking
@@ -12530,7 +12556,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12937,7 +12963,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Always attached to a member record; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
+     * @description Always attached to a member record, an existing one or `newPerson`, who is added with it or not at all; an open opportunity makes its member a `lead`. The website booking-request flow also creates opportunities automatically.
      *
      * @tags CRM
      * @name CreateOpportunity
@@ -12947,6 +12973,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(OpportunityDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
