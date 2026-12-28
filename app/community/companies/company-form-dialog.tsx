@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { DayField, Field, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
-import { FormSection } from "@/components/form/form-section"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
@@ -73,31 +72,33 @@ function CompanyForm({ onClose, editingCompany: company }: Readonly<CompanyFormD
       ),
     },
     {
-      value: "invoices",
-      label: "Invoices",
+      value: "address",
+      label: "Address",
       content: (
-        <>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField label="Tax ID" placeholder="1234567/A/M/000" autoComplete="off" {...field("taxId")} />
-            <TextField name="registrationNumber" label="Registration number" defaultValue={company?.registrationNumber ?? ""} autoComplete="off" />
-            <TextField
-              label="Name on invoices"
-              fieldClassName="sm:col-span-2"
-              hint="Only if it differs from the company name."
-              autoComplete="off"
-              {...field("billingName")}
-            />
-          </div>
-          <FormSection title="Address">
-            <div className="mt-3 grid gap-5 sm:grid-cols-2">
-              <TextField name="street" label="Street" fieldClassName="sm:col-span-2" defaultValue={address?.street ?? ""} autoComplete="off" />
-              <TextField name="zip" label="Postcode" defaultValue={address?.zip ?? ""} autoComplete="off" />
-              <TextField name="city" label="City" defaultValue={address?.city ?? ""} autoComplete="off" />
-              <TextField name="state" label="Region" defaultValue={address?.state ?? ""} autoComplete="off" />
-              <TextField name="country" label="Country" defaultValue={address?.country ?? ""} autoComplete="off" />
-            </div>
-          </FormSection>
-        </>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField name="street" label="Street" fieldClassName="sm:col-span-2" defaultValue={address?.street ?? ""} autoComplete="off" />
+          <TextField name="zip" label="Postcode" defaultValue={address?.zip ?? ""} autoComplete="off" />
+          <TextField name="city" label="City" defaultValue={address?.city ?? ""} autoComplete="off" />
+          <TextField name="state" label="Region" defaultValue={address?.state ?? ""} autoComplete="off" />
+          <TextField name="country" label="Country" defaultValue={address?.country ?? ""} autoComplete="off" />
+        </div>
+      ),
+    },
+    {
+      value: "billing",
+      label: "Billing info",
+      content: (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField label="Tax ID" placeholder="1234567/A/M/000" autoComplete="off" {...field("taxId")} />
+          <TextField name="registrationNumber" label="Registration number" defaultValue={company?.registrationNumber ?? ""} autoComplete="off" />
+          <TextField
+            label="Name on invoices"
+            fieldClassName="sm:col-span-2"
+            hint="Only if it differs from the company name."
+            autoComplete="off"
+            {...field("billingName")}
+          />
+        </div>
       ),
     },
     {
