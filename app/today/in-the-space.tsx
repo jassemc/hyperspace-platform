@@ -2,11 +2,15 @@ import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
 import { PersonHexagon } from "@/components/hexagon"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { dayKey, formatTimeOfDay } from "@/lib/format"
-import { primaryTimeZone } from "@/lib/locations"
+import { rangeFor } from "@/components/booking/calendar/types"
+import { businessToday, dayKey, formatTimeOfDay } from "@/lib/format"
+import { primaryLocation } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
-import { getListCheckins } from "@/lib/service"
-import type { CheckinDto, EntitlementUsed } from "@/lib/service/HsService"
+import { getListCheckins, getOccupancy } from "@/lib/service"
+import type { CheckinDto, EntitlementUsed, OccupancyBucketDto } from "@/lib/service/HsService"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
+import { dayHours } from "./day-hours"
+import { HoursChart } from "./hours-chart"
 import { LOAD_FAILED, SectionTitle } from "./section"
 import { dayMonth } from "./waiting"
 
@@ -18,10 +22,21 @@ const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
   trial: "Trial",
 }
 
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const
+
 export async function InTheSpace() {
-  const [timeZone, page] = await Promise.all([
-    primaryTimeZone(),
+  const location = await primaryLocation()
+  const timeZone = location?.timezone ?? DEFAULT_TIMEZONE
+  const date = businessToday(timeZone)
+  const [page, buckets] = await Promise.all([
     loadOrNull("check-ins", getListCheckins({ limit: 100, offset: 0, sort: "DESC", open: true })),
+    // Documented as one hour, but it answers with all of them, oldest first.
+    loadOrNull(
+      "people by hour",
+      getOccupancy({ ...rangeFor({ view: "day", date }, timeZone), granularity: "hour", locationId: location?.id }) as Promise<unknown> as Promise<
+        OccupancyBucketDto[]
+      >,
+    ),
   ])
 
   if (!page) {
@@ -34,9 +49,10 @@ export async function InTheSpace() {
   }
 
   const { results: people, total } = pageResult<CheckinDto>(page)
-  const today = dayKey(new Date().toISOString(), timeZone)
+  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
+  const hours = dayHours(buckets ?? [], { date, timeZone, windows: location?.openingHours?.[weekday] ?? [] }, Date.now())
   const since = (at: string) =>
-    dayKey(at, timeZone) === today
+    dayKey(at, timeZone) === date
       ? formatTimeOfDay(at, timeZone)
       : `${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
 
@@ -47,6 +63,8 @@ export async function InTheSpace() {
           ? "Nobody is in the space"
           : `${total} ${total === 1 ? "person" : "people"} in the space`}
       </SectionTitle>
+      {hours.length > 0 && <HoursChart hours={hours} seats={buckets?.[0]?.capacity ?? 0} />}
+      {!buckets && <p className="pt-3 text-destructive">Could not load how full it was today. Reload to try again.</p>}
       <ul className="pt-2.5">
         {people.map((checkin) => {
           const name = checkin.member?.fullName || "Unknown member"
