@@ -67,7 +67,9 @@ export function RequestAnswer({
           pending={pending === "confirm"}
           partnerTagged={false}
           onConfirm={async (opts) => {
-            if (await confirm(opts)) ask(null)
+            const answer = await confirm(opts)
+            if (answer === true) ask(null)
+            return answer
           }}
         />
       )}

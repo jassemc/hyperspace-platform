@@ -8,6 +8,9 @@ import {
   updateBooking,
   cancelBooking,
   confirmBooking,
+  getConfirmBookingCreditChoice,
+  getCreateBookingCreditChoice,
+  getUpdateBookingCreditChoice,
   validateBooking,
   getResource,
   getBookingCalendar,
@@ -18,6 +21,7 @@ import {
 } from "@/lib/service"
 import type {
   BookingCalendarDto,
+  BookingCreditChoiceDto,
   BookingDto,
   ConfirmBookingDto,
   CreateBookingDto,
@@ -42,6 +46,24 @@ export type ActionState = {
   status?: number
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
+  /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */
+  creditQuestion?: BookingCreditChoiceDto
+}
+
+/** The answer to `creditQuestion`; undefined while it was not asked. */
+function creditAnswer(formData: FormData): boolean | undefined {
+  const answer = formData.get("useCredits")
+  return answer === null ? undefined : answer === "yes"
+}
+
+/** The question to put before saving, or null when there is none or it is answered. */
+async function questionFor(
+  answer: boolean | undefined,
+  ask: () => Promise<BookingCreditChoiceDto>,
+): Promise<ActionState | null> {
+  if (answer !== undefined) return null
+  const choice = await ask()
+  return choice.newCredits > 0 ? { creditQuestion: choice } : null
 }
 
 /**
@@ -154,6 +176,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     // "No discount" posts "" — `text` turns that into `undefined`, which
     // is exactly what an absent discountId means to the API.
     discountId: text(formData, "discountId"),
+    useCredits: creditAnswer(formData),
   }
 }
 
@@ -180,6 +203,12 @@ export async function createBookingAction(
   try {
     const payload = bookingPayload(formData)
     if ("error" in payload) return { success: false, error: payload.error }
+
+    // A free booking uses no credits.
+    const question = payload.isFree
+      ? null
+      : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
+    if (question) return question
 
     await createBooking(payload)
     revalidate()
@@ -247,7 +276,11 @@ export async function updateBookingAction(
           ? formData.getAll("extraIds").map(String).filter(Boolean)
           : undefined,
       discountId,
+      useCredits: creditAnswer(formData),
     }
+
+    const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
+    if (question) return question
 
     await updateBooking(id, data)
     revalidate()
@@ -273,10 +306,17 @@ export async function confirmBookingAction(
     // `discountCode`: staff pick a discount from the select now, not a
     // visitor-typed code kept or replaced.
     const discountId = text(formData, "discountId")
-    await confirmBooking(id, {
+    const data: ConfirmBookingDto = {
       ...(isFree ? { isFree, freeReason: freeReason as ConfirmBookingDto["freeReason"] } : {}),
       ...(discountId ? { discountId } : {}),
-    })
+      useCredits: creditAnswer(formData),
+    }
+    const question = isFree
+      ? null
+      : await questionFor(data.useCredits, () => getConfirmBookingCreditChoice(id, data))
+    if (question) return question
+
+    await confirmBooking(id, data)
     revalidate()
     return { success: true }
   } catch (error) {

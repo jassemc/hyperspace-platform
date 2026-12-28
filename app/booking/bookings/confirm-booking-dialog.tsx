@@ -5,10 +5,12 @@ import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import { getListDiscounts, getResource } from "@/lib/service"
-import type { BookingDto, BookingFreeReason, DiscountDto } from "@/lib/service/HsService"
+import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason, DiscountDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
+import { CreditQuestionDialog } from "./credit-question-dialog"
 import { FREE_REASON_LABELS } from "./free-reason"
 import { liveFirstByCode } from "./discount-lookup"
+import type { ConfirmOptions, ConfirmResult } from "./use-booking-mutations"
 
 /**
  * Confirming a website request prices it and writes the charge, so the
@@ -21,9 +23,11 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
   booking: BookingDto
   pending: boolean
   partnerTagged: boolean
-  onConfirm: (opts: { isFree: boolean; freeReason?: BookingFreeReason; discountId?: string }) => void
+  /** Closes this when it is confirmed; can answer with a question instead. */
+  onConfirm: (opts: ConfirmOptions) => Promise<ConfirmResult>
 }>) {
   const [isFree, setIsFree] = useState(partnerTagged)
+  const [question, setQuestion] = useState<BookingCreditChoiceDto | null>(null)
   const [reason, setReason] = useState<BookingFreeReason>("partnership")
   const [discounts, setDiscounts] = useState<DiscountDto[]>([])
   const [discountId, setDiscountId] = useState("")
@@ -126,6 +130,16 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
     }
   }
 
+  const confirm = async (useCredits?: boolean) => {
+    const answer = await onConfirm({
+      ...(isFree ? { isFree, freeReason: reason } : { isFree: false }),
+      // A free booking keeps no discount, so none is sent.
+      ...(!isFree && discountId ? { discountId } : {}),
+      ...(useCredits === undefined ? {} : { useCredits }),
+    })
+    setQuestion(typeof answer === "object" ? answer : null)
+  }
+
   const hint = () => {
     if (failed) {
       return booking.requestedDiscountCode
@@ -141,13 +155,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
       title="Confirm this booking?"
       description={`${customer ? `${customer} gets` : "They get"} ${booking.resource.name}, and it is charged unless it is free.`}
       onClose={() => onOpenChange(false)}
-      onSubmit={() =>
-        onConfirm({
-          ...(isFree ? { isFree, freeReason: reason } : { isFree: false }),
-          // A free booking keeps no discount, so none is sent.
-          ...(!isFree && discountId ? { discountId } : {}),
-        })
-      }
+      onSubmit={() => confirm()}
       aside={
         <SaveBlock
           label={isFree ? "Confirm as free" : "Confirm booking"}
@@ -159,6 +167,16 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
         />
       }
     >
+      {question && (
+        <CreditQuestionDialog
+          choice={question}
+          customer={customer ?? null}
+          payLabel="Pay without credits"
+          pending={pending}
+          onAnswer={confirm}
+          onBack={() => setQuestion(null)}
+        />
+      )}
       <CheckField name="isFree" checked={isFree} onChange={(event) => setIsFree(event.target.checked)}>
         It is free: no charge and no credits used
       </CheckField>

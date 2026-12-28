@@ -29,10 +29,13 @@ export function BookingActions({
   const [asking, setAsking] = useState<Question | null>(null)
   const busy = disabled || pending !== null
 
-  const answer = async (saved: Promise<boolean>) => {
-    if (!(await saved)) return
-    setAsking(null)
-    onDone()
+  const answer = async <Result,>(saved: Promise<Result>): Promise<Result> => {
+    const result = await saved
+    if (result === true) {
+      setAsking(null)
+      onDone()
+    }
+    return result
   }
   const close = (open: boolean) => {
     if (!open) setAsking(null)

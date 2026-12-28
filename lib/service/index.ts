@@ -478,6 +478,18 @@ export async function validateBooking(data: CreateBookingDto, params?: RequestPa
   return hsService.api.validateBooking(data, params);
 }
 
+export async function getCreateBookingCreditChoice(data: CreateBookingDto, params?: RequestParams) {
+  return hsService.api.getCreateBookingCreditChoice(data, params);
+}
+
+export async function getUpdateBookingCreditChoice(id: string, data: UpdateBookingDto, params?: RequestParams) {
+  return hsService.api.getUpdateBookingCreditChoice(id, data, params);
+}
+
+export async function getConfirmBookingCreditChoice(id: string, data: ConfirmBookingDto, params?: RequestParams) {
+  return hsService.api.getConfirmBookingCreditChoice(id, data, params);
+}
+
 export async function cancelBooking(id: string, params?: RequestParams) {
   return hsService.api.cancelBooking(id, params);
 }

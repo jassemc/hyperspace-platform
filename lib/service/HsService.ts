@@ -2847,6 +2847,12 @@ export interface CreateBookingDto {
    * @format uuid
    */
   discountId?: string;
+  /**
+   * Whether the customer's credits may pay. Staff have to say so: omitted, they
+   * are not used. A member's own booking uses them unless false (DECISIONS #175).
+   * @example true
+   */
+  useCredits?: boolean;
 }
 
 export interface QuoteConsumptionDto {
@@ -2936,12 +2942,68 @@ export interface BookingQuoteDto {
   grandTotalTtc: number;
 }
 
+export interface BookingPriceOptionDto {
+  /**
+   * All credits the booking then uses, those it already used included.
+   * @example 2
+   */
+  credits: number;
+  /**
+   * The room after its discount; null when credits cover it.
+   * @example 40
+   */
+  roomHt: number | null;
+  extras: Array<QuoteExtraDto>;
+  /** @example 65 */
+  totalHt: number;
+}
+
+export interface BookingCreditSourceDto {
+  /** @format uuid */
+  membershipId: string;
+  /** @example "Full time +" */
+  planName: string;
+  /**
+   * What it has left now, before this booking takes any more.
+   * @example 8
+   */
+  available: number;
+}
+
+export interface BookingCreditChoiceDto {
+  /**
+   * Credits it would take on top of those it already uses; 0 = nothing to ask.
+   * @example 2
+   */
+  newCredits: number;
+  /**
+   * Hours booked, so what the credits do not cover is known.
+   * @example 2
+   */
+  hours: number;
+  withCredits: BookingPriceOptionDto | null;
+  /** Null when the room has no price, so only credits can pay for it. */
+  withoutCredits: BookingPriceOptionDto | null;
+  sources: Array<BookingCreditSourceDto>;
+  /**
+   * The issued invoice the room is already on: using credits then adds a correction.
+   * @example "HS-2026-0018"
+   */
+  invoiceNumber: string | null;
+}
+
 export interface UpdateBookingDto {
   /** @example "Sprint planning" */
   title?: string;
   notes?: string;
   /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
+  /**
+   * Whether the customer's credits may pay. Staff have to say so: omitted, they
+   * are not used. A member's own booking uses them unless false (DECISIONS #175).
+   * @example true
+   */
+  useCredits?: boolean;
   status?: "no_show";
   /**
    * Omitted = unchanged, null = remove; else 404 discount_not_found or 422
@@ -2967,6 +3029,12 @@ export interface ConfirmBookingDto {
    */
   isFree?: boolean;
   freeReason?: BookingFreeReason;
+  /**
+   * Whether the customer's credits may pay. Staff have to say so: omitted, they
+   * are not used. A member's own booking uses them unless false (DECISIONS #175).
+   * @example true
+   */
+  useCredits?: boolean;
   /**
    * Staff-picked discount; wins over `discountCode`, null drops any. Omitting both keeps the one set while
    * PENDING, re-checked only for rate scope and full credit cover (422 discount_not_eligible), not status or window.
@@ -8278,6 +8346,79 @@ export namespace Api {
   }
 
   /**
+   * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+   * @tags Bookings
+   * @name GetCreateBookingCreditChoice
+   * @summary What to ask about credits: create a booking
+   * @request POST:/api/v1/bookings/credit-choice
+   * @secure
+   * @response `200` `(BookingCreditChoiceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingCreditChoiceDto`
+   */
+  export namespace GetCreateBookingCreditChoice {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateBookingDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingCreditChoiceDto;
+  }
+
+  /**
+   * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+   * @tags Bookings
+   * @name GetUpdateBookingCreditChoice
+   * @summary What to ask about credits: update a booking
+   * @request POST:/api/v1/bookings/{id}/credit-choice
+   * @secure
+   * @response `200` `(BookingCreditChoiceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingCreditChoiceDto`
+   */
+  export namespace GetUpdateBookingCreditChoice {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateBookingDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingCreditChoiceDto;
+  }
+
+  /**
+   * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+   * @tags Bookings
+   * @name GetConfirmBookingCreditChoice
+   * @summary What to ask about credits: confirm a booking
+   * @request POST:/api/v1/bookings/{id}/confirm/credit-choice
+   * @secure
+   * @response `200` `(BookingCreditChoiceDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingCreditChoiceDto`
+   */
+  export namespace GetConfirmBookingCreditChoice {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ConfirmBookingDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingCreditChoiceDto;
+  }
+
+  /**
    * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot.
    * @tags Bookings
    * @name CancelBooking
@@ -12235,6 +12376,87 @@ export class HsService<SecurityDataType extends unknown> {
     validateBooking: (data: CreateBookingDto, params: RequestParams = {}) =>
       this.http.request<BookingQuoteDto, ResponseErrorDto | BookingQuoteDto>({
         path: `/api/v1/bookings/validate`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+     *
+     * @tags Bookings
+     * @name GetCreateBookingCreditChoice
+     * @summary What to ask about credits: create a booking
+     * @request POST:/api/v1/bookings/credit-choice
+     * @secure
+     * @response `200` `(BookingCreditChoiceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingCreditChoiceDto`
+     */
+    getCreateBookingCreditChoice: (data: CreateBookingDto, params: RequestParams = {}) =>
+      this.http.request<BookingCreditChoiceDto, ResponseErrorDto | BookingCreditChoiceDto>({
+        path: `/api/v1/bookings/credit-choice`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+     *
+     * @tags Bookings
+     * @name GetUpdateBookingCreditChoice
+     * @summary What to ask about credits: update a booking
+     * @request POST:/api/v1/bookings/{id}/credit-choice
+     * @secure
+     * @response `200` `(BookingCreditChoiceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingCreditChoiceDto`
+     */
+    getUpdateBookingCreditChoice: (id: string, data: UpdateBookingDto, params: RequestParams = {}) =>
+      this.http.request<BookingCreditChoiceDto, ResponseErrorDto | BookingCreditChoiceDto>({
+        path: `/api/v1/bookings/${id}/credit-choice`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. Takes the body of the change itself, makes it once without and once with the customer's credits, and undoes both. `newCredits` 0 means there is nothing to ask. Send the change with `useCredits: true` when the answer is yes; without it no new credits are used. The refusals are those of the change.
+     *
+     * @tags Bookings
+     * @name GetConfirmBookingCreditChoice
+     * @summary What to ask about credits: confirm a booking
+     * @request POST:/api/v1/bookings/{id}/confirm/credit-choice
+     * @secure
+     * @response `200` `(BookingCreditChoiceDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingCreditChoiceDto`
+     */
+    getConfirmBookingCreditChoice: (id: string, data: ConfirmBookingDto, params: RequestParams = {}) =>
+      this.http.request<BookingCreditChoiceDto, ResponseErrorDto | BookingCreditChoiceDto>({
+        path: `/api/v1/bookings/${id}/confirm/credit-choice`,
         method: "POST",
         body: data,
         secure: true,

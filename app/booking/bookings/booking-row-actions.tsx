@@ -124,7 +124,9 @@ export function BookingRowActions({ booking, onDetails, onEdit }: Readonly<Booki
           // field on that summary DTO would enable it; out of scope here.
           partnerTagged={false}
           onConfirm={async (opts) => {
-            if (await confirm(opts)) setConfirmOpen(false)
+            const answer = await confirm(opts)
+            if (answer === true) setConfirmOpen(false)
+            return answer
           }}
         />
       )}

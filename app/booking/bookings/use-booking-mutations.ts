@@ -3,8 +3,19 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import type { BookingDto, BookingFreeReason } from "@/lib/service/HsService"
+import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
 import { cancelBookingAction, confirmBookingAction, markNoShowAction } from "./actions"
+
+export interface ConfirmOptions {
+  isFree: boolean
+  freeReason?: BookingFreeReason
+  discountId?: string
+  /** The answer to the credit question; left out until it is asked. */
+  useCredits?: boolean
+}
+
+/** True when done, false when refused, or the question to answer before it is. */
+export type ConfirmResult = boolean | BookingCreditChoiceDto
 
 export type BookingMutationKind = "confirm" | "cancel" | "no_show"
 
@@ -54,19 +65,20 @@ export function useBookingMutations(booking: BookingDto) {
   const [pending, setPending] = useState<BookingMutationKind | null>(null)
   const label = booking.title || "This booking"
 
-  const run = async (
+  const send = async (
     kind: BookingMutationKind,
     action: typeof confirmBookingAction,
     done: string,
     failed: string,
     fields: Record<string, string> = {}
-  ): Promise<boolean> => {
+  ): Promise<ConfirmResult> => {
     setPending(kind)
     try {
       const formData = new FormData()
       formData.set("id", booking.id)
       for (const [key, value] of Object.entries(fields)) formData.set(key, value)
       const result = await action({}, formData)
+      if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
         toast.success(`${label} ${done}`)
         router.refresh()
@@ -79,6 +91,8 @@ export function useBookingMutations(booking: BookingDto) {
     }
   }
 
+  const run = async (...sent: Parameters<typeof send>) => (await send(...sent)) === true
+
   const noShowHint = noShowBlocker(booking)
 
   return {
@@ -89,11 +103,12 @@ export function useBookingMutations(booking: BookingDto) {
     canMarkNoShow: noShowHint === null,
     /** Set only when `canMarkNoShow` is false; suitable as a tooltip. */
     noShowHint: noShowHint ?? undefined,
-    confirm: (opts: { isFree: boolean; freeReason?: BookingFreeReason; discountId?: string } = { isFree: false }) =>
-      run("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
+    confirm: (opts: ConfirmOptions = { isFree: false }) =>
+      send("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
         ...(opts.isFree ? { isFree: "on", freeReason: opts.freeReason ?? "" } : {}),
         // Omitted entirely when nothing was picked — see confirmBookingAction.
         ...(opts.discountId ? { discountId: opts.discountId } : {}),
+        ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     cancel: () => run("cancel", cancelBookingAction, "cancelled", "Failed to cancel"),
     markNoShow: () =>

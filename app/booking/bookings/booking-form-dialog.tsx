@@ -11,6 +11,7 @@ import { BookingDiscount } from "./booking-discount"
 import { BookingExtras } from "./booking-extras"
 import { seedCustomer, seedSlot, type BookingPrefill } from "./booking-form-seed"
 import { BookingMoreFields } from "./booking-more-fields"
+import { CreditQuestionDialog } from "./credit-question-dialog"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
 import type { SlotValue } from "./booking-slot-picker"
@@ -77,6 +78,10 @@ function BookingForm({
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [isFree, setIsFree] = useState(false)
+  // What was sent when the question came back: the answer goes with the same fields.
+  const [sent, setSent] = useState<FormData | null>(null)
+  const [leftOpen, setLeftOpen] = useState<ActionState["creditQuestion"]>()
+  const question = state.creditQuestion === leftOpen ? undefined : state.creditQuestion
 
   const room = rooms.find(({ id }) => id === resourceId)
   const roomName = room?.name ?? editingBooking?.resource.name ?? prefill?.resourceName ?? null
@@ -146,6 +151,7 @@ function BookingForm({
       onClose={onClose}
       onSubmit={(data) => {
         setSavedWith(choices)
+        setSent(data)
         save(data)
       }}
       formRef={formRef}
@@ -166,6 +172,19 @@ function BookingForm({
         </BookingSummary>
       }
     >
+      {question && sent && (
+        <CreditQuestionDialog
+          choice={question}
+          customer={customer?.title ?? null}
+          payLabel={editing ? "Keep the price" : "Pay without credits"}
+          pending={pending}
+          onAnswer={(useCredits) => {
+            sent.set("useCredits", useCredits ? "yes" : "no")
+            save(sent)
+          }}
+          onBack={() => setLeftOpen(question)}
+        />
+      )}
       {editingBooking && <input type="hidden" name="id" value={editingBooking.id} />}
       {/* The times carry no zone, so the action needs to be told (actions.ts:toUtcIso). */}
       <input type="hidden" name="timeZone" value={timeZone} />
