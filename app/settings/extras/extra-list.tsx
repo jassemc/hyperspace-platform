@@ -1,7 +1,9 @@
 "use client"
 
 import { NamedIcon } from "@/components/named-icon"
-import { rowActions, SetupList, SetupName } from "@/components/setup/setup-list"
+import { SetupList } from "@/components/setup/setup-list"
+import { rowMenu, SetupName } from "@/components/setup/setup-table"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { useEditing } from "@/components/setup/use-editing"
 import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
 import type { ExtraDto } from "@/lib/service/HsService"
@@ -14,17 +16,18 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
     <>
       <SetupList
         title="Extras"
-        about="Things people can add to a plan or a booking and pay for."
         canManage={canManage}
         addLabel="New extra"
         onAdd={add}
         rows={extras}
+        onRowClick={(extra) => (canManage ? () => edit(extra) : undefined)}
         emptyText="There are no extras yet."
         searchLabel="Find an extra"
         searchText={({ name, description, amenityName }) => [name, description, amenityName].join(" ")}
         columns={[
           {
             head: "Name",
+            stacked: "col-start-1 row-start-1 min-w-0",
             cell: (extra) => (
               <div className="flex items-center gap-3">
                 {/* The place stays when it has no amenity, so the names line up. */}
@@ -40,18 +43,43 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
               </div>
             ),
           },
-          { head: "Price HT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
+          {
+            head: "Price HT",
+            className: "text-right tabular-nums whitespace-nowrap",
+            stacked: "col-start-1 row-start-2",
+            cell: ({ priceHt }) => (
+              <>
+                <StackedLabel>HT</StackedLabel>
+                {formatPriceHt(priceHt)}
+              </>
+            ),
+          },
           {
             head: "Price TTC",
-            className: "text-right tabular-nums",
-            cell: ({ priceHt, vatRate }) => <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>,
+            className: "text-right tabular-nums whitespace-nowrap",
+            stacked: "col-start-2 row-start-2 justify-self-end",
+            cell: ({ priceHt, vatRate }) => (
+              <>
+                <StackedLabel>TTC</StackedLabel>
+                <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>
+              </>
+            ),
           },
           {
             head: "Deposit",
-            className: "text-right tabular-nums",
-            cell: ({ deposit }) => (deposit > 0 ? formatPriceHt(deposit) : null),
+            className: "text-right tabular-nums whitespace-nowrap",
+            stacked: "col-span-2 row-start-3",
+            cell: ({ deposit }) =>
+              deposit > 0 ? (
+                <>
+                  <StackedLabel>Deposit</StackedLabel>
+                  {formatPriceHt(deposit)}
+                </>
+              ) : (
+                <NoValue />
+              ),
           },
-          ...rowActions<ExtraDto>(canManage, [{ label: "Edit", onClick: edit }], ({ name }) => name),
+          ...rowMenu<ExtraDto>(canManage, [{ label: "Edit", onClick: edit }], ({ name }) => name),
         ]}
       />
       <AddExtraForm key={editing?.id ?? "new"} {...form} editingExtra={editing} />

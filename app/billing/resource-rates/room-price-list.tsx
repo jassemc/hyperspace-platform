@@ -1,6 +1,9 @@
 "use client"
 
-import { rowActions, SetupList, SetupName, type SetupGroup } from "@/components/setup/setup-list"
+import type { SetupGroup } from "@/components/setup/find"
+import { SetupList } from "@/components/setup/setup-list"
+import { rowMenu, SetupName } from "@/components/setup/setup-table"
+import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { useEditing } from "@/components/setup/use-editing"
 import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
 import type { ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
@@ -25,18 +28,19 @@ export function RoomPriceList({
       empty: canBook ? "This type can be booked, but it has no price yet." : undefined,
     })),
     // The prices are still worth showing when the types could not be loaded.
-    { id: "", title: types ? "Without a room type" : "All prices" },
+    { id: "", title: types ? "Without a room type" : "Prices" },
   ]
   return (
     <>
       <SetupList
         title="Room prices"
-        about="What a booking costs. Choose on each room which of these prices it has."
         canManage={canManage}
         addLabel="New price"
         onAdd={add}
         rows={rates}
+        onRowClick={(rate) => (canManage ? () => edit(rate) : undefined)}
         groups={groups}
+        groupLabel="Type"
         groupOf={({ resourceTypeId }) => (resourceTypeId in typeNames ? resourceTypeId : "")}
         emptyText="There are no room prices yet."
         searchLabel="Find a price"
@@ -46,6 +50,7 @@ export function RoomPriceList({
         columns={[
           {
             head: "Name",
+            stacked: "col-start-1 row-start-1 min-w-0",
             cell: (rate) => (
               <SetupName
                 below={[rate.description, rate.code && `Code ${rate.code}`].filter(Boolean).join(" ")}
@@ -56,20 +61,51 @@ export function RoomPriceList({
             ),
           },
           {
+            head: "For",
+            stacked: "col-start-1 row-start-2 min-w-0",
+            cell: ({ resourceTypeId }) => typeNames[resourceTypeId] ?? <NoValue />,
+          },
+          {
             head: "Paid",
+            stacked: "col-start-2 row-start-2 justify-self-end",
             cell: ({ intervalType, isWeekendRate }) => `${RATE_INTERVAL_LABELS[intervalType]}${isWeekendRate ? ", on weekends" : ""}`,
           },
           {
             head: "Extras",
-            cell: ({ extras }) => extras.map(({ name }) => name).join(", ") || null,
+            stacked: "col-span-2 row-start-4",
+            cell: ({ extras }) =>
+              extras.length > 0 ? (
+                <>
+                  <StackedLabel>Extras:</StackedLabel>
+                  {extras.map(({ name }) => name).join(", ")}
+                </>
+              ) : (
+                <NoValue />
+              ),
           },
-          { head: "Price HT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },
+          {
+            head: "Price HT",
+            className: "text-right tabular-nums whitespace-nowrap",
+            stacked: "col-start-1 row-start-3",
+            cell: ({ priceHt }) => (
+              <>
+                <StackedLabel>HT</StackedLabel>
+                {formatPriceHt(priceHt)}
+              </>
+            ),
+          },
           {
             head: "Price TTC",
-            className: "text-right tabular-nums",
-            cell: ({ priceHt, vatRate }) => <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>,
+            className: "text-right tabular-nums whitespace-nowrap",
+            stacked: "col-start-2 row-start-3 justify-self-end",
+            cell: ({ priceHt, vatRate }) => (
+              <>
+                <StackedLabel>TTC</StackedLabel>
+                <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>
+              </>
+            ),
           },
-          ...rowActions<ResourceRateDto>(canManage, [{ label: "Edit", onClick: edit }], ({ name }) => name),
+          ...rowMenu<ResourceRateDto>(canManage, [{ label: "Edit", onClick: edit }], ({ name }) => name),
         ]}
       />
       <AddResourceRateForm key={editing?.id ?? "new"} {...form} editingRate={editing} resourceTypeNames={typeNames} />

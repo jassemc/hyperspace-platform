@@ -4,7 +4,7 @@ import { Check } from "lucide-react"
 import { formatPriceHt } from "@/lib/format"
 import type { ResourceRateDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
-import { FormSection, focusRing, listMessage } from "./room-form-parts"
+import { FormSection, focusRing, listMessage } from "@/components/form/form-section"
 import { pickRate, priceRows } from "./room-form-sections"
 
 const COLUMNS = "grid grid-cols-2 gap-x-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)]"
