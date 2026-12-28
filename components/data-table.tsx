@@ -313,6 +313,8 @@ export function DataTable<TData, TValue>({
     const table = useReactTable({
         data,
         columns,
+        // By record, not by place: a row keeps the form open in it when the list is sorted anew.
+        getRowId: (row, index) => (row as { id?: string }).id ?? String(index),
         getCoreRowModel: getCoreRowModel(),
         // Server-side pagination: do not paginate again client-side
         manualPagination: true,

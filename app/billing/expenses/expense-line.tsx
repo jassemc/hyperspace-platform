@@ -5,7 +5,7 @@ import { DayField, SelectField, TextField } from "@/components/form/fields"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
 import type { ActionState } from "@/lib/action-state"
-import { formatCalendarDate, formatSum } from "@/lib/format"
+import { businessToday, formatCalendarDate, formatSum } from "@/lib/format"
 import type { ExpenseCategoryDto, ExpenseDto } from "@/lib/service/HsService"
 import { createExpenseAction, updateExpenseAction } from "./actions"
 import { DeleteExpenseAlert } from "./delete-expense-alert"
@@ -23,20 +23,21 @@ function firstCategory(categories: ExpenseCategoryDto[]): string {
 export function ExpenseLine({
   expense,
   categories: loaded,
-  today,
   onClose,
 }: Readonly<{
   expense?: ExpenseDto
   /** Null when they could not be loaded. */
   categories: ExpenseCategoryDto[] | null
-  today: string
   onClose: () => void
 }>) {
   const categories = loaded ?? (expense ? [expense.category] : [])
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "")
   const [description, setDescription] = useState(expense?.description ?? "")
   const [category, setCategory] = useState(() => expense?.category.id ?? firstCategory(loaded ?? []))
-  const [day, setDay] = useState(expense?.spentOn ?? today)
+  // Read again on every change, and kept apart from a picked day: the page can stay open overnight.
+  const today = businessToday()
+  const [picked, setPicked] = useState(expense?.spentOn ?? null)
+  const day = picked ?? today
   const [wrongAmount, setWrongAmount] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const form = useRef<HTMLFormElement>(null)
@@ -126,7 +127,7 @@ export function ExpenseLine({
         />
         <div className="grid items-start gap-4 @lg:grid-cols-2 @2xl:col-span-2">
           {/* The calendar needs more room than its column has. Nothing is drawn beside it there. */}
-          <DayField name="spentOn" label="Date" value={day} onChange={setDay} max={today} className="@2xl:[&_[data-own-escape]]:w-80" />
+          <DayField name="spentOn" label="Date" value={day} onChange={(next) => setPicked(next === today && !expense ? null : next)} max={today} className="grid-cols-1 @2xl:[&_[data-own-escape]]:w-80" />
           <SelectField name="method" label="Paid by" defaultValue={expense?.method ?? "cash"}>
             {EXPENSE_METHODS.map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>

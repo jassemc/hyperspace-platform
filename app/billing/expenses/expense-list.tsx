@@ -68,12 +68,12 @@ export function ExpenseList({
         pinned={
           open === "new" && (
             <div className="rounded-xl border bg-secondary/50 p-4">
-              <ExpenseLine categories={categories} today={today} onClose={close} />
+              <ExpenseLine categories={categories} onClose={close} />
             </div>
           )
         }
         rowForm={(expense) =>
-          expense.id === open && <ExpenseLine expense={expense} categories={categories} today={today} onClose={close} />
+          expense.id === open && <ExpenseLine expense={expense} categories={categories} onClose={close} />
         }
         onRowClick={({ id }) => setOpen(id)}
         footer={
