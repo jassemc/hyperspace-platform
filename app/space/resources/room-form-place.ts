@@ -45,13 +45,18 @@ export function parentChoices({ rooms, roomId, locationId, parentId, childIds }:
     .toSorted(byName)
 }
 
-/** The rooms that can still go inside it. */
+/** The rooms that can still go inside it: never one that is in another room, so no link is lost. */
 export function childChoices({ rooms, roomId, locationId, parentId, childIds }: Place): RoomChoice[] {
   const around = lineOf(rooms, parentId)
   return rooms
     .filter(
-      ({ id, active, locationId: at }) =>
-        active && at === locationId && id !== roomId && !childIds.includes(id) && !around.includes(id),
+      ({ id, active, locationId: at, parentId: within }) =>
+        active && (within === null || within === roomId) && at === locationId && id !== roomId && !childIds.includes(id) && !around.includes(id),
     )
     .toSorted(byName)
+}
+
+/** What a save changes inside a room. Only this is sent, so what someone else put in meanwhile stays. */
+export function childChanges(had: string[], has: string[]) {
+  return { added: has.filter((id) => !had.includes(id)), removed: had.filter((id) => !has.includes(id)) }
 }

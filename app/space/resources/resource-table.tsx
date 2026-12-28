@@ -16,7 +16,6 @@ interface ResourceTableProps {
     data: ResourceDto[] | null
     clock: Clock
     totalCount?: number
-    resourceTypeNames?: Record<string, string>
     /** The statuses with their numbers, and the number of all rooms, whatever tab is open. */
     tabs: ReturnType<typeof statusTabs>
     allCount?: number
@@ -24,7 +23,7 @@ interface ResourceTableProps {
     canManage: boolean
 }
 
-export function ResourceTable({ data, clock, totalCount, resourceTypeNames = {}, tabs, allCount, canManage }: Readonly<ResourceTableProps>) {
+export function ResourceTable({ data, clock, totalCount, tabs, allCount, canManage }: Readonly<ResourceTableProps>) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     const [editingResource, setEditingResource] = useState<ResourceDto | null>(null)
 
@@ -45,7 +44,6 @@ export function ResourceTable({ data, clock, totalCount, resourceTypeNames = {},
             key={room.id}
             room={room}
             clock={clock}
-            typeName={resourceTypeNames[room.resourceTypeId]}
             canManage={canManage}
             onEdit={handleEdit}
             {...cardProps(room.id)}
@@ -65,7 +63,7 @@ export function ResourceTable({ data, clock, totalCount, resourceTypeNames = {},
                 statusTabOptions={tabs}
                 statusAllCount={allCount}
                 searchElsewhere
-                keepParams={["resourceTypeId"]}
+                keepParams={["type"]}
             />
             <AddResourceForm
                 key={editingResource?.id || 'create'}

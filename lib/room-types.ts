@@ -4,12 +4,17 @@ import { cachedStats } from "@/lib/cached-stats"
 import { getListResourceTypes } from "@/lib/service"
 import type { ResourceTypeDto } from "@/lib/service/HsService"
 
-/**
- * The room types for the menu, which is on every page: cached, so it does not
- * ask the API each time. Null when they could not be loaded.
- */
-export const roomTypes = cachedStats(STATS_CACHE_TAGS.resourceTypes, async (params) => {
+export type RoomType = Pick<ResourceTypeDto, "id" | "slug" | "name" | "icon">
+
+const load = cachedStats<[fields: string], RoomType[]>(STATS_CACHE_TAGS.resourceTypes, async (params) => {
   const types = await allPages<ResourceTypeDto>((page) => getListResourceTypes({ ...page, sort: "ASC" }, params))
   // By name: the API moves a type to the end when it is edited.
-  return types.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  return types.map(({ id, slug, name, icon }) => ({ id, slug, name, icon })).sort((a, b) => a.name.localeCompare(b.name))
 })
+
+/**
+ * The room types for the menu, which is on every page: cached, so it does not
+ * ask the API each time. Null when they could not be loaded. The fields are part
+ * of the key, so a release never reads what an older one kept without them.
+ */
+export const roomTypes = () => load("id slug name icon")

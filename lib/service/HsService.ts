@@ -984,6 +984,11 @@ export interface ResourceTypeDto {
   slug: string;
   /** @example "Meeting Room" */
   name: string;
+  /**
+   * Name of the drawing shown for the type, as on amenities.
+   * @example "presentation"
+   */
+  icon?: string | null;
   bookingMode: BookingMode;
   /** @example false */
   canAssign: boolean;
@@ -1019,6 +1024,11 @@ export interface CreateResourceTypeDto {
   slug: string;
   /** @example "Meeting Room" */
   name: string;
+  /**
+   * Name of the drawing shown for the type; null takes it off.
+   * @example "presentation"
+   */
+  icon?: string | null;
   bookingMode: BookingMode;
   /** @default false */
   canAssign?: boolean;
@@ -1034,6 +1044,11 @@ export interface UpdateResourceTypeDto {
   slug?: string;
   /** @example "Meeting Room" */
   name?: string;
+  /**
+   * Name of the drawing shown for the type; null takes it off.
+   * @example "presentation"
+   */
+  icon?: string | null;
   bookingMode?: BookingMode;
   /** @default false */
   canAssign?: boolean;
@@ -1158,6 +1173,13 @@ export interface ResourceRelativeDto {
   resourceTypeId: string;
   /** @example "Office Desk" */
   typeName: string;
+  /** @example "office_desk" */
+  typeSlug: string;
+  /**
+   * Name of the drawing of its type; null when it has none.
+   * @example "armchair"
+   */
+  typeIcon: string | null;
   /** @example 1 */
   capacity: number;
   status: ResourceStatus;
@@ -1370,8 +1392,8 @@ export interface CreateResourceDto {
    */
   parentId?: string | null;
   /**
-   * Those directly inside this one; full replace, and one inside another resource
-   * moves here. Unknown: 404 reference_not_found, a loop: 422 resource_parent_invalid.
+   * Those directly inside this one. Unknown: 404 reference_not_found, a loop: 422
+   * resource_parent_invalid, one inside another resource: 422 resource_child_taken.
    */
   childIds?: Array<string>;
   /**
@@ -1391,10 +1413,16 @@ export interface CreateResourceDto {
   capacity: number;
   /** Bookable windows; omit for anytime within opening hours. */
   bookingTimes?: WeeklyOpeningHoursDto;
-  /** @example 60 */
-  minDurationMin?: number;
-  /** @example 480 */
-  maxDurationMin?: number;
+  /**
+   * The shortest one booking may be, in minutes; null is no limit.
+   * @example 60
+   */
+  minDurationMin?: number | null;
+  /**
+   * The longest one booking may be, in minutes; null is no limit.
+   * @example 480
+   */
+  maxDurationMin?: number | null;
   /**
    * @default 0
    * @example 24
@@ -1425,11 +1453,6 @@ export interface UpdateResourceDto {
    */
   parentId?: string | null;
   /**
-   * Those directly inside this one; full replace, and one inside another resource
-   * moves here. Unknown: 404 reference_not_found, a loop: 422 resource_parent_invalid.
-   */
-  childIds?: Array<string>;
-  /**
    * Plans this resource is sold under, any kind; full replace. Unknown: 404
    * reference_not_found, archived: 422 target_plan_invalid. Drives the public catalog.
    */
@@ -1446,10 +1469,16 @@ export interface UpdateResourceDto {
   capacity?: number;
   /** Bookable windows; omit for anytime within opening hours. */
   bookingTimes?: WeeklyOpeningHoursDto;
-  /** @example 60 */
-  minDurationMin?: number;
-  /** @example 480 */
-  maxDurationMin?: number;
+  /**
+   * The shortest one booking may be, in minutes; null is no limit.
+   * @example 60
+   */
+  minDurationMin?: number | null;
+  /**
+   * The longest one booking may be, in minutes; null is no limit.
+   * @example 480
+   */
+  maxDurationMin?: number | null;
   /**
    * @default 0
    * @example 24
@@ -1466,6 +1495,10 @@ export interface UpdateResourceDto {
   active?: boolean;
   /** Amenity ids to attach; full-replace semantics on update. */
   amenityIds?: Array<string>;
+  /** Those to put inside this one, next to what is there; refused as `childIds` on create. */
+  addChildIds?: Array<string>;
+  /** Those to take out of this one; any that is not inside it is left alone. */
+  removeChildIds?: Array<string>;
 }
 
 export interface FileDto {

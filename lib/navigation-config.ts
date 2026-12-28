@@ -15,7 +15,7 @@ export interface NavGroup {
 export const ROOMS_URL = "/space/resources"
 
 /** The rooms of one type. */
-export const roomTypeUrl = (id: string) => `${ROOMS_URL}?resourceTypeId=${id}`
+export const roomTypeUrl = (slug: string) => `${ROOMS_URL}?type=${slug}`
 
 export const navigation: NavGroup[] = [
   {
@@ -69,8 +69,8 @@ export const phoneTabs: NavItem[] = [
 ]
 
 /** The entry a page belongs to: its own list, or the list it was opened from. */
-export function activeUrl(pathname: string, roomTypeId?: string | null): string | undefined {
-  if (pathname === ROOMS_URL && roomTypeId) return roomTypeUrl(roomTypeId)
+export function activeUrl(pathname: string, roomType?: string | null): string | undefined {
+  if (pathname === ROOMS_URL && roomType) return roomTypeUrl(roomType)
   return navigation
     .flatMap((group) => group.items)
     .find(({ url }) => pathname === url || pathname.startsWith(`${url}/`))?.url

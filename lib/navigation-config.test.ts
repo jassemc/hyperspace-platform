@@ -38,7 +38,7 @@ describe("activeUrl", () => {
   })
 
   it("marks the room type whose rooms are listed, and all rooms without one", () => {
-    expect(activeUrl("/space/resources", "42")).toBe(roomTypeUrl("42"))
+    expect(activeUrl("/space/resources", "hot_desk")).toBe("/space/resources?type=hot_desk")
     expect(activeUrl("/space/resources", null)).toBe("/space/resources")
     expect(activeUrl("/billing/resource-rates", "42")).toBe("/billing/resource-rates")
   })
@@ -56,7 +56,7 @@ describe("isOpen", () => {
     const open = (active: string) => navigation.filter((group) => group.title && isOpen(group, active, {})).map(({ title }) => title)
     expect(open("/today")).toEqual(["Operations"])
     expect(open("/billing/invoices")).toEqual(["Operations", "Billing"])
-    expect(open(roomTypeUrl("42"))).toEqual(["Operations", "Space"])
+    expect(open(roomTypeUrl("hot_desk"))).toEqual(["Operations", "Space"])
   })
 
   it("follows what was chosen, also for the section of this page", () => {

@@ -37,7 +37,7 @@ export function freeTimes(open: Span[], blocks: Span[], now: number, minMinutes 
     .filter((span) => span.endMs > span.startMs && span.endMs - span.startMs >= minMinutes * 60_000)
 }
 
-function duration(minutes: number): string {
+export function duration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`].filter(Boolean).join(" ")

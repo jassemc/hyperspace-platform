@@ -18,12 +18,13 @@ import { roomChoicesAction } from "./panel-data"
 import { RoomDates } from "./room-dates"
 import { RoomFormAmenities } from "./room-form-amenities"
 import { RoomFormPhoto, useRoomPhoto } from "./room-form-photo"
-import type { RoomChoice } from "./room-form-place"
+import { childChanges, type RoomChoice } from "./room-form-place"
 import { RoomFormPlans } from "./room-form-plans"
 import { RoomFormPrices } from "./room-form-prices"
 import { RoomFormRelatives } from "./room-form-relatives"
 import { lostText, sectionsOf, typeHint, whatIsSent } from "./room-form-sections"
 import { RoomHours } from "./room-hours"
+import { type BookingRules, RoomRules, rulesProblem } from "./room-rules"
 
 interface AddResourceFormProps {
   isOpen: boolean
@@ -72,6 +73,11 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const [changedChildIds, setChildIds] = useState<string[] | null>(null)
   const photo = useRoomPhoto(room?.imageUrl)
   const [periods, setPeriods] = useState<AvailabilityPeriodDto[]>(room?.availability ?? [])
+  const [rules, setRules] = useState<BookingRules>({
+    shortest: String(room?.minDurationMin ?? ""),
+    longest: String(room?.maxDurationMin ?? ""),
+    cancel: String(room?.cancellationHours ?? 0),
+  })
   const locations = useList<LocationDto>(loadLocations)
   const types = useList<ResourceTypeDto>(loadTypes)
   const amenities = useList<AmenityDto>(loadAmenities)
@@ -104,7 +110,9 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const type = types.items?.find(({ id }) => id === typeId) ?? (typeId === room?.resourceTypeId ? room.resourceType : undefined)
   const hours = ownHours ?? location?.openingHours ?? {}
 
-  const childIds = changedChildIds ?? (room ? (rooms.items ?? []).filter((one) => one.parentId === room.id).map(({ id }) => id) : [])
+  const hadInside = room ? (rooms.items ?? []).filter((one) => one.parentId === room.id).map(({ id }) => id) : []
+  const childIds = changedChildIds ?? hadInside
+  const inside = childChanges(hadInside, childIds)
   const parentName = rooms.items?.find(({ id }) => id === parentId)?.name
 
   const typeName = type?.name ?? "This type"
@@ -308,6 +316,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               {typeName} is not booked by time, so its own hours are not used. Choose “Same as the space” to take them off.
             </p>
           )}
+          {sections.hours === "used" && <RoomRules rules={rules} onChange={setRules} saved={room} />}
           <RoomDates periods={periods} onChange={setPeriods} timeZone={timeZone} />
         </>
       ),
@@ -347,6 +356,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               missing={
                 chooseFirst([!typeId && "a room type", !locationId && "a location"]) ??
                 (sections.hours !== "hidden" && !followsSpace ? ownHoursProblem(hours) : null) ??
+                (sections.hours === "used" ? rulesProblem(rules) : null) ??
                 (photo.preparing ? "The photo is not ready yet." : null)
               }
               error={error}
@@ -366,9 +376,11 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
         <input key={id} type="hidden" name="amenityIds" value={id} />
       ))}
       {parentId !== (room?.parentId ?? null) && <input type="hidden" name="parentId" value={parentId ?? ""} />}
-      {changedChildIds && <input type="hidden" name="childrenChanged" value="true" />}
-      {changedChildIds?.map((id) => (
-        <input key={id} type="hidden" name="childIds" value={id} />
+      {inside.added.map((id) => (
+        <input key={id} type="hidden" name="addChildIds" value={id} />
+      ))}
+      {inside.removed.map((id) => (
+        <input key={id} type="hidden" name="removeChildIds" value={id} />
       ))}
       {sent.clearHours && <input type="hidden" name="bookingTimes" value="null" />}
     </FormDialog>

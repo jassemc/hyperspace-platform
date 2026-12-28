@@ -12,6 +12,15 @@ export const TYPE_USES = [
 
 export type TypeUse = (typeof TYPE_USES)[number]["value"]
 
+const NOT_USED = "Not booked or given out"
+
+/** "Booked by the hour", or what of it applies when the settings are an unusual mix. */
+export function usedAs(type: TypeFlags): string {
+  const use = TYPE_USES.find(({ value }) => value === typeUseOf(type))
+  if (use) return use.value === "open" ? NOT_USED : use.label
+  return [type.canBook && "Can be booked", type.canAssign && "Can be given to a membership"].filter(Boolean).join(", ") || NOT_USED
+}
+
 /** "" for a mix that is none of these. */
 export function typeUseOf(flags: TypeFlags): TypeUse | "" {
   const use = TYPE_USES.find(

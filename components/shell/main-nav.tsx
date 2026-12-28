@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/logout-button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import type { AppUser } from "@/lib/auth/user"
 import { activeUrl, isOpen, isWithin, navigation, phoneTabs, roomTypeUrl, ROOMS_URL, type NavGroup, type NavItem } from "@/lib/navigation-config"
+import type { RoomType } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { QuickActions } from "./quick-actions"
 import { useChosenSections } from "./use-chosen-sections"
@@ -17,7 +18,7 @@ interface MainNavProps {
   user: AppUser
   admin: Promise<boolean>
   /** Null when they could not be loaded; the menu then has one entry for all rooms. */
-  roomTypes: Promise<{ id: string; name: string }[] | null>
+  roomTypes: Promise<RoomType[] | null>
   /** What waits behind an entry, by its URL. */
   badges: Record<string, ReactNode>
 }
@@ -62,8 +63,8 @@ function RoomTypeLinks({
 }: Readonly<Pick<MainNavProps, "roomTypes"> & { active?: string; all: ReactNode }>) {
   const types = use(roomTypes)
   if (!types?.length) return all
-  return types.map(({ id, name }) => (
-    <NavLink key={id} item={{ title: name, url: roomTypeUrl(id) }} active={active} className="pl-5" />
+  return types.map(({ id, slug, name }) => (
+    <NavLink key={id} item={{ title: name, url: roomTypeUrl(slug) }} active={active} className="pl-5" />
   ))
 }
 
@@ -121,7 +122,7 @@ function Group({
 }
 
 /** The menu entry of this page; the rooms of one type have an entry of their own. */
-const useActiveUrl = () => activeUrl(usePathname(), useSearchParams().get("resourceTypeId"))
+const useActiveUrl = () => activeUrl(usePathname(), useSearchParams().get("type"))
 
 export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProps>) {
   const active = useActiveUrl()

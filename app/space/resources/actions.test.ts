@@ -55,16 +55,33 @@ describe("the photo of a room", () => {
 describe("the rooms around and inside a room", () => {
   it("are left alone when they were not changed", async () => {
     await updateResourceAction({}, form({}))
-    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: undefined, childIds: undefined })
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: undefined, addChildIds: undefined, removeChildIds: undefined })
   })
 
   it("can be taken off", async () => {
-    await updateResourceAction({}, form({ parentId: "", childrenChanged: "true" }))
-    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: null, childIds: [] })
+    await updateResourceAction({}, form({ parentId: "", removeChildIds: "desk" }))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ parentId: null, addChildIds: undefined, removeChildIds: ["desk"] })
   })
 
   it("are saved with a new room", async () => {
-    await createResourceAction({}, form({ parentId: "floor", childrenChanged: "true", childIds: "desk" }))
+    await createResourceAction({}, form({ parentId: "floor", addChildIds: "desk" }))
     expect(api.createResource.mock.calls[0][0]).toMatchObject({ parentId: "floor", childIds: ["desk"] })
+  })
+})
+
+describe("the booking rules", () => {
+  it("are left alone when the form did not ask them", async () => {
+    await updateResourceAction({}, form({}))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ minDurationMin: undefined, maxDurationMin: undefined, cancellationHours: undefined })
+  })
+
+  it("are saved, and no limit takes the old one away", async () => {
+    await updateResourceAction({}, form({ minDurationMin: "", maxDurationMin: "240", cancellationHours: "0" }))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ minDurationMin: null, maxDurationMin: 240, cancellationHours: 0 })
+  })
+
+  it("are saved with a new room", async () => {
+    await createResourceAction({}, form({ minDurationMin: "60", maxDurationMin: "", cancellationHours: "24" }))
+    expect(api.createResource.mock.calls[0][0]).toMatchObject({ minDurationMin: 60, maxDurationMin: null, cancellationHours: 24 })
   })
 })

@@ -1,9 +1,11 @@
 "use client"
 
+import { NamedIcon } from "@/components/named-icon"
 import { rowActions, SetupList, SetupName } from "@/components/setup/setup-list"
 import { useEditing } from "@/components/setup/use-editing"
 import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
 import type { ExtraDto } from "@/lib/service/HsService"
+import { cn } from "@/lib/utils"
 import { AddExtraForm } from "./add-extra-form"
 
 export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] | null; canManage: boolean }>) {
@@ -24,9 +26,18 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
           {
             head: "Name",
             cell: (extra) => (
-              <SetupName below={extra.description} onEdit={canManage ? () => edit(extra) : undefined}>
-                {extra.name}
-              </SetupName>
+              <div className="flex items-center gap-3">
+                {/* The place stays when it has no amenity, so the names line up. */}
+                <span
+                  title={extra.amenityName ?? undefined}
+                  className={cn("grid size-11 shrink-0 place-items-center rounded-lg", extra.amenityId && "bg-secondary text-primary")}
+                >
+                  {extra.amenityId && <NamedIcon icon={extra.amenityIcon} className="size-5" />}
+                </span>
+                <SetupName below={extra.description} onEdit={canManage ? () => edit(extra) : undefined}>
+                  {extra.name}
+                </SetupName>
+              </div>
             ),
           },
           { head: "Price HT", className: "text-right tabular-nums", cell: ({ priceHt }) => formatPriceHt(priceHt) },

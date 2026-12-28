@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
+import { Armchair, Building2, DoorClosed, LampDesk, Laptop, Mic, Phone, Sofa, Users, type LucideIcon } from "lucide-react"
 
-/** The drawings of the booking page, by the name kept on an amenity. */
+/** The drawings of the booking page, by the name the API keeps. */
 const SCREEN = (
   <>
     <rect x="3" y="5" width="18" height="12" rx="1.5" />
@@ -108,8 +109,68 @@ const PATHS: Record<string, ReactNode> = {
   ),
 }
 
-/** What a room has, as the website draws it. An unknown name gives the hexagon. */
-export function AmenityIcon({ icon, className }: Readonly<{ icon?: string | null; className?: string }>) {
+/** Drawings for rooms and desks. The booking page does not have these, so an amenity cannot use them. */
+const ROOMS: Record<string, LucideIcon> = {
+  "door-closed": DoorClosed,
+  armchair: Armchair,
+  "lamp-desk": LampDesk,
+  laptop: Laptop,
+  sofa: Sofa,
+  users: Users,
+  phone: Phone,
+  mic: Mic,
+  building: Building2,
+}
+
+export interface IconChoice {
+  value: string
+  label: string
+}
+
+/** The drawings to choose from for an amenity, each once, by the name the API already uses for it. */
+export const AMENITY_ICONS = [
+  { value: "wifi", label: "Wi-Fi" },
+  { value: "monitor", label: "Screen" },
+  { value: "projector", label: "Projector" },
+  { value: "presentation", label: "Whiteboard" },
+  { value: "plug-zap", label: "Power" },
+  { value: "printer", label: "Printer" },
+  { value: "coffee", label: "Coffee" },
+  { value: "kitchen", label: "Kitchen" },
+  { value: "air-vent", label: "Air vent" },
+  { value: "ac", label: "Cooling" },
+  { value: "soundproof", label: "Sound" },
+  { value: "sparkles", label: "Cleaning" },
+  { value: "lock", label: "Lock" },
+  { value: "mailbox", label: "Mail" },
+  { value: "car", label: "Car" },
+  { value: "parking", label: "Parking sign" },
+] satisfies IconChoice[]
+
+/** Those for a room type: its own ones, and what else a room can be about. */
+export const ROOM_ICONS = [
+  { value: "door-closed", label: "Door" },
+  { value: "armchair", label: "Armchair" },
+  { value: "lamp-desk", label: "Desk" },
+  { value: "laptop", label: "Laptop" },
+  { value: "sofa", label: "Sofa" },
+  { value: "users", label: "People" },
+  { value: "phone", label: "Phone" },
+  { value: "mic", label: "Studio" },
+  { value: "building", label: "Building" },
+  ...AMENITY_ICONS.filter(({ value }) => ["presentation", "monitor", "projector", "coffee", "kitchen", "lock", "car"].includes(value)),
+] satisfies IconChoice[]
+
+/** Whether two names give the same drawing: "tv" and "monitor" do. */
+export function sameIcon(one?: string | null, other?: string | null): boolean {
+  if ((one ?? "") === (other ?? "")) return true
+  return Boolean(one && other && PATHS[one] && PATHS[one] === PATHS[other])
+}
+
+/** The drawing with this name. An unknown name gives the hexagon. */
+export function NamedIcon({ icon, className }: Readonly<{ icon?: string | null; className?: string }>) {
+  const Room = icon ? ROOMS[icon] : undefined
+  if (Room) return <Room strokeWidth={1.7} className={className} aria-hidden="true" />
   const path = icon ? PATHS[icon] : undefined
   if (!path) {
     return (

@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { type ActionState, problem, text } from "@/lib/action-state"
+import { type ActionState, problem, text, textOrNull } from "@/lib/action-state"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { createResourceType, updateResourceType } from "@/lib/service"
 import { toSlug } from "@/lib/slug"
@@ -23,9 +23,9 @@ export async function createResourceTypeAction(prevState: ActionState, formData:
     if (!name) return { success: false, error: "Give it a name." }
     if (!use) return { success: false, error: "Choose how it is used." }
     const slug = toSlug(text(formData, "slug") ?? name)
-    if (!slug) return { success: false, error: "Fill in the name used by the website, in Latin letters." }
+    if (!slug) return { success: false, error: "Fill in the slug, in Latin letters." }
 
-    await createResourceType({ name, slug, ...use })
+    await createResourceType({ name, slug, icon: text(formData, "icon"), ...use })
     revalidate()
     return { success: true }
   } catch (error) {
@@ -42,6 +42,8 @@ export async function updateResourceTypeAction(prevState: ActionState, formData:
     await updateResourceType(id, {
       name: text(formData, "name"),
       slug: slug ? toSlug(slug) || undefined : undefined,
+      // Null takes it off.
+      icon: textOrNull(formData, "icon"),
       ...chosenUse(formData),
     })
     revalidate()

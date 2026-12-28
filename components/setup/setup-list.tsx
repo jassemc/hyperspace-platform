@@ -69,6 +69,7 @@ function Pills({
 export function SetupList<T extends { id: string }>({
   title,
   about,
+  cardsClassName,
   canManage,
   addLabel,
   onAdd,
@@ -85,8 +86,10 @@ export function SetupList<T extends { id: string }>({
   emptyText,
 }: Readonly<{
   title: string
-  /** What the list is for, in one line. */
-  about: string
+  /** What the list is for, in one line. A list of cards can do without. */
+  about?: string
+  /** The columns of the cards; one under the other without it. */
+  cardsClassName?: string
   /** Only admins may change what is set up. */
   canManage: boolean
   addLabel: string
@@ -144,12 +147,14 @@ export function SetupList<T extends { id: string }>({
           </Button>
         )}
       </ListHeader>
-      <p className="max-w-prose px-4 pb-4 text-muted-foreground">
-        {about}
-        {!canManage && " Only an administrator can change it."}
-      </p>
+      {about && (
+        <p className="max-w-prose px-4 pb-4 text-muted-foreground">
+          {about}
+          {!canManage && " Only an administrator can change it."}
+        </p>
+      )}
 
-      <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
+      <div className={cn("flex flex-wrap items-center gap-3 px-4", (!card || tab || picks.length > 1) && "pb-4")}>
         {picks.length > 1 && (
           <Pills
             label={groupFilterLabel ?? ""}
@@ -184,7 +189,7 @@ export function SetupList<T extends { id: string }>({
             sections.map(({ group, rows: own }) => (
               <section key={group?.id ?? "all"} className="pb-6">
                 {group && !pick && <h2 className="pb-3 text-xl font-extrabold tracking-tight">{group.title}</h2>}
-                <ul className="grid gap-3">
+                <ul className={cn("grid gap-3", cardsClassName)}>
                   {own.map((row) => (
                     <li key={row.id}>{card(row)}</li>
                   ))}

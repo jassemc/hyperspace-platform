@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { toSlug } from "./slug"
+import { toSlug, typedSlug } from "./slug"
 
 describe("toSlug", () => {
   it.each([
@@ -11,5 +11,22 @@ describe("toSlug", () => {
     ["قاعة", ""],
   ])("turns %j into %j", (name, slug) => {
     expect(toSlug(name)).toBe(slug)
+  })
+})
+
+it("keeps a slug within what the API takes, without a loose end", () => {
+  const slug = toSlug(`${"a".repeat(63)} bcd`)
+  expect(slug).toBe("a".repeat(63))
+})
+
+describe("typedSlug", () => {
+  it.each([
+    // The _ stays, or no second word could be typed.
+    ["Meeting ", "meeting_"],
+    ["Meeting  Room", "meeting_room"],
+    ["Café-bar", "cafe_bar"],
+    ["_", ""],
+  ])("turns %j into %j while it is typed", (typed, slug) => {
+    expect(typedSlug(typed)).toBe(slug)
   })
 })

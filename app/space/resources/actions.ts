@@ -16,15 +16,25 @@ function availability(formData: FormData): AvailabilityPeriodDto[] | undefined {
   }
 }
 
+/** Null is no limit. Undefined when it was not asked, which leaves it as it is. */
+const limit = (formData: FormData, field: string) => (formData.has(field) ? (num(formData, field) ?? null) : undefined)
+
 /** What is ticked becomes the whole new set. */
 const ticked = (formData: FormData) => ({
   amenityIds: textList(formData, "amenityIds"),
   rateIds: textList(formData, "rateIds"),
   targetPlanIds: textList(formData, "targetPlanIds"),
   availability: availability(formData),
-  // Nothing is posted until it is changed, and then what is inside stays as it is.
-  childIds: formData.has("childrenChanged") ? textList(formData, "childIds") : undefined,
+  minDurationMin: limit(formData, "minDurationMin"),
+  maxDurationMin: limit(formData, "maxDurationMin"),
+  cancellationHours: num(formData, "cancellationHours"),
 })
+
+/** Undefined when there are none, so what is inside stays as it is. */
+function changedIds(formData: FormData, field: string): string[] | undefined {
+  const ids = textList(formData, field)
+  return ids.length > 0 ? ids : undefined
+}
 
 /**
  * The API stores the photo on a room that exists, so it follows the rest.
@@ -65,6 +75,7 @@ export async function createResourceAction(prevState: RoomState, formData: FormD
       capacity,
       description: text(formData, "description"),
       parentId: text(formData, "parentId"),
+      childIds: changedIds(formData, "addChildIds"),
       bookingTimes: bookingTimes ?? undefined,
       ...ticked(formData),
     })
@@ -92,6 +103,8 @@ export async function updateResourceAction(prevState: ActionState, formData: For
       locationId: text(formData, "locationId"),
       // Null takes it out of the room around it.
       parentId: textOrNull(formData, "parentId"),
+      addChildIds: changedIds(formData, "addChildIds"),
+      removeChildIds: changedIds(formData, "removeChildIds"),
       // Null goes back to the hours of the space.
       bookingTimes,
       ...ticked(formData),

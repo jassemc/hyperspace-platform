@@ -1,5 +1,6 @@
 import Image from "next/image"
-import { AmenityIcon } from "@/components/amenity-icon"
+import { NamedIcon } from "@/components/named-icon"
+import { HexagonTile } from "@/components/cards/hexagon-tile"
 import { StatusTag } from "@/components/cards/parts"
 import { formatTimeOfDay } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
@@ -19,7 +20,7 @@ export function AmenityTags({ amenities }: Readonly<{ amenities: ResourceDto["am
     <ul className="flex flex-wrap gap-1.5">
       {amenities.map(({ id, name, icon }) => (
         <li key={id} className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-sm">
-          <AmenityIcon icon={icon} className="size-4 shrink-0 text-primary" />
+          <NamedIcon icon={icon} className="size-4 shrink-0 text-primary" />
           {name}
         </li>
       ))}
@@ -61,28 +62,13 @@ export function DayBar({
   )
 }
 
-/** The photo of the room, or its first letter on the hexagons of the booking page. Fills its box. */
-export function RoomPhoto({ room: { id, name, imageUrl } }: Readonly<{ room: Pick<ResourceDto, "id" | "name" | "imageUrl"> }>) {
+/** The photo of the room, or the icon of its type on the hexagons of the booking page. Fills its box. */
+export function RoomPhoto({
+  room: { id, name, imageUrl, resourceType },
+}: Readonly<{ room: Pick<ResourceDto, "id" | "name" | "imageUrl" | "resourceType"> }>) {
   if (imageUrl) {
     // Served from a public bucket whose host is unknown at build time.
     return <Image src={imageUrl} alt="" fill unoptimized className="object-cover" sizes="14rem" />
   }
-  return (
-    <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-secondary">
-      <svg className="absolute inset-0 size-full text-primary/10">
-        <defs>
-          <pattern id={`hexagons-${id}`} width="56" height="97" patternUnits="userSpaceOnUse" patternTransform="scale(0.8)">
-            <path
-              d="M28 0 L56 16 V48 L28 64 L0 48 V16 Z M28 64 L56 80 V112 L28 128 L0 112 V80 Z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#hexagons-${id})`} />
-      </svg>
-      <span className="relative text-5xl font-extrabold text-primary/30">{name.trim().charAt(0).toUpperCase()}</span>
-    </div>
-  )
+  return <HexagonTile id={id} name={name} icon={resourceType?.icon} />
 }

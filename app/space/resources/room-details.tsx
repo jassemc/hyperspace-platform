@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Armchair, ChevronRight, DoorOpen } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { weekLines } from "@/app/settings/locations/week"
 import { RoomHolders } from "@/components/assignments/room-holders"
 import { cardLink, CardFoot, CardRow, Facts, PriceList } from "@/components/cards/parts"
 import { useNow } from "@/components/booking/calendar/use-now"
+import { NamedIcon } from "@/components/named-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate, formatTimeOfDay } from "@/lib/format"
+import { roomTypeUrl } from "@/lib/navigation-config"
 import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
@@ -125,24 +127,29 @@ function Today({ room, day }: Readonly<{ room: ResourceDto; day: RoomDay }>) {
   )
 }
 
-const cardOf = ({ id, resourceTypeId }: ResourceRelativeDto) => `/space/resources?resourceTypeId=${resourceTypeId}&room=${id}`
+/** The card of a room on the page of its type. */
+const cardOf = ({ id, typeSlug }: ResourceRelativeDto) => `${roomTypeUrl(typeSlug)}&room=${id}`
 
 /** The room around this one, with a link to its own card. */
 function Around({ room }: Readonly<{ room: ResourceRelativeDto }>) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Link href={cardOf(room)} prefetch={false} className="font-bold text-primary wrap-anywhere hover:underline">
-        {room.name}
-      </Link>
-      <RoomStatus room={room} />
-      <p className="w-full text-sm text-muted-foreground">{room.typeName}</p>
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+        <NamedIcon icon={room.typeIcon} className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <Link href={cardOf(room)} prefetch={false} className="font-bold text-primary wrap-anywhere hover:underline">
+          {room.name}
+        </Link>
+        <RoomStatus room={room} />
+        <p className="w-full text-sm text-muted-foreground">{room.typeName}</p>
+      </div>
     </div>
   )
 }
 
 /** A room inside this one: its colour and the word under its name say how it stands. */
 function InsideCard({ room, label }: Readonly<{ room: ResourceRelativeDto; label: string }>) {
-  const Icon = room.capacity === 1 ? Armchair : DoorOpen
   const { className, text } = statusLook(room)
   return (
     <Link
@@ -152,7 +159,7 @@ function InsideCard({ room, label }: Readonly<{ room: ResourceRelativeDto; label
       className="group flex h-full items-stretch overflow-hidden rounded-lg border bg-background hover:border-primary"
     >
       <span aria-hidden="true" className={cn("grid w-11 shrink-0 place-items-center @2xl:w-14", className)}>
-        <Icon className="size-5 @2xl:size-6" />
+        <NamedIcon icon={room.typeIcon} className="size-5 @2xl:size-6" />
       </span>
       <span className="min-w-0 flex-1 px-3 py-2.5">
         <span className="block font-bold wrap-anywhere group-hover:text-primary">{label}</span>

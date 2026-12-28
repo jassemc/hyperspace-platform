@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { AmenityIcon } from "@/components/amenity-icon"
+import { NamedIcon } from "@/components/named-icon"
 import { matches } from "@/components/setup/find"
 import type { AmenityDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
@@ -70,7 +70,7 @@ export function RoomFormAmenities({
                   focusRing,
                 )}
               >
-                <AmenityIcon icon={icon} className={cn("size-4.5 shrink-0", !on && "text-primary")} />
+                <NamedIcon icon={icon} className={cn("size-4.5 shrink-0", !on && "text-primary")} />
                 {name}
               </button>
             </li>

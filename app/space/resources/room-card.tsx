@@ -1,6 +1,6 @@
 "use client"
 
-import { AmenityIcon } from "@/components/amenity-icon"
+import { NamedIcon } from "@/components/named-icon"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { HiddenMark } from "@/components/cards/hidden-mark"
 import { FactLines, Zone } from "@/components/cards/parts"
@@ -99,7 +99,7 @@ function AmenityLine({ amenities }: Readonly<Pick<ResourceDto, "amenities">>) {
     <ul aria-label="Comes with" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
       {amenities.slice(0, AMENITIES_SHOWN).map(({ id, name, icon }) => (
         <li key={id} className="inline-flex items-center gap-1.5">
-          <AmenityIcon icon={icon} className="size-4 shrink-0 text-primary" />
+          <NamedIcon icon={icon} className="size-4 shrink-0 text-primary" />
           {name}
         </li>
       ))}
@@ -115,7 +115,6 @@ function AmenityLine({ amenities }: Readonly<Pick<ResourceDto, "amenities">>) {
 export function RoomCard({
   room,
   clock,
-  typeName,
   open,
   onToggle,
   canManage,
@@ -124,7 +123,6 @@ export function RoomCard({
 }: Readonly<{
   room: ResourceDto
   clock: Clock
-  typeName?: string
   open: boolean
   onToggle: () => void
   canManage: boolean
@@ -145,7 +143,7 @@ export function RoomCard({
         media={<RoomPhoto room={room} />}
         meta={
           <>
-            {typeName ?? resourceType?.name}
+            {resourceType?.name}
             <span className="inline-flex items-center gap-1">
               <PersonIcon />
               <span className="tabular-nums">{capacity}</span>

@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils"
 import { FindField, FormSection, focusRing, listMessage, SHORT } from "./room-form-parts"
 import { byName, childChoices, parentChoices, type RoomChoice } from "./room-form-place"
 
-function RoomText({ room, note }: Readonly<{ room: RoomChoice; note?: string | null }>) {
+function RoomText({ room }: Readonly<{ room: RoomChoice }>) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block font-bold wrap-anywhere">{room.name}</span>
-      <span className="block text-sm text-muted-foreground">{[room.typeName, note].filter(Boolean).join(", ")}</span>
+      <span className="block text-sm text-muted-foreground">{room.typeName}</span>
     </span>
   )
 }
@@ -41,18 +41,12 @@ export function RoomFormRelatives({
   onChildren: (ids: string[]) => void
 }>) {
   const [typed, setTyped] = useState("")
-  const [showAll, setShowAll] = useState(false)
   const section = useRef<HTMLDivElement>(null)
   const rooms = listed ?? []
   const place = { rooms, roomId, locationId, parentId, childIds }
-  const nameOf = (id: string | null) => rooms.find((one) => one.id === id)?.name
 
   const inside = rooms.filter(({ id }) => childIds.includes(id)).toSorted(byName)
-  const choices = childChoices(place)
-  // Those it had are free again as soon as they are taken off.
-  const elsewhere = (one: RoomChoice) => one.parentId !== null && one.parentId !== roomId
-  const offered = showAll ? choices : choices.filter((one) => !elsewhere(one))
-  const more = choices.length - offered.length
+  const offered = childChoices(place)
   const found = offered.filter(({ name, typeName }) => matches(`${name} ${typeName}`, typed))
 
   /** The button that was used moves to the other list, so the one that takes its place gets the focus. */
@@ -95,7 +89,7 @@ export function RoomFormRelatives({
           <ul className="-mx-2 mt-2">
             {inside.map((one, at) => (
               <li key={one.id} className="flex min-h-14 items-center gap-3 border-b px-2 py-1.5">
-                <RoomText room={one} note={elsewhere(one) ? `moves here from ${nameOf(one.parentId) ?? "another room"}` : null} />
+                <RoomText room={one} />
                 <Button
                   type="button"
                   variant="ghost"
@@ -113,8 +107,12 @@ export function RoomFormRelatives({
         )}
       </FormSection>
 
-      {choices.length > 0 && (
-        <FormSection title="Put a room inside" hint="It can be in one room at a time.">
+      {listed && (
+        <FormSection
+          title="Put a room inside"
+          hint="Only rooms that are not in another one. To move one here, take it out of that room first."
+          message={offered.length === 0 ? "There are no free rooms." : null}
+        >
           {offered.length > SHORT && (
             <FindField
               label="Find a room"
@@ -138,7 +136,7 @@ export function RoomFormRelatives({
                   className={cn("flex min-h-14 w-full cursor-pointer items-center gap-3 border-b px-2 py-1.5 text-left transition-colors hover:bg-accent", focusRing)}
                 >
                   <span className="sr-only">Put inside </span>
-                  <RoomText room={one} note={elsewhere(one) ? `now in ${nameOf(one.parentId) ?? "another room"}` : null} />
+                  <RoomText room={one} />
                   <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center text-primary">
                     <Plus className="size-5" />
                   </span>
@@ -146,20 +144,6 @@ export function RoomFormRelatives({
               </li>
             ))}
           </ul>
-          {more > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="touch"
-              className="mt-4"
-              onClick={() => {
-                flushSync(() => setShowAll(true))
-                section.current?.querySelector<HTMLElement>("[data-list=others]")?.focus()
-              }}
-            >
-              Show {more} that {more === 1 ? "is" : "are"} in another room
-            </Button>
-          )}
         </FormSection>
       )}
     </div>

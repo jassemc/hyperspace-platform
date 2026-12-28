@@ -1,12 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Choices, MoreFields, TextField } from "@/components/form/fields"
+import { Choices, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
-import { WebNameField } from "@/components/form/web-name-field"
+import { IconPicker } from "@/components/form/icon-picker"
+import { SlugField } from "@/components/form/slug-field"
+import { ROOM_ICONS } from "@/components/named-icon"
 import type { ActionState } from "@/lib/action-state"
 import type { ResourceTypeDto } from "@/lib/service/HsService"
 import { createResourceTypeAction, updateResourceTypeAction } from "./actions"
@@ -24,11 +26,12 @@ export function AddResourceTypeForm(props: Readonly<AddResourceTypeFormProps>) {
 
 function ResourceTypeForm({ onClose, editingResourceType: type }: Readonly<AddResourceTypeFormProps>) {
   const before = type ? typeUseOf(type) : ""
+  const [name, setName] = useState(type?.name ?? "")
   const [use, setUse] = useState<TypeUse | "">(before)
   const { save, pending, error } = useFormSave<ActionState>({
     action: type ? updateResourceTypeAction : createResourceTypeAction,
     done: type ? "Room type saved" : "Room type added",
-    problems: { resource_type_slug_taken: "There is already a room type with this name." },
+    problems: { resource_type_slug_taken: "There is already a room type with this slug." },
     fallback: "The room type could not be saved.",
     onClose,
   })
@@ -49,7 +52,8 @@ function ResourceTypeForm({ onClose, editingResourceType: type }: Readonly<AddRe
       }
     >
       {type && <input type="hidden" name="id" value={type.id} />}
-      <TextField name="name" label="Name" placeholder="Meeting room" defaultValue={type?.name} maxLength={255} required data-autofocus />
+      <TextField name="name" label="Name" placeholder="Meeting room" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required data-autofocus />
+      <SlugField slug={type?.slug} name={name} />
       <div>
         <Choices label="How it is used" name="use" value={use} onChange={setUse} options={[...TYPE_USES]} className="sm:grid-cols-2" />
         {type && use !== before && (
@@ -58,9 +62,7 @@ function ResourceTypeForm({ onClose, editingResourceType: type }: Readonly<AddRe
           </p>
         )}
       </div>
-      <MoreFields label="Website name">
-        <WebNameField slug={type?.slug} />
-      </MoreFields>
+      <IconPicker icons={ROOM_ICONS} saved={type?.icon} hint="Shown for its rooms and desks that have no photo. Without one they show their first letter." />
     </FormDialog>
   )
 }

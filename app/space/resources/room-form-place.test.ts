@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { childChoices, parentChoices, type RoomChoice } from "./room-form-place"
+import { childChanges, childChoices, parentChoices, type RoomChoice } from "./room-form-place"
 
 const room = (id: string, more: Partial<RoomChoice> = {}): RoomChoice => ({
   id,
@@ -49,6 +49,20 @@ describe("childChoices", () => {
   })
 
   it("leaves out the room around it, however far", () => {
-    expect(ids(childChoices({ ...at, parentId: "office" }))).toEqual(["desk 2", "desk 10", "loose desk"])
+    expect(ids(childChoices({ ...at, parentId: "office" }))).toEqual(["loose desk"])
+  })
+
+  it("offers only rooms that are in no other one", () => {
+    expect(ids(childChoices(at))).toEqual(["floor", "loose desk"])
+  })
+})
+
+describe("childChanges", () => {
+  it("names only what was put in and what was taken out", () => {
+    expect(childChanges(["a", "b"], ["b", "c"])).toEqual({ added: ["c"], removed: ["a"] })
+  })
+
+  it("has none when one is taken out and put back", () => {
+    expect(childChanges(["a", "b"], ["b", "a"])).toEqual({ added: [], removed: [] })
   })
 })

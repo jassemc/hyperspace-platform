@@ -16,7 +16,7 @@ export async function createPlanCategoryAction(prevState: ActionState, formData:
     const name = text(formData, "name")
     if (!name) return { success: false, error: "Give it a name." }
     const slug = toSlug(text(formData, "slug") ?? name)
-    if (!slug) return { success: false, error: "Fill in the name used by the website, in Latin letters." }
+    if (!slug) return { success: false, error: "Fill in the slug, in Latin letters." }
 
     await createPlanCategory({
       name,

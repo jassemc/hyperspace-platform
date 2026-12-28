@@ -15,17 +15,21 @@ export async function ResourceTableSection({
 }: Readonly<{ searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
-  const resourceTypeId = firstParam(params.resourceTypeId) || undefined
+  const slug = firstParam(params.type) || undefined
   const statusParam = firstParam(params.status)
   const status = isResourceStatus(statusParam) ? statusParam : undefined
 
   // All of them, for the numbers on the tabs; the page is cut out of these.
-  const [rooms, types, canManage, timeZone] = await Promise.all([
-    loadOrNull("resources", allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC", q, resourceTypeId }))),
-    roomTypes(),
+  const types = await roomTypes()
+  const resourceTypeId = types?.find((type) => type.slug === slug)?.id
+  // A type that is not known must not show the rooms of all of them.
+  const canLoad = !slug || resourceTypeId
+  const [loaded, canManage, timeZone] = await Promise.all([
+    canLoad ? loadOrNull("resources", allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC", q, resourceTypeId }))) : null,
     isAdmin(),
     primaryTimeZone(),
   ])
+  const rooms = !canLoad && types ? [] : loaded
   const { results, total } = roomsOnPage(rooms, { status, limit, offset })
 
   return (
@@ -33,7 +37,6 @@ export async function ResourceTableSection({
       clock={{ renderedAt: Date.now(), today: businessToday(timeZone) }}
       data={results}
       totalCount={total}
-      resourceTypeNames={Object.fromEntries((types ?? []).map(({ id, name }) => [id, name]))}
       tabs={statusTabs(rooms)}
       allCount={rooms?.length}
       canManage={canManage}
