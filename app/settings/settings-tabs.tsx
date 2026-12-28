@@ -1,30 +1,37 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { SETTINGS_TABS, tabOf } from "./tabs"
+
+/** On a phone it can be wider than the screen, so the open entry is brought into sight. */
+function Row({ open, className, children }: Readonly<{ open: string; className: string; children: ReactNode }>) {
+  const row = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const list = row.current
+    const entry = list?.querySelector<HTMLElement>("[aria-current]")
+    if (!list || !entry) return
+    list.scrollLeft = entry.offsetLeft - (list.clientWidth - entry.offsetWidth) / 2
+  }, [open])
+  return (
+    <ul ref={row} className={cn("relative flex overflow-x-auto", className)}>
+      {children}
+    </ul>
+  )
+}
 
 /** The row of tabs above each settings page, and the lists of Catalog under it. */
 export function SettingsTabs() {
   const pathname = usePathname()
   const open = tabOf(pathname)
 
-  // On a phone the row is wider than the screen: bring the open tab into it.
-  const row = useRef<HTMLUListElement>(null)
-  useEffect(() => {
-    const list = row.current
-    const tab = list?.querySelector<HTMLElement>("[aria-current]")
-    if (!list || !tab) return
-    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
-  }, [open])
-
   if (!open) return null
   return (
     <div className="grid gap-4 pt-2">
       <nav aria-label="Settings" className="mx-4 min-w-0 border-b">
-        <ul ref={row} className="relative flex gap-5 overflow-x-auto">
+        <Row open={open.url} className="gap-5">
           {SETTINGS_TABS.map((tab) => (
             <li key={tab.url} className="shrink-0">
               <Link
@@ -40,11 +47,11 @@ export function SettingsTabs() {
               </Link>
             </li>
           ))}
-        </ul>
+        </Row>
       </nav>
       {open.pages && (
         <nav aria-label={open.label} className="min-w-0 px-4">
-          <ul className="flex gap-1 overflow-x-auto">
+          <Row open={pathname} className="gap-1">
             {open.pages.map(({ label, url }) => (
               <li key={url} className="shrink-0">
                 <Link
@@ -57,7 +64,7 @@ export function SettingsTabs() {
                 </Link>
               </li>
             ))}
-          </ul>
+          </Row>
         </nav>
       )}
     </div>

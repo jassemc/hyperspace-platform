@@ -13,7 +13,7 @@ import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/f
 import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
-import { createInvoiceAction, type ActionState } from "./actions"
+import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
 import { invoiceTotals } from "./invoice-selection"
 
@@ -80,9 +80,9 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
-  const { save, pending, error, state } = useFormSave<ActionState>({
+  const { save, pending, error, state } = useFormSave<CreatedState>({
     action: createInvoiceAction,
-    done: "Invoice created",
+    done: ({ dueAt: due }) => (due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
     onClose,

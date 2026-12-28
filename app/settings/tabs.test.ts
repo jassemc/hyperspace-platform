@@ -1,10 +1,19 @@
 import { existsSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import SettingsPage from "./page"
 import { SETTINGS_TABS, tabOf } from "./tabs"
+
+const redirect = vi.hoisted(() => vi.fn())
+vi.mock("next/navigation", () => ({ redirect }))
 
 describe("settings tabs", () => {
   it("are the four the owner approved", () => {
     expect(SETTINGS_TABS.map(({ label }) => label)).toEqual(["Business", "Location & hours", "Billing", "Catalog"])
+  })
+
+  it("open on Business", () => {
+    SettingsPage()
+    expect(redirect).toHaveBeenCalledWith("/settings/business")
   })
 
   it("lead to pages that exist", () => {
