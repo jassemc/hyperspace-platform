@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { CreditAmount } from "@/components/credit-amount"
 import type {
   MemberChargesSummaryDto,
   MemberCreditsSummaryDto,
@@ -44,14 +45,14 @@ export function RecentActivity({
       detail: `${leftWords(checkin, today, timeZone)}${
         checkin.entitlementUsed ? `, ${formatEnumLabel(checkin.entitlementUsed)}` : ""
       }`,
-      aside: undefined as string | undefined,
+      delta: null as number | null,
     })),
     ...credits.recent.map((row) => ({
       id: row.id,
       at: row.occurredAt,
       title: row.delta > 0 ? "Credits added" : "Credits used",
       detail: [sentence(row.creditType), creditReason(row.reason)].filter(Boolean).join(", "),
-      aside: row.delta > 0 ? `+${row.delta}` : `${row.delta}`,
+      delta: row.delta,
     })),
   ]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -69,7 +70,7 @@ export function RecentActivity({
               date={shortDay(entry.at, today, timeZone)}
               title={entry.title}
               detail={entry.detail}
-              aside={entry.aside}
+              aside={entry.delta !== null && <CreditAmount delta={entry.delta} />}
             />
           ))}
         </RecordRows>

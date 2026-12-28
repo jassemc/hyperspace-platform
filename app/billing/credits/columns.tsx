@@ -8,6 +8,7 @@ import { Edit } from "lucide-react"
 import { formatDate, formatEnumLabel } from "@/lib/format"
 import { apiName, apiString } from "@/lib/api-value"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
+import { CreditAmount } from "@/components/credit-amount"
 import { creditReason } from "@/components/record/account"
 import { CreditRowMenu } from "./credit-row-menu"
 import { DeleteCreditButton } from "./delete-credit-button"
@@ -38,23 +39,7 @@ export const createColumns = ({
     accessorKey: "delta",
     header: "Amount",
     meta: { stacked: "col-start-1 row-start-2" },
-    cell: ({ row }) => {
-      // A grant is positive, a consumption negative.
-      const value = row.getValue<number>("delta")
-      const isGrant = value >= 0
-      return (
-        <span
-          className={
-            isGrant
-              ? "tabular-nums text-green-700 dark:text-green-400"
-              : "tabular-nums text-red-700 dark:text-red-400"
-          }
-        >
-          {isGrant ? "+" : ""}
-          {value}
-        </span>
-      )
-    },
+    cell: ({ row }) => <CreditAmount delta={row.getValue<number>("delta")} />,
   },
   {
     id: "scope",

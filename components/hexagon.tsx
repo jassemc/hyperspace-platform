@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { Minus, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const shape = "[clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
@@ -34,6 +35,28 @@ export function CreditHexagons({ left, of }: Readonly<{ left: number; of: number
     <span aria-hidden="true" className="flex flex-wrap gap-1.5 py-1.5">
       {Array.from({ length: of }, (_, index) => (
         <span key={index} className={cn("h-8 w-7", shape, index < left ? "bg-white" : "bg-white/35")} />
+      ))}
+    </span>
+  )
+}
+
+/** Credits on white: added ones blue with a plus, used ones faint with a minus. A pile overlaps, and its front one has the sign. */
+export function CreditPile({ count, used, piled }: Readonly<{ count: number; used: boolean; piled: boolean }>) {
+  const Sign = used ? Minus : Plus
+  return (
+    <span aria-hidden="true" className={cn("flex", piled ? "-space-x-3" : "gap-0.5")}>
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} className={cn("grid h-7 w-6.25 place-items-center bg-background", shape)}>
+          <span
+            className={cn(
+              "grid h-6 w-5.5 place-items-center",
+              shape,
+              used ? "bg-primary/35 text-foreground" : "bg-primary text-primary-foreground",
+            )}
+          >
+            {(!piled || index === count - 1) && <Sign className="size-3" strokeWidth={3.5} />}
+          </span>
+        </span>
       ))}
     </span>
   )
