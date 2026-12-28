@@ -24,7 +24,7 @@ export function RecordCards({ className, children }: Readonly<{ className?: stri
   return (
     <div
       className={cn(
-        "space-y-4 *:data-[slot=record-section]:rounded-xl *:data-[slot=record-section]:border *:data-[slot=record-section]:px-4 *:data-[slot=record-section]:pt-2.5 *:data-[slot=record-section]:pb-1.5 md:*:data-[slot=record-section]:px-5 **:data-[slot=record-title]:min-h-11 [&_li:last-child]:border-b-0",
+        "space-y-4 *:data-[slot=record-section]:rounded-xl *:data-[slot=record-section]:border *:data-[slot=record-section]:px-4 *:data-[slot=record-section]:pt-2.5 *:data-[slot=record-section]:pb-1.5 md:*:data-[slot=record-section]:px-5 **:data-[slot=record-title]:min-h-11 [&_li:last-child]:border-b-0 [&_dl>div:last-child]:border-b-0",
         className,
       )}
     >

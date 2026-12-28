@@ -1,5 +1,6 @@
+import { TabHeader } from "@/components/record/tab-header"
 import { getListMemberships } from "@/lib/service"
-import type { MembershipDto, MembershipStatus } from "@/lib/service/HsService"
+import type { CompanyDetailsDto, MembershipDto, MembershipStatus } from "@/lib/service/HsService"
 import {
   asEnum,
   firstParam,
@@ -14,12 +15,10 @@ import { CompanyPlansTable } from "./company-plans-table"
 import { AddMembershipButton } from "@/app/community/memberships/add-membership-button"
 
 export async function MembershipsTab({
-  companyId,
-  companyName,
+  company,
   searchParams,
 }: Readonly<{
-  companyId: string
-  companyName: string
+  company: CompanyDetailsDto
   searchParams?: SearchParamsInput
 }>) {
   const params = await resolveSearchParams(searchParams)
@@ -36,14 +35,14 @@ export async function MembershipsTab({
       sort: "DESC",
       q,
       status,
-      forCompanyId: companyId,
+      forCompanyId: company.id,
     }).catch((error) => {
-      console.warn(`Failed to load memberships for company ${companyId}`, error)
+      console.warn(`Failed to load memberships for company ${company.id}`, error)
       return null
     }),
     // Positional, and in the same order as the memberships module's other
     // call sites: cache() keys primitives by value, so this must match.
-    membershipStats(q, undefined, undefined, companyId),
+    membershipStats(q, undefined, undefined, company.id),
   ])
 
   if (response) {
@@ -52,19 +51,13 @@ export async function MembershipsTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Memberships</h2>
-          <p className="text-sm text-muted-foreground">
-            Memberships held by {companyName} or its members.
-          </p>
-        </div>
-        <AddMembershipButton defaultCompanyId={companyId} defaultCustomerName={companyName} />
-      </div>
+      <TabHeader title="Memberships" search="Find a membership">
+        <AddMembershipButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
+      </TabHeader>
       <CompanyPlansTable
         data={results}
         totalCount={total}
-        companyId={companyId}
+        companyId={company.id}
         activeStatus={status}
         stats={stats}
       />

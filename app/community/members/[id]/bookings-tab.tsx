@@ -14,7 +14,7 @@ import { BookingTable } from "@/app/booking/bookings/booking-table"
 import { AddBookingButton } from "@/app/booking/bookings/add-booking-button"
 import { BOOKING_SOURCE_VALUES, BOOKING_STATUS_VALUES } from "@/app/booking/bookings/booking-status"
 import { bookingLookups, type BookingLookups } from "@/app/booking/bookings/lookups"
-import { TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
 
 export async function BookingsTab({
   member,

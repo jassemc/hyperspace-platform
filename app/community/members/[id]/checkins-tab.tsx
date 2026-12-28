@@ -5,7 +5,7 @@ import { primaryTimeZone } from "@/lib/locations"
 import { firstParam, pageQuery, pageResult, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { CheckinTable } from "@/app/booking/checkins/checkin-table"
 import { AddCheckinButton } from "@/app/booking/checkins/add-checkin-button"
-import { TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
 
 export async function CheckinsTab({
   member,

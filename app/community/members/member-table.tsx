@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { DataTable, type TableFilter } from "@/components/data-table"
 import { MemberFormDialog } from "./member-form-dialog"
@@ -19,6 +19,9 @@ interface MemberTableProps {
   /** ISO instants owned by the Created range filter. */
   activeCreatedFrom?: string
   activeCreatedTo?: string
+  /** On a company's page. */
+  hideCompany?: boolean
+  actions?: (member: MemberDto, onEdit: () => void) => ReactNode
 }
 
 export function MemberTable({
@@ -28,6 +31,8 @@ export function MemberTable({
   activeStatus,
   activeCreatedFrom,
   activeCreatedTo,
+  hideCompany,
+  actions,
 }: Readonly<MemberTableProps>) {
   const router = useRouter()
   const [editingMember, setEditingMember] = useState<MemberDto | null>(null)
@@ -43,7 +48,11 @@ export function MemberTable({
     setEditingMember(null)
   }
 
-  const columns = createColumns({ onEdit: handleEdit })
+  const columns = createColumns({
+    onEdit: handleEdit,
+    hideCompany,
+    actions: actions && ((member) => actions(member, () => handleEdit(member))),
+  })
 
   const totals = memberTotals(stats ?? null)
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Minus, Plus } from "lucide-react"
+import { type LucideIcon, Minus, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const shape = "[clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
@@ -29,6 +29,15 @@ export function PersonHexagon({ name, className }: Readonly<{ name: string; clas
   )
 }
 
+/** Anything that is not a person, as the same hexagon with an icon. */
+export function IconHexagon({ icon: Icon, className }: Readonly<{ icon: LucideIcon; className?: string }>) {
+  return (
+    <span aria-hidden="true" className={cn("grid shrink-0 place-items-center bg-tint", shape, className)}>
+      <Icon className="size-5 md:size-7" />
+    </span>
+  )
+}
+
 /** One hexagon a credit, on the blue band: white when left, faint when used. */
 export function CreditHexagons({ left, of }: Readonly<{ left: number; of: number }>): ReactNode {
   return (
@@ -36,6 +45,15 @@ export function CreditHexagons({ left, of }: Readonly<{ left: number; of: number
       {Array.from({ length: of }, (_, index) => (
         <span key={index} className={cn("h-8 w-7", shape, index < left ? "bg-white" : "bg-white/35")} />
       ))}
+    </span>
+  )
+}
+
+/** Too many credits for a hexagon each, on the blue band: how much of them is left, in white. */
+export function CreditBar({ left, of }: Readonly<{ left: number; of: number }>) {
+  return (
+    <span aria-hidden="true" className="my-2.5 block h-2 max-w-56 overflow-hidden rounded-full bg-white/35">
+      <span className="block h-full rounded-full bg-white" style={{ width: `${(left / of) * 100}%` }} />
     </span>
   )
 }

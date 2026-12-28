@@ -5,7 +5,7 @@ import { RowLink } from "@/components/row-link"
 import { NoValue } from "@/components/stacked-label"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { MembershipDto, MembershipStatus, PlanKind } from "@/lib/service/HsService"
-import { formatDate, formatPriceHt, todayInTunis } from "@/lib/format"
+import { formatDate, formatPriceHt } from "@/lib/format"
 import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "../members/[id]/member-route"
 import { paid } from "@/app/space/plan/plan-words"
@@ -15,16 +15,22 @@ import { MEMBERSHIP_STATUS_TONES, MEMBERSHIP_STATUS_LABELS } from "./membership-
 import { MembershipRowActions } from "./membership-row-actions"
 import { membershipSnapshot } from "./membership-snapshot"
 import { membershipValue, valueBreakdown } from "./membership-value"
+import type { MembershipActions } from "./use-membership-mutations"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
   onEdit: (membership: MembershipDto) => void
+  actions?: MembershipActions
+  /** The company whose page this is. */
+  companyId?: string
 }
 
 export const createColumns = ({
   onEdit,
   hideCustomer = false,
+  actions,
+  companyId,
 }: ColumnsProps): ColumnDef<MembershipDto>[] => {
   const columns: ColumnDef<MembershipDto>[] = [
   {
@@ -74,19 +80,15 @@ export const createColumns = ({
     header: "Room or desk",
     meta: { stacked: hideCustomer ? "col-start-1 row-start-3 min-w-0" : "col-start-1 row-start-4 min-w-0" },
     cell: ({ row }) => {
-      const resources = row.original.resources ?? []
+      // Given twice, now and again later, it is still one room.
+      const resources = [...new Map(row.original.resources?.map((resource) => [resource.id, resource])).values()]
       if (resources.length === 0) return <NoValue />
       return (
         <div className="flex flex-col items-start">
-          {resources.map(({ id, name, startsAt, typeSlug }) => (
-            <span key={`${id}-${startsAt}`}>
-              <RowLink href={roomUrl(id, typeSlug)} className="font-normal">
-                {name}
-              </RowLink>
-              {startsAt > todayInTunis() && (
-                <span className="text-xs text-muted-foreground"> from {formatDate(startsAt)}</span>
-              )}
-            </span>
+          {resources.map(({ id, name, typeSlug }) => (
+            <RowLink key={id} href={roomUrl(id, typeSlug)} className="font-normal">
+              {name}
+            </RowLink>
           ))}
         </div>
       )
@@ -162,7 +164,7 @@ export const createColumns = ({
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
-      <MembershipRowActions membership={row.original} onEdit={onEdit} rowOpens />
+      <MembershipRowActions membership={row.original} onEdit={onEdit} actions={actions} companyId={companyId} />
     ),
   },
   ]

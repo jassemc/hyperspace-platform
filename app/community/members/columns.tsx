@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
@@ -15,6 +16,28 @@ import { memberPath } from "./[id]/member-route"
 
 interface ColumnsProps {
   onEdit: (member: MemberDto) => void
+  /** The company page has its own menu, with moving and taking out. */
+  actions?: (member: MemberDto) => ReactNode
+  /** On a company's page, where every row is its own. What they do for it goes under their name. */
+  hideCompany?: boolean
+}
+
+function Roles({ member }: Readonly<{ member: MemberDto }>) {
+  if (!member.isBillingPerson && !member.isContactPerson) return null
+  return (
+    <span className="flex gap-1 pt-0.5">
+      {member.isBillingPerson && (
+        <Badge variant="outline" className="text-[10px] font-normal">
+          Billing
+        </Badge>
+      )}
+      {member.isContactPerson && (
+        <Badge variant="outline" className="text-[10px] font-normal">
+          Contact
+        </Badge>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -22,7 +45,8 @@ interface ColumnsProps {
  * how to reach them, who employs them, where they stand and since when. Email and phone share a cell — either is often blank — and the
  * company is named once, in its own column.
  */
-export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] => [
+export const createColumns = ({ onEdit, actions, hideCompany = false }: ColumnsProps): ColumnDef<MemberDto>[] => {
+  const columns: ColumnDef<MemberDto>[] = [
   {
     id: "name",
     accessorKey: "fullName",
@@ -42,6 +66,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
               {formatEnumLabel(member.segment)}
             </span>
           )}
+          {hideCompany && <Roles member={member} />}
         </div>
       )
     },
@@ -92,20 +117,7 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
           <RowLink href={companyPath(member.companyId)} className="font-normal">
             {row.getValue<string>("company") || "Unknown company"}
           </RowLink>
-          {(member.isBillingPerson || member.isContactPerson) && (
-            <span className="flex gap-1 pt-0.5">
-              {member.isBillingPerson && (
-                <Badge variant="outline" className="text-[10px] font-normal">
-                  Billing
-                </Badge>
-              )}
-              {member.isContactPerson && (
-                <Badge variant="outline" className="text-[10px] font-normal">
-                  Contact
-                </Badge>
-              )}
-            </span>
-          )}
+          <Roles member={member} />
         </div>
       )
     },
@@ -136,7 +148,9 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
     header: () => <span className="sr-only">Actions</span>,
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => (
-      <MemberRowActions member={row.original} onEdit={onEdit} />
+      actions?.(row.original) ?? <MemberRowActions member={row.original} onEdit={onEdit} />
     ),
   },
-]
+  ]
+  return columns.filter((column) => !(hideCompany && column.id === "company"))
+}

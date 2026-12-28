@@ -27,7 +27,7 @@ export function AttachMemberButton({ companyId }: Readonly<{ companyId: string }
   )
 }
 
-function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: string; onClose: () => void }>) {
+export function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: string; onClose: () => void }>) {
   const router = useRouter()
   const [term, setTerm] = useState("")
   // Kept with the term it answers, so an old answer never shows for a new name.

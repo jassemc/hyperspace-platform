@@ -12,7 +12,8 @@ import {
 import { ChargeTable } from "@/app/billing/charges/charge-table"
 import { AddChargeButton } from "@/app/billing/charges/add-charge-button"
 import { CHARGE_KINDS } from "@/app/billing/charges/charge-meta"
-import { EmployerNote, TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
+import { EmployerNote } from "./employer-note"
 
 export async function ChargesTab({
   member,

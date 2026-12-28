@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CreditHexagons } from "@/components/hexagon"
+import { CreditBar, CreditHexagons } from "@/components/hexagon"
 import type { BookingDto, MemberChargesSummaryDto, MemberInvoicesSummaryDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { longDate, MAX_HEXAGONS, sentence, whenParts, type CreditsLeft } from "./account"
@@ -58,7 +58,8 @@ export function CreditItems({
     )
   }
   return credits.map(({ type, left, of, nextExpiry }) => {
-    const shown = of ?? (left <= MAX_HEXAGONS ? left : 0)
+    const total = of ?? left
+    const countable = Number.isInteger(left) && Number.isInteger(total) && total > 0 && total <= MAX_HEXAGONS
     return (
       <BandItem
         key={type}
@@ -66,7 +67,7 @@ export function CreditItems({
         value={left}
         light={of === null ? "left" : `of ${of} left`}
       >
-        {Number.isInteger(left) && Number.isInteger(shown) && shown > 0 && <CreditHexagons left={left} of={shown} />}
+        {countable ? <CreditHexagons left={left} of={total} /> : of !== null && <CreditBar left={left} of={of} />}
         {left > 0 && nextExpiry && (
           <p>
             Next expiry {longDate(new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(nextExpiry)), today)}

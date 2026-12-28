@@ -16,7 +16,7 @@ import {
 } from "@/lib/search-params"
 import { CreditTable } from "@/app/billing/credits/credit-table"
 import { AddCreditButton } from "@/app/billing/credits/add-credit-button"
-import { TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
 
 const CREDIT_KINDS: CreditTransactionKind[] = ["grant", "consumption"]
 

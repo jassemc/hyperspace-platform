@@ -53,11 +53,15 @@ describe("creditsLeft", () => {
     expect(creditsLeft(blocks, memberships)[0]).toMatchObject({ left: 7, of: 10 })
   })
 
-  it("gives no total when a membership is unknown, more is left than the plan gives, or it is too many to draw", () => {
+  it("gives no total when a membership is unknown, or more is left than the plan gives", () => {
     const blocks = [{ membershipId: "a", balances: [balance()] }]
     expect(creditsLeft(blocks, [])[0].of).toBeNull()
     expect(creditsLeft(blocks, [granting("a", { meeting_room: 5 })])[0].of).toBeNull()
-    expect(creditsLeft(blocks, [granting("a", { meeting_room: 40 })])[0].of).toBeNull()
+      })
+
+  it("keeps a large total, which is drawn as piles", () => {
+    const blocks = [{ membershipId: "a", balances: [balance()] }]
+    expect(creditsLeft(blocks, [granting("a", { meeting_room: 40 })])[0].of).toBe(40)
   })
 
   it("puts the kinds with credits left first and drops those never granted", () => {

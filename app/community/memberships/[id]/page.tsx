@@ -1,12 +1,9 @@
 import Link from "next/link"
-import { companyPath } from "@/app/community/companies/[id]/company-route"
-import { memberPath } from "@/app/community/members/[id]/member-route"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
-import { CopyId } from "@/components/details-parts"
 import { creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
-import { RecordFailed, RecordHeader } from "@/components/record/record-header"
-import { Fact, Facts, Nothing, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
+import { RecordFailed } from "@/components/record/record-header"
+import { Fact, Facts, Nothing, RecordCards, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
 import { loadOrNull, loadRecord } from "@/lib/auth/load-or-null"
 import { benefitLabel } from "@/lib/benefits"
 import { businessToday, dayKey, formatHt, formatPriceHt, formatVatRate, priceTtc } from "@/lib/format"
@@ -14,9 +11,9 @@ import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
-import { MEMBERSHIP_STATUS_LABELS } from "../membership-status"
 import { membershipValue, type MembershipValue } from "../membership-value"
-import { MembershipActions, MembershipAssignments } from "./membership-actions"
+import { MembershipAssignments } from "./membership-actions"
+import { MembershipHeader } from "./membership-header"
 
 export default async function MembershipPage({ params }: Readonly<{ params: Promise<{ id: string }> }>) {
   const { id } = await params
@@ -31,20 +28,10 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
   const today = businessToday(timeZone)
   const snapshot = membershipSnapshot(membership)
   const value = membershipValue(membership)
-  const customer = membership.company?.name ?? membership.member?.fullName
 
   return (
     <>
-      <RecordHeader
-        title={membership.name}
-        light={customer}
-        actions={<MembershipActions membership={membership} />}
-      >
-        <p>
-          {MEMBERSHIP_STATUS_LABELS[membership.status]}. Held by <Customer membership={membership} />, billed to the{" "}
-          {membership.billTo}.
-        </p>
-      </RecordHeader>
+      <MembershipHeader membership={membership} timeZone={timeZone} />
 
       <AccountBand>
         <BandItem
@@ -71,13 +58,13 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
         )}
       </AccountBand>
 
-      <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11">
-        <div className="min-w-0 flex-[3_1_26rem] space-y-9 max-md:basis-full">
+      <div className="flex flex-wrap items-start gap-4 px-4 pt-6 pb-11">
+        <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
           <Price value={value} snapshot={snapshot} />
           <MembershipAssignments membership={membership} />
           <Pauses pauses={pauses} today={today} />
-        </div>
-        <div className="min-w-0 flex-[2_1_19rem] space-y-9 max-md:basis-full">
+        </RecordCards>
+        <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
           <RecordSection title="Included">
             {snapshot.benefits.length === 0 ? (
               <Nothing>{snapshot.plan ? "This plan grants no benefits." : "Not recorded."}</Nothing>
@@ -95,43 +82,13 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           <PlanTerms membership={membership} snapshot={snapshot} today={today} timeZone={timeZone} />
           {membership.notes && (
             <RecordSection title="Notes">
-              <p className="whitespace-pre-wrap wrap-anywhere">{membership.notes}</p>
+              <p className="pb-3 whitespace-pre-wrap wrap-anywhere">{membership.notes}</p>
             </RecordSection>
           )}
-        </div>
+        </RecordCards>
       </div>
     </>
   )
-}
-
-function Customer({ membership: { company, member } }: Readonly<{ membership: MembershipDto }>) {
-  const link = "font-semibold text-primary hover:underline"
-  if (company) {
-    const holder = (
-      <Link href={companyPath(company.id)} prefetch={false} className={link}>
-        {company.name}
-      </Link>
-    )
-    // A seat the company pays for one of its people names them both.
-    return member ? (
-      <>
-        {holder} for{" "}
-        <Link href={memberPath(member.id)} prefetch={false} className={link}>
-          {member.fullName}
-        </Link>
-      </>
-    ) : (
-      holder
-    )
-  }
-  if (member) {
-    return (
-      <Link href={memberPath(member.id)} prefetch={false} className={link}>
-        {member.fullName}
-      </Link>
-    )
-  }
-  return <>nobody</>
 }
 
 /**
@@ -235,13 +192,8 @@ function PlanTerms({
             <Fact label="Cancellation notice">{orNone(plan.cancellationDays, (days) => `${days} days`)}</Fact>
           </>
         )}
-        {membership.cancelledAt && <Fact label="Cancelled">{longDate(membership.cancelledAt, today)}</Fact>}
         {snapshotAt && <Fact label="Terms agreed">{longDate(dayKey(snapshotAt, timeZone), today)}</Fact>}
-        <Fact label="Added">{longDate(dayKey(membership.createdAt, timeZone), today)}</Fact>
         <Fact label="Changed">{longDate(dayKey(membership.updatedAt, timeZone), today)}</Fact>
-        <Fact label="ID">
-          <CopyId id={membership.id} label="Membership" />
-        </Fact>
       </Facts>
     </RecordSection>
   )

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,10 +9,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Armchair, Ban, Edit, Eye, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
+import { Armchair, Ban, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
-import { membershipPath } from "./[id]/membership-route"
 import { CancelMembershipAlert } from "./cancel-membership-alert"
 import { PauseMembershipDialog } from "./pause-membership-dialog"
 import { RenewMembershipAlert } from "./renew-membership-alert"
@@ -26,8 +24,6 @@ interface MembershipRowActionsProps {
   onEdit: (membership: MembershipDto) => void
   actions?: MembershipActions
   companyId?: string
-  /** A click on the row opens the membership, so the menu does not offer it. */
-  rowOpens?: boolean
 }
 
 /**
@@ -41,7 +37,6 @@ export function MembershipRowActions({
   onEdit,
   actions,
   companyId,
-  rowOpens = false,
 }: Readonly<MembershipRowActionsProps>) {
   const {
     label,
@@ -75,20 +70,12 @@ export function MembershipRowActions({
           once the dialog closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className={rowOpens ? "size-11" : "h-8 w-8"} disabled={pending !== null}>
+          <Button variant="ghost" size="icon" className="size-11" disabled={pending !== null}>
             {pending !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
             <span className="sr-only">Open actions for {label}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!rowOpens && (
-            <DropdownMenuItem asChild>
-              <Link href={membershipPath(membership.id)} prefetch={false}>
-                <Eye />
-                Details
-              </Link>
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem onSelect={() => onEdit(membership)}>
             <Edit />
             Edit

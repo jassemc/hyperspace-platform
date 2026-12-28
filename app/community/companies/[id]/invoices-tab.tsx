@@ -1,3 +1,4 @@
+import { TabHeader } from "@/components/record/tab-header"
 import { escalateAuthError } from "@/lib/auth/api-auth"
 import { getListInvoices } from "@/lib/service"
 import type { InvoiceDto, CompanyDetailsDto } from "@/lib/service/HsService"
@@ -10,6 +11,7 @@ import {
 } from "@/lib/search-params"
 import { InvoiceTable } from "@/app/billing/invoices/invoice-table"
 import { AddInvoiceButton } from "@/app/billing/invoices/add-invoice-button"
+import { invoiceCounts } from "@/components/record/tab-counts"
 import { invoiceTab } from "@/app/billing/invoices/invoice-status"
 
 export async function InvoicesTab({
@@ -39,20 +41,17 @@ export async function InvoicesTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Invoices</h2>
-          <p className="text-sm text-muted-foreground">
-            Addressed to {company.name}. Invoices sent to individual members live on their pages.
-          </p>
-        </div>
+      <TabHeader title="Invoices" search="Find an invoice number">
         <AddInvoiceButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
-      </div>
+      </TabHeader>
       <InvoiceTable
         data={results}
         totalCount={total}
         activeStatus={tab}
         hideCustomer
+        framed
+        counts={q ? undefined : invoiceCounts(company.invoices)}
+        allCount={q ? undefined : company.invoices.total}
       />
     </div>
   )

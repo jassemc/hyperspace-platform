@@ -1,8 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import { Ban, Copy, Edit, Pause, Play, RotateCw } from "lucide-react"
 import { AssignmentsSection } from "@/components/assignments/assignments-section"
-import { Button } from "@/components/ui/button"
+import { RecordMenu } from "@/components/record/record-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { copyText } from "@/lib/copy-text"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { CancelMembershipAlert } from "../cancel-membership-alert"
 import { MembershipFormDialog } from "../membership-form-dialog"
@@ -10,8 +13,6 @@ import { PauseMembershipDialog } from "../pause-membership-dialog"
 import { RenewMembershipAlert } from "../renew-membership-alert"
 import { ResumeMembershipAlert } from "../resume-membership-alert"
 import { assignBlocker, useMembershipMutations } from "../use-membership-mutations"
-
-const quiet = { variant: "outline", size: "touch" } as const
 
 /** Only what this membership allows now. */
 export function MembershipActions({ membership }: Readonly<{ membership: MembershipDto }>) {
@@ -26,29 +27,43 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
 
   return (
     <>
-      <Button size="touch" onClick={() => setOpen("edit")}>
-        Edit
-      </Button>
-      {canRenew && (
-        <Button {...quiet} onClick={() => setOpen("renew")}>
-          Renew
-        </Button>
-      )}
-      {canPause && (
-        <Button {...quiet} onClick={() => setOpen("pause")}>
-          Pause
-        </Button>
-      )}
-      {canResume && (
-        <Button {...quiet} onClick={() => setOpen("resume")}>
-          Resume
-        </Button>
-      )}
-      {canCancel && (
-        <Button {...quiet} className="text-destructive" onClick={() => setOpen("cancel")}>
-          Cancel membership
-        </Button>
-      )}
+      <RecordMenu label={label} head busy={pending !== null}>
+        <DropdownMenuItem onSelect={() => setOpen("edit")}>
+          <Edit />
+          Edit
+        </DropdownMenuItem>
+        {canRenew && (
+          <DropdownMenuItem onSelect={() => setOpen("renew")}>
+            <RotateCw />
+            Renew
+          </DropdownMenuItem>
+        )}
+        {canPause && (
+          <DropdownMenuItem onSelect={() => setOpen("pause")}>
+            <Pause />
+            Pause
+          </DropdownMenuItem>
+        )}
+        {canResume && (
+          <DropdownMenuItem onSelect={() => setOpen("resume")}>
+            <Play />
+            Resume
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => copyText(membership.id, "The membership ID")}>
+          <Copy />
+          Copy ID
+        </DropdownMenuItem>
+        {canCancel && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setOpen("cancel")}>
+              <Ban />
+              Cancel membership
+            </DropdownMenuItem>
+          </>
+        )}
+      </RecordMenu>
 
       {open === "edit" && <MembershipFormDialog isOpen onClose={close} editingMembership={membership} />}
       <RenewMembershipAlert

@@ -10,9 +10,10 @@ import {
 } from "@/lib/search-params"
 import { InvoiceTable } from "@/app/billing/invoices/invoice-table"
 import { AddInvoiceButton } from "@/app/billing/invoices/add-invoice-button"
-import { invoiceCounts } from "./member-tab-counts"
+import { invoiceCounts } from "@/components/record/tab-counts"
 import { invoiceTab } from "@/app/billing/invoices/invoice-status"
-import { EmployerNote, TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
+import { EmployerNote } from "./employer-note"
 
 export async function InvoicesTab({
   member,

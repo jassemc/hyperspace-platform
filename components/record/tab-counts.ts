@@ -1,22 +1,16 @@
 import type { InvoiceTab } from "@/app/billing/invoices/invoice-status"
-import type { MemberDetailsDto } from "@/lib/service/HsService"
-import type { MemberTab } from "./member-route"
+import type { CompanyDetailsDto, MemberDetailsDto } from "@/lib/service/HsService"
 
-export type MemberTabCounts = Partial<Record<MemberTab, number>>
+type Customer = Pick<MemberDetailsDto, "memberships" | "bookings" | "credits" | "charges" | "invoices"> &
+  Partial<Pick<MemberDetailsDto, "checkins"> & Pick<CompanyDetailsDto, "members">>
 
-/** How many rows each tab lists. */
-export function memberTabCounts({
-  memberships,
-  bookings,
-  checkins,
-  credits,
-  charges,
-  invoices,
-}: MemberDetailsDto): MemberTabCounts {
+/** How many rows each tab of a member or a company lists. */
+export function tabCounts({ members, memberships, bookings, checkins, credits, charges, invoices }: Customer) {
   return {
+    members: members?.total,
     memberships: memberships.total,
     bookings: bookings.total,
-    checkins: checkins.total,
+    checkins: checkins?.total,
     credits: credits.total,
     charges: charges.total,
     invoices: invoices.total,

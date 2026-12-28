@@ -17,7 +17,8 @@ import {
 import { MembershipTable } from "@/app/community/memberships/membership-table"
 import { AddMembershipButton } from "@/app/community/memberships/add-membership-button"
 import { MEMBERSHIP_STATUS_VALUES } from "@/app/community/memberships/membership-status"
-import { EmployerNote, TabHeader } from "./tab-header"
+import { TabHeader } from "@/components/record/tab-header"
+import { EmployerNote } from "./employer-note"
 
 /** Direct holdings only (spec §0): `memberId`, never the employer's roster. */
 export async function MembershipsTab({

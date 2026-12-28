@@ -2,8 +2,8 @@ import { membershipSnapshot } from "@/app/community/memberships/membership-snaps
 import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto } from "@/lib/service/HsService"
 import { dayKey, formatEnumLabel, formatTimeOfDay } from "@/lib/format"
 
-/** More hexagons than this say less than the number beside them. */
-export const MAX_HEXAGONS = 12
+/** More credits than this are a bar instead of a hexagon each. */
+export const MAX_HEXAGONS = 10
 
 /** "Ines Mabrouk" as its heavy and its light part. */
 export function splitName(name: string): [string, string] {
@@ -15,8 +15,8 @@ export interface CreditsLeft {
   type: string
   left: number
   /**
-   * What the plans give, to read `left` against. Null unless it is true and
-   * readable. The API's `granted` cannot serve: it counts every credit ever
+   * What the plans give, to read `left` against. Null unless it is
+   * true. The API's `granted` cannot serve: it counts every credit ever
    * given, so it doubles with the first renewal.
    */
   of: number | null
@@ -46,7 +46,7 @@ export function creditsLeft(blocks: MembershipCreditBalancesDto[], memberships: 
     .map(([type, { left, allowance, nextExpiry }]) => ({
       type,
       left,
-      of: allowance && allowance >= left && allowance <= MAX_HEXAGONS ? allowance : null,
+      of: allowance && allowance >= left ? allowance : null,
       nextExpiry,
     }))
     .sort((a, b) => Number(b.left > 0) - Number(a.left > 0))

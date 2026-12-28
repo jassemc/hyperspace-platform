@@ -7,7 +7,7 @@ import { firstParam } from "@/lib/search-params";
 import { isMemberTab, type MemberTab } from "./member-route";
 import { MemberTabs } from "./member-tabs";
 import { MemberHeader } from "./member-header";
-import { memberTabCounts } from "./member-tab-counts";
+import { tabCounts } from "@/components/record/tab-counts";
 import { OverviewTab } from "./overview-tab";
 import { MembershipsTab } from "./memberships-tab";
 import { BookingsTab } from "./bookings-tab";
@@ -40,7 +40,7 @@ export default async function MemberDetailsPage({
       <MemberHeader member={member} timeZone={timeZone} />
 
       <div className="min-w-0">
-        <MemberTabs activeTab={activeTab} counts={memberTabCounts(member)}>
+        <MemberTabs activeTab={activeTab} counts={tabCounts(member)}>
           {activeTab === "overview" && <OverviewTab member={member} />}
           {activeTab === "memberships" && (
             <MembershipsTab

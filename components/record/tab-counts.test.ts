@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { MemberDetailsDto } from "@/lib/service/HsService"
-import { invoiceCounts, memberTabCounts } from "./member-tab-counts"
+import type { CompanyDetailsDto, MemberDetailsDto } from "@/lib/service/HsService"
+import { invoiceCounts, tabCounts } from "./tab-counts"
 
 const member = {
   memberships: { total: 2, active: 1 },
@@ -11,9 +11,9 @@ const member = {
   invoices: { total: 3, open: 1, overdue: 1, byStatus: [{ status: "sent", count: 1 }, { status: "paid", count: 2 }] },
 } as unknown as MemberDetailsDto
 
-describe("memberTabCounts", () => {
+describe("tabCounts", () => {
   it("counts every row a tab lists, not only the ones that need work", () => {
-    expect(memberTabCounts(member)).toEqual({
+    expect(tabCounts(member)).toEqual({
       memberships: 2,
       bookings: 5,
       checkins: 40,
@@ -21,6 +21,13 @@ describe("memberTabCounts", () => {
       charges: 7,
       invoices: 3,
     })
+  })
+
+  it("counts the people of a company, who have no visits of their own there", () => {
+    const { checkins, ...shared } = member
+    const company = { ...shared, members: { total: 12, active: 3 } } as unknown as CompanyDetailsDto
+    expect(checkins.total).toBe(40)
+    expect(tabCounts(company)).toMatchObject({ members: 12, memberships: 2, checkins: undefined })
   })
 })
 
