@@ -1,4 +1,4 @@
-import { pendingBookings } from "@/components/shell/counts"
+import { countBookings, pendingBookings } from "@/components/shell/counts"
 import { loadPage } from "@/lib/load-page"
 import { getListBookings } from "@/lib/service"
 import type {
@@ -33,15 +33,20 @@ export async function BookingTableSection({
   const createdTo = firstParam(params.createdTo)
 
   const waiting = await pendingBookings()
-  const { tab, status, sort, from } = bookingListView(params, waiting, new Date())
+  const now = new Date()
+  const { tab, status, sort, from } = bookingListView(params, waiting, now)
+  const ahead = bookingListView({ ...params, status: "upcoming" }, waiting, now)
+  const filters = { q, source, resourceId, to, createdFrom, createdTo }
 
-  const [{ results, total }, stats, lookups, timeZone] = await Promise.all([
+  const [{ results, total }, stats, upcomingElsewhere, lookups, timeZone] = await Promise.all([
     loadPage<BookingDto>(
       "bookings",
-      getListBookings({ limit, offset, sort, q, status, source, resourceId, from, to, createdFrom, createdTo }),
+      getListBookings({ ...filters, limit, offset, sort, status, from }),
     ),
     // The dates in the URL, not the ones a tab adds: the counts describe every tab.
     bookingStats(q, resourceId, firstParam(params.from), to, source, createdFrom, createdTo),
+    // The stats count by status only. On its own tab the list already has the number.
+    tab === "upcoming" ? null : countBookings({ ...filters, status: ahead.status, from: ahead.from }),
     // Only bookable rooms: a booking of a retired one stays in the list, it is
     // just no longer a filter. The create dialog wants the same list.
     bookingLookups(),
@@ -59,6 +64,7 @@ export async function BookingTableSection({
       timeZone={timeZone}
       stats={stats}
       tab={tab}
+      upcoming={tab === "upcoming" ? (results && total) : upcomingElsewhere}
       waiting={q || source || resourceId || params.from || to || createdFrom || createdTo ? undefined : waiting}
       activeSource={source}
       activeResourceId={resourceId}

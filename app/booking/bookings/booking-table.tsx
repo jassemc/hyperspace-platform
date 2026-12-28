@@ -38,6 +38,8 @@ interface BookingTableProps {
   tab?: BookingTab
   /** The live number of waiting requests, as in the heading; the other counts are cached. */
   waiting?: number | null
+  /** How many are confirmed and not over yet; the stats do not say. */
+  upcoming?: number | null
   activeSource?: BookingSource
   activeResourceId?: string
   activeFrom?: string
@@ -68,6 +70,7 @@ export function BookingTable({
   activeStatus,
   tab,
   waiting,
+  upcoming,
   activeSource,
   activeResourceId,
   activeFrom,
@@ -109,7 +112,7 @@ export function BookingTable({
 
   const totals = bookingTotals(stats ?? null)
   const countFor = (status: string) => {
-    if (status === "upcoming") return undefined
+    if (status === "upcoming") return upcoming ?? undefined
     if (status === "pending" && typeof waiting === "number") return waiting
     return totals.countFor(status)
   }
