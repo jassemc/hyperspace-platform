@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { CheckField, Field, MoreFields, SelectField, TextArea, TextField } from "@/components/form/fields"
-import { FormDialog } from "@/components/form/form-dialog"
-import { SaveBlock } from "@/components/form/summary"
+import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
 import type { MemberDto, MemberSegment } from "@/lib/service/HsService"
@@ -38,6 +38,17 @@ export function MemberFormDialog(props: Readonly<MemberFormDialogProps>) {
 }
 
 function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialogProps>) {
+  const [about, setAbout] = useState({
+    fullName: member?.fullName ?? "",
+    phone: member?.phone ?? "",
+    email: member?.email ?? "",
+    segment: member?.segment ?? "",
+  })
+  const field = (name: keyof typeof about) => ({
+    name,
+    value: about[name],
+    onChange: (event: { target: { value: string } }) => setAbout({ ...about, [name]: event.target.value }),
+  })
   const [company, setCompany] = useState(() =>
     openingCustomer({ companyId: member?.companyId ?? undefined, name: member?.company?.name })
   )
@@ -49,13 +60,76 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
     onClose,
   })
 
+  const tabs: FormTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      content: (
+        <>
+          <TextField label="Full name" required autoComplete="off" data-autofocus {...field("fullName")} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField label="Phone" type="tel" placeholder="+216 22 123 456" autoComplete="off" {...field("phone")} />
+            <TextField label="Email" type="email" autoComplete="off" {...field("email")} />
+            <SelectField label="Occupation" {...field("segment")}>
+              <option value="">Not known</option>
+              {SEGMENT_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </SelectField>
+          </div>
+        </>
+      ),
+    },
+    {
+      value: "company",
+      label: "Company",
+      content: (
+        <div>
+          <CustomerPicker only="company" value={company} onChange={setCompany} hint="Leave it empty for someone on their own." />
+          {/* The API refuses both roles for someone without a company. */}
+          {company && (
+            <div className="mt-2">
+              <CheckField name="isBillingPerson" defaultChecked={member?.isBillingPerson}>Gets the company’s invoices</CheckField>
+              <CheckField name="isContactPerson" defaultChecked={member?.isContactPerson}>Is the company’s contact person</CheckField>
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      value: "notes",
+      label: "Tags and notes",
+      content: (
+        <>
+          <TextField name="tags" label="Tags" placeholder="founder, press" defaultValue={(member?.tags ?? []).join(", ")} hint="Separate them with commas." />
+          <Field id="notes" label="Notes" hint="Only staff see these.">
+            <TextArea id="notes" name="notes" rows={6} defaultValue={member?.notes ?? ""} />
+          </Field>
+        </>
+      ),
+    },
+  ]
+
   return (
     <FormDialog
-      small
+      tabs={tabs}
       title={member ? "Edit member" : "New member"}
       onClose={onClose}
       onSubmit={save}
-      aside={<SaveBlock label={member ? "Save changes" : "Add member"} pending={pending} error={error} />}
+      aside={
+        <>
+          <SummaryFacts
+            facts={[
+              { label: "Name", value: about.fullName.trim(), empty: "No name yet" },
+              { label: "Phone", value: about.phone.trim(), empty: "None" },
+              { label: "Email", value: about.email.trim(), empty: "None" },
+              { label: "Occupation", value: SEGMENT_OPTIONS.find(({ value }) => value === about.segment)?.label, empty: "Not known" },
+              { label: "Company", value: company?.title, empty: "On their own" },
+            ]}
+          />
+          <SaveBlock label={member ? "Save changes" : "Add member"} pending={pending} error={error} />
+        </>
+      }
     >
       {member && (
         <>
@@ -63,37 +137,6 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
           <input type="hidden" name="previousCompanyId" value={member.companyId ?? ""} />
         </>
       )}
-      <TextField name="fullName" label="Full name" defaultValue={member?.fullName ?? ""} required autoComplete="off" data-autofocus />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="phone" label="Phone" type="tel" placeholder="+216 22 123 456" defaultValue={member?.phone ?? ""} autoComplete="off" />
-        <TextField name="email" label="Email" type="email" defaultValue={member?.email ?? ""} autoComplete="off" />
-      </div>
-
-      <div>
-        <CustomerPicker only="company" value={company} onChange={setCompany} hint="Leave it empty for someone on their own." />
-        {/* The API refuses both roles for someone without a company. */}
-        {company && (
-          <div className="mt-2">
-            <CheckField name="isBillingPerson" defaultChecked={member?.isBillingPerson}>Gets the company’s invoices</CheckField>
-            <CheckField name="isContactPerson" defaultChecked={member?.isContactPerson}>Is the company’s contact person</CheckField>
-          </div>
-        )}
-      </div>
-
-      <MoreFields label="Occupation, tags and notes" defaultOpen={Boolean(member)}>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <SelectField name="segment" label="Occupation" defaultValue={member?.segment ?? ""}>
-            <option value="">Not known</option>
-            {SEGMENT_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </SelectField>
-          <TextField name="tags" label="Tags" placeholder="founder, press" defaultValue={(member?.tags ?? []).join(", ")} hint="Separate them with commas." />
-        </div>
-        <Field id="notes" label="Notes" hint="Only staff see these.">
-          <TextArea id="notes" name="notes" defaultValue={member?.notes ?? ""} />
-        </Field>
-      </MoreFields>
     </FormDialog>
   )
 }

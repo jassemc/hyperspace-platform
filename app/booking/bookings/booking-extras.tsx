@@ -41,7 +41,7 @@ export function BookingExtras({
   // API refuses the patch (`extra_not_offered`) while it is selected.
   const bookedButGone = initialExtraIds
     .filter((id) => !availableExtras.some((extra) => extra.id === id))
-    .map((id) => ({ id, name: "No longer offered", priceHt: 0 }))
+    .map((id) => ({ id, name: "No longer offered" }))
   const pickerExtras = [...availableExtras, ...bookedButGone]
 
   if (pickerExtras.length === 0) return null

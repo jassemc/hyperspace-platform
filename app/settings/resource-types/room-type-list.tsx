@@ -31,7 +31,7 @@ export function RoomTypeList({
         searchText={(type) => [type.name, type.slug, usedAs(type)].join(" ")}
         tabs={[
           { label: "All", test: () => true },
-          ...TYPE_USES.map(({ value, flags }) => ({ label: usedAs(flags), test: (type: ResourceTypeDto) => typeUseOf(type) === value })),
+          ...TYPE_USES.filter(({ value }) => types?.some((type) => typeUseOf(type) === value)).map(({ value, flags }) => ({ label: usedAs(flags), test: (type: ResourceTypeDto) => typeUseOf(type) === value })),
         ]}
         card={(type) => (
           <RoomTypeCard
