@@ -1,0 +1,24 @@
+import { dayKey } from "@/lib/format"
+import type { WithholdingReportDto } from "@/lib/service/HsService"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
+
+/** Quoted; a text that starts like a formula gets an apostrophe, or a spreadsheet would run it. */
+const cell = (text: string) => `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`
+
+const money = (amount: number) => amount.toFixed(3).replace(".", ",")
+
+/** For a spreadsheet set to French, as the accountant's is: semicolons, decimal commas, and a mark that says UTF-8. */
+export function withholdingsCsv({ rows, total }: WithholdingReportDto): string {
+  const lines = [
+    ["Date", "Client", "Facture", "N° de certificat", "Montant retenu (TND)"].map(cell),
+    ...rows.map((row) => [
+      dayKey(row.paidAt, DEFAULT_TIMEZONE).split("-").reverse().join("/"),
+      cell(row.customerName),
+      cell(row.invoiceNumber),
+      cell(row.certificateNumber),
+      money(row.amount),
+    ]),
+    [cell("Total"), "", "", "", money(total)],
+  ]
+  return `\uFEFF${lines.map((line) => line.join(";")).join("\r\n")}\r\n`
+}

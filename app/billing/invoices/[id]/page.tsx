@@ -6,7 +6,7 @@ import { ArrowLeft, Download } from "lucide-react"
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
 import { apiString } from "@/lib/api-value"
-import { formatDate, formatPriceHt, formatVatRate } from "@/lib/format"
+import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import {
     Table,
@@ -48,6 +48,8 @@ export default async function InvoicePage({
 
     const billedTo = company?.billingName || company?.name || member?.fullName || "Unknown customer"
     const outstanding = leftToPay(invoice)
+    const withholdings = invoice.withholdings ?? []
+    const withheld = withholdings.reduce((sum, { amount }) => sum + amount, 0)
 
     return (
         <div className="w-full py-6">
@@ -165,9 +167,18 @@ export default async function InvoicePage({
                             <dt>Total TTC</dt>
                             <dd className="tabular-nums">{formatPriceHt(invoice.totalTtc)}</dd>
                         </div>
+                        {withholdings.map(({ certificateNumber, amount }, index) => (
+                            <div key={index} className="flex w-56 justify-between gap-4">
+                                <dt className="min-w-0 text-muted-foreground">
+                                    Retenue à la source
+                                    <span className="block text-xs wrap-anywhere">Certificate {certificateNumber}</span>
+                                </dt>
+                                <dd className="shrink-0 tabular-nums">{formatPriceHt(amount)}</dd>
+                            </div>
+                        ))}
                         <div className="flex w-56 justify-between">
-                            <dt className="text-muted-foreground">Paid</dt>
-                            <dd className="tabular-nums">{formatPriceHt(invoice.paid)}</dd>
+                            <dt className="text-muted-foreground">{withholdings.length > 0 ? "Received" : "Paid"}</dt>
+                            <dd className="tabular-nums">{formatSum(invoice.paid - withheld)}</dd>
                         </div>
                     </dl>
                 </section>
