@@ -3,7 +3,7 @@ import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
 import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
-import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
+import { NewLeadsBadge, OperationsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
 import { TopBar } from "./top-bar"
 
@@ -34,6 +34,11 @@ export async function StaffShell({
       "/community/opportunities": (
         <Suspense fallback={null}>
           <NewLeadsBadge />
+        </Suspense>
+      ),
+      Operations: (
+        <Suspense fallback={null}>
+          <OperationsBadge />
         </Suspense>
       ),
     },
