@@ -9,7 +9,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { formatSum } from "@/lib/format"
 import type { PaymentMethod } from "@/lib/service/HsService"
 import { recordPaymentAction } from "./actions"
-import { PAYMENT_METHODS, referenceField } from "./payment-methods"
+import { PAYMENT_METHODS, referenceField, startAmount } from "./payment-methods"
 
 /** The API's refusals for a payment, in the UI's words. */
 const PAYMENT_PROBLEMS: Record<string, string> = {
@@ -35,9 +35,15 @@ export function RecordPaymentDialog({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [amount, setAmount] = useState(String(invoice.outstanding))
   const [method, setMethod] = useState<PaymentMethod>("virement")
+  const [amount, setAmount] = useState(() => startAmount(method, invoice.outstanding))
   const [reference, setReference] = useState("")
+
+  const chooseMethod = (next: PaymentMethod) => {
+    // An amount someone typed stays.
+    if (amount === startAmount(method, invoice.outstanding)) setAmount(startAmount(next, invoice.outstanding))
+    setMethod(next)
+  }
 
   /** Closed, so nobody records it a second time without looking. */
   const unsure = () => {
@@ -104,7 +110,7 @@ export function RecordPaymentDialog({
           onChange={(event) => setAmount(event.target.value)}
           hint={!wrong && rest > 0 ? `${formatSum(rest)} stays open.` : `${formatSum(invoice.outstanding)} is left to pay.`}
         />
-        <SelectField name="method" label="Paid by" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+        <SelectField name="method" label="Paid by" value={method} onChange={(event) => chooseMethod(event.target.value as PaymentMethod)}>
           {PAYMENT_METHODS.map(({ value, label }) => (
             <option key={value} value={value}>{label}</option>
           ))}

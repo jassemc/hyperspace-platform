@@ -1,16 +1,31 @@
 "use client"
 
 import { createContext, use, type ReactNode } from "react"
+import type { BusinessSettingsDto } from "@/lib/service/HsService"
 
-const VatRate = createContext<Promise<number | undefined> | null>(null)
+type Defaults = Pick<BusinessSettingsDto, "vatRate" | "stampDuty">
 
-/** Gives the forms inside it the VAT rate from the business settings; undefined when it could not be loaded. */
-export function VatDefault({ rate, children }: Readonly<{ rate: Promise<number | undefined>; children: ReactNode }>) {
-  return <VatRate value={rate}>{children}</VatRate>
+const Settings = createContext<Promise<Defaults | undefined> | null>(null)
+
+/** Gives the forms inside it the VAT rate and the timbre; undefined when they could not be loaded. */
+export function BillingDefaults({
+  settings,
+  children,
+}: Readonly<{ settings: Promise<Defaults | undefined>; children: ReactNode }>) {
+  return <Settings value={settings}>{children}</Settings>
+}
+
+function useDefaults(): Defaults {
+  const settings = use(Settings)
+  return (settings && use(settings)) ?? { vatRate: 19, stampDuty: 1 }
 }
 
 /** The VAT rate a new price starts with, in percent. */
 export function useVatDefault(): number {
-  const rate = use(VatRate)
-  return (rate && use(rate)) ?? 19
+  return useDefaults().vatRate
+}
+
+/** The timbre fiscal a new invoice gets, in TND. */
+export function useStampDuty(): number {
+  return useDefaults().stampDuty
 }

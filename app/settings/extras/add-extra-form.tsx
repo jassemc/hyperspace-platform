@@ -7,7 +7,7 @@ import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-f
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { useVatDefault } from "@/components/form/vat-default"
+import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
 import { getListAmenities } from "@/lib/service"
 import type { AmenityDto, ExtraDto } from "@/lib/service/HsService"

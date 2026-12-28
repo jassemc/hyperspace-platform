@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -74,6 +75,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
+  const stampDuty = useStampDuty()
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
   const { save, pending, error, state } = useFormSave<ActionState>({
@@ -112,7 +114,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           />
           {ticked.length > 0 && (
             <SummarySection>
-              <SummaryPrice {...invoiceTotals(ticked)} totalLabel="To pay" />
+              <SummaryPrice {...invoiceTotals(ticked, stampDuty)} totalLabel="To pay" />
             </SummarySection>
           )}
           <SaveBlock

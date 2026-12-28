@@ -14,3 +14,8 @@ export function referenceField(method: PaymentMethod): { label: string; hint: st
     ? { label: "Certificate number", hint: "On the certificate the client gives you.", required: true }
     : { label: "Reference", hint: "The number of the transfer or the receipt.", required: false }
 }
+
+/** What the amount starts with. Tax withheld is only a part, so its amount has to be typed. */
+export function startAmount(method: PaymentMethod, outstanding: number): string {
+  return method === "withholding" ? "" : String(outstanding)
+}

@@ -9,7 +9,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { useVatDefault } from "@/components/form/vat-default"
+import { useVatDefault } from "@/components/form/billing-defaults"
 import { formatPriceHt, formatTtc, priceTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, PlanKind, ResourceTypeDto } from "@/lib/service/HsService"

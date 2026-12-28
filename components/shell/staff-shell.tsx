@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react"
-import { VatDefault } from "@/components/form/vat-default"
+import { BillingDefaults } from "@/components/form/billing-defaults"
 import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
 import { businessSettings } from "@/lib/business-settings"
@@ -23,7 +23,10 @@ export async function StaffShell({
   const admin = isAdmin()
   // An account without a role is sent away, maybe before the menu looks at this.
   admin.catch(() => {})
-  const vatRate = businessSettings().then((settings) => settings?.vatRate)
+  // Only these two: the rest of the settings has no place in every page.
+  const billing = businessSettings().then((settings) =>
+    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty } : undefined,
+  )
   const nav = {
     user,
     admin,
@@ -43,7 +46,7 @@ export async function StaffShell({
   }
 
   return (
-    <VatDefault rate={vatRate}>
+    <BillingDefaults settings={billing}>
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
           <MainNav {...nav} />
@@ -56,6 +59,6 @@ export async function StaffShell({
         </div>
         <PhoneNav {...nav} />
       </div>
-    </VatDefault>
+    </BillingDefaults>
   )
 }
