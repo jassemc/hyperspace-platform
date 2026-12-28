@@ -14,6 +14,7 @@ export const STATS_CACHE_TAGS = {
   companies: "stats:companies",
   resourceTypes: "stats:resource-types",
   locations: "stats:locations",
+  businessSettings: "stats:business-settings",
 } as const
 
 export type StatsCacheTag = (typeof STATS_CACHE_TAGS)[keyof typeof STATS_CACHE_TAGS]

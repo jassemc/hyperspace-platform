@@ -7,6 +7,7 @@ import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryPrice } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { useVatDefault } from "@/components/form/vat-default"
 import type { ActionState } from "@/lib/action-state"
 import { formatTtc, priceTtc } from "@/lib/format"
 import { createChargeAction } from "./actions"
@@ -32,7 +33,8 @@ function ChargeForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
   )
   const [kind, setKind] = useState<CreatableChargeKind>("one_off")
   const [amount, setAmount] = useState("")
-  const [vatRate, setVatRate] = useState("19")
+  const vatDefault = useVatDefault()
+  const [vatRate, setVatRate] = useState(String(vatDefault))
   const { save, pending, error } = useFormSave<ActionState>({
     action: createChargeAction,
     done: "Charge added",
@@ -75,7 +77,7 @@ function ChargeForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
           type="number"
           inputMode="decimal"
           min="0"
-          step="0.5"
+          step="0.01"
           required
           value={vatRate}
           onChange={(event) => setVatRate(event.target.value)}

@@ -7,6 +7,7 @@ import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-f
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/vat-default"
 import type { ActionState } from "@/lib/action-state"
 import { getListAmenities } from "@/lib/service"
 import type { AmenityDto, ExtraDto } from "@/lib/service/HsService"
@@ -25,7 +26,8 @@ export function AddExtraForm(props: Readonly<AddExtraFormProps>) {
 }
 
 function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>) {
-  const [price, setPrice] = useState(() => startPrice(extra))
+  const vatDefault = useVatDefault()
+  const [price, setPrice] = useState(() => startPrice(extra, vatDefault))
   const [amenityId, setAmenityId] = useState(extra?.amenityId ?? "")
   const amenities = useList<AmenityDto>(loadAmenities)
   const { save, pending, error } = useFormSave<ActionState>({

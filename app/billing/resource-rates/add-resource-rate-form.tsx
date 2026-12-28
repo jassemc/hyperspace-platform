@@ -9,6 +9,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/vat-default"
 import type { ActionState } from "@/lib/action-state"
 import { formatPriceHt } from "@/lib/format"
 import { getListExtras, getListResourceTypes } from "@/lib/service"
@@ -36,7 +37,8 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
   const extras = useList<ExtraDto>(loadExtras)
   const [typeId, setTypeId] = useState("")
   const [wanted, setWanted] = useState<RateIntervalType>("hour")
-  const [price, setPrice] = useState(() => startPrice(rate))
+  const vatDefault = useVatDefault()
+  const [price, setPrice] = useState(() => startPrice(rate, vatDefault))
   const [extraIds, setExtraIds] = useState(() => (rate?.extras ?? []).map(({ id }) => id))
   const { save, pending, error } = useFormSave<ActionState>({
     action: rate ? updateResourceRateAction : createResourceRateAction,

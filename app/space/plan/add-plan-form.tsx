@@ -9,6 +9,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/vat-default"
 import { formatPriceHt, formatTtc, priceTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, PlanKind, ResourceTypeDto } from "@/lib/service/HsService"
@@ -47,7 +48,8 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
   const [name, setName] = useState(plan?.name ?? "")
   const [kind, setKind] = useState<PlanKind>(plan?.kind ?? "recurring")
   const [cycleMonths, setCycleMonths] = useState(String(plan?.cycleMonths ?? 1))
-  const [price, setPrice] = useState(() => startPrice(plan))
+  const vatDefault = useVatDefault()
+  const [price, setPrice] = useState(() => startPrice(plan, vatDefault))
   const [deposit, setDeposit] = useState(String(plan?.deposit ?? 0))
   const [setupFee, setSetupFee] = useState(String(plan?.setupFee ?? 0))
   const [categoryId, setCategoryId] = useState(plan?.categoryId ?? "")

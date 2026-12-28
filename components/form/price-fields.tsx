@@ -10,8 +10,8 @@ export interface Price {
   vatRate: string
 }
 
-export function startPrice(from?: { priceHt: number; vatRate: number } | null): Price {
-  return { priceHt: from ? String(from.priceHt) : "", vatRate: String(from?.vatRate ?? 19) }
+export function startPrice(from: { priceHt: number; vatRate: number } | null | undefined, vatDefault: number): Price {
+  return { priceHt: from ? String(from.priceHt) : "", vatRate: String(from?.vatRate ?? vatDefault) }
 }
 
 export function PriceFields({ value, onChange }: Readonly<{ value: Price; onChange: (value: Price) => void }>) {
