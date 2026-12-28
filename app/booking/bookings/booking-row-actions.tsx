@@ -34,6 +34,9 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
     if (!open) setAsking(null)
   }
 
+  // A cancelled booking has nothing left to do, so no menu of grey items.
+  if (!can.canEdit && !can.canConfirm && !can.canMarkNoShow && !can.canCancel) return null
+
   return (
     <>
       {/* Non-modal: a modal menu that hands off to a dialog races on the

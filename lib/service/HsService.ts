@@ -6054,7 +6054,7 @@ export namespace Api {
   }
 
   /**
-   * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+   * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
    * @tags Plans
    * @name UpdatePlan
    * @summary Update a plan (archive+clone when in use)
@@ -6076,6 +6076,33 @@ export namespace Api {
     };
     export type RequestQuery = {};
     export type RequestBody = UpdatePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanDto;
+  }
+
+  /**
+   * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+   * @tags Plans
+   * @name ArchivePlan
+   * @summary Stop selling a plan
+   * @request POST:/api/v1/plans/{id}/archive
+   * @secure
+   * @response `200` `(PlanDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanDto`
+   */
+  export namespace ArchivePlan {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = PlanDto;
   }
@@ -7965,7 +7992,7 @@ export namespace Api {
   }
 
   /**
-   * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today.
+   * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today. A pause resumed on the day it started is removed, as it never lasted a day.
    * @tags Memberships
    * @name ResumeMembership
    * @summary Resume a paused membership
@@ -10460,7 +10487,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+     * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
      *
      * @tags Plans
      * @name UpdatePlan
@@ -10484,6 +10511,33 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+     *
+     * @tags Plans
+     * @name ArchivePlan
+     * @summary Stop selling a plan
+     * @request POST:/api/v1/plans/{id}/archive
+     * @secure
+     * @response `200` `(PlanDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanDto`
+     */
+    archivePlan: (id: string, params: RequestParams = {}) =>
+      this.http.request<PlanDto, ResponseErrorDto | PlanDto>({
+        path: `/api/v1/plans/${id}/archive`,
+        method: "POST",
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -12188,7 +12242,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today.
+     * @description Closes the open pause. endsAt is the first ACTIVE day again and defaults to today. A pause resumed on the day it started is removed, as it never lasted a day.
      *
      * @tags Memberships
      * @name ResumeMembership
