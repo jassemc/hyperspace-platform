@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { PAYMENT_METHODS, referenceField, startAmount } from "./payment-methods"
+import { PAYMENT_METHODS, referenceField, startPayment, withMethod } from "./payment-methods"
 
 describe("referenceField", () => {
   it("asks for the certificate number of a retenue à la source", () => {
@@ -13,13 +13,27 @@ describe("referenceField", () => {
   })
 })
 
-describe("startAmount", () => {
+describe("withMethod", () => {
+  const start = startPayment(1191)
+
   it("starts from what is left to pay", () => {
-    expect(startAmount("virement", 17.85)).toBe("17.85")
+    expect(start).toEqual({ method: "virement", amount: "1191", reference: "" })
   })
 
-  it("stays empty for a retenue à la source, which is only a part", () => {
-    expect(startAmount("withholding", 1191)).toBe("")
+  it("empties the amount for a retenue à la source, and brings it back", () => {
+    const withheld = withMethod(start, "withholding", 1191)
+    expect(withheld.amount).toBe("")
+    expect(withMethod(withheld, "cash", 1191).amount).toBe("1191")
+  })
+
+  it("keeps an amount that was typed", () => {
+    expect(withMethod({ ...start, amount: "17.85" }, "withholding", 1191).amount).toBe("17.85")
+  })
+
+  it("does not take a transfer's reference for a certificate number", () => {
+    const transfer = { ...start, reference: "VIR-4471" }
+    expect(withMethod(transfer, "withholding", 1191).reference).toBe("")
+    expect(withMethod(transfer, "check", 1191).reference).toBe("VIR-4471")
   })
 })
 

@@ -12,7 +12,7 @@ import { exampleNumber } from "./invoice-number"
 
 export default async function BusinessPage() {
   const [settings, canManage] = await Promise.all([
-    // Not the cached copy: the form sends every field back, so an old one would undo a change.
+    // Not the cached copy: the form has to open with what is saved now.
     loadOrNull<BusinessSettingsDto>("business settings", getBusinessSettings()),
     isAdmin(),
   ])

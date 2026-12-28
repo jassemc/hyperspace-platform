@@ -15,17 +15,17 @@ export function BillingDefaults({
   return <Settings value={settings}>{children}</Settings>
 }
 
-function useDefaults(): Defaults {
+function useDefaults(): Defaults | undefined {
   const settings = use(Settings)
-  return (settings && use(settings)) ?? { vatRate: 19, stampDuty: 1 }
+  return settings ? use(settings) : undefined
 }
 
 /** The VAT rate a new price starts with, in percent. */
 export function useVatDefault(): number {
-  return useDefaults().vatRate
+  return useDefaults()?.vatRate ?? 19
 }
 
-/** The timbre fiscal a new invoice gets, in TND. */
-export function useStampDuty(): number {
-  return useDefaults().stampDuty
+/** The timbre fiscal a new invoice gets, in TND. Undefined when it could not be loaded. */
+export function useStampDuty(): number | undefined {
+  return useDefaults()?.stampDuty
 }

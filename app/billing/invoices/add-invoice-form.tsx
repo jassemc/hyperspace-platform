@@ -20,7 +20,7 @@ const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
-  business_settings_incomplete: "Fill in your business details under Billing, Business first.",
+  business_settings_incomplete: "The business details under Billing, Business are not filled in yet. An administrator has to do that first.",
 }
 
 interface AddInvoiceFormProps {
@@ -114,7 +114,11 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           />
           {ticked.length > 0 && (
             <SummarySection>
-              <SummaryPrice {...invoiceTotals(ticked, stampDuty)} totalLabel="To pay" />
+              <SummaryPrice
+                {...invoiceTotals(ticked, stampDuty ?? 0)}
+                totalLabel="To pay"
+                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+              />
             </SummarySection>
           )}
           <SaveBlock

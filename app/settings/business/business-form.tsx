@@ -26,7 +26,7 @@ export function EditBusinessButton({ settings }: Readonly<{ settings: BusinessSe
 function BusinessForm({ settings, onClose }: Readonly<{ settings: BusinessSettingsDto; onClose: () => void }>) {
   const [prefix, setPrefix] = useState(settings.invoicePrefix)
   const { save, pending, error } = useFormSave<ActionState>({
-    action: updateBusinessSettingsAction,
+    action: (previous, data) => updateBusinessSettingsAction(previous, data, settings),
     done: "Business details saved",
     fallback: "The business details could not be saved.",
     onClose,
@@ -37,7 +37,7 @@ function BusinessForm({ settings, onClose }: Readonly<{ settings: BusinessSettin
     <FormDialog
       small
       title="Edit business"
-      description="Invoices already issued stay as they are."
+      description="New invoices keep the details they were issued with. Invoices from before this page show the details as they are now."
       onClose={onClose}
       onSubmit={save}
       aside={<SaveBlock label="Save changes" pending={pending} error={error} />}

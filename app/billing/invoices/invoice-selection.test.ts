@@ -24,6 +24,9 @@ describe("invoiceTotals", () => {
     expect(totals.total).toBe("0 TND")
     expect(totals.lines).toHaveLength(2)
   })
+  it("leaves the timbre off a credit note", () => {
+    expect(invoiceTotals([{ amountHt: -10, vat: -1.9 }], 1).total).toBe("-11.9 TND")
+  })
   it("is zero with nothing ticked", () => {
     expect(invoiceTotals([], 1).total).toBe("0 TND")
   })

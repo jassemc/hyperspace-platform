@@ -16,6 +16,29 @@ export function referenceField(method: PaymentMethod): { label: string; hint: st
 }
 
 /** What the amount starts with. Tax withheld is only a part, so its amount has to be typed. */
-export function startAmount(method: PaymentMethod, outstanding: number): string {
+function startAmount(method: PaymentMethod, outstanding: number): string {
   return method === "withholding" ? "" : String(outstanding)
+}
+
+export interface PaymentFields {
+  method: PaymentMethod
+  amount: string
+  reference: string
+}
+
+export const startPayment = (outstanding: number): PaymentFields => ({
+  method: "virement",
+  amount: startAmount("virement", outstanding),
+  reference: "",
+})
+
+/** An amount someone typed stays. A transfer's reference never becomes a certificate number, or the other way round. */
+export function withMethod(fields: PaymentFields, method: PaymentMethod, outstanding: number): PaymentFields {
+  const untouched = fields.amount === startAmount(fields.method, outstanding)
+  const sameReference = referenceField(fields.method).label === referenceField(method).label
+  return {
+    method,
+    amount: untouched ? startAmount(method, outstanding) : fields.amount,
+    reference: sameReference ? fields.reference : "",
+  }
 }
