@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CustomerPicker } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
+import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
 import { wallClockToUtcMs } from "@/lib/slots"
@@ -37,6 +38,7 @@ interface BookingFormDialogProps {
 
 const PROBLEMS: Record<string, string> = {
   booking_conflict: "That time was just taken. Pick another time or another room.",
+  member_email_taken: EMAIL_TAKEN,
   booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
   // A new time, extras or discount together with a no-show mark, or after one.
   booking_not_reschedulable: "The time, extras and discount of a no-show cannot be changed. Its title and notes can.",
@@ -97,8 +99,8 @@ function BookingForm({
   // booking's own time taken.
   const formRef = useRef<HTMLFormElement>(null)
   const [answer, setAnswer] = useState<{ asked: string; result: ActionState } | null>(null)
-  const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null })
-  const choices = JSON.stringify([resourceId, customer?.id, time, [...extraIds].sort(), discountId])
+  const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null }) ?? newPersonGap(customer?.person)
+  const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), discountId])
   const asked = editing || missing ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
@@ -210,7 +212,7 @@ function BookingForm({
           locked={editing ? "To change the room, cancel this booking and make a new one." : undefined}
         />
         {(customer || !editing) && (
-          <CustomerPicker value={customer} onChange={setCustomer} locked={editing ? "The customer stays the same." : undefined} />
+          <CustomerPicker addNew value={customer} onChange={setCustomer} locked={editing ? "The customer stays the same." : undefined} />
         )}
       </div>
 
