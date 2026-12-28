@@ -7,26 +7,33 @@ import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { FileText, Download } from "lucide-react"
-import { formatDate, formatPriceHt } from "@/lib/format"
+import { formatDate, formatPriceHt, todayInTunis } from "@/lib/format"
+import { dueWords } from "@/components/record/account"
 import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "./invoice-status"
 import { leftToPay } from "./left-to-pay"
 import { InvoiceActionButtons } from "./invoice-actions-buttons"
+import { InvoiceRowMenu } from "./invoice-row-menu"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
+  /** One menu a row instead of buttons, and a late invoice says so. */
+  framed?: boolean
 }
 
 export const createColumns = ({
   hideCustomer = false,
+  framed = false,
 }: ColumnsProps): ColumnDef<InvoiceDto>[] => {
   const columns: ColumnDef<InvoiceDto>[] = [
   {
     accessorKey: "number",
     header: "Number",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => (
       <RowLink
         href={`/billing/invoices/${row.original.id}`}
+        className={framed ? "text-base" : undefined}
       >
         {row.original.number ?? "Draft invoice"}
       </RowLink>
@@ -45,6 +52,7 @@ export const createColumns = ({
   {
     accessorKey: "issuedAt",
     header: "Dates",
+    meta: { stacked: "col-start-1 row-start-2" },
     cell: ({ row }) => {
       const invoice = row.original
       return (
@@ -58,6 +66,7 @@ export const createColumns = ({
   {
     accessorKey: "totalTtc",
     header: "Total",
+    meta: { stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => {
       const invoice = row.original
       return (
@@ -73,12 +82,16 @@ export const createColumns = ({
   {
     accessorKey: "paid",
     header: "Paid",
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end @max-2xl:text-right" },
     cell: ({ row }) => {
       const invoice = row.original
       const outstanding = leftToPay(invoice)
       return (
         <div className="flex flex-col">
-          <span>{formatPriceHt(invoice.paid)}</span>
+          <span>
+            {formatPriceHt(invoice.paid)}
+            {framed && <span className="hidden @max-2xl:inline"> paid</span>}
+          </span>
           {outstanding > 0 && (
             <span className="text-xs text-muted-foreground">{formatPriceHt(outstanding)} left</span>
           )}
@@ -95,8 +108,12 @@ export const createColumns = ({
   {
     accessorKey: "status",
     header: "Status",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
       const value = row.getValue<InvoiceStatus>("status")
+      if (framed && row.original.totalTtc > 0 && dueWords(row.original, todayInTunis()).late) {
+        return <StatusTag tone="bad">Overdue</StatusTag>
+      }
       return (
         <StatusTag tone={INVOICE_STATUS_TONES[value] ?? "off"}>
           {INVOICE_STATUS_LABELS[value] ?? value}
@@ -106,10 +123,12 @@ export const createColumns = ({
   },
   {
     id: "actions",
-    header: "Actions",
+    header: framed ? () => <span className="sr-only">Actions</span> : "Actions",
+    meta: { className: framed ? "text-right" : undefined, stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => {
       const invoice = row.original
       const outstanding = leftToPay(invoice)
+      if (framed) return <InvoiceRowMenu invoice={invoice} />
       return (
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" asChild title="Open and print">
@@ -137,5 +156,5 @@ export const createColumns = ({
     },
   },
   ]
-  return columns.filter((column) => !(hideCustomer && column.id === "billedTo"))
+  return columns.filter((column) => !(hideCustomer && column.id === "billedTo") && !(framed && column.id === "charges"))
 }

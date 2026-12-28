@@ -659,7 +659,7 @@ export function DataTable<TData, TValue>({
                             ))
                         ) : (
                             <TableRow role="row" className={cn(stacked && "@max-2xl:block")}>
-                                <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:block")}>
+                                <TableCell role="cell" colSpan={columns.length} className={cn("h-40 text-center", stacked && "@max-2xl:grid @max-2xl:place-items-center")}>
                                     {noRows}
                                 </TableCell>
                             </TableRow>

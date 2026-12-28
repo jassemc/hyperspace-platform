@@ -119,17 +119,9 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
       if (!value) return <NoValue />
 
       return (
-        <div className="flex items-center gap-1.5">
-          <StatusTag tone={MEMBER_STATUS_TONES[value] ?? "off"}>
-            {MEMBER_STATUS_LABELS[value] ?? formatEnumLabel(value)}
-          </StatusTag>
-          {/* A pinned status was set by staff rather than derived from activity. */}
-          {row.original.statusOverride && (
-            <span className="text-[10px] text-muted-foreground" title="Manually pinned">
-              pinned
-            </span>
-          )}
-        </div>
+        <StatusTag tone={MEMBER_STATUS_TONES[value] ?? "off"}>
+          {MEMBER_STATUS_LABELS[value] ?? formatEnumLabel(value)}
+        </StatusTag>
       )
     },
   },

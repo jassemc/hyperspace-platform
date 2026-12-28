@@ -49,7 +49,7 @@ export function ListPageLoading({ skeleton = <TableSkeleton /> }: Readonly<{ ske
     <div className="w-full pt-6 pb-8">
       <div className="flex items-center justify-between gap-6 px-4 pb-4">
         <Skeleton className="h-8 w-56 md:h-12.5" />
-        <Skeleton className="h-9 w-32" />
+        <Skeleton className="h-11 w-36 rounded-lg" />
       </div>
       {skeleton}
     </div>

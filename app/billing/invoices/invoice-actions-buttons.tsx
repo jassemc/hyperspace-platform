@@ -7,7 +7,6 @@ import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import {
   AlertDialog,
-  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -27,17 +26,14 @@ interface InvoiceActionButtonsProps {
   canVoid: boolean
 }
 
-export function InvoiceActionButtons({
+/** Voiding is irreversible, so it always confirms first. */
+export function VoidInvoiceAlert({
   invoiceId,
-  invoiceNumber,
-  outstanding,
-  canPay,
-  canVoid,
-}: Readonly<InvoiceActionButtonsProps>) {
-  const label = invoiceNumber ?? "this draft invoice"
-
+  label,
+  open,
+  onOpenChange,
+}: Readonly<{ invoiceId: string; label: string; open: boolean; onOpenChange: (open: boolean) => void }>) {
   const router = useRouter()
-  const [paying, setPaying] = useState(false)
   const [pending, setPending] = useState(false)
 
   const submitVoid = async () => {
@@ -48,6 +44,7 @@ export function InvoiceActionButtons({
       const result = await voidInvoiceAction({}, formData)
       if (result.success) {
         toast.success(`${label} voided`)
+        onOpenChange(false)
         router.refresh()
       } else {
         toast.error(result.error ?? "Failed to void invoice")
@@ -56,6 +53,38 @@ export function InvoiceActionButtons({
       setPending(false)
     }
   }
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Void {label}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Voiding cannot be undone. The charges on it return to uninvoiced.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Keep it</AlertDialogCancel>
+          <Button variant="destructive" disabled={pending} onClick={submitVoid}>
+            {pending ? "Voiding..." : "Void invoice"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+export function InvoiceActionButtons({
+  invoiceId,
+  invoiceNumber,
+  outstanding,
+  canPay,
+  canVoid,
+}: Readonly<InvoiceActionButtonsProps>) {
+  const label = invoiceNumber ?? "this draft invoice"
+
+  const [paying, setPaying] = useState(false)
+  const [voiding, setVoiding] = useState(false)
 
   return (
     <>
@@ -79,36 +108,19 @@ export function InvoiceActionButtons({
         />
       )}
 
-      {/* Voiding is irreversible, so it always confirms first. */}
       {canVoid && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              title="Void invoice"
-              className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950 dark:border-red-800"
-            >
-              <Ban className="h-4 w-4" />
-              <span className="sr-only">Void</span>
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Void {label}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Voiding cannot be undone. The charges on it return to uninvoiced.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={pending}>Keep it</AlertDialogCancel>
-              <Button variant="destructive" disabled={pending} onClick={submitVoid}>
-                {pending ? "Voiding..." : "Void invoice"}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button
+          variant="outline"
+          size="sm"
+          title="Void invoice"
+          onClick={() => setVoiding(true)}
+          className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950 dark:border-red-800"
+        >
+          <Ban className="h-4 w-4" />
+          <span className="sr-only">Void</span>
+        </Button>
       )}
+      <VoidInvoiceAlert invoiceId={invoiceId} label={label} open={voiding} onOpenChange={setVoiding} />
     </>
   )
 }

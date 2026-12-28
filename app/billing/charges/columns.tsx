@@ -13,16 +13,30 @@ import { apiString } from "@/lib/api-value"
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
+  /** In a framed list the code sits under the description and an invoiced charge links to its invoice. */
+  framed?: boolean
 }
 
 export const createColumns = ({
   hideCustomer = false,
+  framed = false,
 }: ColumnsProps): ColumnDef<ChargeDto>[] => {
   const columns: ColumnDef<ChargeDto>[] = [
   {
     accessorKey: "description",
     header: "Description",
-    cell: ({ row }) => <span>{row.getValue<string>("description")}</span>,
+    meta: { className: framed ? "whitespace-normal" : undefined, stacked: "col-span-2 row-start-1 min-w-0" },
+    cell: ({ row }) => {
+      const description = row.getValue<string>("description")
+      if (!framed) return <span>{description}</span>
+      const code = apiString(row.original.discountCode)
+      return (
+        <div className="flex flex-col wrap-anywhere">
+          <span className="text-base font-bold">{description}</span>
+          {code && <span className="text-xs text-muted-foreground">Discount code {code}</span>}
+        </div>
+      )
+    },
   },
   {
     id: "customer",
@@ -38,6 +52,7 @@ export const createColumns = ({
   },
   {
     accessorKey: "kind",
+    meta: { stacked: "col-start-1 row-start-2" },
     header: "Kind",
     cell: ({ row }) => (
       <Badge variant="secondary" className="border-0 capitalize">
@@ -47,6 +62,7 @@ export const createColumns = ({
   },
   {
     accessorKey: "amountHt",
+    meta: { stacked: "col-start-1 row-start-3" },
     header: "Amount (HT)",
     cell: ({ row }) => {
       const charge = row.original
@@ -64,12 +80,20 @@ export const createColumns = ({
     id: "invoiced",
     accessorFn: (charge) => (apiString(charge.invoiceId) ? "invoiced" : "uninvoiced"),
     header: "Invoiced",
+    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
     cell: ({ row }) => {
-      const invoiced = Boolean(apiString(row.original.invoiceId))
-      return (
-        <StatusTag tone={invoiced ? "good" : "waiting"}>
-          {invoiced ? "On an invoice" : "Uninvoiced"}
+      const invoiceId = apiString(row.original.invoiceId)
+      const tag = (
+        <StatusTag tone={invoiceId ? "good" : "waiting"}>
+          {invoiceId ? "On an invoice" : framed ? "To invoice" : "Uninvoiced"}
         </StatusTag>
+      )
+      return framed && invoiceId ? (
+        <RowLink href={`/billing/invoices/${invoiceId}`} className="inline-block rounded-full">
+          {tag}
+        </RowLink>
+      ) : (
+        tag
       )
     },
   },
@@ -98,9 +122,10 @@ export const createColumns = ({
   },
   {
     accessorKey: "createdAt",
+    meta: { stacked: "col-start-2 row-start-3 justify-self-end text-muted-foreground" },
     header: "Created",
     cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
   },
   ]
-  return columns.filter((column) => !(hideCustomer && column.id === "customer"))
+  return columns.filter((column) => !(hideCustomer && column.id === "customer") && !(framed && column.id === "code"))
 }

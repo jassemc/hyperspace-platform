@@ -45,9 +45,11 @@ interface BookingTableProps {
   /** Creation-time window (#87). */
   activeCreatedFrom?: string
   activeCreatedTo?: string
-  /** Member page: every row is theirs, so no Customer column and no filters. */
+  /** Member page: every row is theirs, so no Customer column. */
   hideCustomer?: boolean
   showFilters?: boolean
+  /** The page has its own search box. */
+  searchElsewhere?: boolean
   /** Forwarded to the create dialog so the customer starts on them. */
   defaultMemberId?: string
   defaultCompanyId?: string
@@ -74,6 +76,7 @@ export function BookingTable({
   activeCreatedTo,
   hideCustomer = false,
   showFilters = true,
+  searchElsewhere = false,
   defaultMemberId,
   defaultCompanyId,
   defaultCustomerName,
@@ -182,7 +185,7 @@ export function BookingTable({
               : undefined
         }
         serverSearch
-        searchElsewhere={Boolean(tab)}
+        searchElsewhere={searchElsewhere || Boolean(tab)}
         searchPlaceholder={hideCustomer ? "Find a title or note" : "Find a customer, title or note"}
         stacked
         framed

@@ -3507,6 +3507,11 @@ export interface MemberMembershipsSummaryDto {
 
 export interface MemberBookingsSummaryDto {
   /**
+   * Every booking, past and cancelled ones too.
+   * @example 14
+   */
+  total: number;
+  /**
    * Confirmed bookings starting from now.
    * @example 2
    */
@@ -3527,6 +3532,11 @@ export interface MemberCheckinsSummaryDto {
 export interface MemberCreditsSummaryDto {
   /** Per-membership balances, as `GET /credits/balances?memberId=` returns them. */
   balances: Array<MembershipCreditBalancesDto>;
+  /**
+   * Every ledger row they can see, as `GET /credits?memberId=` lists them.
+   * @example 21
+   */
+  total: number;
   /** Last five ledger rows, newest first. */
   recent: Array<CreditTransactionDto>;
 }
@@ -3543,6 +3553,12 @@ export interface MemberChargesSummaryDto {
   items: Array<ChargeDto>;
 }
 
+export interface InvoiceStatusCountDto {
+  status: InvoiceStatus;
+  /** @example 3 */
+  count: number;
+}
+
 export interface MemberInvoicesSummaryDto {
   /** @example 9 */
   total: number;
@@ -3551,6 +3567,13 @@ export interface MemberInvoicesSummaryDto {
    * @example 1
    */
   open: number;
+  /**
+   * Sent and past their due date.
+   * @example 1
+   */
+  overdue: number;
+  /** Invoices per status; a status without any is left out. */
+  byStatus: Array<InvoiceStatusCountDto>;
   /**
    * Σ (totalTtc − paid) over open invoices, in TND.
    * @example 120.5

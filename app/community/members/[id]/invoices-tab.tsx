@@ -10,7 +10,9 @@ import {
 } from "@/lib/search-params"
 import { InvoiceTable } from "@/app/billing/invoices/invoice-table"
 import { AddInvoiceButton } from "@/app/billing/invoices/add-invoice-button"
+import { invoiceCounts } from "./member-tab-counts"
 import { invoiceTab } from "@/app/billing/invoices/invoice-status"
+import { EmployerNote, TabHeader } from "./tab-header"
 
 export async function InvoicesTab({
   member,
@@ -39,20 +41,18 @@ export async function InvoicesTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Invoices</h2>
-          <p className="text-sm text-muted-foreground">
-            Addressed to {member.fullName} personally. Company invoices live on the company page.
-          </p>
-        </div>
+      <TabHeader title="Invoices" search="Find an invoice number">
         <AddInvoiceButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
-      </div>
+      </TabHeader>
+      <EmployerNote company={member.company} what="Invoices" tab="invoices" />
       <InvoiceTable
         data={results}
         totalCount={total}
         activeStatus={tab}
         hideCustomer
+        framed
+        counts={q ? undefined : invoiceCounts(member.invoices)}
+        allCount={q ? undefined : member.invoices.total}
       />
     </div>
   )

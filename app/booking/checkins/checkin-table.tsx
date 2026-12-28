@@ -15,7 +15,7 @@ interface CheckinTableProps {
   /** ISO instants of the Dates filter. */
   activeFrom?: string
   activeTo?: string
-  /** Member page: every row is theirs, and the list has no tabs and filters. */
+  /** Member page: every row is theirs. */
   hideMember?: boolean
 }
 
@@ -50,15 +50,15 @@ export function CheckinTable({
       columns={createColumns({ locationNames, hideMember, timeZone })}
       data={data}
       totalCount={totalCount}
-      filters={hideMember ? [] : filters}
+      filters={filters}
       timeZone={timeZone}
+      // One person is here or not: their page says so at the top.
       showStatusTabs={!hideMember}
       statusTabOptions={[{ value: "open", label: "Here now" }]}
       serverSearch
-      searchElsewhere={!hideMember}
-      searchPlaceholder="Find a check-in"
+      searchElsewhere
       stacked
-      framed={!hideMember}
+      framed
       onRowClick={hideMember ? undefined : ({ memberId }) => router.push(memberPath(memberId))}
     />
   )

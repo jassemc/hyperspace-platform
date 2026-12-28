@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useTransition, type ReactNode } from "react"
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -8,7 +8,7 @@ import { TableSkeleton } from "@/components/table-skeleton"
 import { cn } from "@/lib/utils"
 
 /** Query keys owned by a tab's table; they mean nothing on the next tab. */
-const TAB_LOCAL_PARAMS = ["page", "pageSize", "name", "status", "kind", "from", "to", "uninvoiced"]
+const TAB_LOCAL_PARAMS = ["page", "pageSize", "name", "status", "kind", "from", "to", "uninvoiced", "code", "source", "resourceId", "createdFrom", "createdTo"]
 
 export interface DetailTab<T extends string> {
   value: T
@@ -33,7 +33,7 @@ function TabCount({ value, active }: Readonly<{ value?: number; active: boolean 
 function OverviewSkeleton() {
   return (
     <>
-      <div className="h-44 bg-primary md:-mx-4" />
+      <div className="mx-4 h-44 rounded-xl bg-primary" />
       <div className="grid gap-x-13 gap-y-9 px-4 pt-8 xl:grid-cols-[3fr_2fr]">
         <Skeleton className="h-72 w-full" />
         <Skeleton className="h-72 w-full" />
@@ -52,7 +52,7 @@ function TabContentSkeleton({ tab }: Readonly<{ tab: string }>) {
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-4 w-64" />
         </div>
-        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-11 w-40 rounded-lg" />
       </div>
       <div className="px-4">
         <TableSkeleton rows={5} />
@@ -90,6 +90,15 @@ export function DetailTabs<T extends string>({
     setSelectedTab(activeTab)
   }, [activeTab])
 
+  // On a phone the strip is wider than the screen: bring the open tab into it.
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = strip.current
+    const tab = list?.querySelector<HTMLElement>("[data-state=active]")
+    if (!list || !tab) return
+    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+  }, [selectedTab])
+
   const onValueChange = (value: string) => {
     const next = value as T
     if (next === selectedTab) return
@@ -112,9 +121,9 @@ export function DetailTabs<T extends string>({
       {/* Inset to match the content, like the status tabs above a table. */}
       <div className="mx-4 mb-4 border-b">
         <Tabs value={selectedTab} onValueChange={onValueChange} className="w-full">
-          <TabsList variant="line" className="max-w-full overflow-x-auto border-b-0">
+          <TabsList ref={strip} variant="line" className="relative max-w-full overflow-x-auto border-b-0">
             {tabs.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value}>
+              <TabsTrigger key={tab.value} value={tab.value} className="min-h-11 text-base">
                 {tab.label}
                 <TabCount value={counts[tab.value]} active={selectedTab === tab.value} />
               </TabsTrigger>

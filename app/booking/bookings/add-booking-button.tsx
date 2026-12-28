@@ -29,8 +29,8 @@ export function AddBookingButton({
 
   return (
     <>
-      <Button onClick={() => setIsOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
+      <Button size="touch" onClick={() => setIsOpen(true)}>
+        <Plus />
         New booking
       </Button>
       {isOpen && (

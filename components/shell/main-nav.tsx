@@ -30,8 +30,12 @@ const row =
 // counts included, and the API allows about 100 requests a minute for everyone.
 function HomeLink() {
   return (
-    <Link href="/today" prefetch={false} aria-label="Hyperspace, go to Today" className="flex px-2.5">
+    <Link href="/today" prefetch={false} aria-label="Hyperspace, go to Today" className="flex items-center gap-2.5 px-2.5">
       <Logo />
+      {/* Heavy and light, as in the logo. */}
+      <span className="text-2xl leading-none font-extrabold tracking-[-0.03em]">
+        Hyper<span className="font-extralight">space</span>
+      </span>
     </Link>
   )
 }

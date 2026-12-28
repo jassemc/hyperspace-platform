@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
+import { creditReason, cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
 
 const TUNIS = "Africa/Tunis" // UTC+1, no summer time
 const TODAY = "2026-12-28"
@@ -153,5 +153,13 @@ describe("shortDay", () => {
 describe("lastDay", () => {
   it("is the day before an exclusive end", () => {
     expect(lastDay("2027-01-01")).toBe("2026-12-31")
+  })
+})
+
+describe("creditReason", () => {
+  it("leaves out the id of the booking", () => {
+    expect(creditReason("booking 4b88b6c0-009e-4e52-a637-16ca5f83eb2f")).toBe("booking")
+    expect(creditReason("membership created — Full time +")).toBe("membership created — Full time +")
+    expect(creditReason(null)).toBe("")
   })
 })

@@ -65,13 +65,13 @@ export const createColumns = ({
   },
   {
     accessorKey: "checkedInAt",
-    meta: { stacked: "col-start-1 row-start-2" },
+    meta: { stacked: hideMember ? "col-start-1 row-start-1" : "col-start-1 row-start-2" },
     header: "Checked in",
     cell: ({ row }) => <span><StackedLabel>In</StackedLabel>{formatDateTime(row.original.checkedInAt, timeZone)}</span>,
   },
   {
     accessorKey: "checkedOutAt",
-    meta: { stacked: "col-start-2 row-start-2 justify-self-end" },
+    meta: { stacked: hideMember ? "col-start-2 row-start-1 justify-self-end" : "col-start-2 row-start-2 justify-self-end" },
     header: "Checked out",
     cell: ({ row }) => {
       const value = row.getValue<string | null>("checkedOutAt")
@@ -109,12 +109,12 @@ export const createColumns = ({
   },
   {
     id: "actions",
-    meta: { className: hideMember ? undefined : "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
-    header: hideMember ? "Actions" : () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: hideMember ? "col-start-2 row-start-5 justify-self-end" : "col-start-2 row-start-1 justify-self-end" },
+    header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const checkin = row.original
       // Only an open interval can be closed.
-      if (checkin.checkedOutAt) return hideMember ? <span className="text-muted-foreground">-</span> : null
+      if (checkin.checkedOutAt) return null
       return (
         <CheckoutButton
           checkinId={checkin.id}
@@ -124,5 +124,8 @@ export const createColumns = ({
     },
   },
   ]
-  return columns.filter((column) => !(hideMember && column.id === "member"))
+  if (!hideMember) return columns
+  // Without the member, a visit is known by its day.
+  const [, location, checkedIn, ...rest] = columns
+  return [checkedIn, location, ...rest]
 }

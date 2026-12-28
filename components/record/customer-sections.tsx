@@ -8,7 +8,7 @@ import type {
   MembershipDto,
 } from "@/lib/service/HsService"
 import { dayKey, formatEnumLabel, formatHt, formatPriceHt, formatTimeOfDay } from "@/lib/format"
-import { dueWords, sentence, shortDay, termLine } from "./account"
+import { creditReason, dueWords, sentence, shortDay, termLine } from "./account"
 import { Nothing, RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 
 const linkClass = "hover:underline"
@@ -50,7 +50,7 @@ export function RecentActivity({
       id: row.id,
       at: row.occurredAt,
       title: row.delta > 0 ? "Credits added" : "Credits used",
-      detail: [sentence(row.creditType), row.reason].filter(Boolean).join(", "),
+      detail: [sentence(row.creditType), creditReason(row.reason)].filter(Boolean).join(", "),
       aside: row.delta > 0 ? `+${row.delta}` : `${row.delta}`,
     })),
   ]

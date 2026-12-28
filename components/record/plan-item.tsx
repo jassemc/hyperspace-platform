@@ -3,7 +3,8 @@ import { membershipSnapshot } from "@/app/community/memberships/membership-snaps
 import { membershipValue } from "@/app/community/memberships/membership-value"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { formatHt } from "@/lib/format"
-import { cycleWords, termLine, type PlanNow } from "./account"
+import { roomUrl } from "@/lib/navigation-config"
+import { cycleWords, longDate, termLine, type PlanNow } from "./account"
 import { BandItem } from "./account-band"
 
 /** The plan a customer is on: its name, what it costs, and how long it runs. */
@@ -11,7 +12,8 @@ export function PlanItem({
   loaded,
   plan,
   today,
-}: Readonly<{ loaded: boolean; plan: PlanNow | null; today: string }>) {
+  showRooms = false,
+}: Readonly<{ loaded: boolean; plan: PlanNow | null; today: string; showRooms?: boolean }>) {
   if (!loaded) {
     return (
       <BandItem label="Plan" value="Unknown">
@@ -44,6 +46,15 @@ export function PlanItem({
         </p>
       )}
       <p>{termLine(membership, today)}</p>
+      {showRooms &&
+        membership.resources?.map(({ id, name, typeSlug, startsAt }) => (
+          <p key={`${id}-${startsAt}`}>
+            <Link href={roomUrl(id, typeSlug)} prefetch={false}>
+              {name}
+            </Link>
+            {startsAt.slice(0, 10) > today && ` from ${longDate(startsAt, today)}`}
+          </p>
+        ))}
     </BandItem>
   )
 }

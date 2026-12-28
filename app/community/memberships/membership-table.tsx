@@ -87,12 +87,10 @@ export function MembershipTable({
         }))}
         statusAllCount={totals.total}
         serverSearch
-        // On a member's page the list keeps its own search and its plain look.
-        searchElsewhere={!hideCustomer}
-        searchPlaceholder="Search memberships..."
-        stacked={!hideCustomer}
-        framed={!hideCustomer}
-        onRowClick={hideCustomer ? undefined : ({ id }) => router.push(membershipPath(id))}
+        searchElsewhere
+        stacked
+        framed
+        onRowClick={({ id }) => router.push(membershipPath(id))}
       />
       {isFormOpen && (
         <MembershipFormDialog

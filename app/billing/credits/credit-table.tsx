@@ -11,12 +11,15 @@ interface CreditTableProps {
   data: CreditTransactionDto[] | null
   totalCount?: number
   resourceTypeNames?: Record<string, string>
+  /** The look of the lists under Operations: status buttons, a frame, blocks on a phone. It has no search. */
+  framed?: boolean
 }
 
 export function CreditTable({
   data,
   totalCount,
   resourceTypeNames = {},
+  framed = false,
 }: Readonly<CreditTableProps>) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [editingCredit, setEditingCredit] = useState<CreditTransactionDto | null>(null)
@@ -31,7 +34,7 @@ export function CreditTable({
     setEditingCredit(null)
   }
 
-  const columns = createColumns({ onEdit: handleEdit, resourceTypeNames })
+  const columns = createColumns({ onEdit: handleEdit, resourceTypeNames, framed })
 
   return (
     <>
@@ -41,6 +44,14 @@ export function CreditTable({
         totalCount={totalCount}
         serverSearch
         searchPlaceholder="Find a member or company"
+        searchElsewhere={framed}
+        showStatusTabs={framed}
+        statusTabOptions={[
+          { value: "grant", label: "Added" },
+          { value: "consumption", label: "Used" },
+        ]}
+        stacked={framed}
+        framed={framed}
       />
       <EditCreditForm
         key={editingCredit?.id || "none"}

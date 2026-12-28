@@ -1,14 +1,25 @@
 import type { ReactNode } from "react"
 import { CreditHexagons } from "@/components/hexagon"
 import type { BookingDto, MemberChargesSummaryDto, MemberInvoicesSummaryDto } from "@/lib/service/HsService"
+import { cn } from "@/lib/utils"
 import { longDate, MAX_HEXAGONS, sentence, whenParts, type CreditsLeft } from "./account"
 
-/** The figures a customer asks about, on blue from edge to edge. */
-export function AccountBand({ children }: Readonly<{ children: ReactNode }>) {
+/** The figures a customer asks about, on a blue card like the head of a details panel. */
+export function AccountBand({
+  pairs = false,
+  children,
+}: Readonly<{
+  /** Two figures a line on a phone, instead of one. */
+  pairs?: boolean
+  children: ReactNode
+}>) {
   return (
     <section
       aria-label="At a glance"
-      className="grid gap-x-8 gap-y-7 bg-primary px-4 py-6.5 text-primary-foreground sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:-mx-4 md:px-8 [&_a]:underline [&_a]:underline-offset-3 [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-white"
+      className={cn(
+        "mx-4 grid gap-x-8 gap-y-7 rounded-xl bg-primary p-5 text-primary-foreground sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] [&_a]:underline [&_a]:underline-offset-3 [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-white",
+        pairs && "max-sm:grid-cols-2 sm:max-xl:grid-cols-2 max-sm:gap-x-5 max-sm:gap-y-5 max-sm:[&_h2+p]:text-[1.375rem]",
+      )}
     >
       {children}
     </section>
@@ -77,6 +88,7 @@ export function ToPayItem({
         {invoices.open === 0
           ? "No open invoices"
           : `${invoices.open} open ${invoices.open === 1 ? "invoice" : "invoices"}`}
+        {invoices.overdue > 0 && `, ${invoices.overdue} overdue`}
         {charges.uninvoiced > 0 &&
           `, ${charges.uninvoiced} ${charges.uninvoiced === 1 ? "charge" : "charges"} to invoice`}
       </p>

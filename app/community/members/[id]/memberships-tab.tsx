@@ -17,6 +17,7 @@ import {
 import { MembershipTable } from "@/app/community/memberships/membership-table"
 import { AddMembershipButton } from "@/app/community/memberships/add-membership-button"
 import { MEMBERSHIP_STATUS_VALUES } from "@/app/community/memberships/membership-status"
+import { EmployerNote, TabHeader } from "./tab-header"
 
 /** Direct holdings only (spec §0): `memberId`, never the employer's roster. */
 export async function MembershipsTab({
@@ -43,13 +44,10 @@ export async function MembershipsTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Memberships</h2>
-          <p className="text-sm text-muted-foreground">Held directly by {member.fullName}.</p>
-        </div>
+      <TabHeader title="Memberships" search="Find a membership">
         <AddMembershipButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
-      </div>
+      </TabHeader>
+      <EmployerNote company={member.company} what="Memberships" tab="memberships" />
       <MembershipTable
         data={results}
         totalCount={total}

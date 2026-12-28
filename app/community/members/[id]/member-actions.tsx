@@ -2,9 +2,12 @@
 
 import { useState } from "react"
 import dynamic from "next/dynamic"
-import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
+import { CalendarPlus, Copy, Edit, IdCard, LogIn, LogOut, Receipt, UserCog } from "lucide-react"
+import { useCheckout } from "@/app/booking/checkins/checkout-button"
 import { useBookingForm } from "@/components/shell/booking-form"
-import { Button } from "@/components/ui/button"
+import { RecordMenu } from "@/components/record/record-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { copyText } from "@/lib/copy-text"
 import type { MemberDetailsDto } from "@/lib/service/HsService"
 import { StatusDialog } from "../status-dialog"
 import { useMemberMutations } from "../use-member-mutations"
@@ -17,40 +20,70 @@ const AddChargeForm = dynamic(() =>
 )
 const MemberFormDialog = dynamic(() => import("../member-form-dialog").then((m) => m.MemberFormDialog))
 
-const quiet = { variant: "outline", size: "touch" } as const
+const MembershipFormDialog = dynamic(() =>
+  import("@/app/community/memberships/membership-form-dialog").then((m) => m.MembershipFormDialog),
+)
 
 /** Everything the desk does for one member, without leaving their page. */
 export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>) {
-  const [open, setOpen] = useState<"check-in" | "charge" | "edit" | "status" | null>(null)
+  const [open, setOpen] = useState<"check-in" | "membership" | "charge" | "edit" | "status" | null>(null)
   const close = () => setOpen(null)
   const { pending, setStatus } = useMemberMutations(member)
+  const checkout = useCheckout({ checkinId: member.checkins.onSite?.id, memberName: member.fullName })
   const { openForm, loading, bookingForm } = useBookingForm({ memberId: member.id, customerName: member.fullName })
 
   return (
     <>
-      <Button size="touch" disabled={loading} onClick={openForm}>
-        {loading ? "Opening..." : "Book a room"}
-      </Button>
-      {member.checkins.onSite ? (
-        <CheckoutButton checkinId={member.checkins.onSite.id} memberName={member.fullName} />
-      ) : (
-        <Button {...quiet} onClick={() => setOpen("check-in")}>
-          Check in
-        </Button>
-      )}
-      <Button {...quiet} onClick={() => setOpen("charge")}>
-        Add charge
-      </Button>
-      <Button {...quiet} onClick={() => setOpen("edit")}>
-        Edit
-      </Button>
-      <Button {...quiet} disabled={pending !== null} onClick={() => setOpen("status")}>
-        Set status
-      </Button>
+      <RecordMenu label={member.fullName} head busy={loading || pending !== null || checkout.pending}>
+        <DropdownMenuItem onSelect={openForm}>
+          <CalendarPlus />
+          Book a room
+        </DropdownMenuItem>
+        {member.checkins.onSite ? (
+          <DropdownMenuItem onSelect={checkout.checkOut}>
+            <LogOut />
+            Check out
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={() => setOpen("check-in")}>
+            <LogIn />
+            Check in
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => setOpen("membership")}>
+          <IdCard />
+          Add membership
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setOpen("charge")}>
+          <Receipt />
+          Add charge
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setOpen("edit")}>
+          <Edit />
+          Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setOpen("status")}>
+          <UserCog />
+          Set status
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => copyText(member.id, "The member ID")}>
+          <Copy />
+          Copy ID
+        </DropdownMenuItem>
+      </RecordMenu>
 
       {bookingForm}
       {open === "check-in" && (
         <AddCheckinForm isOpen onClose={close} defaultMemberId={member.id} defaultMemberName={member.fullName} />
+      )}
+      {open === "membership" && (
+        <MembershipFormDialog
+          isOpen
+          onClose={close}
+          defaultMemberId={member.id}
+          defaultCustomerName={member.fullName}
+        />
       )}
       {open === "charge" && (
         <AddChargeForm

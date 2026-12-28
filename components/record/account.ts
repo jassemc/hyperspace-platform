@@ -147,6 +147,11 @@ export function sentence(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** Why credits moved, without the id of the booking behind it. */
+export function creditReason(reason: string | null | undefined): string {
+  return (reason ?? "").replace(/\s*\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "").trim()
+}
+
 /** How often a plan bills, to follow a price: "240 TND a month". */
 export function cycleWords(months: number | null | undefined): string {
   if (!months) return "once"

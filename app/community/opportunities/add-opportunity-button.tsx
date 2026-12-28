@@ -10,8 +10,8 @@ export function AddOpportunityButton() {
 
   return (
     <>
-      <Button onClick={() => setIsOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
+      <Button size="touch" onClick={() => setIsOpen(true)}>
+        <Plus />
         New opportunity
       </Button>
       {isOpen && <AddOpportunityForm isOpen onClose={() => setIsOpen(false)} />}

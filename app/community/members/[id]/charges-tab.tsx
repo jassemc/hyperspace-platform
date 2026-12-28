@@ -12,6 +12,7 @@ import {
 import { ChargeTable } from "@/app/billing/charges/charge-table"
 import { AddChargeButton } from "@/app/billing/charges/add-charge-button"
 import { CHARGE_KINDS } from "@/app/billing/charges/charge-meta"
+import { EmployerNote, TabHeader } from "./tab-header"
 
 export async function ChargesTab({
   member,
@@ -30,7 +31,7 @@ export async function ChargesTab({
       q,
       memberId: member.id,
       kind: asEnum<ChargeKind>(firstParam(params.kind), CHARGE_KINDS),
-      uninvoiced: firstParam(params.uninvoiced) === "true" ? true : undefined,
+      uninvoiced: firstParam(params.status) === "uninvoiced" || undefined,
       discountCode: firstParam(params.code) || undefined,
     })
     ;({ results, total } = pageResult<ChargeDto>(response))
@@ -41,19 +42,17 @@ export async function ChargesTab({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between px-4 pb-2">
-        <div>
-          <h2 className="text-lg font-semibold">Charges</h2>
-          <p className="text-sm text-muted-foreground">
-            Charged to {member.fullName} personally, newest first.
-          </p>
-        </div>
+      <TabHeader title="Charges" search="Find a charge">
         <AddChargeButton defaultMemberId={member.id} defaultCustomerName={member.fullName} />
-      </div>
+      </TabHeader>
+      <EmployerNote company={member.company} what="Charges" tab="charges" />
       <ChargeTable
+        key={firstParam(params.status) ?? "all"}
         data={results}
         totalCount={total}
         hideCustomer
+        framed
+        counts={q ? undefined : member.charges}
       />
     </div>
   )

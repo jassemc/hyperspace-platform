@@ -13,8 +13,8 @@ export function AddCheckinButton({
 
   return (
     <>
-      <Button onClick={() => setIsDrawerOpen(true)}>
-        <Plus className="mr-2 h-4 w-4" />
+      <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
+        <Plus />
         Check in
       </Button>
       {isDrawerOpen && (
