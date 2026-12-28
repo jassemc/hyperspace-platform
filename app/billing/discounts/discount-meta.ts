@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type { DiscountDto } from "@/lib/service/HsService"
 import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
 
@@ -22,11 +23,20 @@ export function validity({ validFrom, validUntil }: Pick<DiscountDto, "validFrom
   return validUntil ? `Until ${formatCalendarDate(validUntil)}` : "Always"
 }
 
+type DiscountState = "Can be used" | "Not started" | "Ended" | "Archived"
+
+export const DISCOUNT_STATE_TONES: Record<DiscountState, StatusTone> = {
+  "Can be used": "good",
+  "Not started": "coming",
+  Ended: "off",
+  Archived: "off",
+}
+
 /** Whether a code works today, and if not, why. */
 export function discountState(
   d: Pick<DiscountDto, "status" | "validFrom" | "validUntil">,
   today = todayInTunis()
-): "Can be used" | "Not started" | "Ended" | "Archived" {
+): DiscountState {
   if (d.status === "archived") return "Archived"
   if (d.validUntil && d.validUntil < today) return "Ended"
   return d.validFrom && d.validFrom > today ? "Not started" : "Can be used"

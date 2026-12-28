@@ -2,20 +2,12 @@
 
 import { useState } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker } from "react-day-picker"
+import { DayPanel } from "@/components/pickers/date-panel"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { CALENDAR_VIEWS, stepDate, titleFor } from "./calendar-state"
-import type { CalendarView } from "./types"
-
-/** The picker works in the reader's zone; only the day itself goes in and out. */
-function toPicker(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number)
-  return new Date(year, month - 1, day)
-}
-const fromPicker = (date: Date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-")
+import { addDays, addMonths, type CalendarView } from "./types"
 
 const LABELS: Record<CalendarView, string> = { day: "Day", week: "Week", month: "Month" }
 
@@ -33,7 +25,6 @@ export function CalendarToolbar({
 }>) {
   const [picking, setPicking] = useState(false)
   const title = titleFor(view, date, today)
-  const pickerDay = "size-11 rounded-md hover:bg-accent inline-flex items-center justify-center"
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -50,37 +41,22 @@ export function CalendarToolbar({
             </button>
           </PopoverTrigger>
         </h2>
-        <PopoverContent align="start">
-          <DayPicker
-            mode="single"
-            required
-            weekStartsOn={1}
-            selected={toPicker(date)}
-            defaultMonth={toPicker(date)}
-            today={toPicker(today)}
-            onSelect={(picked) => {
-              onGo({ date: fromPicker(picked) })
+        {/* The panel brings its own frame. */}
+        <PopoverContent align="start" collisionPadding={16} className="w-88 max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 shadow-none">
+          <DayPanel
+            title="Go to a day"
+            day={date}
+            today={today}
+            shortcuts={[
+              ["Today", today],
+              ["Next week", addDays(today, 7)],
+              ["Next month", addMonths(today, 1)],
+            ]}
+            onPick={(day) => {
+              onGo({ date: day })
               setPicking(false)
             }}
-            showOutsideDays
-            classNames={{
-              root: "relative",
-              months: "flex flex-col",
-              month_caption: "flex items-center justify-center h-11 font-bold",
-              nav: "flex items-center justify-between absolute w-full h-11",
-              button_previous: pickerDay,
-              button_next: pickerDay,
-              month_grid: "w-full border-collapse",
-              weekdays: "flex",
-              weekday: "text-muted-foreground w-11 text-sm font-normal",
-              week: "flex w-full",
-              day: "size-11 p-0",
-              day_button: cn(pickerDay, "cursor-pointer"),
-              today: "font-bold text-primary",
-              selected:
-                "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary",
-              outside: "text-muted-foreground",
-            }}
+            onClose={() => setPicking(false)}
           />
         </PopoverContent>
       </Popover>

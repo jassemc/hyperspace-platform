@@ -76,6 +76,7 @@ export function RequestAnswer({
       <CancelBookingAlert
         open={asking === "decline"}
         onOpenChange={(open) => !open && ask(null)}
+        booking={booking}
         label={`${customer}'s booking of ${booking.resource.name}`}
         pending={pending === "cancel"}
         onConfirm={async () => {

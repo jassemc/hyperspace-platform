@@ -2,7 +2,7 @@ import Link from "next/link"
 import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
 import { membershipValue } from "@/app/community/memberships/membership-value"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
-import { formatPriceHt } from "@/lib/format"
+import { formatHt } from "@/lib/format"
 import { cycleWords, termLine, type PlanNow } from "./account"
 import { BandItem } from "./account-band"
 
@@ -40,7 +40,7 @@ export function PlanItem({
     >
       {value.planListHt !== null && (
         <p>
-          {formatPriceHt(value.totalHt)} {cycleWords(membershipSnapshot(membership).plan?.cycleMonths)}, before tax
+          {formatHt(value.totalHt)} {cycleWords(membershipSnapshot(membership).plan?.cycleMonths)}
         </p>
       )}
       <p>{termLine(membership, today)}</p>

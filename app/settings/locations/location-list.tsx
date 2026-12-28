@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { Plus } from "lucide-react"
 import { LOAD_FAILED } from "@/app/today/section"
 import { ListHeader } from "@/components/list-page"
@@ -49,7 +50,7 @@ function Location({ location, onEdit }: Readonly<{ location: LocationDto; onEdit
       <div className="rounded-xl bg-primary p-5 text-primary-foreground sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            {!active && <p className="mb-2 inline-block rounded-md bg-white px-2 py-0.5 font-bold text-foreground">Not in use</p>}
+            {!active && <p className="mb-2"><StatusTag tone="off">Not in use</StatusTag></p>}
             <h2 id={`location-${id}`} className="text-[1.75rem] leading-tight font-extrabold tracking-tight wrap-anywhere">{name}</h2>
             <p>{addressLine(address) || "No address yet"}</p>
           </div>

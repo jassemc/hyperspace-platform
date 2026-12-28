@@ -1,7 +1,7 @@
+import { StatusTag } from "@/components/status-tag"
 import Image from "next/image"
 import { NamedIcon } from "@/components/named-icon"
 import { HexagonTile } from "@/components/cards/hexagon-tile"
-import { StatusTag } from "@/components/cards/parts"
 import { formatTimeOfDay } from "@/lib/format"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
@@ -10,8 +10,8 @@ import { statusLook } from "./resource-status"
 
 /** How the room stands, as a coloured tag. The word says it too. */
 export function RoomStatus({ room }: Readonly<{ room: Pick<ResourceDto, "active" | "status"> }>) {
-  const { className, text } = statusLook(room)
-  return <StatusTag className={className}>{text}</StatusTag>
+  const { tone, text } = statusLook(room)
+  return <StatusTag tone={tone}>{text}</StatusTag>
 }
 
 /** What the room comes with, as the booking page draws it. */

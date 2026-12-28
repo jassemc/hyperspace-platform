@@ -1,14 +1,15 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { FoldCard } from "@/components/cards/fold-card"
-import { FactLines, StatusTag, Zone } from "@/components/cards/parts"
+import { FactLines, Zone } from "@/components/cards/parts"
 import { apiString } from "@/lib/api-value"
 import { formatDate, formatPriceHt, formatRelativeTime } from "@/lib/format"
 import type { OpportunityDto } from "@/lib/service/HsService"
 import { OpportunityDetails } from "./opportunity-details"
 import {
   OPPORTUNITY_INTEREST_LABELS,
-  OPPORTUNITY_STAGE_CLASSES,
+  OPPORTUNITY_STAGE_TONES,
   OPPORTUNITY_STAGE_LABELS,
   opportunityValue,
 } from "./opportunity-meta"
@@ -40,7 +41,7 @@ export function OpportunityCard({
       title={member?.fullName || "Unnamed customer"}
       open={open}
       onToggle={onToggle}
-      tag={<StatusTag className={OPPORTUNITY_STAGE_CLASSES[stage]}>{OPPORTUNITY_STAGE_LABELS[stage] ?? stage}</StatusTag>}
+      tag={<StatusTag tone={OPPORTUNITY_STAGE_TONES[stage] ?? "off"}>{OPPORTUNITY_STAGE_LABELS[stage] ?? stage}</StatusTag>}
       meta={
         <>
           {/* Without a plan, what they want says this already. */}

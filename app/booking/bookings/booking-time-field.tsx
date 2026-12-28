@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { todayIn } from "@/components/booking/calendar/types"
 import { Button } from "@/components/ui/button"
-import { DateTimeField } from "@/components/ui/date-time-field"
+import { DateTimeField } from "@/components/pickers/date-time-field"
 import { Label } from "@/components/ui/label"
 import { BookingSlotPicker, type SlotValue } from "./booking-slot-picker"
 import { applyHalf } from "./slot-draft"
@@ -30,13 +30,7 @@ export function BookingTimeField({
   reloadOn?: unknown
 }>) {
   const [typed, setTyped] = useState(false)
-  /** One calendar at a time. */
-  const [picking, setPicking] = useState<"startsAt" | "endsAt" | null>(null)
-  const calendar = (half: "startsAt" | "endsAt") => ({
-    today: todayIn(timeZone),
-    picking: picking === half,
-    onPickingChange: (open: boolean) => setPicking(open ? half : null),
-  })
+  const today = todayIn(timeZone)
   const change = (half: "startsAt" | "endsAt") => (next: string) => onChange(applyHalf(value, half, next))
 
   return (
@@ -57,7 +51,7 @@ export function BookingTimeField({
           <div className="grid gap-2">
             <Label htmlFor="startsAt" className="text-base">Starts</Label>
             <DateTimeField
-              {...calendar("startsAt")}
+              today={today}
               id="startsAt"
               label="Starts"
               name="startsAt__manual"
@@ -68,12 +62,12 @@ export function BookingTimeField({
           <div className="grid gap-2">
             <Label htmlFor="endsAt" className="text-base">Ends</Label>
             <DateTimeField
-              {...calendar("endsAt")}
+              today={today}
               id="endsAt"
               label="Ends"
               name="endsAt__manual"
               value={value?.endsAt ?? ""}
-              min={value?.startsAt}
+              after={value?.startsAt}
               onChange={change("endsAt")}
             />
           </div>

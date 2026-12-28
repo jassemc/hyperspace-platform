@@ -19,7 +19,7 @@ export function PriceFields({ value, onChange }: Readonly<{ value: Price; onChan
     <div className="grid gap-5 sm:grid-cols-2">
       <TextField
         name="priceHt"
-        label="Price before VAT, in TND"
+        label="Price, in TND HT"
         type="number"
         inputMode="decimal"
         min="0"

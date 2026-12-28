@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { CalendarDays, Plus, X } from "lucide-react"
 import { todayIn } from "@/components/booking/calendar/types"
-import { DatePanel } from "@/components/form/date-panel"
+import { DatePanel } from "@/components/pickers/date-panel"
 import { CheckField, MoreFields, SelectField, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"

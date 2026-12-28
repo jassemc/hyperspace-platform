@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatRelativeTime, nextDay } from "./format"
+import { formatHt, formatRelativeTime, nextDay } from "./format"
 
 /**
  * #87 (O-01): "which website requests came in over the weekend" is the
@@ -54,5 +54,13 @@ describe("nextDay", () => {
   it("crosses the end of a month and a year", () => {
     expect(nextDay("2027-02-28")).toBe("2027-03-01")
     expect(nextDay("2026-12-31")).toBe("2027-01-01")
+  })
+})
+
+describe("formatHt", () => {
+  it("names the price without VAT, and nothing when there is no price", () => {
+    expect(formatHt(240)).toBe("240 TND HT")
+    expect(formatHt(0)).toBe("0 TND HT")
+    expect(formatHt(null)).toBe("-")
   })
 })

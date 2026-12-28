@@ -24,6 +24,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { SearchBox } from "@/components/list-search"
 import { NativeSelect } from "@/components/ui/native-select"
 import { LOAD_FAILED } from "@/app/today/section"
+import { listButton, listTab } from "@/components/list-button"
+import { isRowClick } from "@/components/row-click"
 import { cn } from "@/lib/utils"
 import {
     Pagination,
@@ -38,7 +40,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Loader2, SlidersHorizontal } from "lucide-react"
-import { DateRangeFilter } from "@/components/ui/date-range-filter"
+import { DateRangeFilter } from "@/components/pickers/date-range-filter"
 
 declare module "@tanstack/react-table" {
     // The type parameters must match the declaration this extends.
@@ -118,10 +120,16 @@ interface DataTableProps<TData, TValue> {
     emptyText?: string
     /** Lay each row out as a block when the table is narrower than 42rem. */
     stacked?: boolean
+    /** Draw the table in a frame, as the lists of cards are. */
+    framed?: boolean
+    /** More buttons over the list, beside the filters. */
+    tools?: React.ReactNode
     /** Sits beside the rows, under the tabs and the search, so opening it moves neither. */
     aside?: React.ReactNode
     /** The row whose record is open beside the list. */
     selectedRow?: (row: TData) => boolean
+    /** Opens the record from anywhere on its row. The name stays the way in by keyboard. */
+    onRowClick?: (row: TData) => void
     /**
      * The search box filters a client-side column named "name" by default,
      * which does nothing for a table that has no such column. Set this when the
@@ -134,6 +142,8 @@ interface DataTableProps<TData, TValue> {
     searchElsewhere?: boolean
     /** Query params that say which list this is, so "Clear filters" keeps them. */
     keepParams?: string[]
+    /** The query param of the record open beside the list. It closes when the list changes to other rows. */
+    recordParam?: string
     /** Rows across every status, for the "All" tab. */
     statusAllCount?: number
     /** Extra dropdown filters, each owning one query param. */
@@ -157,9 +167,6 @@ function TabCount({ value }: Readonly<{ value?: number }>) {
     if (typeof value !== "number") return null
     return <span className="font-normal tabular-nums">{value}</span>
 }
-
-const statusTabClass =
-    "h-11 flex-none rounded-lg border border-input px-4 text-base font-bold data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
 
 /** One array for every render: the table recomputes its rows when it changes. */
 const NO_ROWS: unknown[] = []
@@ -187,12 +194,16 @@ export function DataTable<TData, TValue>({
     statusTab,
     emptyText = "Nothing here yet.",
     stacked = false,
+    framed = false,
+    tools,
     aside,
     selectedRow,
+    onRowClick,
     serverSearch = false,
     searchPlaceholder = "Find a name",
     searchElsewhere = false,
     keepParams = [],
+    recordParam,
     statusAllCount,
     filters = [],
     inlineFilters = false,
@@ -210,6 +221,14 @@ export function DataTable<TData, TValue>({
     const currentParams = () => {
         const params = new URLSearchParams(searchParams.toString())
         if (statusTab && !params.has("status")) params.set("status", statusTab)
+        return params
+    }
+
+    /** The query for other rows: from their first page, with no record of the old ones open. */
+    const otherRowsParams = () => {
+        const params = currentParams()
+        params.delete("page") // absent means the first page
+        if (recordParam) params.delete(recordParam)
         return params
     }
 
@@ -265,13 +284,12 @@ export function DataTable<TData, TValue>({
         if (search === current) return
 
         const timer = setTimeout(() => {
-            const params = currentParams()
+            const params = otherRowsParams()
             if (search) {
                 params.set("name", search)
             } else {
                 params.delete("name")
             }
-            params.delete("page") // absent means the first page
             ownSearch.current = search
             startTransition(() => router.replace(`?${params.toString()}`))
         }, 300)
@@ -385,13 +403,12 @@ export function DataTable<TData, TValue>({
     const statusTabs = [allTab, ...statusTabOptions]
 
     const applyFilter = (key: string, value: string) => {
-        const params = currentParams()
+        const params = otherRowsParams()
         if (value) {
             params.set(key, value)
         } else {
             params.delete(key)
         }
-        params.delete("page") // a narrower list starts at the first page
         startTransition(() => router.replace(`?${params.toString()}`))
     }
 
@@ -399,7 +416,7 @@ export function DataTable<TData, TValue>({
         filter: TableDateRangeFilter,
         value: { fromIso?: string; toIso?: string }
     ) => {
-        const params = currentParams()
+        const params = otherRowsParams()
         for (const [key, next] of [
             [filter.fromKey, value.fromIso],
             [filter.toKey, value.toIso],
@@ -410,7 +427,6 @@ export function DataTable<TData, TValue>({
                 params.delete(key)
             }
         }
-        params.delete("page") // a narrower list starts at the first page
         startTransition(() => router.replace(`?${params.toString()}`))
     }
 
@@ -467,20 +483,19 @@ export function DataTable<TData, TValue>({
                         onValueChange={(value) => {
                             if (value === selectedStatus) return // the focus echo
                             setPendingStatus(value)
-                            const params = currentParams()
+                            const params = otherRowsParams()
                             if (value !== "all" || statusTab) {
                                 params.set("status", value)
                             } else {
                                 params.delete("status")
                             }
-                            params.delete("page") // back to the first page
                             startTransition(() => router.push(`?${params.toString()}`))
                         }}
                         className="max-w-full"
                     >
                         <TabsList className="h-auto max-w-full justify-start gap-2 overflow-x-auto bg-transparent p-0">
                             {statusTabs.map((option) => (
-                                <TabsTrigger key={option.value} value={option.value} className={statusTabClass}>
+                                <TabsTrigger key={option.value} value={option.value} className={listTab}>
                                     {option.label}
                                     <TabCount value={option.count} />
                                 </TabsTrigger>
@@ -513,7 +528,7 @@ export function DataTable<TData, TValue>({
                                             )}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-64">
+                                    <PopoverContent align="end" className="max-h-(--radix-popover-content-available-height) w-88 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl">
                                         <DateRangeFilter
                                             label={filter.label}
                                             fromValue={filter.fromValue}
@@ -565,70 +580,73 @@ export function DataTable<TData, TValue>({
                     </div>
                 )}
 
-                {filters.length > 0 && !inlineFilters && (
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" className="ml-auto h-9">
-                                <SlidersHorizontal className="mr-2 h-4 w-4" />
-                                Filters
-                                {activeFilters.length > 0 && (
-                                    <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs tabular-nums text-primary">
-                                        {activeFilters.length}
-                                    </span>
-                                )}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64 space-y-3">
-                            {filters.map((filter) =>
-                                filter.kind === "dateRange" ? (
-                                    <DateRangeFilter
-                                        key={`${filter.fromKey}-${filter.toKey}`}
-                                        label={filter.label}
-                                        fromValue={filter.fromValue}
-                                        toValue={filter.toValue}
-                                        timeZone={timeZone}
-                                        presets={filter.presets}
-                                        onChange={(value) => applyRange(filter, value)}
-                                    />
-                                ) : (
-                                    <div key={filter.key} className="grid gap-1.5">
-                                        <span className="text-xs text-muted-foreground">
-                                            {filter.label}
-                                        </span>
-                                        <select
-                                            className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs dark:bg-input/30"
-                                            value={filter.value ?? ""}
-                                            onChange={(event) =>
-                                                applyFilter(filter.key, event.target.value)
-                                            }
-                                        >
-                                            <option value="">Any</option>
-                                            {filter.options.map((option) => (
-                                                <option key={option.value} value={option.value}>
-                                                    {option.label}
-                                                    {typeof option.count === "number"
-                                                        ? ` (${option.count})`
-                                                        : ""}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                )
-                            )}
-                            {hasFilters && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={clearFilters}
-                                    className="w-full text-muted-foreground"
+                {(tools || (filters.length > 0 && !inlineFilters)) && (
+                    <div className="ml-auto flex items-center gap-2">
+                        {tools}
+                        {filters.length > 0 && !inlineFilters && (
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        className={cn(
+                                            listButton,
+                                            activeFilters.length > 0 &&
+                                                "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background"
+                                        )}
+                                    >
+                                        <SlidersHorizontal className="size-4" />
+                                        Filters
+                                        {activeFilters.length > 0 && <TabCount value={activeFilters.length} />}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                    align="end"
+                                    className="max-h-(--radix-popover-content-available-height) w-88 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-xl"
                                 >
-                                    Clear all filters
-                                </Button>
-                            )}
-                        </PopoverContent>
-                    </Popover>
+                                    {filters.map((filter) =>
+                                        filter.kind === "dateRange" ? (
+                                            <DateRangeFilter
+                                                key={`${filter.fromKey}-${filter.toKey}`}
+                                                label={filter.label}
+                                                fromValue={filter.fromValue}
+                                                toValue={filter.toValue}
+                                                timeZone={timeZone}
+                                                presets={filter.presets}
+                                                onChange={(value) => applyRange(filter, value)}
+                                            />
+                                        ) : (
+                                            <label key={filter.key} className="grid gap-1.5">
+                                                <span className="text-sm font-bold">{filter.label}</span>
+                                                <NativeSelect
+                                                    className="h-11 rounded-lg"
+                                                    value={filter.value ?? ""}
+                                                    onChange={(event) =>
+                                                        applyFilter(filter.key, event.target.value)
+                                                    }
+                                                >
+                                                    <option value="">Any</option>
+                                                    {filter.options.map((option) => (
+                                                        <option key={option.value} value={option.value}>
+                                                            {option.label}
+                                                            {typeof option.count === "number"
+                                                                ? ` (${option.count})`
+                                                                : ""}
+                                                        </option>
+                                                    ))}
+                                                </NativeSelect>
+                                            </label>
+                                        )
+                                    )}
+                                    {hasFilters && (
+                                        <Button variant="outline" size="touch" onClick={clearFilters} className="w-full">
+                                            Clear all filters
+                                        </Button>
+                                    )}
+                                </PopoverContent>
+                            </Popover>
+                        )}
+                    </div>
                 )}
-
             </div>
 
             {/* #90 (X-03): a wide table must scroll inside its own box,
@@ -657,10 +675,17 @@ export function DataTable<TData, TValue>({
                         <div className="grid h-40 place-items-center border-t text-center">{noRows}</div>
                     )
                 ) : (
-                <Table role="table" className={cn(stacked && "@max-2xl:block")}>
+                <div className={cn(framed && "overflow-hidden rounded-xl border")}>
+                <Table
+                    role="table"
+                    className={cn(
+                        stacked && "@max-2xl:block",
+                        framed && "@2xl:[&_:is(th,td):first-child]:pl-4 @2xl:[&_:is(th,td):last-child]:pr-4"
+                    )}
+                >
                     <TableHeader role="rowgroup" className={cn(stacked && "@max-2xl:hidden")}>
                         {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id} role="row" className="border-b-2 border-foreground hover:bg-transparent">
+                            <TableRow key={headerGroup.id} role="row" className={cn("hover:bg-transparent", !framed && "border-b-2 border-foreground")}>
                                 {headerGroup.headers.map((header) => (
                                     <TableHead key={header.id} role="columnheader" className={header.column.columnDef.meta?.className}>
                                         {header.isPlaceholder
@@ -681,9 +706,14 @@ export function DataTable<TData, TValue>({
                                     key={row.id}
                                     role="row"
                                     aria-current={selectedRow?.(row.original) || undefined}
+                                    onClick={onRowClick && ((event) => {
+                                        if (isRowClick(event)) onRowClick(row.original)
+                                    })}
                                     className={cn(
+                                        onRowClick && "cursor-pointer",
                                         "aria-[current]:bg-tint",
-                                        stacked && "@max-2xl:grid @max-2xl:grid-cols-[1fr_auto] @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:py-3"
+                                        stacked && "@max-2xl:grid @max-2xl:grid-cols-[1fr_auto] @max-2xl:gap-x-3 @max-2xl:gap-y-1 @max-2xl:py-3",
+                                        stacked && framed && "@max-2xl:px-4"
                                     )}
                                 >
                                     {row.getVisibleCells().map((cell) => (
@@ -711,11 +741,12 @@ export function DataTable<TData, TValue>({
                         )}
                     </TableBody>
                 </Table>
+                </div>
                 )}
 
                 {/* Range, page and page size answer the same question, so they
                     sit together rather than at opposite corners of the screen. */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm text-muted-foreground">
+                <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-muted-foreground", !framed && "border-t")}>
                     <div className="whitespace-nowrap">
                         {pastEnd ? "Loading the last page..." : `Showing ${firstRow}–${lastRow} of ${total}`}
                     </div>

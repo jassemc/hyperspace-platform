@@ -41,7 +41,7 @@ export async function BookingTableSection({
       getListBookings({ limit, offset, sort, q, status, source, resourceId, from, to, createdFrom, createdTo }),
     ),
     // The dates in the URL, not the ones a tab adds: the counts describe every tab.
-    bookingStats(q, resourceId, firstParam(params.from), to, source),
+    bookingStats(q, resourceId, firstParam(params.from), to, source, createdFrom, createdTo),
     // Only bookable rooms: a booking of a retired one stays in the list, it is
     // just no longer a filter. The create dialog wants the same list.
     bookingLookups(),

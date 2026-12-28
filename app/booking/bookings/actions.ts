@@ -8,12 +8,14 @@ import {
   updateBooking,
   cancelBooking,
   confirmBooking,
+  setBookingCredits,
   getConfirmBookingCreditChoice,
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
   validateBooking,
   getResource,
   getBookingCalendar,
+  getBookingCreditOptions,
   getCompany,
   getListCredits,
   getListOpportunities,
@@ -22,6 +24,7 @@ import {
 import type {
   BookingCalendarDto,
   BookingCreditChoiceDto,
+  BookingCreditOptionsDto,
   BookingDto,
   ConfirmBookingDto,
   CreateBookingDto,
@@ -269,8 +272,8 @@ export async function updateBookingAction(
       status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
       startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
       endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,
-      // Only when the picker was rendered: `[]` then means "remove all",
-      // whereas a form without it must leave the extras alone.
+      // Only when they were changed: `[]` then means "remove all". Sent as
+      // they were, a booking marked as a no-show would refuse the whole edit.
       extraIds:
         formData.get("extrasEdited") === "1"
           ? formData.getAll("extraIds").map(String).filter(Boolean)
@@ -321,6 +324,22 @@ export async function confirmBookingAction(
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to confirm booking")
+  }
+}
+
+/** Read again when it is asked: another booking may have used the credits since the panel opened. */
+export async function getCreditOptionsAction(id: string): Promise<BookingCreditOptionsDto | null> {
+  return loadOrNull("the credits of the booking", getBookingCreditOptions(id))
+}
+
+/** Pays a confirmed booking with credits, or in money again. */
+export async function setBookingCreditsAction(id: string, useCredits: boolean): Promise<ActionState> {
+  try {
+    await setBookingCredits(id, { useCredits })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to change the credits")
   }
 }
 
@@ -403,11 +422,13 @@ export type BookingPanelData = {
    * It is kept on the lead, which is not listed while the booking waits.
    */
   typed: ReturnType<typeof differentContact> | null
+  /** What can change about its credits; null when nothing can, or it could not be loaded. */
+  creditOptions: BookingCreditOptionsDto | null
 }
 
 /** Everything the panel shows beyond the row itself. Each part fails on its own. */
 export async function getBookingPanelAction(
-  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source">,
+  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source" | "status" | "isFree">,
   timeZone: string
 ): Promise<BookingPanelData> {
   const date = dayKey(booking.startsAt, timeZone)
@@ -417,7 +438,7 @@ export async function getBookingPanelAction(
       ? getCompany(booking.companyId)
       : Promise.resolve({ phone: null })
 
-  const [details, reached, calendar, leads] = await Promise.all([
+  const [details, reached, calendar, leads, creditOptions] = await Promise.all([
     getBookingDetailsAction(booking.id, booking.resourceId),
     loadOrNull("the customer's phone number", customer as Promise<{ phone?: string | null }>),
     loadOrNull(
@@ -433,6 +454,10 @@ export async function getBookingPanelAction(
           getListOpportunities({ memberId: booking.memberId, limit: 100, offset: 0, sort: "DESC" })
         )
       : null,
+    // The API offers nothing on any other booking, so there is no need to ask.
+    booking.status === "confirmed" && !booking.isFree && new Date(booking.startsAt) > new Date()
+      ? getCreditOptionsAction(booking.id)
+      : null,
   ])
   const lead =
     leads && pageResult<OpportunityDto>(leads).results.find((one) => one.booking?.id === booking.id)
@@ -442,5 +467,6 @@ export async function getBookingPanelAction(
     phone: reached === null ? undefined : reached.phone || null,
     day: calendar && buildBoard(calendar, date),
     typed: lead ? differentContact(lead) : null,
+    creditOptions,
   }
 }

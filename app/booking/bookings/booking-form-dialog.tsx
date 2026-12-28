@@ -38,8 +38,8 @@ interface BookingFormDialogProps {
 const PROBLEMS: Record<string, string> = {
   booking_conflict: "That time was just taken. Pick another time or another room.",
   booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
-  // A move together with a no-show mark, or on a booking that is over or cancelled.
-  booking_not_reschedulable: "This booking can no longer be moved. Cancel it and book again.",
+  // A new time, extras or discount together with a no-show mark, or after one.
+  booking_not_reschedulable: "The time, extras and discount of a no-show cannot be changed. Its title and notes can.",
 }
 
 function messageFor(state: ActionState, fallback: string): string {

@@ -1,5 +1,5 @@
 import { addDays } from "@/components/booking/calendar/types"
-import type { DayRange } from "@/components/form/day-range"
+import type { DayRange } from "@/components/pickers/day-range"
 import { formatCalendarDate } from "@/lib/format"
 import type { AvailabilityPeriodDto } from "@/lib/service/HsService"
 import { toWallClock, wallClockToUtcMs } from "@/lib/slots"

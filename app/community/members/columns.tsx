@@ -1,11 +1,12 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { MemberDto, MemberStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { formatDate, formatEnumLabel } from "@/lib/format"
-import { MEMBER_STATUS_CLASSES, MEMBER_STATUS_LABELS } from "./member-status"
+import { MEMBER_STATUS_TONES, MEMBER_STATUS_LABELS } from "./member-status"
 import { MemberRowActions } from "./member-row-actions"
 import { memberPath } from "./[id]/member-route"
 
@@ -108,9 +109,9 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<MemberDto>[] 
 
       return (
         <div className="flex items-center gap-1.5">
-          <Badge variant="secondary" className={`${MEMBER_STATUS_CLASSES[value] ?? ""} border-0`}>
+          <StatusTag tone={MEMBER_STATUS_TONES[value] ?? "off"}>
             {MEMBER_STATUS_LABELS[value] ?? formatEnumLabel(value)}
-          </Badge>
+          </StatusTag>
           {/* A pinned status was set by staff rather than derived from activity. */}
           {row.original.statusOverride && (
             <span className="text-[10px] text-muted-foreground" title="Manually pinned">

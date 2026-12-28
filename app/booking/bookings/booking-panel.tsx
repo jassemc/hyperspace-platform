@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { useEffect, useRef, useState } from "react"
 import { DayStrip, PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, PhoneLink } from "@/components/beside/panel"
 import type { PanelPlace } from "@/components/beside/use-beside"
@@ -12,7 +13,8 @@ import { formatDateTime, formatRelativeTime } from "@/lib/format"
 import { getBookingPanelAction, type BookingPanelData } from "./actions"
 import { BookingActions } from "./booking-actions"
 import { bookedExtras, bookingPrice } from "./booking-price"
-import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS } from "./booking-status"
+import { creditsLeft } from "./credit-question"
+import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS, BOOKING_STATUS_TONES } from "./booking-status"
 import { bookingDuration, bookingWhen } from "./booking-when"
 
 export const customerOf = (booking: BookingDto) =>
@@ -61,19 +63,19 @@ export function BookingPanel({
 >) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [data, setData] = useState<BookingPanelData | "failed" | null>(null)
-  const { id, resourceId, memberId, companyId, startsAt, source, updatedAt } = booking
+  const { id, resourceId, memberId, companyId, startsAt, source, status, isFree, updatedAt } = booking
 
   // Again after every change, which can move the time or use credits.
   useEffect(() => {
     let stale = false
-    getBookingPanelAction({ id, resourceId, memberId, companyId, startsAt, source }, timeZone).then(
+    getBookingPanelAction({ id, resourceId, memberId, companyId, startsAt, source, status, isFree }, timeZone).then(
       (loaded) => !stale && setData(loaded),
       () => !stale && setData("failed"),
     )
     return () => {
       stale = true
     }
-  }, [id, resourceId, memberId, companyId, startsAt, source, updatedAt, timeZone])
+  }, [id, resourceId, memberId, companyId, startsAt, source, status, isFree, updatedAt, timeZone])
 
   const loaded = data === "failed" ? null : data
   const room = loaded?.details.resource
@@ -83,17 +85,27 @@ export function BookingPanel({
   const extras = bookedExtras(booking, room)
   const asked = askedCode(booking)
   const credits = loaded?.details.credits ?? []
+  const unused = loaded?.creditOptions?.use
 
   return (
     <PanelHead
       {...place}
       noun="booking"
       heading={heading}
-      badge={BOOKING_STATUS_LABELS[booking.status]}
-      waiting={booking.status === "pending"}
+      badge={<StatusTag tone={BOOKING_STATUS_TONES[booking.status] ?? "off"}>{BOOKING_STATUS_LABELS[booking.status]}</StatusTag>}
       title={customerOf(booking)}
       href={customerPage(booking)}
       below={booking.title}
+      actions={
+        <BookingActions
+          booking={booking}
+          customer={customerOf(booking)}
+          creditOptions={loaded?.creditOptions}
+          disabled={checking}
+          onEdit={onEdit && (() => onEdit(booking))}
+          onDone={() => heading.current?.focus()}
+        />
+      }
     >
       {data === null ? (
         <Skeleton className="mt-4 h-20 bg-white/15" />
@@ -167,6 +179,12 @@ export function BookingPanel({
             ))}
           </PanelRow>
         )}
+        {unused && (
+          <PanelRow label={credits.length > 0 ? "Credits left" : "Credits"}>
+            {credits.length === 0 && "None used"}
+            <PanelNote>{creditsLeft(unused)}</PanelNote>
+          </PanelRow>
+        )}
         <PanelRow label="Phone">
           {data === null ? (
             "Loading..."
@@ -200,9 +218,6 @@ export function BookingPanel({
           Some details could not be loaded. Reload to try again.
         </p>
       )}
-      <div className="flex flex-wrap gap-2.5 pt-3">
-        <BookingActions booking={booking} disabled={checking} onEdit={onEdit && (() => onEdit(booking))} onDone={() => heading.current?.focus()} />
-      </div>
       <PanelFoot id={booking.id} noun="booking">
         Updated {formatDateTime(booking.updatedAt, timeZone)}
       </PanelFoot>

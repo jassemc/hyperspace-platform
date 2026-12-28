@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useRef, type ReactNode } from "react"
-import { nextRange, type DayRange } from "@/components/form/day-range"
-import { RangeCalendar } from "@/components/form/range-calendar"
+import { nextRange, type DayRange } from "@/components/pickers/day-range"
+import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { Button } from "@/components/ui/button"
 
 /** The booking page's calendar panel. It opens in the form, not over it, where the window would cut it off. */
@@ -71,6 +71,7 @@ export function DayPanel({
   day,
   today,
   min,
+  max,
   shortcuts,
   onPick,
   onClose,
@@ -80,6 +81,8 @@ export function DayPanel({
   today: string
   /** The first day that can be picked. */
   min?: string
+  /** The last day that can be picked. */
+  max?: string
   shortcuts: [string, string][]
   onPick: (day: string) => void
   onClose: () => void
@@ -97,7 +100,7 @@ export function DayPanel({
       }
     >
       <div className="mt-3">
-        <RangeCalendar range={day ? { from: day, to: null } : null} today={today} min={min} onPick={onPick} />
+        <RangeCalendar range={day ? { from: day, to: null } : null} today={today} min={min} max={max} onPick={onPick} />
       </div>
     </CalendarPanel>
   )
@@ -113,6 +116,7 @@ export function DatePanel({
   onPick,
   onRemove,
   onClose,
+  onDone = onClose,
   children,
 }: Readonly<{
   range: DayRange | null
@@ -125,6 +129,8 @@ export function DatePanel({
   onPick: (range: DayRange) => void
   onRemove: () => void
   onClose: () => void
+  /** Where closing alone would drop the dates. */
+  onDone?: () => void
   /** More to say about the dates, under the calendar. */
   children?: ReactNode
 }>) {
@@ -140,7 +146,7 @@ export function DatePanel({
           <Button type="button" variant="ghost" size="touch" className={quiet} onClick={range ? onRemove : onClose}>
             {range ? "Clear dates" : "Cancel"}
           </Button>
-          <Button type="button" size="touch" className="rounded-full px-6" disabled={!range} onClick={onClose}>
+          <Button type="button" size="touch" className="rounded-full px-6" disabled={!range} onClick={onDone}>
             Done
           </Button>
         </>

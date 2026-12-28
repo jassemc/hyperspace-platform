@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type {
     OpportunityDto,
     OpportunityInterest,
@@ -20,13 +21,13 @@ export const OPPORTUNITY_STAGE_LABELS: Record<OpportunityStage, string> = {
 }
 
 /** Yellow only for the one that waits on staff; the word says the rest. */
-export const OPPORTUNITY_STAGE_CLASSES: Record<OpportunityStage, string> = {
-    new: "bg-waiting text-foreground",
-    contacted: "bg-tint text-foreground",
-    tour: "bg-tint text-foreground",
-    quote: "bg-tint text-foreground",
-    won: "bg-primary text-primary-foreground",
-    lost: "bg-slate-200 text-foreground",
+export const OPPORTUNITY_STAGE_TONES: Record<OpportunityStage, StatusTone> = {
+    new: "waiting",
+    contacted: "coming",
+    tour: "coming",
+    quote: "coming",
+    won: "good",
+    lost: "off",
 }
 
 export const OPPORTUNITY_STAGE_VALUES = Object.keys(OPPORTUNITY_STAGE_LABELS) as OpportunityStage[]

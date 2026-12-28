@@ -16,10 +16,10 @@ import { useOpenBooking } from "@/components/shell/open-booking"
 import { useSelectedBooking } from "./use-selected-booking"
 import { useBookingBeside } from "./use-booking-beside"
 import { createColumns } from "./columns"
+import { ViewToggle } from "./view-toggle"
 import { BookingFormDialog } from "./booking-form-dialog"
-import { BOOKING_PAGE_TABS, BOOKING_STATUS_TABS } from "./booking-status"
+import { BOOKING_PAGE_TABS, BOOKING_SOURCE_LABELS, BOOKING_SOURCE_VALUES, BOOKING_STATUS_TABS } from "./booking-status"
 import { bookingTotals } from "./totals"
-import { formatEnumLabel } from "@/lib/format"
 
 interface BookingTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -95,16 +95,16 @@ export function BookingTable({
   const selected = useSelectedBooking({ rows: data, tab, enabled: Boolean(tab) })
   const beside = useBookingBeside({ selected, timeZone, onEdit: handleEdit })
 
+  const openDetails = ({ id }: BookingDto) => (tab ? beside.open(id) : over.openBooking(id))
   const columns = createColumns({
-    onOpen: ({ id }) => (tab ? beside.open(id) : over.openBooking(id)),
+    onOpen: openDetails,
     hrefFor: tab ? selected.hrefFor : undefined,
     onEdit: handleEdit,
     timeZone,
     hideCustomer,
   })
 
-  // The counts cannot follow the "Requested" filter, so none is shown beside it.
-  const totals = bookingTotals(activeCreatedFrom || activeCreatedTo ? null : (stats ?? null))
+  const totals = bookingTotals(stats ?? null)
   const countFor = (status: string) => {
     if (status === "upcoming") return undefined
     if (status === "pending" && typeof waiting === "number") return waiting
@@ -117,23 +117,14 @@ export function BookingTable({
       key: "resourceId",
       label: "Resource",
       value: activeResourceId,
-      options: resources.map((resource) => ({
-        value: resource.id,
-        label: resource.name,
-        count: (stats?.byResource ?? []).find(
-          (row) => row.resourceId === resource.id
-        )?.count,
-      })),
+      // No counts here: the API's are for every tab, not for the one shown.
+      options: resources.map(({ id, name }) => ({ value: id, label: name })),
     },
     {
       key: "source",
       label: "Source",
       value: activeSource,
-      options: (stats?.bySource ?? []).map((entry) => ({
-        value: entry.source,
-        label: formatEnumLabel(entry.source),
-        count: entry.count,
-      })),
+      options: BOOKING_SOURCE_VALUES.map((value) => ({ value, label: BOOKING_SOURCE_LABELS[value] })),
     },
     {
       kind: "dateRange",
@@ -177,6 +168,7 @@ export function BookingTable({
         timeZone={timeZone}
         showStatusTabs
         statusTab={tab}
+        recordParam="booking"
         statusTabOptions={statusTabs.map((option) => ({
           ...option,
           count: countFor(option.value),
@@ -190,9 +182,13 @@ export function BookingTable({
               : undefined
         }
         serverSearch
+        searchElsewhere={Boolean(tab)}
         searchPlaceholder={hideCustomer ? "Find a title or note" : "Find a customer, title or note"}
         stacked
+        framed
+        tools={tab && <ViewToggle />}
         aside={beside.aside}
+        onRowClick={openDetails}
         selectedRow={tab ? (booking) => booking.id === selected.id : undefined}
       />
       {beside.sheet}

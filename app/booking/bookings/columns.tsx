@@ -1,13 +1,13 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import type { ColumnDef } from "@tanstack/react-table"
 import { RowButton, RowOpener } from "@/components/row-link"
 import type { BookingDto } from "@/lib/service/HsService"
 import { formatEnumLabel } from "@/lib/format"
-import { cn } from "@/lib/utils"
 import { bookingPrice } from "./booking-price"
 import { BookingRowActions } from "./booking-row-actions"
-import { BOOKING_STATUS_CLASSES, BOOKING_STATUS_LABELS } from "./booking-status"
+import { BOOKING_STATUS_TONES, BOOKING_STATUS_LABELS } from "./booking-status"
 import { bookingWhen } from "./booking-when"
 
 interface ColumnsProps {
@@ -86,9 +86,9 @@ export const createColumns = ({
     cell: ({ row }) => {
       const { status } = row.original
       return (
-        <span className={cn("inline-block rounded-md px-2 py-0.5 text-base font-bold", BOOKING_STATUS_CLASSES[status])}>
+        <StatusTag tone={BOOKING_STATUS_TONES[status] ?? "off"}>
           {BOOKING_STATUS_LABELS[status] ?? formatEnumLabel(status)}
-        </span>
+        </StatusTag>
       )
     },
   },
@@ -97,11 +97,7 @@ export const createColumns = ({
     header: () => <span className="sr-only">Actions</span>,
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     cell: ({ row }) => (
-      <BookingRowActions
-        booking={row.original}
-        onDetails={() => onOpen(row.original)}
-        onEdit={() => onEdit(row.original)}
-      />
+      <BookingRowActions booking={row.original} onEdit={() => onEdit(row.original)} />
     ),
   },
 ]

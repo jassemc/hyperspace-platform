@@ -2,6 +2,7 @@
 
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import type { ResourceDto } from "@/lib/service/HsService"
+import { extrasChanged } from "./booking-rules"
 
 /** The add-ons the chosen room offers; nothing when it offers none. */
 export function BookingExtras({
@@ -48,9 +49,9 @@ export function BookingExtras({
   return (
     <div role="group" aria-labelledby="booking-extras-label">
       <p id="booking-extras-label" className="text-lg font-bold">Extras</p>
-      {/* Tells updateBookingAction the picker was on screen, so an empty
-          selection means "remove all" and not "field absent". */}
-      <input type="hidden" name="extrasEdited" value="1" />
+      {/* Tells updateBookingAction to send the extras, so an empty
+          selection means "remove all" and not "left as they were". */}
+      {editing && extrasChanged(initialExtraIds, value) && <input type="hidden" name="extrasEdited" value="1" />}
       <div className="mt-2">
         <ExtraTagPicker extras={pickerExtras} value={value} name="extraIds" onChange={onChange} />
       </div>

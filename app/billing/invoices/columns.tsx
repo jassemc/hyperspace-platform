@@ -1,14 +1,14 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
-import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { FileText, Download } from "lucide-react"
 import { formatDate, formatPriceHt } from "@/lib/format"
-import { INVOICE_STATUS_CLASSES, INVOICE_STATUS_LABELS } from "./invoice-status"
+import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "./invoice-status"
 import { leftToPay } from "./left-to-pay"
 import { InvoiceActionButtons } from "./invoice-actions-buttons"
 
@@ -98,9 +98,9 @@ export const createColumns = ({
     cell: ({ row }) => {
       const value = row.getValue<InvoiceStatus>("status")
       return (
-        <Badge variant="secondary" className={`${INVOICE_STATUS_CLASSES[value] ?? ""} border-0`}>
+        <StatusTag tone={INVOICE_STATUS_TONES[value] ?? "off"}>
           {INVOICE_STATUS_LABELS[value] ?? value}
-        </Badge>
+        </StatusTag>
       )
     },
   },

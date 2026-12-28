@@ -1,5 +1,6 @@
 "use client"
 
+import { STATUS_TONES } from "@/components/status-tag"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -150,7 +151,7 @@ function Around({ room }: Readonly<{ room: ResourceRelativeDto }>) {
 
 /** A room inside this one: its colour and the word under its name say how it stands. */
 function InsideCard({ room, label }: Readonly<{ room: ResourceRelativeDto; label: string }>) {
-  const { className, text } = statusLook(room)
+  const { tone, text } = statusLook(room)
   return (
     <Link
       href={cardOf(room)}
@@ -158,12 +159,12 @@ function InsideCard({ room, label }: Readonly<{ room: ResourceRelativeDto; label
       title={room.name}
       className="group flex h-full items-stretch overflow-hidden rounded-lg border bg-background hover:border-primary"
     >
-      <span aria-hidden="true" className={cn("grid w-11 shrink-0 place-items-center @2xl:w-14", className)}>
+      <span aria-hidden="true" className={cn("grid w-11 shrink-0 place-items-center @2xl:w-14", STATUS_TONES[tone])}>
         <NamedIcon icon={room.typeIcon} className="size-5 @2xl:size-6" />
       </span>
       <span className="min-w-0 flex-1 px-3 py-2.5">
         <span className="block font-bold wrap-anywhere group-hover:text-primary">{label}</span>
-        <span className={cn("block text-sm", className, "bg-transparent")}>{text}</span>
+        <span className={cn("block text-sm", STATUS_TONES[tone], "bg-transparent")}>{text}</span>
       </span>
       <ChevronRight
         aria-hidden="true"

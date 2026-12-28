@@ -8,8 +8,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import type { BookingCreditChoiceDto } from "@/lib/service/HsService"
-import { creditQuestion, type AnswerPrice } from "./credit-question"
+import type { BookingCreditChoiceDto, BookingCreditReturnDto } from "@/lib/service/HsService"
+import { creditQuestion, creditReturn, type AnswerPrice } from "./credit-question"
 
 function Answer({ label, price }: Readonly<{ label: string; price: AnswerPrice }>) {
   return (
@@ -34,8 +34,8 @@ export function CreditQuestionDialog({
 }: Readonly<{
   choice: BookingCreditChoiceDto
   customer: string | null
-  /** The answer that uses no credits: "Keep the price" on a booking that has one. */
-  payLabel: string
+  /** The answer that uses no credits: "Keep the price" on a booking that has one. Left out when nothing else is saved. */
+  payLabel?: string
   pending: boolean
   onAnswer: (useCredits: boolean) => void
   /** Closed without an answer: nothing is saved. */
@@ -58,7 +58,7 @@ export function CreditQuestionDialog({
         {!asked.withoutCredits && <p>This room has no price, so it can only be booked with credits.</p>}
         {asked.invoice && <p className="text-sm">{asked.invoice}</p>}
         <div className="flex flex-wrap gap-2.5">
-          {asked.withoutCredits && (
+          {asked.withoutCredits && payLabel && (
             <Button type="button" variant="outline" size="touch" className="flex-1" disabled={pending} onClick={() => onAnswer(false)}>
               {payLabel}
             </Button>
@@ -68,7 +68,39 @@ export function CreditQuestionDialog({
           </Button>
         </div>
         <Button type="button" variant="ghost" size="touch" disabled={pending} onClick={onBack}>
-          {pending ? "Saving…" : "Go back without saving"}
+          {pending ? "Saving…" : payLabel ? "Go back without saving" : "Keep the price"}
+        </Button>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** The other way round: the booking is paid in money again. */
+export function CreditReturnDialog({
+  choice,
+  pending,
+  onConfirm,
+  onBack,
+}: Readonly<{ choice: BookingCreditReturnDto; pending: boolean; onConfirm: () => void; onBack: () => void }>) {
+  const asked = creditReturn(choice)
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && !pending && onBack()}>
+      <AlertDialogContent>
+        <AlertDialogHeader className="text-left">
+          <AlertDialogTitle className="text-2xl font-extrabold tracking-tight">Give the credits back?</AlertDialogTitle>
+          <AlertDialogDescription className="text-base text-foreground">{asked.back}</AlertDialogDescription>
+        </AlertDialogHeader>
+        {asked.lost && <p className="font-bold">{asked.lost}</p>}
+        <dl className="border-b">
+          <Answer label="Price now" price={asked.now} />
+          <Answer label="Price after" price={asked.after} />
+        </dl>
+        <p className="text-sm">The next invoice takes the new price into account.</p>
+        <Button type="button" size="touch" disabled={pending} onClick={onConfirm}>
+          {asked.giveBack}
+        </Button>
+        <Button type="button" variant="ghost" size="touch" disabled={pending} onClick={onBack}>
+          {pending ? "Saving…" : "Keep the credits"}
         </Button>
       </AlertDialogContent>
     </AlertDialog>

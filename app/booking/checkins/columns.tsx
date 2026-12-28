@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { CheckinDto, CheckinMethod } from "@/lib/service/HsService"
@@ -81,9 +82,9 @@ export const createColumns = ({
       return value ? (
         <span><StackedLabel>Out</StackedLabel>{formatDateTime(value, timeZone)}</span>
       ) : (
-        <Badge variant="secondary" className="border-0 bg-tint text-foreground">
+        <StatusTag tone="good">
           Here now
-        </Badge>
+        </StatusTag>
       )
     },
   },

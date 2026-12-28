@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -16,10 +17,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import type { DiscountDto } from "@/lib/service/HsService"
-import { cn } from "@/lib/utils"
 import { archiveDiscountAction } from "./actions"
 import { AddDiscountForm } from "./add-discount-form"
-import { discountState, formatDiscountValue, validity } from "./discount-meta"
+import { DISCOUNT_STATE_TONES, discountState, formatDiscountValue, validity } from "./discount-meta"
 
 type Names = Record<string, string>
 
@@ -91,9 +91,9 @@ export function DiscountList({
             cell: (discount) => {
               const state = discountState(discount)
               return (
-                <span className={cn("inline-block rounded-md px-2 py-0.5 font-bold whitespace-nowrap", state === "Can be used" ? "bg-tint" : "border")}>
+                <StatusTag tone={DISCOUNT_STATE_TONES[state]}>
                   {state}
-                </span>
+                </StatusTag>
               )
             },
           },

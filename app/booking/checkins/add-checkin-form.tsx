@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { Choices, SelectField, TextField } from "@/components/form/fields"
+import { Choices, Field, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { DateTimeField } from "@/components/pickers/date-time-field"
+import { everyMinutes } from "@/components/pickers/day-time"
 import type { ActionState } from "@/lib/action-state"
 import { getListLocations } from "@/lib/service"
 import type { LocationDto } from "@/lib/service/HsService"
@@ -24,6 +26,9 @@ const PROBLEMS: Record<string, string> = {
   no_entitlement_or_credits:
     "No plan and no half-day credit covers this visit. Sell them a membership first, or choose Visitor or Trial day.",
 }
+
+/** Finer than a booking: people arrive when they arrive. */
+const TIMES = everyMinutes(15)
 
 interface AddCheckinFormProps {
   /** Opened from a member's page: it starts on them. */
@@ -128,25 +133,32 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
         className="sm:grid-cols-2"
       />
       {earlier && (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <TextField
-            name="from"
-            label="Arrived"
-            type="datetime-local"
-            value={from}
-            max={now}
-            onChange={(event) => setFrom(event.target.value)}
-            aria-invalid={Boolean(wrong?.from)}
-          />
-          <TextField
-            name="to"
-            label="Left"
-            type="datetime-local"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-            aria-invalid={Boolean(wrong?.to)}
-            hint="Leave it empty if they are still here."
-          />
+        <div className="grid gap-5">
+          <Field id="from" label="Arrived" problem={wrong?.from}>
+            <DateTimeField
+              id="from"
+              label="Arrived"
+              name="from"
+              value={from}
+              onChange={setFrom}
+              until={now}
+              today={now.slice(0, 10)}
+              times={TIMES}
+            />
+          </Field>
+          <Field id="to" label="Left" problem={wrong?.to} hint="Leave it empty if they are still here.">
+            <DateTimeField
+              id="to"
+              label="Left"
+              name="to"
+              value={to}
+              onChange={setTo}
+              after={from}
+              today={now.slice(0, 10)}
+              times={TIMES}
+              clearable
+            />
+          </Field>
           <input type="hidden" name="checkedInAt" value={visitInstant(from, timeZone)} />
           <input type="hidden" name="checkedOutAt" value={visitInstant(to, timeZone)} />
         </div>

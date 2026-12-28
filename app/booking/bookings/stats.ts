@@ -21,7 +21,9 @@ export const bookingStats = cachedStats(
     resourceId: string | undefined,
     from: string | undefined,
     to: string | undefined,
-    source: string | undefined
+    source: string | undefined,
+    createdFrom?: string,
+    createdTo?: string
   ) =>
     getBookingStats(
       {
@@ -29,6 +31,8 @@ export const bookingStats = cachedStats(
         resourceId,
         from,
         to,
+        createdFrom,
+        createdTo,
         // The API's `source` is the narrower BookingSource enum; this
         // function stays plain strings so callers do not need to import it.
         source: source as BookingSource | undefined,

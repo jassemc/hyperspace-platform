@@ -102,11 +102,11 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
                 <SummaryPrice
                   lines={[{ label: "Plan", amount: formatSum(planFee) }, ...extras.map(({ name, priceHt }) => ({ label: name, amount: formatSum(priceHt) }))]}
                   totalLabel="Worth"
-                  total={formatSum(value)}
-                  note={`Before VAT${details?.cycleMonths ? `, ${cycleWords(details.cycleMonths)}` : ""}.`}
+                  total={`${formatSum(value)} HT`}
+                  note={details?.cycleMonths ? `The price is ${cycleWords(details.cycleMonths)}.` : undefined}
                 />
               ) : (
-                <SummaryPrice lines={[]} totalLabel="Worth" total={formatSum(opportunity?.expectedValue ?? value)} note="Before VAT." />
+                <SummaryPrice lines={[]} totalLabel="Worth" total={`${formatSum(opportunity?.expectedValue ?? value)} HT`} />
               )}
             </SummarySection>
           )}
@@ -232,7 +232,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
         </SelectField>
         <TextField
           name="requestedPlanPriceHt"
-          label="Agreed price of the plan, in TND"
+          label="Agreed price of the plan, in TND HT"
           type="number"
           inputMode="decimal"
           min="0"
@@ -241,7 +241,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           onChange={(event) => setQuoted(event.target.value)}
           placeholder={details ? String(details.priceHt) : undefined}
           disabled={!plan}
-          hint={plan ? "Before VAT. Empty keeps the usual price." : "Choose a plan first."}
+          hint={plan ? "Empty keeps the usual price." : "Choose a plan first."}
         />
         <TextField
           name="requestedDiscountCode"

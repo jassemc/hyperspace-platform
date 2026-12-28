@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { useOpenBooking } from "@/components/shell/open-booking"
 import type { BookingDto } from "@/lib/service/HsService"
 import { formatTimeOfDay } from "@/lib/format"
@@ -9,7 +10,7 @@ import { RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 type Block = { results: BookingDto[]; total: number }
 
 function Waiting() {
-  return <span className="rounded-md bg-waiting px-2 py-0.5 font-semibold">Not confirmed</span>
+  return <StatusTag tone="waiting">Not confirmed</StatusTag>
 }
 
 /** The next bookings, confirmed or waiting for an answer; each opens its details in place. */

@@ -24,6 +24,12 @@ export function formatPriceHt(value: number | null | undefined): string {
     return `${PRICE_FORMAT.format(value)} TND`
 }
 
+/** The same with the word for it, where a reader could take it for the price with VAT: `240 TND HT`. */
+export function formatHt(value: number | null | undefined): string {
+    const price = formatPriceHt(value)
+    return price === "-" ? price : `${price} HT`
+}
+
 /** A sum of prices: sums pick up float noise that would print as a third decimal. */
 export function formatSum(value: number): string {
     return formatPriceHt(Math.round(value * 1000) / 1000)

@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,7 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowUpDown } from "lucide-react"
 import { formatDate } from "@/lib/format"
 import { companyPath } from "./[id]/company-route"
-import { COMPANY_STATUS_CLASSES, COMPANY_STATUS_LABELS } from "./company-status"
+import { COMPANY_STATUS_TONES, COMPANY_STATUS_LABELS } from "./company-status"
 import { CompanyRowActions } from "./company-row-actions"
 
 interface ColumnsProps {
@@ -46,9 +47,9 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
     cell: ({ row }) => {
       const value = row.getValue<CompanyStatus>("status")
       return (
-        <Badge variant="secondary" className={`${COMPANY_STATUS_CLASSES[value] ?? ""} border-0`}>
+        <StatusTag tone={COMPANY_STATUS_TONES[value] ?? "off"}>
           {COMPANY_STATUS_LABELS[value] ?? value}
-        </Badge>
+        </StatusTag>
       )
     },
   },

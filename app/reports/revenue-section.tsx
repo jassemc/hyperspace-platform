@@ -21,7 +21,7 @@ export async function RevenueSection() {
       title="Charges by month"
       subtitle="By the month they were made, whether or not they are invoiced or paid. The last six months."
       emptyMessage="No charges in the last six months."
-      headers={["Month", "Before tax", "VAT", "With tax", "Charges"]}
+      headers={["Month", "Total HT", "VAT", "Total TTC", "Charges"]}
       rows={
         buckets &&
         monthsIn(range).map((month) => {

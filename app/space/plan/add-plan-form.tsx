@@ -235,7 +235,7 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
             name="deposit"
-            label="Deposit before VAT, in TND"
+            label="Deposit, in TND HT"
             type="number"
             inputMode="decimal"
             min="0"
@@ -245,7 +245,7 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
           />
           <TextField
             name="setupFee"
-            label="Setup fee before VAT, in TND"
+            label="Setup fee, in TND HT"
             type="number"
             inputMode="decimal"
             min="0"

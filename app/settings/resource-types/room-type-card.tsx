@@ -1,10 +1,11 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import Link from "next/link"
 import { Edit, MoreHorizontal } from "lucide-react"
 import { typeHint } from "@/app/space/resources/room-form-sections"
 import { HexagonTile } from "@/components/cards/hexagon-tile"
-import { FactLines, StatusTag, Zone } from "@/components/cards/parts"
+import { FactLines, Zone } from "@/components/cards/parts"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { roomTypeUrl } from "@/lib/navigation-config"
@@ -45,7 +46,7 @@ export function RoomTypeCard({
               {name}
             </Link>
           </h2>
-          <StatusTag className="bg-secondary text-primary">{usedAs(type)}</StatusTag>
+          <StatusTag tone="plain">{usedAs(type)}</StatusTag>
         </div>
         <p className="hidden max-w-prose text-muted-foreground @2xl:block">{typeHint(type)}</p>
       </div>

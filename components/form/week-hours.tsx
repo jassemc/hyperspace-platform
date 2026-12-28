@@ -20,7 +20,7 @@ import {
 import { DAY_LABELS, WEEK_DAYS, type WeekDay } from "@/app/settings/locations/location-meta"
 import { hoursText } from "@/app/settings/locations/week"
 import { HALF_HOURS } from "@/components/booking/calendar/types"
-import { TimePicker } from "@/components/form/time-picker"
+import { TimePicker } from "@/components/pickers/time-picker"
 import { Button } from "@/components/ui/button"
 import type { TimeWindowDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"

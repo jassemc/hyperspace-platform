@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 /** The blue head of a panel: how it stands, who or what it is, and what can be done. */
 export function PanelHead({
   badge,
-  waiting = false,
+  actions,
   title,
   href,
   below,
@@ -23,10 +23,10 @@ export function PanelHead({
   onClose,
   children,
 }: Readonly<{
-  /** How it stands: a word, or the control that changes it. */
+  /** How it stands, as a tag. */
   badge: ReactNode
-  /** Yellow: staff have to answer it. */
-  waiting?: boolean
+  /** What can be done with it, behind one button at the top. */
+  actions?: ReactNode
   title: string
   /** The page of who or what it is. */
   href?: string
@@ -56,23 +56,17 @@ export function PanelHead({
   return (
     <div className={cn("bg-primary p-5 text-primary-foreground", !inSheet && "rounded-xl")}>
       <div className="flex min-h-8 items-start justify-between gap-3 pb-2">
-        {typeof badge === "string" ? (
-          <span className={cn("rounded-md px-2 py-0.5 font-bold text-foreground", waiting ? "bg-waiting" : "bg-white")}>
-            {badge}
-          </span>
-        ) : (
-          badge
-        )}
-        {!inSheet && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="-mt-1.5 -mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <X className="size-5" />
-            <span className="sr-only">Close {noun}</span>
-          </button>
-        )}
+        {badge}
+        {/* A sheet puts its own close button in the corner, which needs its place. */}
+        <div className={cn("flex shrink-0", inSheet ? "-mt-2 mr-9" : "-mt-1.5 -mr-2")}>
+          {actions}
+          {!inSheet && (
+            <button type="button" onClick={onClose} className={panelIconButton}>
+              <X className="size-5" />
+              <span className="sr-only">Close {noun}</span>
+            </button>
+          )}
+        </div>
       </div>
       {inSheet ? <SheetTitle asChild>{name}</SheetTitle> : name}
       {below && <p className="wrap-anywhere">{below}</p>}
@@ -121,6 +115,10 @@ export function PanelFoot({ id, noun, children }: Readonly<{ id: string; noun: s
 export function PanelNote({ children }: Readonly<{ children: ReactNode }>) {
   return <span className="block text-sm font-normal">{children}</span>
 }
+
+/** A button that is only an icon, on the blue head. */
+export const panelIconButton =
+  "flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:cursor-default disabled:opacity-60 data-[state=open]:bg-white/15"
 
 export const panelLink = "underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-white"
 

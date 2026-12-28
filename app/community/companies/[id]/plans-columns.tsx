@@ -1,11 +1,12 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
 import { Badge } from "@/components/ui/badge"
 import type { MembershipDto, MembershipStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { formatDate } from "@/lib/format"
-import { MEMBERSHIP_STATUS_CLASSES, MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
+import { MEMBERSHIP_STATUS_TONES, MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { MembershipRowActions } from "@/app/community/memberships/membership-row-actions"
 import type { MembershipActions } from "@/app/community/memberships/use-membership-mutations"
@@ -58,9 +59,9 @@ export const createPlanColumns = ({
       if (!value) return <span>-</span>
 
       return (
-        <Badge variant="secondary" className={`${MEMBERSHIP_STATUS_CLASSES[value] ?? ""} border-0`}>
+        <StatusTag tone={MEMBERSHIP_STATUS_TONES[value] ?? "off"}>
           {MEMBERSHIP_STATUS_LABELS[value] ?? value}
-        </Badge>
+        </StatusTag>
       )
     },
   },

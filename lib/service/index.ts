@@ -71,6 +71,7 @@ import type {
   PublicResourceAvailabilityParams,
   RelocateAssignmentDto,
   ResumeMembershipDto,
+  SetBookingCreditsDto,
   UpdateAmenityDto,
   UpdateBookingDto,
   UpdateCompanyDto,
@@ -488,6 +489,14 @@ export async function getUpdateBookingCreditChoice(id: string, data: UpdateBooki
 
 export async function getConfirmBookingCreditChoice(id: string, data: ConfirmBookingDto, params?: RequestParams) {
   return hsService.api.getConfirmBookingCreditChoice(id, data, params);
+}
+
+export async function getBookingCreditOptions(id: string, params?: RequestParams) {
+  return hsService.api.getBookingCreditOptions(id, params);
+}
+
+export async function setBookingCredits(id: string, data: SetBookingCreditsDto, params?: RequestParams) {
+  return hsService.api.setBookingCredits(id, data, params);
 }
 
 export async function cancelBooking(id: string, params?: RequestParams) {

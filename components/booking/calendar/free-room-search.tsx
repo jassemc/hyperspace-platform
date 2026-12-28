@@ -1,6 +1,6 @@
 import { X } from "lucide-react"
 import { bookingDuration } from "@/app/booking/bookings/booking-when"
-import { TimePicker } from "@/components/form/time-picker"
+import { TimePicker } from "@/components/pickers/time-picker"
 import { Button } from "@/components/ui/button"
 import { formatTimeOfDay } from "@/lib/format"
 import type { CalendarDay, CalendarRoom } from "./calendar-day"

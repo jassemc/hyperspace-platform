@@ -244,7 +244,7 @@ export function NewMembershipForm({
           <TextField label="Deposit" placeholder={plan ? String(plan.deposit) : undefined} {...agree("deposit")} />
           <TextField label="Setup fee" placeholder={plan ? String(plan.setupFee) : undefined} {...agree("setupFee")} />
           <p className="text-sm text-muted-foreground sm:col-span-3">
-            In TND before VAT, for this membership only. Empty keeps the plan’s own amount; 0 waives it.
+            In TND HT, for this membership only. Empty keeps the plan’s own amount; 0 waives it.
           </p>
         </div>
         <TextField name="name" label="Name" placeholder={plan?.name} hint="For example “Office 3”. Empty uses the name of the plan." />

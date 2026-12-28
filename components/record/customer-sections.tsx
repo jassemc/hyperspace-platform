@@ -7,7 +7,7 @@ import type {
   CheckinDto,
   MembershipDto,
 } from "@/lib/service/HsService"
-import { dayKey, formatEnumLabel, formatPriceHt, formatTimeOfDay } from "@/lib/format"
+import { dayKey, formatEnumLabel, formatHt, formatPriceHt, formatTimeOfDay } from "@/lib/format"
 import { dueWords, sentence, shortDay, termLine } from "./account"
 import { Nothing, RecordRow, RecordRows, RecordSection, SeeAll } from "./record-section"
 
@@ -174,8 +174,8 @@ export function MoneyList({
               <RecordRow
                 key={charge.id}
                 title={charge.description}
-                detail={`${sentence(charge.kind)}, ${shortDay(charge.createdAt, today, timeZone)}, before tax`}
-                aside={formatPriceHt(charge.amountHt)}
+                detail={`${sentence(charge.kind)}, ${shortDay(charge.createdAt, today, timeZone)}`}
+                aside={formatHt(charge.amountHt)}
               />
             ))}
           </RecordRows>

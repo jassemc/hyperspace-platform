@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { BookingCreditChoiceDto } from "@/lib/service/HsService"
-import { creditQuestion } from "./credit-question"
+import { creditQuestion, creditReturn } from "./credit-question"
 
 const tray = { extraId: "1", name: "Coffee tray", priceHt: 25, vatRate: 19, totalTtc: 29.75 }
 const choice = (over: Partial<BookingCreditChoiceDto> = {}): BookingCreditChoiceDto => ({
@@ -71,5 +71,37 @@ describe("creditQuestion", () => {
       "The room is already on invoice HS-2026-0018. Using credits adds a correction to the next invoice.",
     )
     expect(asked.withoutCredits).toBeNull()
+  })
+})
+
+describe("creditReturn", () => {
+  const source = { membershipId: "m", planName: "Full time +", credits: 2, lost: 0 }
+  const giving = (...sources: (typeof source)[]) =>
+    creditReturn({
+      withCredits: { credits: 2, roomHt: null, extras: [tray], totalHt: 25 },
+      withoutCredits: { credits: 0, roomHt: 40, extras: [tray], totalHt: 65 },
+      sources,
+    })
+
+  it("says where the credits go and what the booking costs then", () => {
+    expect(giving(source)).toEqual({
+      back: "This gives back 2 room hours to Full time +.",
+      lost: null,
+      now: { total: "25 TND HT", parts: "Coffee tray 25 TND" },
+      after: { total: "65 TND HT", parts: "Room 40 TND, Coffee tray 25 TND" },
+      giveBack: "Give back 2 credits",
+    })
+  })
+
+  it("warns about credits nobody can use again", () => {
+    expect(giving({ ...source, lost: 1 }).lost).toBe("1 of them cannot be used again: expired, or the plan has ended.")
+    expect(giving({ ...source, lost: 2 }).lost).toBe("Nobody can use them again: they have expired or the plan has ended.")
+    expect(giving({ ...source, credits: 1, lost: 1 }).lost).toBe("Nobody can use it again: it has expired or the plan has ended.")
+  })
+
+  it("names every plan", () => {
+    const { back, giveBack } = giving({ ...source, credits: 1 }, { ...source, planName: "Team" })
+    expect(back).toBe("This gives back 1 room hour to Full time + and 2 room hours to Team.")
+    expect(giveBack).toBe("Give back 3 credits")
   })
 })

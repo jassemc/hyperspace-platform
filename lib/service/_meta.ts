@@ -1304,6 +1304,32 @@ const meta = {
 
     {
       namespace: "api",
+      method: "GET",
+      usage: "getBookingCreditOptions",
+      path: "/api/v1/bookings/${id}/credits",
+      functionName: "getBookingCreditOptions",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(BookingCreditOptionsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PUT",
+      usage: "setBookingCredits",
+      path: "/api/v1/bookings/${id}/credits",
+      functionName: "setBookingCredits",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "SetBookingCreditsDto" },
+      responseType: "(BookingDto)",
+    },
+
+    {
+      namespace: "api",
       method: "POST",
       usage: "cancelBooking",
       path: "/api/v1/bookings/${id}/cancel",

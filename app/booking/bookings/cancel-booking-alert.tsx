@@ -1,5 +1,7 @@
 "use client"
 
+import type { BookingDto } from "@/lib/service/HsService"
+import { cancelText } from "./booking-rules"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -15,12 +17,14 @@ import {
 export function CancelBookingAlert({
   open,
   onOpenChange,
+  booking,
   label,
   pending,
   onConfirm,
 }: Readonly<{
   open: boolean
   onOpenChange: (open: boolean) => void
+  booking: BookingDto
   label: string
   pending: boolean
   onConfirm: () => void
@@ -31,7 +35,7 @@ export function CancelBookingAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
           <AlertDialogDescription>
-            {label} will be released and the slot freed for others.
+            {cancelText(booking, label)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

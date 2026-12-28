@@ -8,7 +8,7 @@ import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
-import { businessToday, formatCalendarDate, formatDate, formatPriceHt } from "@/lib/format"
+import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/format"
 import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
@@ -166,8 +166,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
                     <span className="block text-sm text-muted-foreground">{formatDate(charge.createdAt)}</span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    <span className="block font-semibold">{formatPriceHt(charge.amountHt)}</span>
-                    <span className="block text-sm text-muted-foreground">before VAT</span>
+                    <span className="block font-semibold">{formatHt(charge.amountHt)}</span>
                   </span>
                 </label>
               </li>

@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type { ResourceStatus } from "@/lib/service/HsService"
 
 /**
@@ -13,21 +14,19 @@ export const RESOURCE_STATUS_LABELS: Record<ResourceStatus, string> = {
     unavailable: "Unavailable",
 }
 
-export const OUT_OF_USE = "bg-slate-200 text-slate-700"
-
 /** Green is free, blue is promised to someone, amber is free soon, red is taken, grey is out of use. */
-export const RESOURCE_STATUS_CLASSES: Record<ResourceStatus, string> = {
-    available: "bg-free-tint text-free",
-    reserved: "bg-later-tint text-later",
-    partially_occupied: "bg-soon-tint text-soon",
-    occupied: "bg-taken-tint text-taken",
-    unavailable: OUT_OF_USE,
+export const RESOURCE_STATUS_TONES: Record<ResourceStatus, StatusTone> = {
+    available: "good",
+    reserved: "coming",
+    partially_occupied: "waiting",
+    occupied: "bad",
+    unavailable: "off",
 }
 
-/** The colours and the word for how a room stands. An archived room says only that. */
-export function statusLook({ active, status }: { active: boolean; status: ResourceStatus }) {
-    if (!active) return { className: OUT_OF_USE, text: "Archived" }
-    return { className: RESOURCE_STATUS_CLASSES[status] ?? OUT_OF_USE, text: RESOURCE_STATUS_LABELS[status] ?? "Unknown" }
+/** The colour and the word for how a room stands. An archived room says only that. */
+export function statusLook({ active, status }: { active: boolean; status: ResourceStatus }): { tone: StatusTone; text: string } {
+    if (!active) return { tone: "off", text: "Archived" }
+    return { tone: RESOURCE_STATUS_TONES[status] ?? "off", text: RESOURCE_STATUS_LABELS[status] ?? "Unknown" }
 }
 
 export const RESOURCE_STATUS_VALUES = Object.keys(RESOURCE_STATUS_LABELS) as ResourceStatus[]

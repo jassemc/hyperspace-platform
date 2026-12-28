@@ -24,16 +24,6 @@ export interface PriceTile {
 export const cardLink =
   "font-bold text-primary underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-foreground"
 
-/** How it stands, as a coloured tag. The word says it too. */
-export function StatusTag({ className, children }: Readonly<{ className: string; children: ReactNode }>) {
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-sm font-bold", className)}>
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-      {children}
-    </span>
-  )
-}
-
 /** A fact of a closed card, under what it answers. */
 export function Zone({ label, className, children }: Readonly<{ label: string; className?: string; children: ReactNode }>) {
   return (

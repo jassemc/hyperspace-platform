@@ -9,7 +9,7 @@ import { RecordFailed, RecordHeader } from "@/components/record/record-header"
 import { Fact, Facts, Nothing, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
 import { loadOrNull, loadRecord } from "@/lib/auth/load-or-null"
 import { benefitLabel } from "@/lib/benefits"
-import { businessToday, dayKey, formatPriceHt, formatVatRate, priceTtc } from "@/lib/format"
+import { businessToday, dayKey, formatHt, formatPriceHt, formatVatRate, priceTtc } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
@@ -49,10 +49,10 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
       <AccountBand>
         <BandItem
           label="Price"
-          value={value.planListHt === null ? "Unknown" : formatPriceHt(value.totalHt)}
+          value={value.planListHt === null ? "Unknown" : formatHt(value.totalHt)}
           light={value.planListHt === null ? undefined : cycleWords(snapshot.plan?.cycleMonths)}
         >
-          <p>{value.planListHt === null ? "The plan's terms were not recorded." : "Before tax"}</p>
+          {value.planListHt === null && <p>The plan&apos;s terms were not recorded.</p>}
           {value.discount && value.discountHt !== 0 && (
             <p>
               {formatPriceHt(-value.discountHt)} off with {value.discount.code}
@@ -157,12 +157,12 @@ function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot:
     <RecordSection title="What it costs">
       <Facts>
         <Fact label={snapshot.plan?.name || "Plan"}>
-          {formatPriceHt(value.planListHt)}
+          {formatHt(value.planListHt)}
           {withTax(value.planListHt, snapshot.plan?.vatRate)}
         </Fact>
         {value.extras.map((extra) => (
           <Fact key={extra.extraId} label={extra.name}>
-            {formatPriceHt(extra.priceHt)}
+            {formatHt(extra.priceHt)}
             {withTax(extra.priceHt, extra.vatRate)}
             {extra.deposit ? (
               <span className="block text-muted-foreground">{formatPriceHt(extra.deposit)} deposit</span>
@@ -171,11 +171,11 @@ function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot:
         ))}
         {value.discount && (
           <Fact label={`Discount ${value.discount.code}, ${formatDiscountValue(value.discount)}`}>
-            {formatPriceHt(value.discountHt)}
+            {formatHt(value.discountHt)}
           </Fact>
         )}
-        <Fact strong label={`Total before tax, ${cycleWords(snapshot.plan?.cycleMonths)}`}>
-          {formatPriceHt(value.totalHt)}
+        <Fact strong label={`Total, ${cycleWords(snapshot.plan?.cycleMonths)}`}>
+          {formatHt(value.totalHt)}
         </Fact>
       </Facts>
       {snapshot.extras.length === 0 && <Nothing>No extras.</Nothing>}

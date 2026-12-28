@@ -6,7 +6,7 @@ import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { businessToday, formatHt, formatPriceHt, formatRelativeTime } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import { getListCharges, getListInvoices, getListMemberships, getListOpportunities } from "@/lib/service"
@@ -81,7 +81,7 @@ export async function AlsoWaiting() {
           <Row
             key={customer.id}
             title={customer.name}
-            detail={`${customer.count} ${customer.count === 1 ? "charge" : "charges"}, ${formatPriceHt(customer.totalHt)} before tax`}
+            detail={`${customer.count} ${customer.count === 1 ? "charge" : "charges"}, ${formatHt(customer.totalHt)}`}
             action={<CreateInvoice customer={customer} />}
           />
         ))}

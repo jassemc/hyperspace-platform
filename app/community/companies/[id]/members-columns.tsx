@@ -1,13 +1,13 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { RowLink } from "@/components/row-link"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { MemberDto, MemberStatus } from "@/lib/service/HsService"
 import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowUpDown } from "lucide-react"
 import { formatDate, formatEnumLabel } from "@/lib/format"
-import { MEMBER_STATUS_CLASSES, MEMBER_STATUS_LABELS } from "@/app/community/members/member-status"
+import { MEMBER_STATUS_TONES, MEMBER_STATUS_LABELS } from "@/app/community/members/member-status"
 import { CompanyMemberRowActions } from "./company-member-row-actions"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 
@@ -60,9 +60,9 @@ export const createMemberColumns = ({
       if (!value) return <span>-</span>
 
       return (
-        <Badge variant="secondary" className={`${MEMBER_STATUS_CLASSES[value] ?? ""} border-0`}>
+        <StatusTag tone={MEMBER_STATUS_TONES[value] ?? "off"}>
           {MEMBER_STATUS_LABELS[value] ?? formatEnumLabel(value)}
-        </Badge>
+        </StatusTag>
       )
     },
   },

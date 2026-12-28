@@ -2,7 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
-import { DateField } from "@/components/ui/date-field"
+import { DayPicker, type DayPickerProps } from "@/components/pickers/day-picker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -72,17 +72,17 @@ export function SelectField({ name, label, hint, problem, fieldClassName, classN
   )
 }
 
-type DayFieldProps = Omit<ComponentProps<typeof DateField>, "id" | "size" | "portalled"> & {
+type DayFieldProps = Omit<DayPickerProps, "id" | "title"> & {
   label: string
   hint?: ReactNode
   className?: string
 }
 
-/** A day. Its calendar opens inside the form: outside it, the form would swallow every click. */
+/** A day. Its calendar opens under it, in the form. */
 export function DayField({ label, hint, className, ...date }: Readonly<DayFieldProps>) {
   return (
     <Field id={date.name} label={label} hint={hint} className={className}>
-      <DateField id={date.name} size="touch" portalled={false} {...date} />
+      <DayPicker id={date.name} title={label} {...date} />
     </Field>
   )
 }

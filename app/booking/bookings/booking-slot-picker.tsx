@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getResourceAvailability } from "@/lib/service"
 import { toAvailability, type Availability } from "@/lib/availability"
@@ -18,7 +17,8 @@ import {
 // "today, in the location's zone" helper is how one of them drifts. The
 // range cap comes from the same module for the same reason — the month
 // grid clamps to it too, and one of the two would drift.
-import { addMonths, MAX_RANGE_MS, todayIn } from "@/components/booking/calendar/types"
+import { MAX_RANGE_MS, todayIn } from "@/components/booking/calendar/types"
+import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { draftDurationMinutes } from "./slot-draft"
@@ -109,12 +109,6 @@ function durationLabel(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`
 }
 
-/** A local calendar date (midnight, no timezone conversion) from "YYYY-MM-DD". */
-function toLocalDate(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number)
-  return new Date(year, month - 1, day)
-}
-
 /**
  * What a day's zero free starts actually means — "N free" otherwise, so a
  * screen-reader user (and the count printed in the cell) can tell "fully
@@ -133,20 +127,7 @@ function dayStatusLabel(
   return nowMs >= dayEnd ? "Past" : "Fully booked"
 }
 
-const LONG_DAY_LABEL = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long", day: "numeric", month: "long", year: "numeric",
-})
-
-const MONTH_LABEL = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" })
 const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
-
-/** Mon–Sun column headers (2024-01-01 is a Monday) — the public
- *  wizard's derivation, verbatim. */
-const WEEKDAY_LABELS = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(
-    new Date(Date.UTC(2024, 0, 1 + i))
-  )
-)
 
 /**
  * The day's shape at a glance: open windows as ground, busy blocks
@@ -438,51 +419,23 @@ export function BookingSlotPicker({
     return counts
   }, [availability, freeStartsOn])
 
-  const dayStatusByKey = useMemo(() => {
-    const statuses = new Map<string, { count: number; label: string }>()
-    for (const day of availability?.days ?? []) {
-      const count = countByDay.get(day.date) ?? 0
-      statuses.set(day.date, {
-        count,
-        label: dayStatusLabel(day.date, count, day, nowMs, timeZone),
-      })
-    }
-    return statuses
-  }, [availability, countByDay, nowMs, timeZone])
-
-  // The month grid's cells: leading blanks align the 1st under its
-  // weekday (Monday-first), then one cell per day with its free-start
-  // count and status label — the public wizard's monthGrid, minus the
-  // slot maths it inlined (countByDay/dayStatusByKey already hold it).
-  const monthCells = useMemo(() => {
-    const [year, m] = month.split("-").map(Number)
-    const lead = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7
-    const daysInMonth = new Date(Date.UTC(year, m, 0)).getUTCDate()
-    const cells: ({ date: string; count: number; label: string } | null)[] =
-      Array.from({ length: lead }, () => null)
-    for (let i = 1; i <= daysInMonth; i += 1) {
-      const key = `${month}-${String(i).padStart(2, "0")}`
-      const entry = dayStatusByKey.get(key)
-      cells.push({
-        date: key,
-        count: entry?.count ?? 0,
-        label: entry?.label ?? "Closed",
-      })
-    }
-    return cells
-  }, [month, dayStatusByKey])
+  const dayStatusByKey = useMemo(
+    () =>
+      new Map(
+        (availability?.days ?? []).map((day) => [
+          day.date,
+          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, nowMs, timeZone),
+        ])
+      ),
+    [availability, countByDay, nowMs, timeZone]
+  )
 
   // Where to send the user when the selected day has nothing left —
   // the month's next day with bookable time (public wizard's rule).
   const nextOpenDay = useMemo(() => {
-    const open = monthCells.filter(
-      (cell): cell is { date: string; count: number; label: string } =>
-        cell !== null && cell.count > 0
-    )
-    return (
-      open.find((cell) => !date || cell.date > date)?.date ?? open[0]?.date ?? null
-    )
-  }, [monthCells, date])
+    const open = [...countByDay].filter(([day, count]) => count > 0 && day.startsWith(month)).map(([day]) => day)
+    return open.find((day) => !date || day > date) ?? open[0] ?? null
+  }, [countByDay, month, date])
 
   const selectedSlot: Slot | null = useMemo(() => {
     if (!value) return null
@@ -531,72 +484,21 @@ export function BookingSlotPicker({
   const otherZone = Intl.DateTimeFormat().resolvedOptions().timeZone !== timeZone
 
   return (
-    <div className="mt-2 grid gap-x-8 gap-y-6 md:grid-cols-[17.5rem_minmax(0,1fr)]">
-      {/* Hand-rolled: the calendar library this replaced fought every
-          container it was put in. */}
-      <div className={cn(loading && "opacity-50")}>
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold">{MONTH_LABEL.format(new Date(`${month}-01T12:00:00Z`))}</h3>
-          <div className="flex">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11"
-              disabled={month <= minMonth}
-              onClick={() => setMonth(addMonths(`${month}-01`, -1).slice(0, 7))}
-              aria-label="Previous month"
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11"
-              onClick={() => setMonth(addMonths(`${month}-01`, 1).slice(0, 7))}
-              aria-label="Next month"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        </div>
-        <div className="grid grid-cols-7 text-center">
-          {WEEKDAY_LABELS.map((label) => (
-            <span key={label} className="pb-1 text-sm text-muted-foreground">
-              {label}
-            </span>
-          ))}
-          {monthCells.map((cell, index) =>
-            cell === null ? (
-              <span key={`blank-${index}`} />
-            ) : (
-              <button
-                key={cell.date}
-                type="button"
-                // No counts yet while the month loads: allow the pick
-                // rather than showing a dead grid on every page-turn.
-                disabled={loading ? cell.date < today : cell.count === 0}
-                onClick={() => pickDay(cell.date)}
-                aria-label={`${LONG_DAY_LABEL.format(toLocalDate(cell.date))}, ${cell.label}${
-                  date === cell.date ? ", selected" : ""
-                }`}
-                aria-current={cell.date === today ? "date" : undefined}
-                className={cn(
-                  "mx-auto flex size-10 items-center justify-center rounded-full tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  date === cell.date
-                    ? "bg-primary font-bold text-primary-foreground"
-                    : cell.count > 0 || (loading && cell.date >= today)
-                      ? "font-semibold hover:bg-accent"
-                      : "cursor-not-allowed text-muted-foreground/50 line-through decoration-1",
-                  cell.date === today && date !== cell.date && "ring-1 ring-inset ring-foreground/40"
-                )}
-              >
-                {Number(cell.date.slice(8, 10))}
-              </button>
-            )
-          )}
-        </div>
+    <div className="mt-2 grid gap-x-8 gap-y-6 md:grid-cols-[19.25rem_minmax(0,1fr)]">
+      <div className={cn("max-w-88", loading && "opacity-50")}>
+        <RangeCalendar
+          range={date ? { from: date, to: null } : null}
+          today={today}
+          min={`${minMonth}-01`}
+          month={month}
+          autoFocus={false}
+          // No counts yet while the month loads: allow the pick rather than
+          // showing a dead grid on every page-turn.
+          blocked={(day) => (loading ? day < today : !countByDay.get(day))}
+          note={loading ? undefined : (day) => dayStatusByKey.get(day) ?? "Closed"}
+          onPick={pickDay}
+          onMonth={setMonth}
+        />
       </div>
 
       <div className={cn("min-w-0 space-y-4", loading && "pointer-events-none opacity-50")}>

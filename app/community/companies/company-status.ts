@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type { CompanyStatus } from "@/lib/service/HsService"
 
 /**
@@ -13,11 +14,11 @@ export const COMPANY_STATUS_LABELS: Record<CompanyStatus, string> = {
     inactive: "Inactive",
 }
 
-export const COMPANY_STATUS_CLASSES: Record<CompanyStatus, string> = {
-    active: "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900 dark:text-green-200",
-    lead: "bg-sky-100 text-sky-800 hover:bg-sky-200 dark:bg-sky-900 dark:text-sky-200",
-    "drop-in": "bg-blue-100 text-blue-800 hover:bg-blue-200 dark:bg-blue-900 dark:text-blue-200",
-    pending: "bg-orange-100 text-orange-800 hover:bg-orange-200 dark:bg-orange-900 dark:text-orange-200",
-    former: "bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-900 dark:text-red-200",
-    inactive: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+export const COMPANY_STATUS_TONES: Record<CompanyStatus, StatusTone> = {
+    active: "good",
+    lead: "coming",
+    "drop-in": "plain",
+    pending: "waiting",
+    former: "bad",
+    inactive: "off",
 }

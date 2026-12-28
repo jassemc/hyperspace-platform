@@ -8,6 +8,7 @@ import { calendarState } from "@/components/booking/calendar/calendar-state"
 import { CalendarViews } from "@/components/booking/calendar/calendar-views"
 import { rangeFor, todayIn } from "@/components/booking/calendar/types"
 import { bookingLookups } from "./lookups"
+import { ViewToggle } from "./view-toggle"
 
 const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
 
@@ -35,7 +36,9 @@ export async function BookingCalendarSection({
   const state = { ...calendarState(params, todayIn(timeZone)), locationId }
 
   const filters = (
-    <CalendarFilters types={types} typeId={state.resourceTypeId} locations={locations} locationId={locationId} />
+    <CalendarFilters types={types} typeId={state.resourceTypeId} locations={locations} locationId={locationId}>
+      <ViewToggle />
+    </CalendarFilters>
   )
 
   let calendar: BookingCalendarDto

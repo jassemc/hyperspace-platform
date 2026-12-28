@@ -1,11 +1,12 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import Link from "next/link"
 import { Edit, MoreHorizontal } from "lucide-react"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { FoldCard } from "@/components/cards/fold-card"
 import { HiddenMark } from "@/components/cards/hidden-mark"
-import { CardFoot, cardLink, CardRow, FactLines, Facts, PriceList, StatusTag, Zone } from "@/components/cards/parts"
+import { CardFoot, cardLink, CardRow, FactLines, Facts, PriceList, Zone } from "@/components/cards/parts"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
@@ -51,7 +52,7 @@ export function PlanCard({
       open={open}
       onToggle={onToggle}
       tag={
-        <StatusTag className={archived ? "bg-slate-200 text-slate-700" : "bg-free-tint text-free"}>
+        <StatusTag tone={archived ? "off" : "good"}>
           {archived ? "No longer sold" : "On sale"}
         </StatusTag>
       }

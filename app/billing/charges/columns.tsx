@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusTag } from "@/components/status-tag"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { RowLink } from "@/components/row-link"
@@ -66,16 +67,9 @@ export const createColumns = ({
     cell: ({ row }) => {
       const invoiced = Boolean(apiString(row.original.invoiceId))
       return (
-        <Badge
-          variant="secondary"
-          className={
-            invoiced
-              ? "border-0 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-              : "border-0 bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200"
-          }
-        >
+        <StatusTag tone={invoiced ? "good" : "waiting"}>
           {invoiced ? "On an invoice" : "Uninvoiced"}
-        </Badge>
+        </StatusTag>
       )
     },
   },

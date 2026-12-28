@@ -60,7 +60,7 @@ function ChargeForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField
           name="amountHt"
-          label="Amount before VAT, in TND"
+          label="Amount, in TND HT"
           type="number"
           inputMode="decimal"
           min="0.001"

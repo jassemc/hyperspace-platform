@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { addDays, addMonths } from "@/components/booking/calendar/types"
-import type { DayRange } from "@/components/form/day-range"
+import type { DayRange } from "@/components/pickers/day-range"
 import { cn } from "@/lib/utils"
 
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -37,19 +37,40 @@ export function RangeCalendar({
   range,
   today,
   min,
+  max,
+  blocked,
+  note,
+  month: openMonth,
+  autoFocus = true,
   goesOn = false,
   onPick,
+  onMonth,
 }: Readonly<{
   range: DayRange | null
   today: string
   /** The first day that can be picked. */
   min?: string
+  /** The last day that can be picked. */
+  max?: string
+  /** Days in between that cannot. */
+  blocked?: (day: string) => boolean
+  /** Said after the day, e.g. "3 free". */
+  note?: (day: string) => string
+  /** The month it opens on, `YYYY-MM`, instead of the chosen day's. */
+  month?: string
+  /** Not for a calendar that is always there. */
+  autoFocus?: boolean
   /** Without a last day the range has no end, so its band has none. */
   goesOn?: boolean
   onPick: (day: string) => void
+  /** Another month is shown, `YYYY-MM`. */
+  onMonth?: (month: string) => void
 }>) {
   const titleId = useId()
-  const [cursor, setCursor] = useState(range?.from ?? (min && min > today ? min : today))
+  const [cursor, setCursor] = useState(() => {
+    const first = range?.from ?? (min && min > today ? min : max && max < today ? max : today)
+    return openMonth && !first.startsWith(openMonth) ? `${openMonth}-01` : first
+  })
   const [seenFrom, setSeenFrom] = useState(range?.from)
   // Follow a first day chosen outside the grid, by a shortcut.
   if (range?.from !== seenFrom) {
@@ -57,12 +78,20 @@ export function RangeCalendar({
     if (range) setCursor(range.from)
   }
   const month = cursor.slice(0, 7)
+  /** No month further that way has a day to pick. */
+  const closed = (delta: number) =>
+    delta < 0 ? Boolean(min && month <= min.slice(0, 7)) : Boolean(max && month >= max.slice(0, 7))
+  const moveTo = (day: string) => {
+    setCursor(day)
+    if (day.slice(0, 7) !== month) onMonth?.(day.slice(0, 7))
+  }
 
   // Focus follows the cursor on opening and after a key, not after the month arrows, which keep it.
   const cursorRef = useRef<HTMLButtonElement>(null)
   const moveFocus = useRef(false)
   useEffect(() => {
-    cursorRef.current?.focus({ preventScroll: true })
+    if (autoFocus) cursorRef.current?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
   }, [])
   useEffect(() => {
     if (moveFocus.current) cursorRef.current?.focus()
@@ -84,21 +113,28 @@ export function RangeCalendar({
     if (!move) return
     event.preventDefault()
     const day = move()
-    if (day === cursor) return
+    if (day === cursor || (day.slice(0, 7) !== month && closed(day < cursor ? -1 : 1))) return
     moveFocus.current = true
-    setCursor(day)
+    moveTo(day)
   }
 
-  const arrow = (label: string, delta: number) => (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={() => setCursor(addMonths(cursor, delta))}
-      className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-none transition-colors hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      {delta < 0 ? <ChevronLeft aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
-    </button>
-  )
+  const arrow = (label: string, delta: -1 | 1) => {
+    const off = closed(delta)
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-disabled={off || undefined}
+        onClick={() => !off && moveTo(addMonths(cursor, delta))}
+        className={cn(
+          "flex size-11 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          off ? "cursor-not-allowed opacity-40" : "cursor-pointer hover:bg-secondary"
+        )}
+      >
+        {delta < 0 ? <ChevronLeft aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
+      </button>
+    )
+  }
   const last = range && (range.to ?? (goesOn ? null : range.from))
 
   return (
@@ -125,7 +161,8 @@ export function RangeCalendar({
                 if (!day) return <td key={column} />
                 const isFrom = day === range?.from
                 const isLast = day === last
-                const blocked = Boolean(min && day < min)
+                const off = Boolean((min && day < min) || (max && day > max) || blocked?.(day))
+                const about = note?.(day)
                 const inside = Boolean(range && day >= range.from && (!last || day <= last))
                 return (
                   <td
@@ -143,19 +180,20 @@ export function RangeCalendar({
                       ref={day === cursor ? cursorRef : undefined}
                       type="button"
                       tabIndex={day === cursor ? 0 : -1}
-                      aria-label={fullDay(day)}
+                      aria-label={about ? `${fullDay(day)}, ${about}` : fullDay(day)}
                       aria-current={day === today ? "date" : undefined}
-                      aria-disabled={blocked || undefined}
+                      aria-disabled={off || undefined}
                       onClick={() => {
-                        if (blocked) return
+                        if (off) return
                         setCursor(day)
                         onPick(day)
                       }}
                       className={cn(
-                        "mx-auto flex h-11 w-full max-w-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                        isFrom || isLast ? "bg-primary text-primary-foreground" : !blocked && "hover:bg-primary/15",
+                        "mx-auto flex aspect-square w-full max-w-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        isFrom || isLast ? "bg-primary text-primary-foreground" : !off && "hover:bg-primary/15",
                         day < today && !isFrom && !isLast && "font-normal text-muted-foreground",
-                        blocked && "cursor-not-allowed opacity-40",
+                        off && "cursor-not-allowed",
+                        off && !isFrom && !isLast && "opacity-40",
                         day === today && !isFrom && !isLast && "ring-1 ring-foreground/25 ring-inset"
                       )}
                     >

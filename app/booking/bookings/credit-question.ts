@@ -1,6 +1,6 @@
 import { creditText } from "@/lib/benefits"
 import { formatPriceHt } from "@/lib/format"
-import type { BookingCreditChoiceDto, BookingPriceOptionDto } from "@/lib/service/HsService"
+import type { BookingCreditChoiceDto, BookingCreditReturnDto, BookingPriceOptionDto } from "@/lib/service/HsService"
 
 export interface AnswerPrice {
   total: string
@@ -31,12 +31,17 @@ function taking({ newCredits, hours, withCredits, sources }: BookingCreditChoice
   return all < hours ? `${take} That covers ${all} of ${hours} hours, and the rest is paid.` : take
 }
 
+/** "8 room hours left on Full time +", for every plan the credits would come from. */
+export const creditsLeft = ({ sources }: Pick<BookingCreditChoiceDto, "sources">): string =>
+  sources.map(({ planName, available }) => `${creditText("room_hour", available)} left on ${planName}`).join(" and ")
+
+export const spendLabel = ({ newCredits }: Pick<BookingCreditChoiceDto, "newCredits">) => `Use ${credits(newCredits)}`
+
 /** What staff are asked before a booking takes credits, in words. */
 export function creditQuestion(choice: BookingCreditChoiceDto, customer: string | null) {
-  const { withCredits, withoutCredits, sources, invoiceNumber, newCredits } = choice
-  const plans = sources.map(({ planName, available }) => `${creditText("room_hour", available)} left on ${planName}`)
+  const { withCredits, withoutCredits, invoiceNumber } = choice
   return {
-    have: `${customer ? `${customer} has` : "They have"} ${plans.join(" and ")}.`,
+    have: `${customer ? `${customer} has` : "They have"} ${creditsLeft(choice)}.`,
     take: taking(choice),
     withCredits: withCredits && answerPrice(withCredits),
     /** Null when the room has no price: only credits can pay for it. */
@@ -44,6 +49,26 @@ export function creditQuestion(choice: BookingCreditChoiceDto, customer: string 
     invoice: invoiceNumber
       ? `The room is already on invoice ${invoiceNumber}. Using credits adds a correction to the next invoice.`
       : null,
-    use: `Use ${credits(newCredits)}`,
+    use: spendLabel(choice),
+  }
+}
+
+/** What staff are asked before a booking is paid in money again, in words. */
+export function creditReturn({ withCredits, withoutCredits, sources }: BookingCreditReturnDto) {
+  const all = sources.reduce((sum, source) => sum + source.credits, 0)
+  const lost = sources.reduce((sum, source) => sum + source.lost, 0)
+  const back = sources.map((source) => `${creditText("room_hour", source.credits)} to ${source.planName}`)
+  return {
+    back: `This gives back ${back.join(" and ")}.`,
+    /** Credits that ran out, or whose plan ended, since the booking took them. */
+    lost:
+      lost === 0
+        ? null
+        : lost === all
+          ? `Nobody can use ${all === 1 ? "it" : "them"} again: ${all === 1 ? "it has" : "they have"} expired or the plan has ended.`
+          : `${lost} of them cannot be used again: expired, or the plan has ended.`,
+    now: answerPrice(withCredits),
+    after: answerPrice(withoutCredits),
+    giveBack: `Give back ${credits(all)}`,
   }
 }

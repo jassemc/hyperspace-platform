@@ -3049,6 +3049,42 @@ export interface ConfirmBookingDto {
   discountCode?: string | null;
 }
 
+export interface BookingCreditReturnSourceDto {
+  /** @format uuid */
+  membershipId: string;
+  /** @example "Full time +" */
+  planName: string;
+  /** @example 2 */
+  credits: number;
+  /**
+   * How many of them can no longer be used: they ran out, or the plan ended.
+   * @example 0
+   */
+  lost: number;
+}
+
+export interface BookingCreditReturnDto {
+  /** The price now, with the credits. */
+  withCredits: BookingPriceOptionDto;
+  withoutCredits: BookingPriceOptionDto;
+  sources: Array<BookingCreditReturnSourceDto>;
+}
+
+export interface BookingCreditOptionsDto {
+  /** Null when no fitting credits are left, or the booking can no longer change. */
+  use: BookingCreditChoiceDto | null;
+  /** Null when it uses none, has no price in money, or can no longer change. */
+  giveBack: BookingCreditReturnDto | null;
+}
+
+export interface SetBookingCreditsDto {
+  /**
+   * true uses all the credits that fit; false gives back those it uses.
+   * @example true
+   */
+  useCredits: boolean;
+}
+
 export interface BookedSlotDto {
   /** @format date-time */
   startsAt: string;
@@ -4993,6 +5029,13 @@ export interface GetBookingStatsParams {
   from?: string;
   /** @example "2026-08-31T23:59:59Z" */
   to?: string;
+  /**
+   * When the booking was requested, not when it happens, as in the list.
+   * @example "2026-09-11T17:00:00Z"
+   */
+  createdFrom?: string;
+  /** @example "2026-09-14T09:00:00Z" */
+  createdTo?: string;
   source?: BookingSource;
   /** @format uuid */
   memberId?: string;
@@ -8208,6 +8251,13 @@ export namespace Api {
       from?: string;
       /** @example "2026-08-31T23:59:59Z" */
       to?: string;
+      /**
+       * When the booking was requested, not when it happens, as in the list.
+       * @example "2026-09-11T17:00:00Z"
+       */
+      createdFrom?: string;
+      /** @example "2026-09-14T09:00:00Z" */
+      createdTo?: string;
       source?: BookingSource;
       /** @format uuid */
       memberId?: string;
@@ -8416,6 +8466,59 @@ export namespace Api {
     export type RequestBody = ConfirmBookingDto;
     export type RequestHeaders = {};
     export type ResponseBody = BookingCreditChoiceDto;
+  }
+
+  /**
+   * @description Staff-only. `use` says what paying with credits would do to a confirmed booking that has not started, `giveBack` what paying in money again would do. Each is null when it is not possible. Nothing is saved.
+   * @tags Bookings
+   * @name GetBookingCreditOptions
+   * @summary What can change about the credits of a booking
+   * @request GET:/api/v1/bookings/{id}/credits
+   * @secure
+   * @response `200` `(BookingCreditOptionsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingCreditOptionsDto`
+   */
+  export namespace GetBookingCreditOptions {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingCreditOptionsDto;
+  }
+
+  /**
+   * @description Staff-only, for a confirmed booking that is not free and has not started. true uses all the credits that fit, on top of those it uses; false gives back those it uses and charges the room. The time and the extras stay.
+   * @tags Bookings
+   * @name SetBookingCredits
+   * @summary Pay a booking with credits, or in money again
+   * @request PUT:/api/v1/bookings/{id}/credits
+   * @secure
+   * @response `200` `(BookingDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingDto`
+   */
+  export namespace SetBookingCredits {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SetBookingCreditsDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingDto;
   }
 
   /**
@@ -12458,6 +12561,61 @@ export class HsService<SecurityDataType extends unknown> {
       this.http.request<BookingCreditChoiceDto, ResponseErrorDto | BookingCreditChoiceDto>({
         path: `/api/v1/bookings/${id}/confirm/credit-choice`,
         method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. `use` says what paying with credits would do to a confirmed booking that has not started, `giveBack` what paying in money again would do. Each is null when it is not possible. Nothing is saved.
+     *
+     * @tags Bookings
+     * @name GetBookingCreditOptions
+     * @summary What can change about the credits of a booking
+     * @request GET:/api/v1/bookings/{id}/credits
+     * @secure
+     * @response `200` `(BookingCreditOptionsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingCreditOptionsDto`
+     */
+    getBookingCreditOptions: (id: string, params: RequestParams = {}) =>
+      this.http.request<BookingCreditOptionsDto, ResponseErrorDto | BookingCreditOptionsDto>({
+        path: `/api/v1/bookings/${id}/credits`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only, for a confirmed booking that is not free and has not started. true uses all the credits that fit, on top of those it uses; false gives back those it uses and charges the room. The time and the extras stay.
+     *
+     * @tags Bookings
+     * @name SetBookingCredits
+     * @summary Pay a booking with credits, or in money again
+     * @request PUT:/api/v1/bookings/{id}/credits
+     * @secure
+     * @response `200` `(BookingDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingDto`
+     */
+    setBookingCredits: (id: string, data: SetBookingCreditsDto, params: RequestParams = {}) =>
+      this.http.request<BookingDto, ResponseErrorDto | BookingDto>({
+        path: `/api/v1/bookings/${id}/credits`,
+        method: "PUT",
         body: data,
         secure: true,
         type: ContentType.Json,

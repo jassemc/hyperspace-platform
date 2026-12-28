@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/status-tag"
 import type { BookingSource, BookingStatus } from "@/lib/service/HsService"
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
@@ -7,11 +8,11 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
     no_show: "No show",
 }
 
-export const BOOKING_STATUS_CLASSES: Record<BookingStatus, string> = {
-    pending: "bg-waiting text-foreground",
-    confirmed: "bg-tint text-foreground",
-    cancelled: "bg-slate-200 text-foreground",
-    no_show: "bg-slate-200 text-foreground",
+export const BOOKING_STATUS_TONES: Record<BookingStatus, StatusTone> = {
+    pending: "waiting",
+    confirmed: "good",
+    cancelled: "off",
+    no_show: "bad",
 }
 
 export const BOOKING_STATUS_VALUES = Object.keys(BOOKING_STATUS_LABELS) as BookingStatus[]

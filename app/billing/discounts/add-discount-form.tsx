@@ -129,7 +129,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
         <TextField
           key={valueType}
           name={valueType === "percent" ? "percentOff" : "amountOffHt"}
-          label={valueType === "percent" ? "Percent" : "Amount before VAT, in TND"}
+          label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
           type="number"
           inputMode="decimal"
           min={valueType === "percent" ? "0.01" : "0.001"}

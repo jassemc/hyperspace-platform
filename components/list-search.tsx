@@ -51,7 +51,19 @@ export function SearchBox({
 }
 
 /** The search box on its own, for a page that has it beside the title. The list reads the term from the address. */
-export function ListSearch({ placeholder, className }: Readonly<{ placeholder: string; className?: string }>) {
+export function ListSearch({
+  placeholder,
+  tab,
+  recordParam,
+  className,
+}: Readonly<{
+  placeholder: string
+  /** The tab on screen when the page chose it, so that a search stays on it. */
+  tab?: string
+  /** The query param of the record open beside the list, which a search closes. */
+  recordParam?: string
+  className?: string
+}>) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
@@ -74,13 +86,15 @@ export function ListSearch({ placeholder, className }: Readonly<{ placeholder: s
       const params = new URLSearchParams(searchParams.toString())
       if (value) params.set("name", value)
       else params.delete("name")
+      if (tab && !params.has("status")) params.set("status", tab)
       params.delete("page") // a narrower list starts at the first page
+      if (recordParam) params.delete(recordParam)
       written.current = value
       const query = params.toString()
       startTransition(() => router.replace(query ? `?${query}` : pathname))
     }, 300)
     return () => clearTimeout(timer)
-  }, [value, inAddress, searchParams, router, pathname])
+  }, [value, inAddress, searchParams, router, pathname, tab, recordParam])
 
   return <SearchBox value={value} onChange={setValue} placeholder={placeholder} loading={loading} className={className} />
 }
