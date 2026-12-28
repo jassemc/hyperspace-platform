@@ -19,7 +19,7 @@ export async function RevenueSection() {
   return (
     <SummaryTable
       title="Charges by month"
-      subtitle="By the month they were made, whether or not they are invoiced or paid. The last six months."
+      subtitle="By the month they were made, whether or not they are invoiced or paid. Deposits are left out. The last six months."
       emptyMessage="No charges in the last six months."
       headers={["Month", "Total HT", "VAT", "Total TTC", "Charges"]}
       rows={

@@ -19,6 +19,7 @@ const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
+  business_settings_incomplete: "Fill in your business details under Billing, Business first.",
 }
 
 interface AddInvoiceFormProps {

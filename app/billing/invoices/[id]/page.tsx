@@ -155,6 +155,12 @@ export default async function InvoicePage({
                             <dt className="text-muted-foreground">VAT</dt>
                             <dd className="tabular-nums">{formatPriceHt(invoice.totalVat)}</dd>
                         </div>
+                        {invoice.stampDuty > 0 && (
+                            <div className="flex w-56 justify-between">
+                                <dt className="text-muted-foreground">Timbre fiscal</dt>
+                                <dd className="tabular-nums">{formatPriceHt(invoice.stampDuty)}</dd>
+                            </div>
+                        )}
                         <div className="flex w-56 justify-between font-medium">
                             <dt>Total TTC</dt>
                             <dd className="tabular-nums">{formatPriceHt(invoice.totalTtc)}</dd>
