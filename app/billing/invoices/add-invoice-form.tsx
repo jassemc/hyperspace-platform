@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -19,6 +20,7 @@ const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
+  business_settings_incomplete: "The business details under Billing, Business are not filled in yet. An administrator has to do that first.",
 }
 
 interface AddInvoiceFormProps {
@@ -73,6 +75,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
+  const stampDuty = useStampDuty()
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
   const { save, pending, error, state } = useFormSave<ActionState>({
@@ -111,7 +114,11 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           />
           {ticked.length > 0 && (
             <SummarySection>
-              <SummaryPrice {...invoiceTotals(ticked)} totalLabel="To pay" />
+              <SummaryPrice
+                {...invoiceTotals(ticked, stampDuty ?? 0)}
+                totalLabel="To pay"
+                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+              />
             </SummarySection>
           )}
           <SaveBlock

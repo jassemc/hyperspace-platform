@@ -9,13 +9,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { formatSum } from "@/lib/format"
 import type { PaymentMethod } from "@/lib/service/HsService"
 import { recordPaymentAction } from "./actions"
-
-const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: "cash", label: "Cash" },
-  { value: "virement", label: "Bank transfer" },
-  { value: "card", label: "Card" },
-  { value: "check", label: "Check" },
-]
+import { PAYMENT_METHODS, referenceField, startPayment, withMethod } from "./payment-methods"
 
 /** The API's refusals for a payment, in the UI's words. */
 const PAYMENT_PROBLEMS: Record<string, string> = {
@@ -23,6 +17,7 @@ const PAYMENT_PROBLEMS: Record<string, string> = {
   invoice_void: "This invoice was voided; it can no longer take a payment.",
   invoice_already_paid: "This invoice is already fully paid.",
   payment_exceeds_balance: "This is more than what is left to pay. Reload to see the current amount.",
+  withholding_reference_required: "Type the certificate number.",
 }
 
 export interface InvoiceToPay {
@@ -40,9 +35,8 @@ export function RecordPaymentDialog({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [amount, setAmount] = useState(String(invoice.outstanding))
-  const [method, setMethod] = useState<PaymentMethod>("virement")
-  const [reference, setReference] = useState("")
+  const [fields, setFields] = useState(() => startPayment(invoice.outstanding))
+  const { method, amount, reference } = fields
 
   /** Closed, so nobody records it a second time without looking. */
   const unsure = () => {
@@ -84,6 +78,8 @@ export function RecordPaymentDialog({
   const paid = Number(amount)
   const rest = Math.round((invoice.outstanding - paid) * 1000) / 1000
   const wrong = amount.trim() === "" || !(paid > 0) ? "Type an amount above 0." : rest < 0 ? `Only ${formatSum(invoice.outstanding)} is left to pay.` : null
+  const { required, ...referenceText } = referenceField(method)
+  const missing = wrong ?? (required && !reference.trim() ? "Type the certificate number." : null)
 
   return (
     <FormDialog
@@ -93,7 +89,7 @@ export function RecordPaymentDialog({
       // The answer decides what happens next, so it cannot be closed before.
       onClose={() => !pending && onClose()}
       onSubmit={submit}
-      aside={<SaveBlock label="Record payment" pending={pending} missing={wrong} error={error} />}
+      aside={<SaveBlock label="Record payment" pending={pending} missing={missing} error={error} />}
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField
@@ -104,10 +100,10 @@ export function RecordPaymentDialog({
           min="0"
           step="0.001"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) => setFields({ ...fields, amount: event.target.value })}
           hint={!wrong && rest > 0 ? `${formatSum(rest)} stays open.` : `${formatSum(invoice.outstanding)} is left to pay.`}
         />
-        <SelectField name="method" label="Paid by" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+        <SelectField name="method" label="Paid by" value={method} onChange={(event) => setFields(withMethod(fields, event.target.value as PaymentMethod, invoice.outstanding))}>
           {PAYMENT_METHODS.map(({ value, label }) => (
             <option key={value} value={value}>{label}</option>
           ))}
@@ -115,10 +111,9 @@ export function RecordPaymentDialog({
       </div>
       <TextField
         name="reference"
-        label="Reference"
-        hint="The number of the transfer or the receipt."
+        {...referenceText}
         value={reference}
-        onChange={(event) => setReference(event.target.value)}
+        onChange={(event) => setFields({ ...fields, reference: event.target.value })}
       />
     </FormDialog>
   )

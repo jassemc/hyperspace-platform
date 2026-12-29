@@ -11,6 +11,7 @@ import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-f
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
 import { getListExtras, getListResourceTypes } from "@/lib/service"
 import type { ExtraDto, RateIntervalType, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
@@ -39,7 +40,8 @@ function ResourceRateForm({ onClose, editingRate: rate, resourceTypeNames = {} }
   const [typeId, setTypeId] = useState("")
   const [wanted, setWanted] = useState<RateIntervalType>("hour")
   const [onWeekends, setOnWeekends] = useState(false)
-  const [price, setPrice] = useState(() => startPrice(rate))
+  const vatDefault = useVatDefault()
+  const [price, setPrice] = useState(() => startPrice(rate, vatDefault))
   const [extraIds, setExtraIds] = useState(() => (rate?.extras ?? []).map(({ id }) => id))
   const { save, pending, error } = useFormSave<ActionState>({
     action: rate ? updateResourceRateAction : createResourceRateAction,

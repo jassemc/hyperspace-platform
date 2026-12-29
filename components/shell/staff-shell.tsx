@@ -1,6 +1,8 @@
 import { Suspense, type ReactNode } from "react"
+import { BillingDefaults } from "@/components/form/billing-defaults"
 import { isAdmin } from "@/lib/auth/role"
 import { getAuthenticatedUser } from "@/lib/auth/user"
+import { businessSettings } from "@/lib/business-settings"
 import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { NewLeadsBadge, OperationsBadge, PendingBookingsBadge } from "./counts"
@@ -21,6 +23,10 @@ export async function StaffShell({
   const admin = isAdmin()
   // An account without a role is sent away, maybe before the menu looks at this.
   admin.catch(() => {})
+  // Only these two: the rest of the settings has no place in every page.
+  const billing = businessSettings().then((settings) =>
+    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty } : undefined,
+  )
   const nav = {
     user,
     admin,
@@ -45,17 +51,19 @@ export async function StaffShell({
   }
 
   return (
-    <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
-        <MainNav {...nav} />
-      </aside>
-      {/* min-w-0: without it a wide child, such as the booking calendar's
-          24-hour track, stretches the page instead of scrolling inside it. */}
-      <div className="flex min-w-0 flex-1 flex-col pb-14 md:pb-0">
-        <TopBar />
-        <main className={cn("flex-1", !flush && "md:px-4")}>{children}</main>
+    <BillingDefaults settings={billing}>
+      <div className="flex min-h-dvh">
+        <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
+          <MainNav {...nav} />
+        </aside>
+        {/* min-w-0: without it a wide child, such as the booking calendar's
+            24-hour track, stretches the page instead of scrolling inside it. */}
+        <div className="flex min-w-0 flex-1 flex-col pb-14 md:pb-0">
+          <TopBar />
+          <main className={cn("flex-1", !flush && "md:px-4")}>{children}</main>
+        </div>
+        <PhoneNav {...nav} />
       </div>
-      <PhoneNav {...nav} />
-    </div>
+    </BillingDefaults>
   )
 }

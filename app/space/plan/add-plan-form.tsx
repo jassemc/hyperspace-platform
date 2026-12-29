@@ -12,6 +12,7 @@ import { TagList } from "@/components/form/tag-list"
 import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/billing-defaults"
 import { formatTtc, priceTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, ResourceTypeDto } from "@/lib/service/HsService"
@@ -47,8 +48,9 @@ export function AddPlanForm(props: Readonly<AddPlanFormProps>) {
 
 function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormProps>) {
   const [name, setName] = useState(plan?.name ?? "")
+  const vatDefault = useVatDefault()
   const [price, setPrice] = useState<PlanPrice>(() => ({
-    ...startPrice(plan),
+    ...startPrice(plan, vatDefault),
     cadence: cadenceOf(plan),
     otherMonths: String(plan?.cycleMonths ?? ""),
     deposit: String(plan?.deposit ?? 0),

@@ -74,6 +74,7 @@ import type {
   SetBookingCreditsDto,
   UpdateAmenityDto,
   UpdateBookingDto,
+  UpdateBusinessSettingsDto,
   UpdateCompanyDto,
   UpdateCreditDto,
   UpdateDiscountDto,
@@ -109,6 +110,14 @@ export async function getLocation(id: string, params?: RequestParams) {
 
 export async function updateLocation(id: string, data: UpdateLocationDto, params?: RequestParams) {
   return hsService.api.updateLocation(id, data, params);
+}
+
+export async function getBusinessSettings(params?: RequestParams) {
+  return hsService.api.getBusinessSettings(params);
+}
+
+export async function updateBusinessSettings(data: UpdateBusinessSettingsDto, params?: RequestParams) {
+  return hsService.api.updateBusinessSettings(data, params);
 }
 
 export async function getListCompanies(query: ListCompaniesParams, params?: RequestParams) {
