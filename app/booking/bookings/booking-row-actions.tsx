@@ -50,7 +50,7 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} />
+          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onChange={(change) => can[change]()} />
         </DropdownMenuContent>
       </DropdownMenu>
 

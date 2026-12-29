@@ -9,6 +9,7 @@ import {
   cancelBooking,
   confirmBooking,
   setBookingCredits,
+  undoNoShow,
   getConfirmBookingCreditChoice,
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
@@ -331,6 +332,20 @@ export async function markNoShowAction(
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to mark as no-show")
+  }
+}
+
+/** Takes a no-show back: the booking is again what it was before. */
+export async function undoNoShowAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+
+    await undoNoShow(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to take the no-show back")
   }
 }
 

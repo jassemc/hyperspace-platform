@@ -47,7 +47,7 @@ export function BookingActions({
   const [loading, setLoading] = useState(false)
   const busy = disabled || loading || pending !== null
   const hasCredits = Boolean(creditOptions?.use || creditOptions?.giveBack)
-  const hasActions = (onEdit && can.canEdit) || hasCredits || can.canConfirm || can.canMarkNoShow || can.canCancel
+  const hasActions = (onEdit && can.canEdit) || hasCredits || can.canConfirm || can.canMarkNoShow || can.canUndoNoShow || can.canCancel
 
   const askCredits = async (kind: "use" | "giveBack") => {
     setLoading(true)
@@ -89,7 +89,7 @@ export function BookingActions({
           </DropdownMenuTrigger>
           {/* On a phone the panel is a sheet, which turns off clicks on all that is drawn outside it. */}
           <DropdownMenuContent align="end" className="pointer-events-auto">
-            <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onlyPossible>
+            <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onChange={(change) => answer(can[change]())} onlyPossible>
               {hasCredits && (
                 <>
                   {creditOptions?.use && (

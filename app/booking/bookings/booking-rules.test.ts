@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cancelText, cancelWords, doneText, extrasChanged } from "./booking-rules"
+import { bookingMessage, cancelText, cancelWords, doneText, extrasChanged } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -50,5 +50,21 @@ describe("doneText", () => {
   it("says just booking without a title", () => {
     expect(doneText(null, "declined")).toBe("Booking declined")
     expect(doneText("", "marked as a no-show")).toBe("Booking marked as a no-show")
+  })
+})
+
+describe("bookingMessage", () => {
+  it("says what stands in the way of taking a no-show back", () => {
+    expect(bookingMessage("no_show_undone", { problemType: "booking_conflict" }, "Failed")).toBe(
+      "Someone else has the room at this time now, so this booking cannot come back.",
+    )
+    expect(bookingMessage("no_show_undone", { problemType: "booking_not_no_show" }, "Failed")).toMatch(/^This booking is no longer/)
+  })
+  it("keeps its own words for the same clash on a request", () => {
+    expect(bookingMessage("confirm", { problemType: "booking_conflict" }, "Failed")).toContain("decline this one")
+  })
+  it("falls back to what the API says, then to its own words", () => {
+    expect(bookingMessage("cancel", { problemType: "other", error: "Too late" }, "Failed")).toBe("Too late")
+    expect(bookingMessage("cancel", {}, "Failed")).toBe("Failed")
   })
 })

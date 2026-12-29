@@ -30,3 +30,30 @@ export function extrasChanged(booked: string[], picked: string[]): boolean {
   const next = new Set(picked)
   return next.size !== new Set(booked).size || booked.some((id) => !next.has(id))
 }
+
+export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "credits"
+
+const PROBLEMS: Record<string, string> = {
+  no_show_requires_staff: "Only staff can flag a no-show.",
+  no_show_before_start: "A booking can only be flagged as a no-show after its start time.",
+  booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",
+  booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
+  booking_not_no_show: "This booking is no longer a no-show. Reload to see its current state.",
+  booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
+  booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",
+  booking_already_cancelled: "This booking is already cancelled.",
+  discount_code_invalid:
+    "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
+  discount_not_found: "The discount kept on this booking no longer exists. Pick another discount or \"No discount\".",
+}
+
+/** Why a change was refused, in the words of the front desk. What has none keeps the words of the API. */
+export function bookingMessage(
+  kind: BookingMutationKind,
+  { error, problemType = "" }: { error?: string; problemType?: string },
+  fallback: string,
+): string {
+  if (kind === "no_show_undone" && problemType === "booking_conflict")
+    return "Someone else has the room at this time now, so this booking cannot come back."
+  return PROBLEMS[problemType] ?? error ?? fallback
+}
