@@ -17,6 +17,7 @@ import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
 import { pastQuestion } from "./booking-rules"
 import { PastBookingAlert } from "./past-booking-alert"
+import { guestsProblem } from "./guests"
 import type { SlotDraft } from "./slot-draft"
 import { BOOKING_STATUS_LABELS } from "./booking-status"
 import { BookingSummary, type PriceCheck } from "./booking-summary"
@@ -81,6 +82,7 @@ function BookingForm({
   const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
+  const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))
   const [isFree, setIsFree] = useState(false)
   // What was sent when the question came back: the answer goes with the same fields.
   const [sent, setSent] = useState<FormData | null>(null)
@@ -174,7 +176,7 @@ function BookingForm({
           customer={customer?.title ?? null}
           when={when()}
           price={priceCheck()}
-          missing={missing}
+          missing={missing ?? (guestsProblem(guests) && "Correct the list of guests.")}
           error={refusal}
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
@@ -271,6 +273,8 @@ function BookingForm({
         onTitleChange={setTitle}
         notes={notes}
         onNotesChange={setNotes}
+        guests={guests}
+        onGuestsChange={setGuests}
         free={editing ? undefined : { checked: isFree, onChange: setIsFree }}
       >
         <BookingDiscount

@@ -43,6 +43,7 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
+import { guestNames } from "./guests"
 
 export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
@@ -144,6 +145,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     endsAt: endsAtUtc,
     title: text(formData, "title"),
     notes: text(formData, "notes"),
+    guests: guestNames(text(formData, "guests") ?? ""),
     extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
     isFree,
     freeReason: isFree ? (freeReason as CreateBookingDto["freeReason"]) : undefined,
@@ -240,6 +242,7 @@ export async function updateBookingAction(
       // as "" so it actually clears — see the helper above.
       title: clearableText(formData, "title"),
       notes: clearableText(formData, "notes"),
+      guests: formData.has("guests") ? guestNames(clearableText(formData, "guests") ?? "") : undefined,
       status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
       startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
       endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,

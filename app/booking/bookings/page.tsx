@@ -24,7 +24,7 @@ export default async function BookingsPage({
             <ListHeader title="Bookings" light={<Suspense fallback={null}><BookingsToAnswer /></Suspense>}>
                 {!isCalendar && (
                     <ListSearch
-                        placeholder="Find a customer, title or note"
+                        placeholder="Find a customer, guest, title or note"
                         recordParam="booking"
                         tab={bookingListView(resolvedSearchParams, waiting, new Date()).tab}
                         // On a phone the button goes under it when both do not fit.

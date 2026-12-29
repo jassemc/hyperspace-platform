@@ -215,6 +215,9 @@ export function BookingPanel({
           </PanelNote>
           <PanelNote>{formatDateTime(booking.createdAt, timeZone)}</PanelNote>
         </PanelRow>
+        {booking.guests.length > 0 && (
+          <PanelText label={`Guests (${booking.guests.length})`}>{booking.guests.join("\n")}</PanelText>
+        )}
         {booking.cancelReason && <PanelText label="Reason">{booking.cancelReason}</PanelText>}
         {booking.notes && <PanelText label="Notes">{booking.notes}</PanelText>}
       </dl>
