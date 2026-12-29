@@ -215,6 +215,7 @@ export function BookingPanel({
           </PanelNote>
           <PanelNote>{formatDateTime(booking.createdAt, timeZone)}</PanelNote>
         </PanelRow>
+        {booking.cancelReason && <PanelText label="Reason">{booking.cancelReason}</PanelText>}
         {booking.notes && <PanelText label="Notes">{booking.notes}</PanelText>}
       </dl>
       {(data === "failed" || loaded?.details.error) && (

@@ -141,7 +141,7 @@ export function BookingActions({
         booking={booking}
         label={label}
         pending={pending === "cancel"}
-        onConfirm={() => answer(cancel())}
+        onConfirm={(reason) => answer(cancel(reason))}
       />
       {/* Mounted only while open: it seeds its choices from the booking once, on mount. */}
       {asking === "confirm" && (

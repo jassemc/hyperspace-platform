@@ -342,7 +342,7 @@ export async function cancelBookingAction(
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
 
-    await cancelBooking(id)
+    await cancelBooking(id, { reason: text(formData, "reason") })
     revalidate()
     return { success: true }
   } catch (error) {
