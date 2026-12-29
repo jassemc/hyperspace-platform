@@ -53,10 +53,14 @@ export function timeProblem(
   if (!isOpen(windows, time)) return `The room is open ${hoursText(windows)} that day.`
 
   const clash = availability.bookings
-    .map(({ startsAt, endsAt, status }) => ({ from: toWallClock(startsAt, timeZone), to: toWallClock(endsAt, timeZone), status }))
+    .map(({ startsAt, endsAt, status, blocked }) => ({ from: toWallClock(startsAt, timeZone), to: toWallClock(endsAt, timeZone), status, blocked }))
     .find(({ from, to }) => from < time.endsAt && to > time.startsAt)
   if (!clash) return null
   const [from, to] = [clash.from.slice(11), clash.to.slice(11)]
+  if (clash.blocked)
+    return clash.from.slice(0, 10) === clash.to.slice(0, 10)
+      ? `The room is blocked from ${from} to ${to}. Choose another time.`
+      : "The room is blocked at this time. Choose another day or another room."
   return clash.status === "pending"
     ? `A request is waiting for ${from} to ${to}. Answer it first, or choose another time.`
     : `Already booked from ${from} to ${to}. Choose another time.`

@@ -41,6 +41,16 @@ describe("timeProblem", () => {
     expect(on("09:00", "12:00")).toBe("Already booked from 10:00 to 11:00. Choose another time.")
     expect(on("14:30", "16:00")).toBe("A request is waiting for 15:00 to 15:30. Answer it first, or choose another time.")
   })
+  it("says the room is blocked, not booked", () => {
+    const say = (endsAt: string) =>
+      timeProblem(
+        { days, bookings: [{ startsAt: "2027-01-04T10:00:00Z", endsAt, status: "confirmed", blocked: true }] },
+        { startsAt: "2027-01-04T10:00", endsAt: "2027-01-04T11:00" },
+        "UTC",
+      )
+    expect(say("2027-01-04T12:00:00Z")).toBe("The room is blocked from 10:00 to 12:00. Choose another time.")
+    expect(say("2027-01-06T12:00:00Z")).toBe("The room is blocked at this time. Choose another day or another room.")
+  })
   it("gives the hours of the location, whatever the zone here", () => {
     const clash = timeProblem({ days, bookings }, { startsAt: "2027-01-04T11:30", endsAt: "2027-01-04T12:00" }, "Africa/Tunis")
     expect(clash).toBe("Already booked from 11:00 to 12:00. Choose another time.")

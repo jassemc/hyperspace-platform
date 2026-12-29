@@ -1,4 +1,4 @@
-import { buildBoard, type Board, type BoardBlock } from "@/app/today/board"
+import { buildBoard, type Board, type BoardBlock, type BoardClosure } from "@/app/today/board"
 import { wallClockToUtcMs } from "@/lib/slots"
 import type { BookingCalendarDto } from "@/lib/service/HsService"
 import { addDays, SLOT_STEP_MIN } from "./types"
@@ -21,6 +21,8 @@ export interface CalendarRoom {
   seats: number
   /** Never overlapping: the API refuses a second booking of the same time. */
   blocks: BoardBlock[]
+  /** When it is out of use. */
+  closures: BoardClosure[]
   /** Opens at all that day. */
   opens: boolean
   open: Span[]
@@ -81,7 +83,7 @@ export function buildDay(calendar: BookingCalendarDto, date: string, now: number
         opens: open.length > 0,
         open,
         closed: without([{ startMs: board.startMs, endMs: board.endMs }], open),
-        free: without(open, room.blocks)
+        free: without(open, [...room.blocks, ...room.closures])
           .map(({ startMs, endMs }) => ({ startMs: halfHour(Math.max(startMs, now - GRACE)), endMs }))
           .filter(({ startMs, endMs }) => endMs - startMs >= needsMin * MINUTE),
         needsMin,
@@ -111,7 +113,7 @@ export function findRooms<Room extends CalendarRoom>(rooms: Room[], wanted: Span
   const empty = rooms.filter(
     (room) =>
       room.open.some(({ startMs, endMs }) => startMs <= wanted.startMs && endMs >= wanted.endMs) &&
-      !room.blocks.some(({ startMs, endMs }) => startMs < wanted.endMs && endMs > wanted.startMs),
+      ![...room.blocks, ...room.closures].some(({ startMs, endMs }) => startMs < wanted.endMs && endMs > wanted.startMs),
   )
   const fits = (room: Room) => minutes >= (room.minMin ?? 0) && minutes <= (room.maxMin ?? Infinity)
   return { free: empty.filter(fits), otherLength: empty.filter((room) => !fits(room)) }

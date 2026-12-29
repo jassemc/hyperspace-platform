@@ -39,6 +39,7 @@ const PROBLEMS: Record<string, string> = {
   no_show_requires_staff: "Only staff can flag a no-show.",
   no_show_before_start: "A booking can only be flagged as a no-show after its start time.",
   booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",
+  room_blocked: "The room is blocked at this time. Remove the block on the card of the room first.",
   booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
   booking_not_no_show: "This booking is no longer a no-show. Reload to see its current state.",
   booking_not_confirmed: "Only the people of a confirmed booking can arrive. Reload to see its current state.",

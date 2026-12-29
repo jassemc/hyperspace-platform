@@ -1,6 +1,7 @@
 import type { BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, moreLabel, type CalendarDay, type CalendarRoom, type Span } from "./calendar-day"
 import { dayName } from "./calendar-state"
 import { blockGround, seats } from "./day-board"
@@ -69,6 +70,16 @@ export function WeekBoard({
                     )}
                     {!room.opens && <p className="px-2 py-1 text-sm">Closed</p>}
                     <ul className="pointer-events-none relative space-y-1 pb-7">
+                      {room.closures.map((closure) => (
+                        <li key={closure.id} className={cn("rounded-md px-2 py-1 text-[0.9375rem] leading-tight", CLOSURE_GROUND)}>
+                          <span className="block truncate font-bold" title={closure.reason}>
+                            Blocked, {closure.reason}
+                          </span>
+                          <span className="block text-sm tabular-nums">
+                            {at(closure.startMs)} to {at(closure.endMs)}
+                          </span>
+                        </li>
+                      ))}
                       {room.blocks.slice(0, SHOWN).map((block) => (
                         <li key={block.id}>
                           <WeekBlock block={block} at={at} now={now} current={block.id === currentId} onOpen={onOpen} />
@@ -156,11 +167,13 @@ export function WeekList({ days, today, now, currentId, onOpen, onDay }: Readonl
         const bookings = day.rooms
           .flatMap((room) => room.blocks.map((block) => ({ block, room: room.name })))
           .toSorted((a, b) => a.block.startMs - b.block.startMs)
+        const blocked = day.rooms.filter((room) => room.closures.length > 0).map((room) => room.name)
         return (
           <section key={day.date}>
             <h3 className="-mx-2 pb-1 [&>button]:mx-0">
               <DayButton date={day.date} today={today} onDay={onDay} />
             </h3>
+            {blocked.length > 0 && <p className="pb-1">Blocked: {blocked.join(", ")}</p>}
             {bookings.length === 0 ? (
               <p>{day.closed ? "Closed" : "Nothing booked"}</p>
             ) : (

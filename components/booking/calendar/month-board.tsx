@@ -1,5 +1,6 @@
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CLOSURE_GROUND } from "./closure-ground"
 import { moreLabel, type CalendarDay } from "./calendar-day"
 import { dayName, monthWeeks } from "./calendar-state"
 import { blockGround } from "./day-board"
@@ -46,6 +47,7 @@ export function MonthBoard({
                 .flatMap((room) => room.blocks.map((block) => ({ ...block, room: room.name })))
                 .toSorted((a, b) => a.startMs - b.startMs)
               const waiting = bookings.filter((block) => block.waiting).length
+              const blocked = day.rooms.filter((room) => room.closures.length > 0).map((room) => room.name)
               const count = bookings.length === 1 ? "1 booking" : `${bookings.length} bookings`
               return (
                 <td key={weekday} className="relative h-16 border-t border-white/40 p-1 align-top md:h-28">
@@ -58,6 +60,7 @@ export function MonthBoard({
                       day.closed && "closed",
                       bookings.length > 0 && count,
                       waiting > 0 && `${waiting} waiting`,
+                      blocked.length > 0 && `blocked: ${blocked.join(", ")}`,
                     ]
                       .filter(Boolean)
                       .join(", ")}
@@ -83,8 +86,14 @@ export function MonthBoard({
                       </span>
                     )}
                     {waiting > 0 && <span className="text-xs md:hidden">waiting</span>}
+                    {blocked.length > 0 && <span className={cn("mt-1 rounded-sm px-1 text-xs md:hidden", CLOSURE_GROUND)}>blocked</span>}
                   </button>
                   <ul className="pointer-events-none relative hidden space-y-1 pt-8 md:block">
+                    {blocked.length > 0 && (
+                      <li title={blocked.join(", ")} className={cn("truncate rounded-md px-1.5 py-1 text-sm", CLOSURE_GROUND)}>
+                        Blocked: {blocked.join(", ")}
+                      </li>
+                    )}
                     {bookings.slice(0, SHOWN).map((block) => {
                       const time = formatTimeOfDay(new Date(block.startMs).toISOString(), day.timeZone)
                       const label = `${block.name}, ${block.room}, ${block.waiting ? "waiting, " : ""}${time}`

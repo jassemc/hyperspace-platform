@@ -5,6 +5,8 @@ export interface BookedSlot {
   startsAt: string
   endsAt: string
   status: BookingStatus
+  /** The room is out of use then, instead of booked. */
+  blocked?: boolean
 }
 
 /** The generated AvailabilityDto, with the taken slots always under `bookings`. */

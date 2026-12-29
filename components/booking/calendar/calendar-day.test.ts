@@ -21,7 +21,7 @@ const booking = (from: string, to: string): CalendarBlockDto => ({
 
 function room(
   blocks: CalendarBlockDto[] = [],
-  { windows = [{ open: "09:00", close: "19:00" }], min = null as number | null, max = null as number | null, now = LONG_AGO } = {},
+  { windows = [{ open: "09:00", close: "19:00" }], min = null as number | null, max = null as number | null, now = LONG_AGO, closed = [] as [string, string][] } = {},
 ) {
   const calendar = {
     from: iso("00:00"),
@@ -32,6 +32,7 @@ function room(
         resource: { id: "r1", name: "Carthage Room", capacity: 8, minDurationMin: min, maxDurationMin: max },
         days: [{ date: DAY, windows }],
         blocks,
+        closures: closed.map(([from, to]) => ({ id: from, startsAt: iso(from), endsAt: iso(to), reason: "New carpet" })),
       },
     ],
   } as unknown as BookingCalendarDto
@@ -50,6 +51,13 @@ describe("buildDay", () => {
       "11:30-13:00",
       "14:30-19:00",
     ])
+  })
+
+  it("offers nothing while the room is out of use", () => {
+    const blocked = room([booking("10:00", "11:00")], { closed: [["11:00", "15:00"]] })
+    expect(times(blocked.free)).toEqual(["09:00-10:00", "15:00-19:00"])
+    expect(findRooms([blocked], { startMs: ms("12:00"), endMs: ms("13:00") }).free).toEqual([])
+    expect(findRooms([blocked], { startMs: ms("15:00"), endMs: ms("16:00") }).free).toHaveLength(1)
   })
 
   it("leaves out a gap under an hour", () => {

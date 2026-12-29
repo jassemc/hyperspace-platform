@@ -180,7 +180,7 @@ export function BookingTable({
         }
         serverSearch
         searchElsewhere={searchElsewhere || Boolean(tab)}
-        searchPlaceholder={hideCustomer ? "Find a title, guest or note" : "Find a customer, guest, title or note"}
+        searchPlaceholder={hideCustomer ? "Find a guest, title or note" : "Find a customer, guest or note"}
         stacked
         framed
         tools={tab && <ViewToggle />}

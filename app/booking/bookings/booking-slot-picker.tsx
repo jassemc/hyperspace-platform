@@ -15,6 +15,7 @@ import {
 // Not redefined here: this is the third caller, and three copies of a
 // "today, in the location's zone" helper is how one of them drifts.
 import { todayIn } from "@/components/booking/calendar/types"
+import type { BookedSlot } from "@/lib/availability"
 import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { cn } from "@/lib/utils"
 import { DayTimeline } from "./day-timeline"
@@ -54,13 +55,18 @@ function dayStatusLabel(
   date: string,
   count: number,
   day: AvailabilityDayDto | undefined,
+  taken: BookedSlot[],
   nowMs: number,
   timeZone: string
 ): string {
   if (count > 0) return `${count} free`
   if (!day || day.windows.length === 0) return "Closed"
   const dayEnd = Math.max(...day.windows.map((w) => wallClockToUtcMs(date, w.close, timeZone)))
-  return nowMs >= dayEnd ? "Past" : "Fully booked"
+  if (nowMs >= dayEnd) return "Past"
+  const blocked = taken.some(
+    (one) => one.blocked && Date.parse(one.startsAt) < dayEnd && Date.parse(one.endsAt) > wallClockToUtcMs(date, "00:00", timeZone)
+  )
+  return blocked ? "Blocked or booked" : "Fully booked"
 }
 
 const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
@@ -207,7 +213,7 @@ export function BookingSlotPicker({
       new Map(
         (availability?.days ?? []).map((day) => [
           day.date,
-          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, freeFrom(day.date, today, nowMs), timeZone),
+          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, availability?.bookings ?? [], freeFrom(day.date, today, nowMs), timeZone),
         ])
       ),
     [availability, countByDay, nowMs, timeZone, today]

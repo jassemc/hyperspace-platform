@@ -41,6 +41,7 @@ interface BookingFormDialogProps {
 
 const PROBLEMS: Record<string, string> = {
   booking_conflict: "That time was just taken. Pick another time or another room.",
+  room_blocked: "The room is blocked at this time. Pick another time, or remove the block on the card of the room.",
   member_email_taken: EMAIL_TAKEN,
   booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
   // A new time, extras or discount together with a no-show mark, or after one.

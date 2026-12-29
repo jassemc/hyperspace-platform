@@ -5,6 +5,7 @@ import { Check } from "lucide-react"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, startAt, type CalendarRoom, type Span } from "./calendar-day"
 
 /** Wide enough for a customer's name in an hour; past this the board scrolls. */
@@ -115,6 +116,17 @@ export function DayBoard<Room extends BoardRoom>({
                   style={place(span)}
                 >
                   <span className="truncate">Closed</span>
+                </div>
+              ))}
+              {room.closures.map((closure) => (
+                <div
+                  key={closure.id}
+                  title={`${closure.reason}, ${at(closure.startMs)} to ${at(closure.endMs)}`}
+                  className={cn("absolute top-1 h-13 overflow-hidden rounded-md px-2 py-1 text-[0.9375rem] leading-tight", CLOSURE_GROUND)}
+                  style={place(closure)}
+                >
+                  <span className="block truncate font-bold">Blocked</span>
+                  <span className="block truncate">{closure.reason}</span>
                 </div>
               ))}
               {onBook &&

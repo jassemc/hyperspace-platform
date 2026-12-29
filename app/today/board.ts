@@ -19,6 +19,14 @@ export interface BoardBlock {
   width: number
 }
 
+/** A time the room is out of use. */
+export interface BoardClosure {
+  id: string
+  reason: string
+  startMs: number
+  endMs: number
+}
+
 export interface Board {
   timeZone: string
   startMs: number
@@ -27,7 +35,7 @@ export interface Board {
   hours: number[]
   /** No room opens today. */
   closed: boolean
-  rooms: { id: string; name: string; blocks: BoardBlock[] }[]
+  rooms: { id: string; name: string; blocks: BoardBlock[]; closures: BoardClosure[] }[]
 }
 
 /** What a board is drawn from: the calendar, or as little of it as this. */
@@ -37,6 +45,7 @@ export interface DayCalendar {
     resource: Pick<BookingCalendarDto["resources"][number]["resource"], "id" | "name">
     days: BookingCalendarDto["resources"][number]["days"]
     blocks: (Omit<CalendarBlockDto, "source" | "arrivedAt"> & Partial<Pick<CalendarBlockDto, "arrivedAt">>)[]
+    closures: BookingCalendarDto["resources"][number]["closures"]
   }[]
 }
 
@@ -60,7 +69,8 @@ export function buildBoard(calendar: DayCalendar, date: string): Board {
       return { start, end: end > start ? end : dayEnd }
     })
 
-  const rooms = calendar.resources.map(({ resource, blocks }) => ({
+  const rooms = calendar.resources.map(({ resource, blocks, closures }) => ({
+    closures,
     id: resource.id,
     name: resource.name,
     blocks: blocks
@@ -101,6 +111,15 @@ export function buildBoard(calendar: DayCalendar, date: string): Board {
         left: share(block.startMs - startMs),
         width: share(block.endMs - block.startMs),
       })),
+      // Cut to the hours drawn: a room can be out of use for weeks.
+      closures: room.closures
+        .map(({ id, reason, startsAt, endsAt }) => ({
+          id,
+          reason,
+          startMs: Math.max(startMs, Date.parse(startsAt)),
+          endMs: Math.min(endMs, Date.parse(endsAt)),
+        }))
+        .filter((closure) => closure.endMs > closure.startMs),
     })),
   }
 }

@@ -6,16 +6,23 @@ import type { RateIntervalType, ResourceRateDto } from "@/lib/service/HsService"
 
 /** What the front desk asks first: is it free, and until when. Null outside the hours of the day. */
 export function roomNow(
-  day: Pick<Board, "startMs" | "endMs" | "closed" | "timeZone"> & { blocks: Pick<BoardBlock, "startMs" | "endMs">[] },
+  day: Pick<Board, "startMs" | "endMs" | "closed" | "timeZone"> & {
+    blocks: Pick<BoardBlock, "startMs" | "endMs">[]
+    /** When it is out of use. */
+    closures?: Pick<BoardBlock, "startMs" | "endMs">[]
+  },
   now: number,
 ): string | null {
   if (day.closed || now < day.startMs || now >= day.endMs) return null
   const time = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), day.timeZone)
+  const { closures = [] } = day
+  const closure = closures.find(({ startMs, endMs }) => startMs <= now && endMs > now)
+  if (closure) return closure.endMs < day.endMs ? `Blocked until ${time(closure.endMs)}` : "Blocked for the rest of the day"
   const blocks = day.blocks.toSorted((a, b) => a.startMs - b.startMs)
   let until = now
   for (const { startMs, endMs } of blocks) if (startMs <= until && endMs > until) until = endMs
   if (until > now) return `In use until ${time(until)}`
-  const next = blocks.find(({ startMs }) => startMs > now)
+  const next = [...blocks, ...closures].toSorted((a, b) => a.startMs - b.startMs).find(({ startMs }) => startMs > now)
   return next ? `Free until ${time(next.startMs)}` : "Free for the rest of the day"
 }
 

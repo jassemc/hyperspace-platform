@@ -9,6 +9,7 @@ const PAINT = {
   free: "bg-tint",
   taken: cn(HATCH, "bg-chart-5/40 [--hatch:var(--color-primary)]"),
   waiting: cn(HATCH, "bg-waiting [--hatch:var(--color-amber-500)]"),
+  blocked: cn(HATCH, "bg-muted [--hatch:var(--color-muted-foreground)]"),
   chosen: "bg-primary",
   /** Where the chosen time runs into a taken one. */
   clash: cn(HATCH, "bg-white [--hatch:var(--color-destructive)]"),
@@ -46,10 +47,10 @@ export function DayTimeline({
 
   const shown = ({ start, end }: { start: number; end: number }) => end > dayStart && start < dayEnd
   const booked = availability.bookings
-    .map(({ startsAt, endsAt, status }): Block => ({
+    .map(({ startsAt, endsAt, status, blocked }): Block => ({
       start: Date.parse(startsAt),
       end: Date.parse(endsAt),
-      paint: status === "pending" ? "waiting" : "taken",
+      paint: blocked ? "blocked" : status === "pending" ? "waiting" : "taken",
     }))
     .filter(shown)
   const chosen = [selected]
@@ -77,6 +78,7 @@ export function DayTimeline({
     ["Free", PAINT.free],
     ...(has("taken") ? [["Booked", PAINT.taken] as [string, string]] : []),
     ...(has("waiting") ? [["Request to answer", PAINT.waiting] as [string, string]] : []),
+    ...(has("blocked") ? [["Blocked", PAINT.blocked] as [string, string]] : []),
     ...(has("chosen") ? [["This booking", PAINT.chosen] as [string, string]] : []),
   ]
 

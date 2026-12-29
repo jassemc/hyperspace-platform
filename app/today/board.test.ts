@@ -21,6 +21,7 @@ const block = (over: Partial<CalendarBlockDto> = {}): CalendarBlockDto => ({
 function calendar(
   blocks: CalendarBlockDto[],
   windows = [{ open: "09:00", close: "18:00" }],
+  closures: BookingCalendarDto["resources"][number]["closures"] = [],
 ): BookingCalendarDto {
   return {
     from: at("00:00"),
@@ -31,6 +32,7 @@ function calendar(
         resource: { id: "r1", name: "Carthage Room" },
         days: [{ date: DAY, windows }],
         blocks,
+        closures,
       },
     ],
   } as unknown as BookingCalendarDto
@@ -40,6 +42,17 @@ const span = (board: ReturnType<typeof buildBoard>) =>
   [board.startMs, board.endMs].map((ms) => new Date(ms).toISOString())
 
 describe("buildBoard", () => {
+  it("cuts a closure of several days to the hours drawn, and leaves out another day's", () => {
+    const closure = (id: string, startsAt: string, endsAt: string) => ({ id, startsAt, endsAt, reason: "New carpet" })
+    const board = buildBoard(
+      calendar([], undefined, [closure("long", at("00:00", "2026-12-20"), at("12:00")), closure("later", at("08:00", "2026-12-29"), at("12:00", "2026-12-29"))]),
+      DAY,
+    )
+    expect(board.rooms[0].closures).toEqual([
+      { id: "long", reason: "New carpet", startMs: Date.parse(at("09:00")), endMs: Date.parse(at("12:00")) },
+    ])
+  })
+
   it("covers opening hours and places a booking in them", () => {
     const board = buildBoard(calendar([block()]), DAY)
 
