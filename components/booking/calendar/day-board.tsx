@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { Check } from "lucide-react"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -148,7 +149,7 @@ export function DayBoard<Room extends BoardRoom>({
               )}
               {room.blocks.map((block) => {
                 const time = `${at(block.startMs)} to ${at(block.endMs)}`
-                const label = `${block.name}, ${block.waiting ? "waiting, " : ""}${time}`
+                const label = `${block.name}, ${block.waiting ? "waiting, " : block.arrived ? "arrived, " : ""}${time}`
                 return (
                   <button
                     key={block.id}
@@ -167,7 +168,10 @@ export function DayBoard<Room extends BoardRoom>({
                     )}
                     style={{ left: `${block.left}%`, width: `calc(${block.width}% - 4px)` }}
                   >
-                    <span className="block truncate font-bold">{block.name}</span>
+                    <span className="flex items-center gap-1 font-bold">
+                      {block.arrived && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" strokeWidth={3} />}
+                      <span className="truncate">{block.name}</span>
+                    </span>
                     <span className="block truncate">{block.waiting ? "Waiting" : at(block.startMs)}</span>
                   </button>
                 )

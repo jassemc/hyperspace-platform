@@ -1,4 +1,6 @@
+import { dayKey } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
 /** What the question before a cancellation says. After the start it is about the money, not the slot. */
 export function cancelText(
@@ -31,7 +33,7 @@ export function extrasChanged(booked: string[], picked: string[]): boolean {
   return next.size !== new Set(booked).size || booked.some((id) => !next.has(id))
 }
 
-export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "credits"
+export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "arrival" | "credits"
 
 const PROBLEMS: Record<string, string> = {
   no_show_requires_staff: "Only staff can flag a no-show.",
@@ -39,6 +41,8 @@ const PROBLEMS: Record<string, string> = {
   booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",
   booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
   booking_not_no_show: "This booking is no longer a no-show. Reload to see its current state.",
+  booking_not_confirmed: "Only the people of a confirmed booking can arrive. Reload to see its current state.",
+  arrival_too_early: "Arrival can be marked from the day of the booking on.",
   booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
   booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",
   booking_already_cancelled: "This booking is already cancelled.",
@@ -71,4 +75,15 @@ export function pastQuestion(
   return Date.parse(endsAt) <= now.getTime()
     ? { title: "Book a time that is over?", text: price }
     : { title: "Book a time that has started?", text: price }
+}
+
+/** Whether its people can be marked as arrived: "no" before the day of a booking, and on one that is not confirmed. */
+export function arrival(
+  { status, startsAt, arrivedAt }: Pick<BookingDto, "status" | "startsAt" | "arrivedAt">,
+  now: Date = new Date(),
+): "no" | "waiting" | "arrived" {
+  if (status !== "confirmed") return "no"
+  if (arrivedAt) return "arrived"
+  const day = (iso: string) => dayKey(iso, DEFAULT_TIMEZONE)
+  return day(startsAt) <= day(now.toISOString()) ? "waiting" : "no"
 }

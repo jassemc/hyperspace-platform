@@ -121,6 +121,7 @@ export function BookingPanel({
           {day}, {time}
           <PanelNote>{bookingDuration(booking)}</PanelNote>
         </PanelRow>
+        {booking.arrivedAt && <PanelRow label="Arrived">{formatDateTime(booking.arrivedAt, timeZone)}</PanelRow>}
         <PanelRow label="Room">
           <Link href={roomUrl(booking.resource.id, room?.resourceType?.slug)} prefetch={false} className={panelLink}>
             {booking.resource.name}

@@ -39,6 +39,7 @@ export function BookingLine({
         <b>{block.name}</b>
         {room && <span className="block text-sm">{room}</span>}
         {block.waiting && <span className="block text-sm">Waiting</span>}
+        {block.arrived && <span className="block text-sm">Arrived</span>}
       </span>
     </button>
   )

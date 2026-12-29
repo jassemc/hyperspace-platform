@@ -8,6 +8,7 @@ import {
   updateBooking,
   cancelBooking,
   confirmBooking,
+  setBookingArrival,
   setBookingCredits,
   undoNoShow,
   getConfirmBookingCreditChoice,
@@ -335,6 +336,20 @@ export async function markNoShowAction(
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to mark as no-show")
+  }
+}
+
+/** Notes that the people of a booking are here, or takes it back. */
+export async function arrivalAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+
+    await setBookingArrival(id, { arrived: formData.get("arrived") === "yes" })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to change the arrival")
   }
 }
 

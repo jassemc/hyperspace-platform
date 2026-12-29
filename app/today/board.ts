@@ -12,6 +12,8 @@ export interface BoardBlock {
   endMs: number
   /** Not answered yet. It holds the room all the same. */
   waiting: boolean
+  /** Its people are here. */
+  arrived: boolean
   /** Percentages of the board's width. */
   left: number
   width: number
@@ -69,6 +71,7 @@ export function buildBoard(calendar: DayCalendar, date: string): Board {
         startMs: Math.max(dayStart, Date.parse(block.startsAt)),
         endMs: Math.min(dayEnd, Date.parse(block.endsAt)),
         waiting: block.status === "pending",
+        arrived: Boolean(block.arrivedAt),
       }))
       .filter((block) => block.endMs > block.startMs),
   }))

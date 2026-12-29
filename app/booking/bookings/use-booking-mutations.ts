@@ -4,8 +4,8 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
-import { bookingMessage, cancelWords, doneText, type BookingMutationKind } from "./booking-rules"
-import { cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction, undoNoShowAction } from "./actions"
+import { arrival, bookingMessage, cancelWords, doneText, type BookingMutationKind } from "./booking-rules"
+import { arrivalAction, cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction, undoNoShowAction } from "./actions"
 
 export interface ConfirmOptions {
   isFree: boolean
@@ -118,6 +118,9 @@ export function useBookingMutations(booking: BookingDto) {
     cancel: (reason: string) => run("cancel", cancelBookingAction, cancelling.done, cancelling.failed, { reason }),
     markNoShow: () =>
       run("no_show", markNoShowAction, "marked as a no-show", "Failed to mark as no-show"),
+    arrival: arrival(booking),
+    markArrived: () => run("arrival", arrivalAction, "marked as arrived", "Failed to mark as arrived", { arrived: "yes" }),
+    undoArrival: () => run("arrival", arrivalAction, "is no longer marked as arrived", "Failed to undo the arrival"),
     canUndoNoShow: booking.status === "no_show",
     undoNoShow: () => run("no_show_undone", undoNoShowAction, "is no longer a no-show", "Failed to take the no-show back"),
   }

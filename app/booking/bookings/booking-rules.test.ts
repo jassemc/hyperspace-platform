@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bookingMessage, cancelText, cancelWords, doneText, extrasChanged, pastQuestion } from "./booking-rules"
+import { arrival, bookingMessage, cancelText, cancelWords, doneText, extrasChanged, pastQuestion } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -81,5 +81,21 @@ describe("pastQuestion", () => {
   it("asks about a time that is over, however long ago", () => {
     expect(on("2026-12-28T09:00:00Z", "2026-12-28T12:00:00Z")).toBe("Book a time that is over?")
     expect(on("2019-03-01T09:00:00Z", "2019-03-01T10:00:00Z")).toBe("Book a time that is over?")
+  })
+})
+
+describe("arrival", () => {
+  const on = (startsAt: string, over = {}) => arrival({ status: "confirmed", arrivedAt: null, startsAt, ...over }, now)
+  it("can be marked from the day of the booking on, before it starts too", () => {
+    expect(on("2026-12-28T18:00:00Z")).toBe("waiting")
+    expect(on("2026-12-20T09:00:00Z")).toBe("waiting")
+    expect(on("2026-12-29T09:00:00Z")).toBe("no")
+  })
+  it("goes by the day in Tunis, where 00:30 is the next day already", () => {
+    expect(on("2026-12-28T23:30:00Z")).toBe("no")
+  })
+  it("knows who is here, and leaves out what is not confirmed", () => {
+    expect(on("2026-12-28T09:00:00Z", { arrivedAt: "2026-12-28T09:05:00Z" })).toBe("arrived")
+    for (const status of ["pending", "cancelled", "no_show"] as const) expect(on("2026-12-28T09:00:00Z", { status })).toBe("no")
   })
 })
