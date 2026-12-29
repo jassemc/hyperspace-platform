@@ -3,29 +3,14 @@
 import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
+import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createInvoice, recordPayment, voidInvoice } from "@/lib/service"
 import { mayBeSaved } from "./payment-problem"
 import type { CreateInvoiceDto, CreatePaymentDto, PaymentMethod } from "@/lib/service/HsService"
 
-export type ActionState = {
-  success?: boolean
-  error?: string
-  /** RFC 9457 `type`, e.g. "invoice_not_issued". */
-  problemType?: string
+export type PaymentState = ActionState & {
   /** The payment may have been recorded all the same. */
   unsure?: boolean
-}
-
-function text(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" && value.trim() ? value.trim() : undefined
-}
-
-function num(formData: FormData, field: string): number | undefined {
-  const raw = text(formData, field)
-  if (raw === undefined) return undefined
-  const value = Number(raw)
-  return Number.isFinite(value) ? value : undefined
 }
 
 function revalidate() {
@@ -69,18 +54,14 @@ export async function createInvoiceAction(
     revalidate()
     return { success: true, dueAt }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to create invoice",
-      problemType: (error as { error?: { type?: string } })?.error?.type,
-    }
+    return problem(error, "Failed to create invoice")
   }
 }
 
 export async function recordPaymentAction(
-  prevState: ActionState,
+  prevState: PaymentState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<PaymentState> {
   try {
     const id = text(formData, "id")
     const amount = num(formData, "amount")
@@ -103,12 +84,7 @@ export async function recordPaymentAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to record payment",
-      unsure: mayBeSaved(error),
-      problemType: (error as { error?: { type?: string } })?.error?.type,
-    }
+    return { ...problem(error, "Failed to record payment"), unsure: mayBeSaved(error) }
   }
 }
 
@@ -124,9 +100,6 @@ export async function voidInvoiceAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to void invoice",
-    }
+    return problem(error, "Failed to void invoice")
   }
 }

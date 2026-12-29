@@ -37,18 +37,13 @@ import { postedPerson } from "@/components/form/new-person"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
-import { clearableText, problem, text } from "@/lib/action-state"
+import { type ActionState as SaveState, clearableText, problem, text } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
 
-export type ActionState = {
-  success?: boolean
-  error?: string
-  /** RFC 9457 `type`, e.g. "booking_conflict" — so the UI can react, not just report. */
-  problemType?: string
-  status?: number
+export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
   /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */

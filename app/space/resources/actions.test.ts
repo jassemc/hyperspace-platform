@@ -1,3 +1,4 @@
+import { HttpError } from "@hscowork/service-generator/runtime"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
@@ -32,12 +33,12 @@ describe("the photo of a room", () => {
   })
 
   it("does not turn an added room into a failure, which would invite adding it twice", async () => {
-    api.uploadResourceImage.mockRejectedValue({ error: { detail: "Too large" } })
+    api.uploadResourceImage.mockRejectedValue(new HttpError("Too large", 413, { detail: "Too large" }))
     expect(await createResourceAction({}, form({ photo }))).toEqual({ success: true, photoProblem: "Too large" })
   })
 
   it("keeps the edit form open when only the photo was refused", async () => {
-    api.uploadResourceImage.mockRejectedValue({ error: { detail: "Too large" } })
+    api.uploadResourceImage.mockRejectedValue(new HttpError("Too large", 413, { detail: "Too large" }))
     const state = await updateResourceAction({}, form({ photo }))
     expect(state.success).toBe(false)
     expect(state.error).toBe("The rest is saved, but not the photo: Too large")
