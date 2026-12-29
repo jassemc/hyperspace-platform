@@ -19,7 +19,7 @@ const PLAIN: Record<string, string> = {
 /**
  * The generated client throws HttpError, whose `.message` is
  * `Status Code ${status}: ${detail}` and whose `.error` keeps the full
- * RFC 9457 payload. Reading only `.message` made every failure look like
+ * RFC 9457 payload. That prefix is never shown. Reading only `.message` made every failure look like
  * a validation failure; `problemType` is what lets a form say what to do next.
  */
 export function problem(error: unknown, fallback: string): ActionState {
@@ -30,7 +30,7 @@ export function problem(error: unknown, fallback: string): ActionState {
     }
     return {
         success: false,
-        error: PLAIN[http?.error?.type ?? ""] || wrongFields(http?.error?.properties) || http?.error?.detail || http?.message || fallback,
+        error: PLAIN[http?.error?.type ?? ""] || wrongFields(http?.error?.properties) || http?.error?.detail || (!http?.status && http?.message) || fallback,
         problemType: http?.error?.type,
         status: http?.status,
     }

@@ -36,7 +36,7 @@ export function membershipPrice(
     { key: "plan", label: "Plan", amountHt: chosen.priceHt ?? plan.priceHt, vatRate: plan.vatRate },
     ...chosen.extras.map((extra) => ({ key: extra.id, label: extra.name, amountHt: extra.priceHt, vatRate: extra.vatRate })),
   ]
-  const cuts = (chosen.discount ? applyDiscount(chosen.discount, priced, "plan") : []).map((cut) => ({
+  const cuts = (chosen.discount ? applyDiscount({ ...chosen.discount, planFeeOnly: true }, priced, "plan") : []).map((cut) => ({
     amountHt: cut.discountHt,
     vatRate: priced.find(({ key }) => key === cut.key)?.vatRate ?? 0,
   }))

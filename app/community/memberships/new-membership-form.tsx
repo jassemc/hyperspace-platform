@@ -17,8 +17,9 @@ import { businessToday, formatPriceHt } from "@/lib/format"
 import { getListMembers, getListPlans } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction } from "./actions"
+import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
-import { runs } from "./membership-dates"
+import { openEnd, runs } from "./membership-dates"
 import { membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { useCreditBookings } from "./use-credit-bookings"
@@ -97,6 +98,7 @@ export function NewMembershipForm({
       })
     : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
+  const once = plan?.kind === "one_off"
   const credits = useCreditBookings(
     customer && memberId && plan && startsAt
       ? {
@@ -161,20 +163,29 @@ export function NewMembershipForm({
 
           {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={setSeatId} />}
 
+          {customer && plan && (
+            <HasPlanAlready
+              memberId={memberId || undefined}
+              companyId={memberId ? undefined : customer.id}
+              planId={plan.id}
+              startsAt={startsAt}
+            />
+          )}
+
           <div className="grid gap-5 sm:grid-cols-2">
             <DayField label="First day" name="startsAt" value={startsAt} onChange={changeStart} />
             <DayField
               label="Last day"
-              hint="Leave it empty to run until it is cancelled."
               name="endsAt"
               value={endsAt}
               onChange={setEndsAt}
               min={startsAt}
-              placeholder="Until cancelled"
+              {...openEnd(once)}
               clearable
             />
           </div>
 
+          {memberId && plan && <AnsweredLeads key={memberId} memberId={memberId} planId={plan.id} />}
           <CreditBookings {...credits} />
         </>
       ),
@@ -260,7 +271,7 @@ export function NewMembershipForm({
             facts={[
               { label: "Customer", value: customer?.title },
               { label: "Plan", value: plan?.name },
-              { label: "Runs", value: runs(startsAt, endsAt) },
+              { label: "Runs", value: runs(startsAt, endsAt, once) },
             ]}
           />
           {plan && price && (

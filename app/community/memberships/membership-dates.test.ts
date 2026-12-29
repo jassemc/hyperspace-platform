@@ -1,8 +1,33 @@
-import { expect, it } from "vitest"
-import { runs } from "./membership-dates"
+import { describe, expect, it } from "vitest"
+import type { MembershipDto } from "@/lib/service/HsService"
+import { dueRenewal, runs, stillRuns } from "./membership-dates"
 
 it("says how long a membership runs", () => {
   expect(runs("2026-12-26", "")).toBe("26 Dec 2026 until cancelled")
   expect(runs("2026-12-26", "2027-01-31")).toBe("26 Dec 2026 to 31 Jan 2027")
   expect(runs("", "")).toBe("")
+  expect(runs("2026-12-26", "", true)).toBe("26 Dec 2026 until its credits expire")
+})
+
+describe("dueRenewal", () => {
+  const membership = (over: Partial<MembershipDto>) => ({ status: "active", nextRenewalAt: "2026-12-01", ...over }) as MembershipDto
+  it("names the day a renewal has been waiting since", () => {
+    expect(dueRenewal(membership({}), "2026-12-29")).toBe("Renewal due since 1 December")
+    expect(dueRenewal(membership({ nextRenewalAt: "2026-12-29" }), "2026-12-29")).toBe("Renewal due today")
+  })
+  it("says nothing when none is due", () => {
+    expect(dueRenewal(membership({ nextRenewalAt: "2027-01-01" }), "2026-12-29")).toBeNull()
+    expect(dueRenewal(membership({ nextRenewalAt: null }), "2026-12-29")).toBeNull()
+    expect(dueRenewal(membership({ status: "paused" }), "2026-12-29")).toBeNull()
+  })
+})
+
+describe("stillRuns", () => {
+  it("is the first one that covers the day", () => {
+    const over = { id: "a", endsAt: "2026-12-30" } as MembershipDto
+    const open = { id: "b", endsAt: null } as MembershipDto
+    expect(stillRuns([over, open], "2026-12-30")).toBe(over)
+    expect(stillRuns([over, open], "2026-12-31")).toBe(open)
+    expect(stillRuns([over], "2026-12-31")).toBeUndefined()
+  })
 })

@@ -3,7 +3,10 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 import dynamic from "next/dynamic"
 import { useOpportunityStage } from "@/app/community/opportunities/use-opportunity-stage"
+import { RenewMembershipAlert } from "@/app/community/memberships/renew-membership-alert"
+import { useMembershipMutations } from "@/app/community/memberships/use-membership-mutations"
 import { Button } from "@/components/ui/button"
+import type { MembershipDto } from "@/lib/service/HsService"
 import type { InvoiceToPay } from "@/app/billing/invoices/record-payment-dialog"
 import type { CustomerCharges } from "./waiting"
 
@@ -24,6 +27,28 @@ export function MarkContacted({ id, name }: Readonly<{ id: string; name: string 
     <Button {...action} disabled={pending} onClick={() => moveTo("contacted")} aria-label={`Mark ${name} contacted`}>
       Mark contacted
     </Button>
+  )
+}
+
+export function Renew({ membership }: Readonly<{ membership: MembershipDto }>) {
+  const [open, setOpen] = useState(false)
+  const { label, pending, renew } = useMembershipMutations(membership)
+
+  return (
+    <>
+      <Button {...action} onClick={() => setOpen(true)} aria-label={`Renew ${label}`}>
+        Renew
+      </Button>
+      <RenewMembershipAlert
+        open={open}
+        onOpenChange={setOpen}
+        label={label}
+        pending={pending === "renew"}
+        onConfirm={async () => {
+          if (await renew()) setOpen(false)
+        }}
+      />
+    </>
   )
 }
 

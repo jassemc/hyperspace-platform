@@ -1,7 +1,9 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
+import { WAITING_LIST } from "@/app/community/opportunities/opportunity-parts"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
+import { dueRenewal } from "@/app/community/memberships/membership-dates"
 import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
 import { allPages } from "@/lib/all-pages"
@@ -12,14 +14,14 @@ import { pageResult } from "@/lib/search-params"
 import { getListCharges, getListInvoices, getListMemberships, getListOpportunities } from "@/lib/service"
 import type { ChargeDto, InvoiceDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
 import { LOAD_FAILED, SectionTitle } from "./section"
-import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore } from "./waiting"
-import { CreateInvoice, MarkContacted, RecordPayment } from "./waiting-actions"
+import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore, toRenew } from "./waiting"
+import { CreateInvoice, MarkContacted, RecordPayment, Renew } from "./waiting-actions"
 
 const SHOWN = 5
 
 export async function AlsoWaiting() {
   const timeZone = await primaryTimeZone()
-  const [leadPage, charges, overduePage, memberships] = await Promise.all([
+  const [leadPage, charges, overduePage, renewals, memberships] = await Promise.all([
     loadOrNull(
       "new opportunities",
       // A lead whose booking waits for an answer is the request above, not a second entry.
@@ -32,6 +34,10 @@ export async function AlsoWaiting() {
     loadOrNull(
       "overdue invoices",
       getListInvoices({ limit: SHOWN, offset: 0, sort: "ASC", overdue: true }),
+    ),
+    loadOrNull(
+      "renewals due",
+      allPages<MembershipDto>((page) => getListMemberships({ ...page, sort: "ASC", renewalDue: true })),
     ),
     loadOrNull(
       "memberships ending soon",
@@ -50,14 +56,15 @@ export async function AlsoWaiting() {
   const customers = charges && chargesByCustomer(charges)
   const overdue = overduePage && pageResult<InvoiceDto>(overduePage)
   const today = businessToday(timeZone)
+  const due = renewals && toRenew(renewals)
   const ending = memberships && endingSoon(memberships)
   const clear =
-    leads?.total === 0 && customers?.length === 0 && overdue?.total === 0 && ending?.length === 0
+    leads?.total === 0 && customers?.length === 0 && overdue?.total === 0 && due?.length === 0 && ending?.length === 0
 
   return (
     <section>
       <SectionTitle>Also waiting for you</SectionTitle>
-      {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice and late invoices appear here.</p>}
+      {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice, late invoices and renewals appear here.</p>}
       <Group title="New opportunities" total={leads?.total} href="/community/opportunities?status=new">
         {leads?.results.map((lead) => (
           <Row
@@ -71,7 +78,7 @@ export async function AlsoWaiting() {
                 {lead.member.fullName}
               </Link>
             }
-            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}. Wrote ${formatRelativeTime(lead.createdAt)}.${lead.booking?.status === "cancelled" ? " The booking was cancelled." : ""}`}
+            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}.${lead.onWaitingList ? ` ${WAITING_LIST}.` : ""} Wrote ${formatRelativeTime(lead.createdAt)}.${lead.booking?.status === "cancelled" ? " The booking was cancelled." : ""}`}
             action={<MarkContacted id={lead.id} name={lead.member.fullName} />}
           />
         ))}
@@ -104,6 +111,20 @@ export async function AlsoWaiting() {
             />
           )
         })}
+      </Group>
+      <Group title="Memberships to renew" total={due?.length} href="/community/memberships?renewalDue=true">
+        {due?.slice(0, SHOWN).map((membership) => (
+          <Row
+            key={membership.id}
+            title={
+              <Link href={membershipPath(membership.id)} prefetch={false} className="hover:underline">
+                {membership.company?.name || membership.member?.fullName || "Unnamed customer"}
+              </Link>
+            }
+            detail={`${membership.name}. ${dueRenewal(membership, today)}`}
+            action={<Renew membership={membership} />}
+          />
+        ))}
       </Group>
       <Group title="Memberships ending in 30 days" total={ending?.length} href="/community/memberships?status=active">
         {ending?.slice(0, SHOWN).map(({ membership, leaving }) => (

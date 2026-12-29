@@ -10,6 +10,16 @@ describe("problem", () => {
   })
 })
 
+describe("problem without a reason from the API", () => {
+  it("shows our own words, never the status code", () => {
+    const refusal = { status: 500, message: "Status Code 500: undefined", error: {} }
+    expect(problem(refusal, "Failed to create booking").error).toBe("Failed to create booking")
+  })
+  it("keeps the message of an error that is not an answer of the API", () => {
+    expect(problem(new Error("Sign in again"), "fallback").error).toBe("Sign in again")
+  })
+})
+
 describe("problem on a wrong field", () => {
   it("says which one, not just that there is one", () => {
     const refusal = { status: 422, error: { type: "validation_error", detail: "Constraint Violation", properties: [{ vatRate: "vatRate must not be greater than 100" }, { address: ['{"zip":"zip is too long"}'] }] } }

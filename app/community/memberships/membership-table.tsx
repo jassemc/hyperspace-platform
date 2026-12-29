@@ -24,6 +24,8 @@ interface MembershipTableProps {
   // every option even once a plan is picked and `stats` narrows to it.
   planOptions?: MembershipPlanCountDto[] | null
   activePlanId?: string
+  /** "true" while only those to renew are shown. */
+  renewalDue?: string
   /** Member page: every row is theirs, so no Customer column and no Plan filter. */
   hideCustomer?: boolean
   showPlanFilter?: boolean
@@ -40,6 +42,7 @@ export function MembershipTable({
   stats,
   planOptions,
   activePlanId,
+  renewalDue,
   hideCustomer = false,
   showPlanFilter = true,
   defaultMemberId,
@@ -72,6 +75,7 @@ export function MembershipTable({
       // No counts here: the API's are for every tab, not for the one shown.
       options: (planOptions ?? totals.plans).map(({ planId, name }) => ({ value: planId, label: name })),
     },
+    { key: "renewalDue", label: "Renewal", value: renewalDue, options: [{ value: "true", label: "Due now" }] },
   ]
 
   return (

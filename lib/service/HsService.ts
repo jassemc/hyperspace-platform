@@ -2198,6 +2198,8 @@ export interface MembershipDiscountDto {
   percentOff?: number | null;
   /** @example null */
   amountOffHt?: number | null;
+  /** True when a percentage leaves the extras at full price; absent on memberships sold before that rule. */
+  planFeeOnly?: boolean;
 }
 
 export interface MembershipResourceDto {
@@ -2261,6 +2263,12 @@ export interface MembershipDto {
   discountId?: string | null;
   /** Snapshot copy of the applied discount (planSnapshot.plan.discount ?? null). */
   discount?: MembershipDiscountDto | null;
+  /**
+   * The day the next cycle is to be billed, past when its renewal is overdue. Null when
+   * none will come (one-off, cancelled, ended); absent from write responses.
+   * @example "2026-09-01"
+   */
+  nextRenewalAt?: string | null;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
   /**
@@ -3350,6 +3358,11 @@ export interface OpportunityDto {
    */
   contactCompany: string | null;
   /**
+   * The space asked for on the website was taken at the time, and free again soon.
+   * @example false
+   */
+  onWaitingList: boolean;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -3737,8 +3750,8 @@ export interface CompanyDetailsDto {
 export interface OnboardingResultDto {
   membership: MembershipDto;
   /**
-   * The space held from day one, or null when the opportunity named
-   * none — assigning one later is a separate, ordinary action.
+   * The space held from day one, or null when the opportunity named none or one that
+   * is not given to anybody, such as an open-space seat.
    */
   assignment?: AssignmentDto | null;
   /**
@@ -3861,8 +3874,8 @@ export interface CreateMembershipDto {
    */
   startsAt: string;
   /**
-   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
-   * until cancelled.
+   * The LAST active day (inclusive). Omitted = until cancelled, or for a one-off
+   * plan until its last credit expires.
    * @example "2027-01-31"
    */
   endsAt?: string;
@@ -3902,6 +3915,8 @@ export interface CreateMembershipDto {
    * POST /memberships/coverable-bookings. Omitted or empty covers none.
    */
   creditBookingIds?: Array<string>;
+  /** The member's open leads this sale answers, marked won with it. Others are left alone. */
+  wonOpportunityIds?: Array<string>;
 }
 
 export interface CoverableBookingsQueryDto {
@@ -3915,8 +3930,8 @@ export interface CoverableBookingsQueryDto {
    */
   startsAt: string;
   /**
-   * Optional fixed term: the LAST active day (inclusive). Omitted = open-ended
-   * until cancelled.
+   * The LAST active day (inclusive). Omitted = until cancelled, or for a one-off
+   * plan until its last credit expires.
    * @example "2027-01-31"
    */
   endsAt?: string;
@@ -4465,10 +4480,7 @@ export interface CreatePlanRequestDto {
   preferredEndDate?: string;
   /** @example "Interested in starting next month" */
   notes?: string;
-  /**
-   * Defaults to coworking — plans have no type field to derive it from.
-   * @default "coworking"
-   */
+  /** Defaults to the one matching the plan's category, `other` when none does. */
   interest?: OpportunityInterest;
   /**
    * Discount code typed on the website. Stored verbatim for staff; not
@@ -5015,6 +5027,8 @@ export interface ListMembershipsParams {
    * @example "2026-09-01"
    */
   expiringBefore?: string;
+  /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
+  renewalDue?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5027,6 +5041,8 @@ export interface MembershipStatsParams {
    * @example "2026-09-01"
    */
   expiringBefore?: string;
+  /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
+  renewalDue?: boolean;
   /** @format uuid */
   planId?: string;
   /**
@@ -5791,6 +5807,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -5861,6 +5878,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7778,6 +7796,8 @@ export namespace Api {
        * @example "2026-09-01"
        */
       expiringBefore?: string;
+      /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
+      renewalDue?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -7837,6 +7857,8 @@ export namespace Api {
        * @example "2026-09-01"
        */
       expiringBefore?: string;
+      /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
+      renewalDue?: boolean;
       /** @format uuid */
       planId?: string;
       /**
@@ -10245,6 +10267,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10299,6 +10322,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error

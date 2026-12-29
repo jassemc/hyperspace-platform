@@ -17,11 +17,11 @@ describe("membershipPrice", () => {
     expect(price.total).toBe("259.4 TND")
     expect(price.once[0].amount).toBe("151.1 TND TTC")
   })
-  it("takes the discount off before VAT", () => {
+  it("takes the discount off the plan before VAT, never off an extra", () => {
     const discount = { code: "TEN", percentOff: 10 } as DiscountDto
     const price = membershipPrice(plan, { extras: [locker], discount })
-    expect(price.lines).toContainEqual({ label: "Discount TEN", amount: "-22 TND" })
-    expect(price.total).toBe("233.46 TND")
+    expect(price.lines).toContainEqual({ label: "Discount TEN", amount: "-20 TND" })
+    expect(price.total).toBe("235.6 TND")
   })
   it("never lets an amount off take more than the plan costs", () => {
     const discount = { code: "BIG", amountOffHt: 500 } as DiscountDto

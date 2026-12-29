@@ -1,7 +1,7 @@
 import { openingCustomer, type Customer } from "@/components/form/customer-picker"
 import type { BookingDto, CompanyDto, MemberDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
-import type { SlotValue } from "./booking-slot-picker"
+import type { SlotDraft } from "./slot-draft"
 
 /** What the opener already knows: a calendar cell, or whose page it is. */
 export interface BookingPrefill {
@@ -22,7 +22,7 @@ export function seedSlot(
   booking: BookingDto | null | undefined,
   prefill: BookingPrefill | undefined,
   timeZone: string
-): SlotValue | null {
+): SlotDraft | null {
   const { startsAt, endsAt } = booking ?? prefill ?? {}
   if (!startsAt || !endsAt) return null
   return { startsAt: toWallClock(startsAt, timeZone), endsAt: toWallClock(endsAt, timeZone) }

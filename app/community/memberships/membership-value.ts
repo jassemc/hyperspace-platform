@@ -10,8 +10,8 @@ import { membershipSnapshot, type SnapshotExtra } from "./membership-snapshot"
  *
  * The snapshot keeps the plan and every extra at LIST price, with the
  * discount beside them; the API writes the reduction as separate negative
- * charge lines each cycle (percent → every line, amount off → the plan line
- * only). The figures here replay that arithmetic from the snapshot, so a
+ * charge lines each cycle (the plan line only, or every line for a percentage
+ * agreed before `planFeeOnly`). The figures here replay that arithmetic from the snapshot, so a
  * discounted membership no longer reads as if the discount were never
  * applied. Deposits and setup fees are one-off and stay out of it.
  */

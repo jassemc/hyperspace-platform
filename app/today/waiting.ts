@@ -38,6 +38,10 @@ export function endingSoon(memberships: MembershipDto[]) {
     .map((membership) => ({ membership, leaving: Boolean(membership.cancelledAt) }))
 }
 
+/** The renewal waiting longest first; the API orders by creation. */
+export const toRenew = (memberships: MembershipDto[]) =>
+  memberships.toSorted((a, b) => (a.nextRenewalAt ?? "").localeCompare(b.nextRenewalAt ?? ""))
+
 /** "10 January" for a plain calendar date, read as that date in every zone. */
 export function dayMonth(date: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(

@@ -42,7 +42,7 @@ export async function MembershipsTab({
     }),
     // Positional, and in the same order as the memberships module's other
     // call sites: cache() keys primitives by value, so this must match.
-    membershipStats(q, undefined, undefined, company.id),
+    membershipStats(q, undefined, undefined, company.id, undefined),
   ])
 
   if (response) {

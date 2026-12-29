@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ChargeDto, MembershipDto } from "@/lib/service/HsService"
-import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore } from "./waiting"
+import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore, toRenew } from "./waiting"
 
 const charge = (over: Partial<ChargeDto>) =>
   ({
@@ -51,6 +51,13 @@ describe("endingSoon", () => {
       ["soon", true],
       ["late", false],
     ])
+  })
+})
+
+describe("toRenew", () => {
+  it("puts the one waiting longest first", () => {
+    const membership = (id: string, nextRenewalAt: string) => ({ id, nextRenewalAt }) as MembershipDto
+    expect(toRenew([membership("b", "2026-12-20"), membership("a", "2026-10-01")]).map(({ id }) => id)).toEqual(["a", "b"])
   })
 })
 
