@@ -5,7 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth/user"
 import { businessSettings } from "@/lib/business-settings"
 import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
-import { NewLeadsBadge, PendingBookingsBadge } from "./counts"
+import { NewLeadsBadge, OperationsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
 import { TopBar } from "./top-bar"
 
@@ -23,9 +23,9 @@ export async function StaffShell({
   const admin = isAdmin()
   // An account without a role is sent away, maybe before the menu looks at this.
   admin.catch(() => {})
-  // Only these two: the rest of the settings has no place in every page.
+  // Only these: the rest of the settings has no place in every page.
   const billing = businessSettings().then((settings) =>
-    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty } : undefined,
+    settings ? { vatRate: settings.vatRate, stampDuty: settings.stampDuty, paymentDays: settings.paymentDays } : undefined,
   )
   const nav = {
     user,
@@ -40,6 +40,11 @@ export async function StaffShell({
       "/community/opportunities": (
         <Suspense fallback={null}>
           <NewLeadsBadge />
+        </Suspense>
+      ),
+      Operations: (
+        <Suspense fallback={null}>
+          <OperationsBadge />
         </Suspense>
       ),
     },

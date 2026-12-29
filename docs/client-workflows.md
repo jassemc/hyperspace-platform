@@ -62,7 +62,7 @@ confirmation. The quoted price is carried on the opportunity so staff can
 honour what the visitor saw.
 
 Contact requests are the lightest door: the visitor names a **plan category**
-(the sections in Settings → Plan Categories) rather than a specific plan, and
+(the sections in Settings → Catalog → Plan categories) rather than a specific plan, and
 may ask for a free day or a preferred date. They arrive as an opportunity with
 no plan attached, for staff to qualify.
 
@@ -402,7 +402,7 @@ is what you want for accounting and for winning them back.
 | Charge an extra | Billing → Charges | `one_off` / `store` only |
 | Send a bill | Billing → Invoices | freezes totals, numbers it, status `sent` |
 | Get the PDF | Invoice row → Download | `GET /invoices/{id}/download`, a French VAT facture |
-| Group plans for the website | Settings → Plan Categories | sales sections the public catalog filters by |
+| Group plans for the website | Settings → Catalog → Plan categories | sales sections the public catalog filters by |
 | Put a photo on a resource | Space → Resources → edit | `PUT /resources/{id}/image`, uploads immediately |
 | Take payment | Invoice row → Record payment | auto-flips to `paid` at full TTC |
 | Undo a bill | Invoice row → Void | needs zero payments |

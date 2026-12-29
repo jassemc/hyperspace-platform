@@ -36,10 +36,13 @@ function revalidate() {
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
 }
 
+/** `dueAt` is the date it got, which the form may not have known. */
+export type CreatedState = ActionState & { dueAt?: string }
+
 export async function createInvoiceAction(
   prevState: ActionState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<CreatedState> {
   try {
     const memberId = text(formData, "memberId")
     const companyId = text(formData, "companyId")
@@ -61,9 +64,9 @@ export async function createInvoiceAction(
       dueAt: text(formData, "dueAt"),
     }
 
-    await createInvoice(data)
+    const { dueAt } = await createInvoice(data)
     revalidate()
-    return { success: true }
+    return { success: true, dueAt }
   } catch (error) {
     return {
       success: false,

@@ -185,6 +185,10 @@ export async function updatePlan(id: string, data: UpdatePlanDto, params?: Reque
   return hsService.api.updatePlan(id, data, params);
 }
 
+export async function archivePlan(id: string, params?: RequestParams) {
+  return hsService.api.archivePlan(id, params);
+}
+
 export async function getListPlanCategories(query: ListPlanCategoriesParams, params?: RequestParams) {
   return hsService.api.listPlanCategories(query, params);
 }

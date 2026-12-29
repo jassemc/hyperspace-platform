@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, Suspense, use, useEffect, useId, useState, type ReactNode } from "react"
+import { Suspense, use, useEffect, useId, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
@@ -19,7 +19,7 @@ interface MainNavProps {
   admin: Promise<boolean>
   /** Null when they could not be loaded; the menu then has one entry for all rooms. */
   roomTypes: Promise<RoomType[] | null>
-  /** What waits behind an entry, by its URL. */
+  /** What waits behind an entry, by its URL, or in a whole section, by its title. */
   badges: Record<string, ReactNode>
 }
 
@@ -97,7 +97,7 @@ function Group({
           {title}
           <span className="flex items-center gap-1.5">
             {/* What waits inside must not go unseen. */}
-            {!open && items.map(({ url }) => <Fragment key={url}>{badges[url]}</Fragment>)}
+            {!open && badges[title]}
             <ChevronDown aria-hidden className={cn("size-4.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </span>
         </button>
@@ -136,7 +136,7 @@ export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProp
       <HomeLink />
       <nav aria-label="Main" className="flex flex-col gap-3">
         {navigation.map((group) => (
-          <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
+          <Group key={group.items[0].url} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
         ))}
       </nav>
       <div className="mt-auto border-t pt-3">

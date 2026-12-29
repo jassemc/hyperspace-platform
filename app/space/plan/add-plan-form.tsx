@@ -202,7 +202,7 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
             title="Amenities"
             hint="What people on this plan can use without paying more."
             findLabel="Find an amenity"
-            empty="There are no amenities yet. Add them under Space."
+            empty="There are no amenities yet. Add them under Settings, Catalog."
             tags={options.amenities.map(({ value, label, icon }) => ({ id: value, name: label, icon }))}
             loading={amenities.items === null}
             failed={amenities.failed}

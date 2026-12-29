@@ -49,6 +49,13 @@ export async function NewLeadsBadge() {
   return <Badge count={await menuLeads(thisMinute())} />
 }
 
+/** All that waits in Operations, as one number while the section is closed. */
+export async function OperationsBadge() {
+  const minute = thisMinute()
+  const [bookings, leads] = await Promise.all([menuBookings(minute), menuLeads(minute)])
+  return <Badge count={(bookings ?? 0) + (leads ?? 0)} />
+}
+
 /** The light half of the Bookings heading. */
 export async function BookingsToAnswer() {
   const count = await pendingBookings()

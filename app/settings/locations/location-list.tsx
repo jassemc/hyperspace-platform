@@ -17,7 +17,7 @@ export function LocationList({ locations, canManage }: Readonly<{ locations: Loc
   const { add, edit, editing, form } = useEditing<LocationDto>()
   return (
     <div className="w-full pt-6 pb-8">
-      <ListHeader title="Location">
+      <ListHeader title="Location & hours">
         {canManage && (
           <Button variant="outline" size="touch" onClick={add}>
             <Plus />
