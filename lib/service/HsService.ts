@@ -1285,6 +1285,17 @@ export interface ResourceTodayBookingDto {
   customerName: string | null;
 }
 
+export interface ResourceTodayBlockDto {
+  /** @format uuid */
+  id: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  /** @example "New carpet" */
+  reason: string;
+}
+
 export interface ResourceTodayDto {
   /**
    * The day it is at the location.
@@ -1301,6 +1312,7 @@ export interface ResourceTodayDto {
   windows: Array<TimeWindowDto>;
   /** The earliest first, with their real times even when they began yesterday. */
   bookings: Array<ResourceTodayBookingDto>;
+  blocks: Array<ResourceTodayBlockDto>;
 }
 
 export type ResourceStatus = "available" | "reserved" | "partially_occupied" | "occupied" | "unavailable";
@@ -2886,6 +2898,21 @@ export interface BookingDto {
   source: BookingSource;
   title?: string | null;
   notes?: string | null;
+  /**
+   * When staff marked the people as arrived (DECISIONS #207).
+   * @format date-time
+   */
+  arrivedAt: string | null;
+  /**
+   * Names of the people who come (DECISIONS #206).
+   * @example ["Amira Trabelsi"]
+   */
+  guests: Array<string>;
+  /**
+   * Why it was declined or cancelled, when somebody said so (DECISIONS #203).
+   * @example "Closed that day"
+   */
+  cancelReason: string | null;
   /** Snapshot of the extras priced at booking time (§6.3). */
   extras?: Array<QuoteExtraDto>;
   /**
@@ -3037,12 +3064,29 @@ export interface CalendarBlockDto {
    */
   customerName: string | null;
   source: BookingSource;
+  /**
+   * When staff marked the people as arrived.
+   * @format date-time
+   */
+  arrivedAt: string | null;
+}
+
+export interface CalendarClosureDto {
+  /** @format uuid */
+  id: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  /** @example "New carpet" */
+  reason: string;
 }
 
 export interface CalendarResourceDto {
   resource: CalendarResourceSummaryDto;
   days: Array<AvailabilityDayDto>;
   blocks: Array<CalendarBlockDto>;
+  closures: Array<CalendarClosureDto>;
 }
 
 export interface BookingCalendarDto {
@@ -3094,6 +3138,11 @@ export interface CreateBookingDto {
   /** @example "Sprint planning" */
   title?: string;
   notes?: string;
+  /**
+   * Names of the people who come. On an update they replace the ones there; `[]` removes all.
+   * @example ["Amira Trabelsi"]
+   */
+  guests?: Array<string>;
   /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
   /**
@@ -3258,6 +3307,11 @@ export interface UpdateBookingDto {
   /** @example "Sprint planning" */
   title?: string;
   notes?: string;
+  /**
+   * Names of the people who come. On an update they replace the ones there; `[]` removes all.
+   * @example ["Amira Trabelsi"]
+   */
+  guests?: Array<string>;
   /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
   /**
@@ -3347,6 +3401,20 @@ export interface SetBookingCreditsDto {
   useCredits: boolean;
 }
 
+export interface CancelBookingDto {
+  /**
+   * Why it is declined or cancelled. Kept for staff, sent to nobody.
+   * @maxLength 500
+   * @example "Closed that day"
+   */
+  reason?: string;
+}
+
+export interface SetArrivalDto {
+  /** @example true */
+  arrived: boolean;
+}
+
 export interface BookedSlotDto {
   /** @format date-time */
   startsAt: string;
@@ -3357,6 +3425,11 @@ export interface BookedSlotDto {
    * so draw a pending hold apart to tell "taken" from "asked for".
    */
   status: BookingStatus;
+  /**
+   * The room is out of use then, instead of booked.
+   * @example false
+   */
+  blocked: boolean;
 }
 
 export interface AvailabilityDto {
@@ -3376,8 +3449,69 @@ export interface AvailabilityDto {
   /** @example 24 */
   cancellationHours: number;
   days: Array<AvailabilityDayDto>;
-  /** Pending and confirmed bookings overlapping the range, clipped to it. */
+  /** Bookings, requests and blocks overlapping the range, clipped to it. */
   bookings: Array<BookedSlotDto>;
+}
+
+export interface RoomBlockDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @format uuid */
+  resourceId: string;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  /** @example "New carpet" */
+  reason: string;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CreateRoomBlockDto {
+  /** @format uuid */
+  resourceId: string;
+  /** @example "2027-01-11T08:00:00Z" */
+  startsAt: string;
+  /**
+   * EXCLUSIVE end instant.
+   * @example "2027-01-13T17:00:00Z"
+   */
+  endsAt: string;
+  /**
+   * @maxLength 200
+   * @example "New carpet"
+   */
+  reason: string;
+}
+
+export interface UpdateRoomBlockDto {
+  /** @example "2027-01-11T08:00:00Z" */
+  startsAt?: string;
+  /**
+   * EXCLUSIVE end instant.
+   * @example "2027-01-13T17:00:00Z"
+   */
+  endsAt?: string;
+  /**
+   * @maxLength 200
+   * @example "New carpet"
+   */
+  reason?: string;
 }
 
 export interface OpportunityMemberDto {
@@ -5664,6 +5798,16 @@ export interface GetResourceAvailabilityParams {
   id: string;
 }
 
+export interface ListRoomBlocksParams {
+  /** @format uuid */
+  resourceId: string;
+  /**
+   * Only blocks that end after this instant; now when left out.
+   * @example "2027-01-01T00:00:00Z"
+   */
+  from?: string;
+}
+
 export interface ListOpportunitiesParams {
   /**
    * The number of items to skip before starting to collect the result set, starting from 0.
@@ -5926,7 +6070,7 @@ export namespace Api {
    * @request GET:/api/v1/users/me
    * @secure
    * @response `200` `(MeDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -5953,8 +6097,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -5996,8 +6140,8 @@ export namespace Api {
    * @request POST:/api/v1/locations
    * @secure
    * @response `201` `(LocationDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6019,8 +6163,8 @@ export namespace Api {
    * @request GET:/api/v1/locations/{id}
    * @secure
    * @response `200` `(LocationDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6045,8 +6189,8 @@ export namespace Api {
    * @request PATCH:/api/v1/locations/{id}
    * @secure
    * @response `200` `(LocationDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6071,8 +6215,8 @@ export namespace Api {
    * @request GET:/api/v1/business-settings
    * @secure
    * @response `200` `(BusinessSettingsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6094,8 +6238,8 @@ export namespace Api {
    * @request PATCH:/api/v1/business-settings
    * @secure
    * @response `200` `(BusinessSettingsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6121,8 +6265,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6182,8 +6326,8 @@ export namespace Api {
    * @request POST:/api/v1/companies
    * @secure
    * @response `201` `(CompanyDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6205,8 +6349,8 @@ export namespace Api {
    * @request GET:/api/v1/companies/stats
    * @secure
    * @response `200` `(CompanyStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6244,8 +6388,8 @@ export namespace Api {
    * @request PATCH:/api/v1/companies/{id}
    * @secure
    * @response `200` `(CompanyDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6270,8 +6414,8 @@ export namespace Api {
    * @request GET:/api/v1/companies/{id}
    * @secure
    * @response `200` `(CompanyDetailsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6300,8 +6444,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6366,11 +6510,11 @@ export namespace Api {
    * @request POST:/api/v1/members
    * @secure
    * @response `201` `(MemberDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MemberDto`
@@ -6391,8 +6535,8 @@ export namespace Api {
    * @request GET:/api/v1/members/stats
    * @secure
    * @response `200` `(MemberStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6437,11 +6581,11 @@ export namespace Api {
    * @request PATCH:/api/v1/members/{id}
    * @secure
    * @response `200` `(MemberDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MemberDto`
@@ -6464,8 +6608,8 @@ export namespace Api {
    * @request GET:/api/v1/members/{id}
    * @secure
    * @response `200` `(MemberDetailsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `(ResponseErrorDto)` Forbidden
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6490,8 +6634,8 @@ export namespace Api {
    * @request PUT:/api/v1/members/{id}/status
    * @secure
    * @response `200` `(MemberDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6516,8 +6660,8 @@ export namespace Api {
    * @request PUT:/api/v1/members/{id}/company
    * @secure
    * @response `200` `(MemberDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6546,8 +6690,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6592,9 +6736,9 @@ export namespace Api {
    * @request POST:/api/v1/plans
    * @secure
    * @response `201` `(PlanDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `PlanDto`
@@ -6615,8 +6759,8 @@ export namespace Api {
    * @request GET:/api/v1/plans/{id}
    * @secure
    * @response `200` `(PlanDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6641,8 +6785,8 @@ export namespace Api {
    * @request PATCH:/api/v1/plans/{id}
    * @secure
    * @response `200` `(PlanDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -6668,8 +6812,8 @@ export namespace Api {
    * @request POST:/api/v1/plans/{id}/archive
    * @secure
    * @response `200` `(PlanDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -6699,8 +6843,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6742,8 +6886,8 @@ export namespace Api {
    * @request POST:/api/v1/plan-categories
    * @secure
    * @response `201` `(PlanCategoryDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6766,8 +6910,8 @@ export namespace Api {
    * @request GET:/api/v1/plan-categories/{id}
    * @secure
    * @response `200` `(PlanCategoryDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6792,8 +6936,8 @@ export namespace Api {
    * @request PATCH:/api/v1/plan-categories/{id}
    * @secure
    * @response `200` `(PlanCategoryDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -6823,8 +6967,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -6866,10 +7010,10 @@ export namespace Api {
    * @request POST:/api/v1/resource-types
    * @secure
    * @response `201` `(ResourceTypeDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceTypeDto`
@@ -6890,8 +7034,8 @@ export namespace Api {
    * @request GET:/api/v1/resource-types/{id}
    * @secure
    * @response `200` `(ResourceTypeDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -6916,10 +7060,10 @@ export namespace Api {
    * @request PATCH:/api/v1/resource-types/{id}
    * @secure
    * @response `200` `(ResourceTypeDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceTypeDto`
@@ -6946,8 +7090,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7000,10 +7144,10 @@ export namespace Api {
    * @request POST:/api/v1/resources
    * @secure
    * @response `201` `(ResourceDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceDto`
@@ -7024,8 +7168,8 @@ export namespace Api {
    * @request GET:/api/v1/resources/{id}
    * @secure
    * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7050,10 +7194,10 @@ export namespace Api {
    * @request PATCH:/api/v1/resources/{id}
    * @secure
    * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceDto`
@@ -7076,8 +7220,8 @@ export namespace Api {
    * @request GET:/api/v1/resources/{id}/status
    * @secure
    * @response `200` `(ResourceStatusDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7102,12 +7246,12 @@ export namespace Api {
    * @request PUT:/api/v1/resources/{id}/image
    * @secure
    * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `413` `(ResponseErrorDto)` Payload Too Large
    * @response `415` `(ResponseErrorDto)` Unsupported Media Type
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceDto`
@@ -7130,8 +7274,8 @@ export namespace Api {
    * @request DELETE:/api/v1/resources/{id}/image
    * @secure
    * @response `200` `(ResourceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7160,8 +7304,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7205,11 +7349,11 @@ export namespace Api {
    * @request POST:/api/v1/resource-rates
    * @secure
    * @response `201` `(ResourceRateDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ResourceRateDto`
@@ -7230,8 +7374,8 @@ export namespace Api {
    * @request GET:/api/v1/resource-rates/{id}
    * @secure
    * @response `200` `(ResourceRateDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7256,8 +7400,8 @@ export namespace Api {
    * @request PATCH:/api/v1/resource-rates/{id}
    * @secure
    * @response `200` `(ResourceRateDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -7287,8 +7431,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7330,8 +7474,8 @@ export namespace Api {
    * @request POST:/api/v1/amenities
    * @secure
    * @response `201` `(AmenityDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7354,8 +7498,8 @@ export namespace Api {
    * @request GET:/api/v1/amenities/{id}
    * @secure
    * @response `200` `(AmenityDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7380,8 +7524,8 @@ export namespace Api {
    * @request PATCH:/api/v1/amenities/{id}
    * @secure
    * @response `200` `(AmenityDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7410,8 +7554,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7453,8 +7597,8 @@ export namespace Api {
    * @request POST:/api/v1/extras
    * @secure
    * @response `201` `(ExtraDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7476,8 +7620,8 @@ export namespace Api {
    * @request GET:/api/v1/extras/{id}
    * @secure
    * @response `200` `(ExtraDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7502,8 +7646,8 @@ export namespace Api {
    * @request PATCH:/api/v1/extras/{id}
    * @secure
    * @response `200` `(ExtraDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7532,8 +7676,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7580,11 +7724,11 @@ export namespace Api {
    * @request POST:/api/v1/discounts
    * @secure
    * @response `201` `(DiscountDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `DiscountDto`
@@ -7605,8 +7749,8 @@ export namespace Api {
    * @request GET:/api/v1/discounts/{id}
    * @secure
    * @response `200` `(DiscountDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7631,11 +7775,11 @@ export namespace Api {
    * @request PATCH:/api/v1/discounts/{id}
    * @secure
    * @response `200` `(DiscountDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `DiscountDto`
@@ -7658,8 +7802,8 @@ export namespace Api {
    * @request POST:/api/v1/discounts/{id}/archive
    * @secure
    * @response `200` `(DiscountDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -7689,8 +7833,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7744,9 +7888,9 @@ export namespace Api {
    * @request POST:/api/v1/charges
    * @secure
    * @response `201` `(ChargeDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ChargeDto`
@@ -7767,8 +7911,8 @@ export namespace Api {
    * @request GET:/api/v1/charges/stats
    * @secure
    * @response `200` `(ChargeStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7794,8 +7938,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7844,11 +7988,11 @@ export namespace Api {
    * @request POST:/api/v1/invoices
    * @secure
    * @response `201` `(InvoiceDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `InvoiceDto`
@@ -7869,8 +8013,8 @@ export namespace Api {
    * @request GET:/api/v1/invoices/stats
    * @secure
    * @response `200` `(InvoiceStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -7892,8 +8036,8 @@ export namespace Api {
    * @request GET:/api/v1/invoices/{id}/download
    * @secure
    * @response `200` `File` The invoice PDF
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7918,8 +8062,8 @@ export namespace Api {
    * @request GET:/api/v1/invoices/{id}
    * @secure
    * @response `200` `(InvoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -7943,8 +8087,8 @@ export namespace Api {
    * @summary Drafts only — an issued invoice is retired with void (§4.14).
    * @request DELETE:/api/v1/invoices/{id}
    * @secure
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -7970,11 +8114,11 @@ export namespace Api {
    * @request POST:/api/v1/invoices/{id}/issue
    * @secure
    * @response `200` `(InvoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `InvoiceDto`
@@ -7997,8 +8141,8 @@ export namespace Api {
    * @request POST:/api/v1/invoices/{id}/void
    * @secure
    * @response `200` `(InvoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -8024,11 +8168,11 @@ export namespace Api {
    * @request POST:/api/v1/invoices/{id}/payments
    * @secure
    * @response `201` `(RecordPaymentResultDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `RecordPaymentResultDto`
@@ -8051,9 +8195,9 @@ export namespace Api {
    * @request GET:/api/v1/payments/stats
    * @secure
    * @response `200` `(PaymentStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `PaymentStatsDto`
@@ -8087,9 +8231,9 @@ export namespace Api {
    * @request GET:/api/v1/payments/withholdings
    * @secure
    * @response `200` `(WithholdingReportDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `WithholdingReportDto`
@@ -8127,9 +8271,9 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -8197,10 +8341,10 @@ export namespace Api {
    * @request POST:/api/v1/credits
    * @secure
    * @response `201` `(CreditTransactionDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CreditTransactionDto`
@@ -8221,10 +8365,10 @@ export namespace Api {
    * @request GET:/api/v1/credits/balances
    * @secure
    * @response `200` `(CreditBalancesDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CreditBalancesDto`
@@ -8265,8 +8409,8 @@ export namespace Api {
    * @request GET:/api/v1/credits/{id}
    * @secure
    * @response `200` `(CreditTransactionDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -8291,11 +8435,11 @@ export namespace Api {
    * @request PATCH:/api/v1/credits/{id}
    * @secure
    * @response `200` `(CreditTransactionDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CreditTransactionDto`
@@ -8318,8 +8462,8 @@ export namespace Api {
    * @request DELETE:/api/v1/credits/{id}
    * @secure
    * @response `204` `void` 204
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -8349,9 +8493,9 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -8415,9 +8559,9 @@ export namespace Api {
    * @request POST:/api/v1/memberships
    * @secure
    * @response `201` `(MembershipDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipDto`
@@ -8438,9 +8582,9 @@ export namespace Api {
    * @request GET:/api/v1/memberships/stats
    * @secure
    * @response `200` `(MembershipStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipStatsDto`
@@ -8487,8 +8631,8 @@ export namespace Api {
    * @request GET:/api/v1/memberships/{id}
    * @secure
    * @response `200` `(MembershipDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `(ResponseErrorDto)` Forbidden
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -8513,10 +8657,10 @@ export namespace Api {
    * @request PATCH:/api/v1/memberships/{id}
    * @secure
    * @response `200` `(MembershipDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipDto`
@@ -8539,8 +8683,8 @@ export namespace Api {
    * @request POST:/api/v1/memberships/{id}/cancel
    * @secure
    * @response `200` `(MembershipDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -8566,8 +8710,8 @@ export namespace Api {
    * @request GET:/api/v1/memberships/{id}/pauses
    * @secure
    * @response `200` `Array<MembershipPauseDto>`
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -8592,11 +8736,11 @@ export namespace Api {
    * @request POST:/api/v1/memberships/{id}/pause
    * @secure
    * @response `201` `(MembershipPauseDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipPauseDto`
@@ -8619,11 +8763,11 @@ export namespace Api {
    * @request POST:/api/v1/memberships/{id}/resume
    * @secure
    * @response `200` `(MembershipPauseDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipPauseDto`
@@ -8646,11 +8790,11 @@ export namespace Api {
    * @request POST:/api/v1/memberships/{id}/renew
    * @secure
    * @response `200` `(MembershipDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipDto`
@@ -8677,8 +8821,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -8729,10 +8873,10 @@ export namespace Api {
    * @request POST:/api/v1/assignments
    * @secure
    * @response `201` `(AssignmentDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AssignmentDto`
@@ -8753,11 +8897,11 @@ export namespace Api {
    * @request POST:/api/v1/assignments/{id}/end
    * @secure
    * @response `200` `(AssignmentDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AssignmentDto`
@@ -8780,11 +8924,11 @@ export namespace Api {
    * @request POST:/api/v1/assignments/{id}/relocate
    * @secure
    * @response `201` `(AssignmentDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AssignmentDto`
@@ -8807,8 +8951,8 @@ export namespace Api {
    * @request DELETE:/api/v1/assignments/{id}
    * @secure
    * @response `204` `void` 204
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -8834,10 +8978,10 @@ export namespace Api {
    * @request POST:/api/v1/checkins
    * @secure
    * @response `201` `(CheckinDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CheckinDto`
@@ -8862,8 +9006,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -8913,8 +9057,8 @@ export namespace Api {
    * @request POST:/api/v1/checkins/{id}/checkout
    * @secure
    * @response `200` `(CheckinDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -8940,9 +9084,9 @@ export namespace Api {
    * @request GET:/api/v1/attendance/occupancy
    * @secure
    * @response `200` `(OccupancyBucketDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<OccupancyBucketDto>`
@@ -8976,8 +9120,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9051,11 +9195,11 @@ export namespace Api {
    * @request POST:/api/v1/bookings
    * @secure
    * @response `201` `(BookingDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingDto`
@@ -9076,8 +9220,8 @@ export namespace Api {
    * @request GET:/api/v1/bookings/stats
    * @secure
    * @response `200` `(BookingStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9124,10 +9268,10 @@ export namespace Api {
    * @request GET:/api/v1/bookings/calendar
    * @secure
    * @response `200` `(BookingCalendarDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingCalendarDto`
@@ -9168,8 +9312,8 @@ export namespace Api {
    * @request GET:/api/v1/bookings/{id}
    * @secure
    * @response `200` `(BookingDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `(ResponseErrorDto)` Forbidden
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9187,18 +9331,18 @@ export namespace Api {
   }
 
   /**
-   * @description Title and notes anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
    * @tags Bookings
    * @name UpdateBooking
    * @summary Update a booking (metadata, no_show, reschedule, extras)
    * @request PATCH:/api/v1/bookings/{id}
    * @secure
    * @response `200` `(BookingDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingDto`
@@ -9221,10 +9365,10 @@ export namespace Api {
    * @request POST:/api/v1/bookings/validate
    * @secure
    * @response `200` `(BookingQuoteDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingQuoteDto`
@@ -9245,8 +9389,8 @@ export namespace Api {
    * @request POST:/api/v1/bookings/credit-choice
    * @secure
    * @response `200` `(BookingCreditChoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9268,8 +9412,8 @@ export namespace Api {
    * @request POST:/api/v1/bookings/{id}/credit-choice
    * @secure
    * @response `200` `(BookingCreditChoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9293,8 +9437,8 @@ export namespace Api {
    * @request POST:/api/v1/bookings/{id}/confirm/credit-choice
    * @secure
    * @response `200` `(BookingCreditChoiceDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9318,8 +9462,8 @@ export namespace Api {
    * @request GET:/api/v1/bookings/{id}/credits
    * @secure
    * @response `200` `(BookingCreditOptionsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9344,8 +9488,8 @@ export namespace Api {
    * @request PUT:/api/v1/bookings/{id}/credits
    * @secure
    * @response `200` `(BookingDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -9364,15 +9508,15 @@ export namespace Api {
   }
 
   /**
-   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot.
+   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody.
    * @tags Bookings
    * @name CancelBooking
    * @summary Cancel a booking (refunds credits, voids uninvoiced charge)
    * @request POST:/api/v1/bookings/{id}/cancel
    * @secure
    * @response `200` `(BookingDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9380,6 +9524,60 @@ export namespace Api {
    * @response `default` `BookingDto`
    */
   export namespace CancelBooking {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CancelBookingDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingDto;
+  }
+
+  /**
+   * @description Staff-only, on a confirmed booking, from its day in Tunis on. Marking twice keeps the first time. It is not a check-in: nobody is counted in the space and no entitlement or credit is used.
+   * @tags Bookings
+   * @name SetBookingArrival
+   * @summary Mark the people of a booking as arrived, or take it back
+   * @request PUT:/api/v1/bookings/{id}/arrival
+   * @secure
+   * @response `200` `(BookingDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingDto`
+   */
+  export namespace SetBookingArrival {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SetArrivalDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingDto;
+  }
+
+  /**
+   * @description Staff-only. The booking is again what it was before it was marked: confirmed, or a request still waiting for an answer. Marking it freed the slot, so the slot is checked again. No charge or credit moves.
+   * @tags Bookings
+   * @name UndoNoShow
+   * @summary Take a no-show mark back
+   * @request POST:/api/v1/bookings/{id}/undo-no-show
+   * @secure
+   * @response `200` `(BookingDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingDto`
+   */
+  export namespace UndoNoShow {
     export type RequestParams = {
       id: string;
     };
@@ -9397,11 +9595,11 @@ export namespace Api {
    * @request POST:/api/v1/bookings/{id}/confirm
    * @secure
    * @response `200` `(BookingDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingDto`
@@ -9424,9 +9622,9 @@ export namespace Api {
    * @request GET:/api/v1/resources/{id}/availability
    * @secure
    * @response `200` `(AvailabilityDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AvailabilityDto`
@@ -9460,6 +9658,114 @@ export namespace Api {
   }
 
   /**
+   * @description Staff-only. Those that are over are left out.
+   * @tags Room blocks
+   * @name ListRoomBlocks
+   * @summary Times a room is out of use, earliest first
+   * @request GET:/api/v1/room-blocks
+   * @secure
+   * @response `200` `Array<RoomBlockDto>`
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<RoomBlockDto>`
+   */
+  export namespace ListRoomBlocks {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      resourceId: string;
+      /**
+       * Only blocks that end after this instant; now when left out.
+       * @example "2027-01-01T00:00:00Z"
+       */
+      from?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = Array<RoomBlockDto>;
+  }
+
+  /**
+   * @description Staff-only. Nobody can book the room then, on the website either, where the time only shows as taken. A booking or a request that holds part of the time has to be moved or cancelled first.
+   * @tags Room blocks
+   * @name CreateRoomBlock
+   * @summary Take a room out of use for a time
+   * @request POST:/api/v1/room-blocks
+   * @secure
+   * @response `201` `(RoomBlockDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `RoomBlockDto`
+   */
+  export namespace CreateRoomBlock {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateRoomBlockDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = RoomBlockDto;
+  }
+
+  /**
+   * No description
+   * @tags Room blocks
+   * @name UpdateRoomBlock
+   * @summary Change the time or the reason of a room block
+   * @request PATCH:/api/v1/room-blocks/{id}
+   * @secure
+   * @response `200` `(RoomBlockDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `RoomBlockDto`
+   */
+  export namespace UpdateRoomBlock {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateRoomBlockDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = RoomBlockDto;
+  }
+
+  /**
+   * No description
+   * @tags Room blocks
+   * @name DeleteRoomBlock
+   * @summary Remove a room block, so the time can be booked again
+   * @request DELETE:/api/v1/room-blocks/{id}
+   * @secure
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteRoomBlock {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = any;
+  }
+
+  /**
  * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
  * @tags CRM
  * @name ListOpportunities
@@ -9471,8 +9777,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9539,10 +9845,10 @@ export namespace Api {
    * @request POST:/api/v1/opportunities
    * @secure
    * @response `201` `(OpportunityDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `OpportunityDto`
@@ -9563,8 +9869,8 @@ export namespace Api {
    * @request GET:/api/v1/opportunities/stats
    * @secure
    * @response `200` `(OpportunityStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9615,10 +9921,10 @@ export namespace Api {
    * @request PATCH:/api/v1/opportunities/{id}
    * @secure
    * @response `200` `(OpportunityDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `OpportunityDto`
@@ -9641,11 +9947,11 @@ export namespace Api {
    * @request POST:/api/v1/onboarding
    * @secure
    * @response `201` `(OnboardingResultDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `((ResponseErrorDto))` 409
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `OnboardingResultDto`
@@ -9666,11 +9972,11 @@ export namespace Api {
    * @request POST:/api/v1/onboarding/quote
    * @secure
    * @response `200` `(MembershipQuoteDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipQuoteDto`
@@ -9691,9 +9997,9 @@ export namespace Api {
    * @request POST:/api/v1/memberships/coverable-bookings
    * @secure
    * @response `200` `Array<CoverableBookingDto>`
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<CoverableBookingDto>`
@@ -9714,9 +10020,9 @@ export namespace Api {
    * @request GET:/api/v1/expenses
    * @secure
    * @response `200` `(ExpensePageDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ExpensePageDto`
@@ -9771,10 +10077,10 @@ export namespace Api {
    * @request POST:/api/v1/expenses
    * @secure
    * @response `201` `(ExpenseDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ExpenseDto`
@@ -9795,9 +10101,9 @@ export namespace Api {
    * @request GET:/api/v1/expenses/stats
    * @secure
    * @response `200` `(ExpenseStatsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ExpenseStatsDto`
@@ -9831,10 +10137,10 @@ export namespace Api {
    * @request PATCH:/api/v1/expenses/{id}
    * @secure
    * @response `200` `(ExpenseDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ExpenseDto`
@@ -9857,8 +10163,8 @@ export namespace Api {
    * @request DELETE:/api/v1/expenses/{id}
    * @secure
    * @response `204` `void` 204
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9887,8 +10193,8 @@ export namespace Api {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9930,8 +10236,8 @@ export namespace Api {
    * @request POST:/api/v1/expense-categories
    * @secure
    * @response `201` `(ExpenseCategoryDto)` 201
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9954,8 +10260,8 @@ export namespace Api {
    * @request GET:/api/v1/expense-categories/{id}
    * @secure
    * @response `200` `(ExpenseCategoryDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -9980,11 +10286,11 @@ export namespace Api {
    * @request PATCH:/api/v1/expense-categories/{id}
    * @secure
    * @response `200` `(ExpenseCategoryDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ExpenseCategoryDto`
@@ -10007,9 +10313,9 @@ export namespace Api {
    * @request GET:/api/v1/analytics/occupancy
    * @secure
    * @response `200` `(OccupancyBucketDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `((ResponseErrorDto))` 422
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<OccupancyBucketDto>`
@@ -10039,9 +10345,9 @@ export namespace Api {
    * @request GET:/api/v1/analytics/revenue
    * @secure
    * @response `200` `(RevenueBucketDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<RevenueBucketDto>`
@@ -10069,9 +10375,9 @@ export namespace Api {
    * @request GET:/api/v1/analytics/running-costs
    * @secure
    * @response `200` `(RunningCostsMonthDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<RunningCostsMonthDto>`
@@ -10105,9 +10411,9 @@ export namespace Api {
    * @request GET:/api/v1/analytics/expenses
    * @secure
    * @response `200` `(ExpenseBreakdownDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<ExpenseBreakdownDto>`
@@ -10141,8 +10447,8 @@ export namespace Api {
    * @request GET:/api/v1/analytics/memberships
    * @secure
    * @response `200` `(MembershipAnalyticsDto)` 200
-   * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10172,7 +10478,7 @@ export namespace Api {
    * @response `200` `(PublicPlanDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<PublicPlanDto>`
    */
@@ -10202,7 +10508,7 @@ export namespace Api {
    * @response `200` `(PublicPlanCategoryDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<PublicPlanCategoryDto>`
    */
@@ -10225,8 +10531,8 @@ export namespace Api {
    * @request GET:/api/v1/public/resources/{id}/availability
    * @response `200` `(AvailabilityDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `AvailabilityDto`
    */
@@ -10263,8 +10569,8 @@ export namespace Api {
    * @request GET:/api/v1/public/resources
    * @response `200` `(PublicResourceDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<PublicResourceDto>`
    */
@@ -10312,7 +10618,7 @@ export namespace Api {
    * @response `200` `(PublicResourceTypeDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<PublicResourceTypeDto>`
    */
@@ -10335,8 +10641,8 @@ export namespace Api {
    * @request POST:/api/v1/public/booking-requests/quote
    * @response `200` `(PublicBookingQuoteDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `PublicBookingQuoteDto`
    */
@@ -10359,8 +10665,8 @@ export namespace Api {
    * @request POST:/api/v1/public/booking-requests
    * @response `201` `(BookingRequestResultDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `BookingRequestResultDto`
    */
@@ -10383,8 +10689,8 @@ export namespace Api {
    * @request POST:/api/v1/public/plan-requests
    * @response `201` `(PlanRequestResultDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `PlanRequestResultDto`
    */
@@ -10407,8 +10713,8 @@ export namespace Api {
    * @request POST:/api/v1/public/contact-requests
    * @response `201` `(ContactRequestResultDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `((ResponseErrorDto))` 422
-   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `ContactRequestResultDto`
    */
@@ -10906,7 +11212,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/users/me
      * @secure
      * @response `200` `(MeDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -10935,8 +11241,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10967,8 +11273,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/locations
      * @secure
      * @response `201` `(LocationDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10994,8 +11300,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/locations/{id}
      * @secure
      * @response `200` `(LocationDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11020,8 +11326,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/locations/{id}
      * @secure
      * @response `200` `(LocationDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11048,8 +11354,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/business-settings
      * @secure
      * @response `200` `(BusinessSettingsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11073,8 +11379,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/business-settings
      * @secure
      * @response `200` `(BusinessSettingsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11104,8 +11410,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11136,8 +11442,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/companies
      * @secure
      * @response `201` `(CompanyDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11163,8 +11469,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/companies/stats
      * @secure
      * @response `200` `(CompanyStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11189,8 +11495,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/companies/{id}
      * @secure
      * @response `200` `(CompanyDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11217,8 +11523,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/companies/{id}
      * @secure
      * @response `200` `(CompanyDetailsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11247,8 +11553,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11279,11 +11585,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/members
      * @secure
      * @response `201` `(MemberDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MemberDto`
@@ -11308,8 +11614,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/members/stats
      * @secure
      * @response `200` `(MemberStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11334,11 +11640,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/members/{id}
      * @secure
      * @response `200` `(MemberDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MemberDto`
@@ -11363,8 +11669,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/members/{id}
      * @secure
      * @response `200` `(MemberDetailsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `(ResponseErrorDto)` Forbidden
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11389,8 +11695,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PUT:/api/v1/members/{id}/status
      * @secure
      * @response `200` `(MemberDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11417,8 +11723,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PUT:/api/v1/members/{id}/company
      * @secure
      * @response `200` `(MemberDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11449,8 +11755,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11481,9 +11787,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/plans
      * @secure
      * @response `201` `(PlanDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `PlanDto`
@@ -11508,8 +11814,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/plans/{id}
      * @secure
      * @response `200` `(PlanDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11534,8 +11840,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/plans/{id}
      * @secure
      * @response `200` `(PlanDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -11563,8 +11869,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/plans/{id}/archive
      * @secure
      * @response `200` `(PlanDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -11594,8 +11900,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11626,8 +11932,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/plan-categories
      * @secure
      * @response `201` `(PlanCategoryDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11654,8 +11960,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/plan-categories/{id}
      * @secure
      * @response `200` `(PlanCategoryDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11680,8 +11986,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/plan-categories/{id}
      * @secure
      * @response `200` `(PlanCategoryDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -11713,8 +12019,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11745,10 +12051,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/resource-types
      * @secure
      * @response `201` `(ResourceTypeDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceTypeDto`
@@ -11773,8 +12079,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/resource-types/{id}
      * @secure
      * @response `200` `(ResourceTypeDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11799,10 +12105,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/resource-types/{id}
      * @secure
      * @response `200` `(ResourceTypeDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceTypeDto`
@@ -11831,8 +12137,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11863,10 +12169,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/resources
      * @secure
      * @response `201` `(ResourceDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceDto`
@@ -11891,8 +12197,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/resources/{id}
      * @secure
      * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11917,10 +12223,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/resources/{id}
      * @secure
      * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceDto`
@@ -11945,8 +12251,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/resources/{id}/status
      * @secure
      * @response `200` `(ResourceStatusDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -11971,12 +12277,12 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PUT:/api/v1/resources/{id}/image
      * @secure
      * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `413` `(ResponseErrorDto)` Payload Too Large
      * @response `415` `(ResponseErrorDto)` Unsupported Media Type
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceDto`
@@ -12001,8 +12307,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request DELETE:/api/v1/resources/{id}/image
      * @secure
      * @response `200` `(ResourceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12031,8 +12337,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12063,11 +12369,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/resource-rates
      * @secure
      * @response `201` `(ResourceRateDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ResourceRateDto`
@@ -12092,8 +12398,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/resource-rates/{id}
      * @secure
      * @response `200` `(ResourceRateDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12118,8 +12424,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/resource-rates/{id}
      * @secure
      * @response `200` `(ResourceRateDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -12151,8 +12457,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12183,8 +12489,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/amenities
      * @secure
      * @response `201` `(AmenityDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12211,8 +12517,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/amenities/{id}
      * @secure
      * @response `200` `(AmenityDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12237,8 +12543,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/amenities/{id}
      * @secure
      * @response `200` `(AmenityDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12269,8 +12575,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12301,8 +12607,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/extras
      * @secure
      * @response `201` `(ExtraDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12328,8 +12634,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/extras/{id}
      * @secure
      * @response `200` `(ExtraDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12354,8 +12660,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/extras/{id}
      * @secure
      * @response `200` `(ExtraDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12386,8 +12692,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12418,11 +12724,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/discounts
      * @secure
      * @response `201` `(DiscountDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `DiscountDto`
@@ -12447,8 +12753,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/discounts/{id}
      * @secure
      * @response `200` `(DiscountDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12473,11 +12779,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/discounts/{id}
      * @secure
      * @response `200` `(DiscountDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `DiscountDto`
@@ -12502,8 +12808,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/discounts/{id}/archive
      * @secure
      * @response `200` `(DiscountDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -12533,8 +12839,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12565,9 +12871,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/charges
      * @secure
      * @response `201` `(ChargeDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ChargeDto`
@@ -12592,8 +12898,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/charges/stats
      * @secure
      * @response `200` `(ChargeStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12621,8 +12927,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12653,11 +12959,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/invoices
      * @secure
      * @response `201` `(InvoiceDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `InvoiceDto`
@@ -12682,8 +12988,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/invoices/stats
      * @secure
      * @response `200` `(InvoiceStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12707,8 +13013,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/invoices/{id}/download
      * @secure
      * @response `200` `File` The invoice PDF
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12732,8 +13038,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/invoices/{id}
      * @secure
      * @response `200` `(InvoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12757,8 +13063,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Drafts only — an issued invoice is retired with void (§4.14).
      * @request DELETE:/api/v1/invoices/{id}
      * @secure
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -12783,11 +13089,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/invoices/{id}/issue
      * @secure
      * @response `200` `(InvoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `InvoiceDto`
@@ -12810,8 +13116,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/invoices/{id}/void
      * @secure
      * @response `200` `(InvoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -12837,11 +13143,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/invoices/{id}/payments
      * @secure
      * @response `201` `(RecordPaymentResultDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `RecordPaymentResultDto`
@@ -12866,9 +13172,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/payments/stats
      * @secure
      * @response `200` `(PaymentStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `PaymentStatsDto`
@@ -12892,9 +13198,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/payments/withholdings
      * @secure
      * @response `200` `(WithholdingReportDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `WithholdingReportDto`
@@ -12922,9 +13228,9 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -12954,10 +13260,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/credits
      * @secure
      * @response `201` `(CreditTransactionDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CreditTransactionDto`
@@ -12982,10 +13288,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/credits/balances
      * @secure
      * @response `200` `(CreditBalancesDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CreditBalancesDto`
@@ -13009,8 +13315,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/credits/{id}
      * @secure
      * @response `200` `(CreditTransactionDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -13035,11 +13341,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/credits/{id}
      * @secure
      * @response `200` `(CreditTransactionDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CreditTransactionDto`
@@ -13064,8 +13370,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request DELETE:/api/v1/credits/{id}
      * @secure
      * @response `204` `void` 204
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -13094,9 +13400,9 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -13126,9 +13432,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships
      * @secure
      * @response `201` `(MembershipDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipDto`
@@ -13153,9 +13459,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/memberships/stats
      * @secure
      * @response `200` `(MembershipStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipStatsDto`
@@ -13179,8 +13485,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/memberships/{id}
      * @secure
      * @response `200` `(MembershipDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `(ResponseErrorDto)` Forbidden
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -13205,10 +13511,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/memberships/{id}
      * @secure
      * @response `200` `(MembershipDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipDto`
@@ -13233,8 +13539,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships/{id}/cancel
      * @secure
      * @response `200` `(MembershipDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -13260,8 +13566,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/memberships/{id}/pauses
      * @secure
      * @response `200` `Array<MembershipPauseDto>`
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -13286,11 +13592,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships/{id}/pause
      * @secure
      * @response `201` `(MembershipPauseDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipPauseDto`
@@ -13315,11 +13621,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships/{id}/resume
      * @secure
      * @response `200` `(MembershipPauseDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipPauseDto`
@@ -13344,11 +13650,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships/{id}/renew
      * @secure
      * @response `200` `(MembershipDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipDto`
@@ -13375,8 +13681,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13407,10 +13713,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/assignments
      * @secure
      * @response `201` `(AssignmentDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AssignmentDto`
@@ -13435,11 +13741,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/assignments/{id}/end
      * @secure
      * @response `200` `(AssignmentDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AssignmentDto`
@@ -13464,11 +13770,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/assignments/{id}/relocate
      * @secure
      * @response `201` `(AssignmentDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AssignmentDto`
@@ -13493,8 +13799,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request DELETE:/api/v1/assignments/{id}
      * @secure
      * @response `204` `void` 204
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -13519,10 +13825,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/checkins
      * @secure
      * @response `201` `(CheckinDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CheckinDto`
@@ -13551,8 +13857,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13583,8 +13889,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/checkins/{id}/checkout
      * @secure
      * @response `200` `(CheckinDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -13610,9 +13916,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/attendance/occupancy
      * @secure
      * @response `200` `(OccupancyBucketDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<OccupancyBucketDto>`
@@ -13640,8 +13946,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13672,11 +13978,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings
      * @secure
      * @response `201` `(BookingDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingDto`
@@ -13701,8 +14007,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/bookings/stats
      * @secure
      * @response `200` `(BookingStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13727,10 +14033,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/bookings/calendar
      * @secure
      * @response `200` `(BookingCalendarDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingCalendarDto`
@@ -13754,8 +14060,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/bookings/{id}
      * @secure
      * @response `200` `(BookingDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `(ResponseErrorDto)` Forbidden
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -13772,7 +14078,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Title and notes anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
      *
      * @tags Bookings
      * @name UpdateBooking
@@ -13780,11 +14086,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/bookings/{id}
      * @secure
      * @response `200` `(BookingDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingDto`
@@ -13809,10 +14115,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/validate
      * @secure
      * @response `200` `(BookingQuoteDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingQuoteDto`
@@ -13837,8 +14143,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/credit-choice
      * @secure
      * @response `200` `(BookingCreditChoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13864,8 +14170,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/{id}/credit-choice
      * @secure
      * @response `200` `(BookingCreditChoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13891,8 +14197,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/{id}/confirm/credit-choice
      * @secure
      * @response `200` `(BookingCreditChoiceDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -13918,8 +14224,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/bookings/{id}/credits
      * @secure
      * @response `200` `(BookingCreditOptionsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -13944,8 +14250,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PUT:/api/v1/bookings/{id}/credits
      * @secure
      * @response `200` `(BookingDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
@@ -13965,7 +14271,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot.
+     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody.
      *
      * @tags Bookings
      * @name CancelBooking
@@ -13973,17 +14279,75 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/{id}/cancel
      * @secure
      * @response `200` `(BookingDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingDto`
      */
-    cancelBooking: (id: string, params: RequestParams = {}) =>
+    cancelBooking: (id: string, data?: CancelBookingDto, params: RequestParams = {}) =>
       this.http.request<BookingDto, ResponseErrorDto | BookingDto>({
         path: `/api/v1/bookings/${id}/cancel`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only, on a confirmed booking, from its day in Tunis on. Marking twice keeps the first time. It is not a check-in: nobody is counted in the space and no entitlement or credit is used.
+     *
+     * @tags Bookings
+     * @name SetBookingArrival
+     * @summary Mark the people of a booking as arrived, or take it back
+     * @request PUT:/api/v1/bookings/{id}/arrival
+     * @secure
+     * @response `200` `(BookingDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingDto`
+     */
+    setBookingArrival: (id: string, data: SetArrivalDto, params: RequestParams = {}) =>
+      this.http.request<BookingDto, ResponseErrorDto | BookingDto>({
+        path: `/api/v1/bookings/${id}/arrival`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. The booking is again what it was before it was marked: confirmed, or a request still waiting for an answer. Marking it freed the slot, so the slot is checked again. No charge or credit moves.
+     *
+     * @tags Bookings
+     * @name UndoNoShow
+     * @summary Take a no-show mark back
+     * @request POST:/api/v1/bookings/{id}/undo-no-show
+     * @secure
+     * @response `200` `(BookingDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingDto`
+     */
+    undoNoShow: (id: string, params: RequestParams = {}) =>
+      this.http.request<BookingDto, ResponseErrorDto | BookingDto>({
+        path: `/api/v1/bookings/${id}/undo-no-show`,
         method: "POST",
         secure: true,
         format: "json",
@@ -13999,11 +14363,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/bookings/{id}/confirm
      * @secure
      * @response `200` `(BookingDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingDto`
@@ -14028,9 +14392,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/resources/{id}/availability
      * @secure
      * @response `200` `(AvailabilityDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AvailabilityDto`
@@ -14042,6 +14406,114 @@ export class HsService<SecurityDataType extends unknown> {
         query: query,
         secure: true,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. Those that are over are left out.
+     *
+     * @tags Room blocks
+     * @name ListRoomBlocks
+     * @summary Times a room is out of use, earliest first
+     * @request GET:/api/v1/room-blocks
+     * @secure
+     * @response `200` `Array<RoomBlockDto>`
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<RoomBlockDto>`
+     */
+    listRoomBlocks: (query: ListRoomBlocksParams, params: RequestParams = {}) =>
+      this.http.request<Array<RoomBlockDto>, ResponseErrorDto | Array<RoomBlockDto>>({
+        path: `/api/v1/room-blocks`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. Nobody can book the room then, on the website either, where the time only shows as taken. A booking or a request that holds part of the time has to be moved or cancelled first.
+     *
+     * @tags Room blocks
+     * @name CreateRoomBlock
+     * @summary Take a room out of use for a time
+     * @request POST:/api/v1/room-blocks
+     * @secure
+     * @response `201` `(RoomBlockDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `RoomBlockDto`
+     */
+    createRoomBlock: (data: CreateRoomBlockDto, params: RequestParams = {}) =>
+      this.http.request<RoomBlockDto, ResponseErrorDto | RoomBlockDto>({
+        path: `/api/v1/room-blocks`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Room blocks
+     * @name UpdateRoomBlock
+     * @summary Change the time or the reason of a room block
+     * @request PATCH:/api/v1/room-blocks/{id}
+     * @secure
+     * @response `200` `(RoomBlockDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `RoomBlockDto`
+     */
+    updateRoomBlock: (id: string, data: UpdateRoomBlockDto, params: RequestParams = {}) =>
+      this.http.request<RoomBlockDto, ResponseErrorDto | RoomBlockDto>({
+        path: `/api/v1/room-blocks/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Room blocks
+     * @name DeleteRoomBlock
+     * @summary Remove a room block, so the time can be booked again
+     * @request DELETE:/api/v1/room-blocks/{id}
+     * @secure
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteRoomBlock: (id: string, params: RequestParams = {}) =>
+      this.http.request<any, ResponseErrorDto | void>({
+        path: `/api/v1/room-blocks/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 
@@ -14058,8 +14530,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -14090,10 +14562,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/opportunities
      * @secure
      * @response `201` `(OpportunityDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `OpportunityDto`
@@ -14118,8 +14590,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/opportunities/stats
      * @secure
      * @response `200` `(OpportunityStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -14144,10 +14616,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/opportunities/{id}
      * @secure
      * @response `200` `(OpportunityDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `OpportunityDto`
@@ -14172,11 +14644,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/onboarding
      * @secure
      * @response `201` `(OnboardingResultDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `((ResponseErrorDto))` 409
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `OnboardingResultDto`
@@ -14201,11 +14673,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/onboarding/quote
      * @secure
      * @response `200` `(MembershipQuoteDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipQuoteDto`
@@ -14230,9 +14702,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/memberships/coverable-bookings
      * @secure
      * @response `200` `Array<CoverableBookingDto>`
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<CoverableBookingDto>`
@@ -14257,9 +14729,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/expenses
      * @secure
      * @response `200` `(ExpensePageDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ExpensePageDto`
@@ -14283,10 +14755,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/expenses
      * @secure
      * @response `201` `(ExpenseDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ExpenseDto`
@@ -14311,9 +14783,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/expenses/stats
      * @secure
      * @response `200` `(ExpenseStatsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ExpenseStatsDto`
@@ -14337,10 +14809,10 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/expenses/{id}
      * @secure
      * @response `200` `(ExpenseDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ExpenseDto`
@@ -14365,8 +14837,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request DELETE:/api/v1/expenses/{id}
      * @secure
      * @response `204` `void` 204
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -14394,8 +14866,8 @@ export class HsService<SecurityDataType extends unknown> {
     meta: PageMetaDto,
 
 }` 200
- * @response `401` `(ResponseErrorDto)` Unauthorized
- * @response `403` `((ResponseErrorDto))` 403
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
  * @response `422` `(ResponseErrorDto)` Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -14426,8 +14898,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/expense-categories
      * @secure
      * @response `201` `(ExpenseCategoryDto)` 201
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -14454,8 +14926,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/expense-categories/{id}
      * @secure
      * @response `200` `(ExpenseCategoryDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -14480,11 +14952,11 @@ export class HsService<SecurityDataType extends unknown> {
      * @request PATCH:/api/v1/expense-categories/{id}
      * @secure
      * @response `200` `(ExpenseCategoryDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ExpenseCategoryDto`
@@ -14509,9 +14981,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/analytics/occupancy
      * @secure
      * @response `200` `(OccupancyBucketDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `((ResponseErrorDto))` 422
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<OccupancyBucketDto>`
@@ -14535,9 +15007,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/analytics/revenue
      * @secure
      * @response `200` `(RevenueBucketDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<RevenueBucketDto>`
@@ -14561,9 +15033,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/analytics/running-costs
      * @secure
      * @response `200` `(RunningCostsMonthDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<RunningCostsMonthDto>`
@@ -14587,9 +15059,9 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/analytics/expenses
      * @secure
      * @response `200` `(ExpenseBreakdownDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<ExpenseBreakdownDto>`
@@ -14613,8 +15085,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/analytics/memberships
      * @secure
      * @response `200` `(MembershipAnalyticsDto)` 200
-     * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -14640,7 +15112,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(PublicPlanDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<PublicPlanDto>`
      */
@@ -14663,7 +15135,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(PublicPlanCategoryDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<PublicPlanCategoryDto>`
      */
@@ -14684,8 +15156,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/public/resources/{id}/availability
      * @response `200` `(AvailabilityDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `AvailabilityDto`
      */
@@ -14707,8 +15179,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request GET:/api/v1/public/resources
      * @response `200` `(PublicResourceDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<PublicResourceDto>`
      */
@@ -14731,7 +15203,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(PublicResourceTypeDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<PublicResourceTypeDto>`
      */
@@ -14752,8 +15224,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/booking-requests/quote
      * @response `200` `(PublicBookingQuoteDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `PublicBookingQuoteDto`
      */
@@ -14776,8 +15248,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/booking-requests
      * @response `201` `(BookingRequestResultDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `BookingRequestResultDto`
      */
@@ -14800,8 +15272,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/plan-requests
      * @response `201` `(PlanRequestResultDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `PlanRequestResultDto`
      */
@@ -14824,8 +15296,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/contact-requests
      * @response `201` `(ContactRequestResultDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `((ResponseErrorDto))` 422
-     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `ContactRequestResultDto`
      */

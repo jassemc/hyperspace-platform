@@ -154,6 +154,7 @@ describe("roomDay", () => {
     bookings: [
       { id: "b", startsAt: "2026-12-28T09:00:00Z", endsAt: "2026-12-28T10:00:00Z", status: "pending" as const, title: null, customerName: "Amira" },
     ],
+    blocks: [],
   }
 
   it("draws the bookings that came with the room, and is open until midnight", () => {

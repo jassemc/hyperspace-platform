@@ -16,6 +16,7 @@ const booking = (from: string, to: string): CalendarBlockDto => ({
   title: null,
   customerName: "Atlas Studio",
   source: "staff",
+  arrivedAt: null,
 })
 
 function room(

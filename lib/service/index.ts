@@ -9,6 +9,7 @@ import type {
   AnalyticsRevenueParams,
   AnalyticsRunningCostsParams,
   BookingQuoteRequestDto,
+  CancelBookingDto,
   CompanyStatsParams,
   ConfirmBookingDto,
   CoverableBookingsQueryDto,
@@ -37,6 +38,7 @@ import type {
   CreateResourceDto,
   CreateResourceRateDto,
   CreateResourceTypeDto,
+  CreateRoomBlockDto,
   EndAssignmentDto,
   ExpenseStatsParams,
   FileDto,
@@ -67,6 +69,7 @@ import type {
   ListResourceRatesParams,
   ListResourceTypesParams,
   ListResourcesParams,
+  ListRoomBlocksParams,
   ListWithholdingsParams,
   MemberStatsParams,
   MembershipStatsParams,
@@ -79,6 +82,7 @@ import type {
   PublicResourceAvailabilityParams,
   RelocateAssignmentDto,
   ResumeMembershipDto,
+  SetArrivalDto,
   SetBookingCreditsDto,
   UpdateAmenityDto,
   UpdateBookingDto,
@@ -100,6 +104,7 @@ import type {
   UpdateResourceDto,
   UpdateResourceRateDto,
   UpdateResourceTypeDto,
+  UpdateRoomBlockDto,
 } from "./HsService";
 
 export async function getMe(params?: RequestParams) {
@@ -530,8 +535,16 @@ export async function setBookingCredits(id: string, data: SetBookingCreditsDto, 
   return hsService.api.setBookingCredits(id, data, params);
 }
 
-export async function cancelBooking(id: string, params?: RequestParams) {
-  return hsService.api.cancelBooking(id, params);
+export async function cancelBooking(id: string, data?: CancelBookingDto, params?: RequestParams) {
+  return hsService.api.cancelBooking(id, data, params);
+}
+
+export async function setBookingArrival(id: string, data: SetArrivalDto, params?: RequestParams) {
+  return hsService.api.setBookingArrival(id, data, params);
+}
+
+export async function undoNoShow(id: string, params?: RequestParams) {
+  return hsService.api.undoNoShow(id, params);
 }
 
 export async function confirmBooking(id: string, data?: ConfirmBookingDto, params?: RequestParams) {
@@ -540,6 +553,22 @@ export async function confirmBooking(id: string, data?: ConfirmBookingDto, param
 
 export async function getResourceAvailability({ id, ...query }: GetResourceAvailabilityParams, params?: RequestParams) {
   return hsService.api.getResourceAvailability({ id, ...query }, params);
+}
+
+export async function getListRoomBlocks(query: ListRoomBlocksParams, params?: RequestParams) {
+  return hsService.api.listRoomBlocks(query, params);
+}
+
+export async function createRoomBlock(data: CreateRoomBlockDto, params?: RequestParams) {
+  return hsService.api.createRoomBlock(data, params);
+}
+
+export async function updateRoomBlock(id: string, data: UpdateRoomBlockDto, params?: RequestParams) {
+  return hsService.api.updateRoomBlock(id, data, params);
+}
+
+export async function deleteRoomBlock(id: string, params?: RequestParams) {
+  return hsService.api.deleteRoomBlock(id, params);
 }
 
 export async function getListOpportunities(query: ListOpportunitiesParams, params?: RequestParams) {

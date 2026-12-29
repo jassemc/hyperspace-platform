@@ -34,7 +34,7 @@ export interface DayCalendar {
   resources: {
     resource: Pick<BookingCalendarDto["resources"][number]["resource"], "id" | "name">
     days: BookingCalendarDto["resources"][number]["days"]
-    blocks: Omit<CalendarBlockDto, "source">[]
+    blocks: (Omit<CalendarBlockDto, "source" | "arrivedAt"> & Partial<Pick<CalendarBlockDto, "arrivedAt">>)[]
   }[]
 }
 

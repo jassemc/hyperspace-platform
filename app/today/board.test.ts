@@ -14,6 +14,7 @@ const block = (over: Partial<CalendarBlockDto> = {}): CalendarBlockDto => ({
   title: null,
   customerName: "Atlas Studio",
   source: "staff",
+  arrivedAt: null,
   ...over,
 })
 
