@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyHalf, draftDurationMinutes } from "./slot-draft"
+import { applyHalf, draftDurationMinutes, endOn, moveToDay } from "./slot-draft"
 
 /**
  * #95 (S-05): changing the Start time used to blank the Ends at date —
@@ -117,5 +117,27 @@ describe("draftDurationMinutes", () => {
     expect(
       draftDurationMinutes({ startsAt: "2027-02-10T11:00", endsAt: "2027-02-10T10:00" }),
     ).toBeNull()
+  })
+})
+
+describe("moveToDay", () => {
+  it("keeps the times on another day", () => {
+    expect(moveToDay({ startsAt: "2027-02-10T10:00", endsAt: "2027-02-10T11:00" }, "2027-02-12")).toEqual({
+      startsAt: "2027-02-12T10:00",
+      endsAt: "2027-02-12T11:00",
+    })
+    expect(moveToDay({ startsAt: "2027-02-10T22:00", endsAt: "2027-02-11T00:00" }, "2027-02-12")?.endsAt).toBe("2027-02-13T00:00")
+  })
+  it("moves the half there is", () => {
+    expect(moveToDay({ startsAt: "2027-02-10T10:00", endsAt: "" }, "2027-02-12")).toEqual({ startsAt: "2027-02-12T10:00", endsAt: "" })
+    expect(moveToDay({ startsAt: "", endsAt: "2027-02-10T11:00" }, "2027-02-12")).toEqual({ startsAt: "", endsAt: "2027-02-12T11:00" })
+    expect(moveToDay(null, "2027-02-12")).toBeNull()
+  })
+})
+
+describe("endOn", () => {
+  it("reads midnight as the end of the day", () => {
+    expect(endOn("2027-02-10", "18:00")).toBe("2027-02-10T18:00")
+    expect(endOn("2027-02-28", "00:00")).toBe("2027-03-01T00:00")
   })
 })

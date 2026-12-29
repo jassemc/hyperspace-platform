@@ -65,6 +65,11 @@ describe("Wants", () => {
     expect(html).not.toContain("Confirmed")
   })
 
+  it("says when the request came from the waiting list", () => {
+    expect(render("requested", { interest: "private_office", onWaitingList: true })).toContain("On the waiting list")
+    expect(render("requested", { interest: "private_office", onWaitingList: false })).not.toContain("waiting list")
+  })
+
   it("falls back to the interest when nothing was asked for", () => {
     expect(render("requested", { interest: "private_office", booking: null })).toContain("Private office")
   })

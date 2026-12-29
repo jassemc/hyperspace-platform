@@ -13,7 +13,7 @@ import type {
   MemberStatusUpdate,
   UpdateMemberDto,
 } from "@/lib/service/HsService"
-import { type ActionState, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
+import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 import { MEMBER_ROUTE_PATTERN } from "./[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 
@@ -34,7 +34,7 @@ function revalidate() {
 function parseMemberPayload(formData: FormData): UpdateMemberDto {
   const fullName = text(formData, "fullName")
   if (!fullName) {
-    throw new Error("Full name is required")
+    throw new FormError("Full name is required")
   }
 
   return {

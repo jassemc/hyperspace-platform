@@ -4,6 +4,7 @@ import { useState } from "react"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { EMAIL_TAKEN } from "@/components/form/new-person"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
@@ -24,6 +25,7 @@ const PROBLEMS: Record<string, string> = {
   member_company_role_requires_company: "Only someone with a company can get its invoices or be its contact. Choose the company first.",
   company_not_found: "That company no longer exists. Choose another one.",
   member_not_found: "This member no longer exists.",
+  member_email_taken: EMAIL_TAKEN,
 }
 
 interface MemberFormDialogProps {

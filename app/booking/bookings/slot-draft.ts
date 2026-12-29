@@ -1,5 +1,7 @@
+import { addDays } from "@/components/booking/calendar/types"
+
 /**
- * The manual "Starts at" / "Ends at" pair in the booking edit dialog.
+ * The typed "Starts" / "Ends" pair of the booking form.
  *
  * Both halves are wall-clock strings ("YYYY-MM-DDTHH:mm") in the
  * location's zone — the server action converts to UTC on submit (see
@@ -64,6 +66,15 @@ export function applyHalf(
   // server would refuse anyway.
   const endsAt = previousEnd && previousEnd > next ? previousEnd : ""
   return next || endsAt ? { startsAt: next, endsAt } : null
+}
+
+/** An end typed for `date`: midnight is the end of that day, not its beginning. */
+export const endOn = (date: string, time: string) => `${time === "00:00" ? addDays(date, 1) : date}T${time}`
+
+/** The same times on another day. */
+export function moveToDay(current: SlotDraft | null, day: string): SlotDraft | null {
+  if (current?.startsAt) return applyHalf(current, "startsAt", `${day}T${current.startsAt.slice(11)}`)
+  return current && { startsAt: "", endsAt: endOn(day, current.endsAt.slice(11)) }
 }
 
 /** Minutes between the two halves, for the duration hint. */

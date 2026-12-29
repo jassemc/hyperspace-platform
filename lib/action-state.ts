@@ -1,7 +1,8 @@
+import type { HttpError, Problem } from "@hscowork/service-generator/runtime"
+import { isAuthError } from "@/lib/auth/api-auth"
+
 /**
- * The state every community server action returns, and the readers they
- * parse FormData with. Bookings and opportunities keep their own copies for
- * now; this file is the one the community modules share.
+ * The state every server action returns, and the readers they parse FormData with.
  */
 export type ActionState = {
     success?: boolean
@@ -16,24 +17,29 @@ const PLAIN: Record<string, string> = {
     insufficient_role: "Only an administrator can do this.",
 }
 
+/** A field staff filled in wrong, found before anything is sent. Its message is written for them. */
+export class FormError extends Error {}
+
 /**
- * The generated client throws HttpError, whose `.message` is
- * `Status Code ${status}: ${detail}` and whose `.error` keeps the full
- * RFC 9457 payload. Reading only `.message` made every failure look like
- * a validation failure; `problemType` is what lets a form say what to do next.
+ * Why a save failed, for the form that asked. The reason is in the RFC 9457
+ * payload the API answers with. An error's own `message` is for developers, so
+ * only the ones written for staff are shown; `fallback` says the rest.
  */
 export function problem(error: unknown, fallback: string): ActionState {
-    const http = error as {
-        message?: string
-        status?: number
-        error?: { type?: string; detail?: string; properties?: unknown }
-    }
+    const { status, error: refusal } = (error ?? {}) as Partial<HttpError>
+    const written = error instanceof FormError || isAuthError(error) ? error.message : undefined
     return {
         success: false,
-        error: PLAIN[http?.error?.type ?? ""] || wrongFields(http?.error?.properties) || http?.error?.detail || http?.message || fallback,
-        problemType: http?.error?.type,
-        status: http?.status,
+        error: refusalReason(status, refusal) || written || fallback,
+        problemType: refusal?.type,
+        status,
     }
+}
+
+/** A server that broke down (5xx) gives no reason staff could act on. */
+function refusalReason(status: number | undefined, refusal: Problem | undefined): string | undefined {
+    if (!refusal || !status || status >= 500) return undefined
+    return PLAIN[refusal.type ?? ""] || wrongFields((refusal as { properties?: unknown }).properties) || refusal.detail
 }
 
 /**

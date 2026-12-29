@@ -37,17 +37,13 @@ import { postedPerson } from "@/components/form/new-person"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
+import { type ActionState as SaveState, clearableText, problem, text } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
 
-export type ActionState = {
-  success?: boolean
-  error?: string
-  /** RFC 9457 `type`, e.g. "booking_conflict" — so the UI can react, not just report. */
-  problemType?: string
-  status?: number
+export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
   /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */
@@ -68,38 +64,6 @@ async function questionFor(
   if (answer !== undefined) return null
   const choice = await ask()
   return choice.newCredits > 0 ? { creditQuestion: choice } : null
-}
-
-/**
- * The generated client throws HttpError, whose `.message` is
- * `Status Code ${status}: ${detail}` — prefixed, not the bare detail —
- * and whose `.error` keeps the full RFC 9457 payload. Only `.message`
- * was being read, so a conflict was indistinguishable from a validation
- * failure and nothing could respond to it.
- */
-function problem(error: unknown, fallback: string): ActionState {
-  const http = error as { message?: string; status?: number; error?: { type?: string } }
-  return {
-    success: false,
-    error: http?.message || fallback,
-    problemType: http?.error?.type,
-    status: http?.status,
-  }
-}
-
-function text(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" && value.trim() ? value.trim() : undefined
-}
-
-/**
- * Like `text`, but an emptied field stays an empty string instead of
- * vanishing. PATCH /bookings assigns on `!== undefined`, so `undefined`
- * means "leave it alone" — which made clearing a note a silent no-op.
- */
-function clearableText(formData: FormData, field: string): string | undefined {
-  const value = formData.get(field)
-  return typeof value === "string" ? value.trim() : undefined
 }
 
 /**

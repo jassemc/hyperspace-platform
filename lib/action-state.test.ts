@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest"
-import { assertApiAuthOk } from "@/lib/auth/api-auth"
-import { problem, textOrNull } from "./action-state"
+import { HttpError, type Problem } from "@hscowork/service-generator/runtime"
+import { assertApiAuthOk, SessionExpiredError } from "@/lib/auth/api-auth"
+import { FormError, problem, textOrNull } from "./action-state"
 
-describe("problem", () => {
+describe("problem after a 403", () => {
   it("keeps the API's reason when it refuses with 403", async () => {
     const response = new Response(JSON.stringify({ type: "outside_opening_hours", detail: "Closed" }), { status: 403 })
     const error = await assertApiAuthOk(response).catch((thrown) => thrown)
     expect(problem(error, "fallback")).toMatchObject({ error: "Closed", problemType: "outside_opening_hours", status: 403 })
+  })
+})
+
+describe("problem", () => {
+  const refusal = (status: number, error: Problem) => new HttpError(error.detail ?? "", status, error)
+
+  it("gives the reason of the API, not the message of its client", () => {
+    const error = refusal(422, { type: "booking_start_in_past", detail: "Too late" })
+    expect(problem(error, "fallback")).toEqual({ success: false, error: "Too late", problemType: "booking_start_in_past", status: 422 })
+  })
+  it.each([
+    ["a refusal without a reason", refusal(409, {})],
+    ["a server that broke down", refusal(502, { detail: "<html>Bad Gateway</html>" })],
+    ["a lost connection", new TypeError("fetch failed")],
+    ["something that is no error", null],
+  ])("says what failed in our own words after %s", (_, error) => {
+    expect(problem(error, "Failed to create booking").error).toBe("Failed to create booking")
+  })
+  it.each([new SessionExpiredError(), new FormError("Full name is required")])("keeps a message written for staff: $message", (error) => {
+    expect(problem(error, "fallback").error).toBe(error.message)
   })
 })
 

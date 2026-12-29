@@ -34,7 +34,7 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
 }
 
 const BOOKING_PROBLEMS: Record<string, string> = {
-  booking_conflict: "That slot was just taken, or someone changed this booking at the same moment. Reload and try again.",
+  booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",
   booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
   booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
   booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",

@@ -15,7 +15,8 @@ import { BookingMoreFields } from "./booking-more-fields"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
-import type { SlotValue } from "./booking-slot-picker"
+import { TIME_IS_OVER } from "./open-times"
+import type { SlotDraft } from "./slot-draft"
 import { BOOKING_STATUS_LABELS } from "./booking-status"
 import { BookingSummary, type PriceCheck } from "./booking-summary"
 import { BookingTimeField } from "./booking-time-field"
@@ -38,6 +39,7 @@ interface BookingFormDialogProps {
 
 const PROBLEMS: Record<string, string> = {
   booking_conflict: "That time was just taken. Pick another time or another room.",
+  booking_start_in_past: TIME_IS_OVER,
   member_email_taken: EMAIL_TAKEN,
   booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
   // A new time, extras or discount together with a no-show mark, or after one.
@@ -74,7 +76,7 @@ function BookingForm({
   const { rooms, failed: roomsFailed } = useBookingRooms(seedResources)
   const [resourceId, setResourceId] = useState(editingBooking?.resourceId ?? prefill?.resourceId ?? "")
   const [customer, setCustomer] = useState(() => seedCustomer(editingBooking, prefill, members, companies))
-  const [slot, setSlot] = useState<SlotValue | null>(() => seedSlot(editingBooking, prefill, timeZone))
+  const [slot, setSlot] = useState<SlotDraft | null>(() => seedSlot(editingBooking, prefill, timeZone))
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
   const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
   const [title, setTitle] = useState(editingBooking?.title ?? "")

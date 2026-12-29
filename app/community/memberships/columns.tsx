@@ -5,12 +5,13 @@ import { RowLink } from "@/components/row-link"
 import { NoValue } from "@/components/stacked-label"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { MembershipDto, MembershipStatus, PlanKind } from "@/lib/service/HsService"
-import { formatDate, formatPriceHt } from "@/lib/format"
+import { businessToday, formatDate, formatPriceHt } from "@/lib/format"
 import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "../members/[id]/member-route"
 import { paid } from "@/app/space/plan/plan-words"
 import { roomUrl } from "@/lib/navigation-config"
 import { membershipPath } from "./[id]/membership-route"
+import { dueRenewal } from "./membership-dates"
 import { MEMBERSHIP_STATUS_TONES, MEMBERSHIP_STATUS_LABELS } from "./membership-status"
 import { MembershipRowActions } from "./membership-row-actions"
 import { membershipSnapshot } from "./membership-snapshot"
@@ -100,12 +101,14 @@ export const createColumns = ({
     meta: { stacked: hideCustomer ? "col-start-1 row-start-2" : "col-start-1 row-start-3" },
     cell: ({ row }) => {
       const membership = row.original
+      const renewal = dueRenewal(membership, businessToday())
       return (
         <div className="flex flex-col">
           <span>{formatDate(membership.startsAt)}</span>
           <span className="text-xs text-muted-foreground">
             {membership.endsAt ? `until ${formatDate(membership.endsAt)}` : "open-ended"}
           </span>
+          {renewal && <span className="text-xs font-semibold text-soon">{renewal}</span>}
           {membership.cancelledAt && (
             <span className="text-xs text-muted-foreground">cancelled {formatDate(membership.cancelledAt)}</span>
           )}

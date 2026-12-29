@@ -15,7 +15,8 @@ import { businessToday, formatSum, formatTtc } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
-import { runs } from "../memberships/membership-dates"
+import { HasPlanAlready } from "../memberships/buyer-records"
+import { openEnd, runs } from "../memberships/membership-dates"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
@@ -31,7 +32,6 @@ interface ConvertLeadFormProps {
 const PROBLEMS = {
   opportunity_already_closed: "This opportunity is already closed. Set its stage back to an open one first.",
   assignment_overlap: "Someone else has this room from that day. Choose another room, or give one later.",
-  resource_not_assignable: "This kind of room is booked by time, so it cannot be given to a membership.",
 }
 
 const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
@@ -56,15 +56,19 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const loadPlan = useCallback(async () => ({ results: [await getPlan(planId!)] }), [planId])
   const plan = useList<PlanDto>(planId ? loadPlan : null).items?.[0]
   const rooms = useList<ResourceDto>(planId ? loadRooms : null)
+  // An open-space seat is sold with the plan and given to nobody.
+  const shared = rooms.items?.some(({ id, resourceType }) => id === ownRoom?.id && !resourceType?.canAssign) ? ownRoom : null
   const fitting = (rooms.items ?? []).filter(
-    ({ id, active, resourceType, targetPlanIds }) => id === ownRoom?.id || (active && resourceType?.canAssign && targetPlanIds.includes(planId ?? ""))
+    ({ id, active, resourceType, targetPlanIds }) => resourceType?.canAssign && (id === ownRoom?.id || (active && targetPlanIds.includes(planId ?? "")))
   )
   // The one kept for them stays on offer when the list does not have it.
   const roomOptions: PickerOption[] = [
-    ...(ownRoom && !fitting.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
+    ...(ownRoom && !shared && !fitting.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
     ...fitting.map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })),
   ]
-  const noRooms = rooms.items !== null && fitting.length === 0 && !ownRoom
+  const noRooms = rooms.items !== null && roomOptions.length === 0
+  const room = roomOptions.find(({ id }) => id === roomId) ?? null
+  const once = plan?.kind === "one_off"
 
   const code = { keep: theirCode, offer: offerCode, drop: null, replace: typedCode.trim().toUpperCase() || null }[codeMode]
   const { quote, error: quoteError, settled } = useConversionQuote({ opportunityId: opportunity.id, startsAt, discountCode: code }, !sold)
@@ -135,6 +139,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
             {plan && plan.benefits.length > 0 && <p className="mt-1.5 text-sm">Includes {sortBenefits(plan.benefits).map(benefitLabel).join(", ")}.</p>}
           </div>
 
+          {planId && memberId && <HasPlanAlready memberId={memberId} planId={planId} startsAt={startsAt} />}
+
           <div className="grid gap-5 sm:grid-cols-2">
             <DayField
               label="First day"
@@ -156,15 +162,14 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
               value={endsAt}
               onChange={setEndsAt}
               min={startsAt}
-              placeholder="Until cancelled"
-              hint="Leave it empty to run until it is cancelled."
+              {...openEnd(once)}
               clearable
             />
           </div>
 
           {sold &&
             (noRooms ? (
-              <FormSection title="Room or desk" message="This plan comes without a room of their own." />
+              <FormSection title="Room or desk" message={shared ? `${shared.name} is a shared place, so it is not given to one person.` : "This plan comes without a room of their own."} />
             ) : (
               <ListPicker
                 label="Room or desk"
@@ -173,9 +178,13 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
                 options={rooms.items && roomOptions}
                 failed={rooms.failed}
                 empty=""
-                value={roomOptions.find(({ id }) => id === roomId) ?? null}
+                value={room}
                 onChange={(next) => setRoomId(next?.id ?? "")}
-                hint={roomId ? "It is theirs from the first day." : "Choose none to give one later, from the membership."}
+                hint={
+                  room
+                    ? "It is theirs from the first day."
+                    : `${shared ? `They asked for ${shared.name}, a shared place. ` : ""}Choose none to give one later, from the membership.`
+                }
               />
             ))}
 
@@ -223,7 +232,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
             facts={[
               { label: "Member", value: opportunity.member?.fullName, empty: "Unknown" },
               { label: "Plan", value: sold?.name, empty: "None yet" },
-              { label: "Runs", value: runs(startsAt, endsAt) },
+              { label: "Runs", value: runs(startsAt, endsAt, once) },
             ]}
           />
           {quote ? (
@@ -241,7 +250,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       }
     >
       <input type="hidden" name="opportunityId" value={opportunity.id} />
-      <input type="hidden" name="previousResourceId" value={ownRoom?.id ?? ""} />
+      <input type="hidden" name="previousResourceId" value={shared ? "" : (ownRoom?.id ?? "")} />
       <input type="hidden" name="discountCode" value={code ?? ""} />
     </FormDialog>
   )

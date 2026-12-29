@@ -21,10 +21,11 @@ export const membershipStats = cachedStats(
     q: string | undefined,
     planId: string | undefined,
     companyId: string | undefined,
-    forCompanyId: string | undefined
+    forCompanyId: string | undefined,
+    renewalDue: string | undefined
   ) =>
     getMembershipStats(
-      { q, planId, companyId, forCompanyId },
+      { q, planId, companyId, forCompanyId, renewalDue: renewalDue === "true" || undefined },
       params
     ) as Promise<MembershipStatsDto>
 )
@@ -35,7 +36,8 @@ export const membershipStats = cachedStats(
 export function membershipStatsArgs(params: Record<string, string | string[] | undefined>) {
   const { q } = pageQuery(params)
   const planId = firstParam(params.planId) || undefined
-  return { q, planId }
+  const renewalDue = firstParam(params.renewalDue) === "true" ? "true" : undefined
+  return { q, planId, renewalDue }
 }
 
 export { membershipTotals } from "./totals"

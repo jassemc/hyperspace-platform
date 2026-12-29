@@ -7,7 +7,7 @@ import type {
   CreateCompanyDto,
   UpdateCompanyDto,
 } from "@/lib/service/HsService"
-import { type ActionState, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
+import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 
 
 function revalidate(id?: string) {
@@ -32,7 +32,7 @@ function parseAddress(formData: FormData): AddressDto | undefined {
 function parseCompanyPayload(formData: FormData): CreateCompanyDto {
   const name = text(formData, "name")
   if (!name) {
-    throw new Error("Company name is required")
+    throw new FormError("Company name is required")
   }
 
   return {

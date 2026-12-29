@@ -10,6 +10,7 @@ import { businessToday, dayKey, formatHt, formatPriceHt, formatVatRate, priceTtc
 import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
+import { dueRenewal } from "../membership-dates"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
 import { membershipValue, type MembershipValue } from "../membership-value"
 import { MembershipAssignments } from "./membership-actions"
@@ -47,7 +48,10 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           )}
         </BandItem>
         <BandItem label="Term" value={termLine(membership, today)}>
-          {membership.status === "pending" ? "Not started yet" : `Started ${longDate(membership.startsAt, today)}`}
+          <p>{membership.status === "pending" ? "Not started yet" : `Started ${longDate(membership.startsAt, today)}`}</p>
+          {membership.nextRenewalAt && (
+            <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
+          )}
         </BandItem>
         {balances ? (
           <CreditItems credits={creditsLeft(balances.memberships, [membership])} today={today} timeZone={timeZone} />

@@ -1,7 +1,25 @@
+import { longDate as dayAndMonth } from "@/components/record/account"
+import type { MembershipDto } from "@/lib/service/HsService"
+
 /** "26 Dec 2026", as the date fields write it. */
 const longDate = (day: string) =>
   new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
-/** "26 Dec 2026 until cancelled" */
-export const runs = (startsAt: string, endsAt: string) =>
-  startsAt && `${longDate(startsAt)} ${endsAt ? `to ${longDate(endsAt)}` : "until cancelled"}`
+/** "26 Dec 2026 until cancelled". The API ends a plan bought once with its last credit. */
+export const runs = (startsAt: string, endsAt: string, once = false) =>
+  startsAt && `${longDate(startsAt)} ${endsAt ? `to ${longDate(endsAt)}` : once ? "until its credits expire" : "until cancelled"}`
+
+/** What an empty last day means, for the field itself. */
+export const openEnd = (once: boolean) =>
+  once
+    ? { placeholder: "When its credits expire", hint: "Leave it empty to end it when its last credit expires." }
+    : { placeholder: "Until cancelled", hint: "Leave it empty to run until it is cancelled." }
+
+/** "Renewal due since 1 December" for one whose next cycle has started and is not billed, else null. */
+export function dueRenewal({ status, nextRenewalAt }: MembershipDto, today: string): string | null {
+  if (status !== "active" || !nextRenewalAt || nextRenewalAt > today) return null
+  return nextRenewalAt === today ? "Renewal due today" : `Renewal due since ${dayAndMonth(nextRenewalAt, today)}`
+}
+
+/** The first of them that has not ended by `day`. */
+export const stillRuns = (memberships: MembershipDto[], day: string) => memberships.find(({ endsAt }) => !endsAt || endsAt >= day)

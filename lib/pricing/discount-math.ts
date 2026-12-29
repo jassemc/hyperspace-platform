@@ -1,11 +1,13 @@
 /**
  * Mirror of the backend's discount-math.util (spec §4) for previews only —
- * the server figure is authoritative. Percent → every line; amount off →
- * the main line only, clamped at that line's amount.
+ * the server figure is authoritative. It reduces the main line only, an amount
+ * off clamped at it; a percentage sold before `planFeeOnly` hits every line.
  */
 export interface DiscountValue {
   percentOff?: number | null
   amountOffHt?: number | null
+  /** Kept with a membership. A plan discount sold now always has it. */
+  planFeeOnly?: boolean
 }
 export interface DiscountLine {
   key: string
@@ -21,6 +23,7 @@ export function applyDiscount(
 ): { key: string; discountHt: number }[] {
   if (d.percentOff !== null && d.percentOff !== undefined) {
     return lines
+      .filter((l) => !d.planFeeOnly || l.key === mainKey)
       .map((l) => ({ key: l.key, discountHt: -round3((l.amountHt * d.percentOff!) / 100) }))
       .filter((l) => l.discountHt !== 0)
   }

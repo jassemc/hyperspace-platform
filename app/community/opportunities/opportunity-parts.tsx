@@ -12,9 +12,12 @@ export function RequestedAs({ opportunity }: Readonly<{ opportunity: Opportunity
   return name && <span>Requested as {name}</span>
 }
 
+/** The space was taken when they asked, and free again soon. */
+export const WAITING_LIST = "On the waiting list"
+
 /** What was asked for: the plan, the room and the days, then the booking made with it. */
 export function Wants({ opportunity }: Readonly<{ opportunity: OpportunityDto }>) {
-  const { booking, interest, requestedPlan, requestedResource } = opportunity
+  const { booking, interest, onWaitingList, requestedPlan, requestedResource } = opportunity
   // The days the visitor asked for: a trial day, a meeting, a whole stay.
   const dates = formatRequestedDates(apiString(opportunity.requestedDate), apiString(opportunity.requestedEndDate))
   const slot = booking && bookingWhen(booking, booking.timezone)
@@ -26,6 +29,7 @@ export function Wants({ opportunity }: Readonly<{ opportunity: OpportunityDto }>
       <div className="text-sm text-muted-foreground">
         {requestedResource && <p>{requestedResource.name}</p>}
         {dates && <p>{dates}</p>}
+        {onWaitingList && <p>{WAITING_LIST}</p>}
         {booking && slot && (
           <p>
             {booking.resourceName}, {slot.day}, {slot.time}

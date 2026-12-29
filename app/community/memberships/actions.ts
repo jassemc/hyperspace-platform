@@ -20,7 +20,7 @@ import type {
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
-import { type ActionState, problem, text, clearableText, num } from "@/lib/action-state"
+import { type ActionState, problem, text, clearableText, num, textList } from "@/lib/action-state"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { membershipCustomer } from "./membership-customer"
 
@@ -34,6 +34,9 @@ function revalidate() {
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   revalidateTag("stats:memberships")
+  // A sale can win opportunities.
+  revalidatePath("/community/opportunities")
+  revalidateTag("stats:opportunities")
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
   revalidateTag("stats:companies")
@@ -89,6 +92,7 @@ export async function createMembershipAction(
       extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
       discountId: text(formData, "discountId"),
       creditBookingIds: postedBookings(formData),
+      wonOpportunityIds: textList(formData, "wonOpportunityIds"),
     }
 
     await createMembership(data)
