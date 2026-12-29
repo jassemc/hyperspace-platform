@@ -27,6 +27,7 @@ export const CATALOG = [
   { title: "Room types", url: "/settings/resource-types" },
   { title: "Amenities", url: "/settings/amenities" },
   { title: "Plan categories", url: "/settings/plan-categories" },
+  { title: "Expense categories", url: "/settings/expense-categories" },
 ]
 
 export const navigation: NavGroup[] = [
@@ -53,6 +54,7 @@ export const navigation: NavGroup[] = [
     items: [
       { title: "Invoices", url: "/billing/invoices" },
       { title: "Charges", url: "/billing/charges" },
+      { title: "Expenses", url: "/billing/expenses" },
       { title: "Retenue à la source", url: "/billing/withholdings", adminOnly: true },
       { title: "Plans", url: "/space/plan" },
       { title: "Room prices", url: "/billing/resource-rates" },

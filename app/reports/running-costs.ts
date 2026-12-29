@@ -1,0 +1,25 @@
+import type { ExpenseBreakdownDto } from "@/lib/service/HsService"
+
+export interface CategoryCosts {
+  id: string
+  name: string
+  /** One figure for each month asked for, in their order. */
+  perMonth: number[]
+  total: number
+}
+
+const round = (amount: number) => Math.round(amount * 1000) / 1000
+
+/** What each category cost in these months, the largest first. One with nothing in them is left out. */
+export function byCategory(rows: ExpenseBreakdownDto[], months: string[]): CategoryCosts[] {
+  const costs = new Map<string, CategoryCosts>()
+  for (const { categoryId: id, name, month, amount } of rows) {
+    const place = months.indexOf(month)
+    if (place === -1) continue
+    const category = costs.get(id) ?? { id, name, perMonth: months.map(() => 0), total: 0 }
+    category.perMonth[place] = round(category.perMonth[place] + amount)
+    category.total = round(category.total + amount)
+    costs.set(id, category)
+  }
+  return [...costs.values()].filter(({ total }) => total > 0).sort((a, b) => b.total - a.total)
+}

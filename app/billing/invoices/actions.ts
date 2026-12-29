@@ -30,6 +30,7 @@ function num(formData: FormData, field: string): number | undefined {
 
 function revalidate() {
   revalidatePath("/today")
+  revalidatePath("/reports")
   revalidatePath("/billing/invoices")
   revalidatePath("/billing/charges")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
