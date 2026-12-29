@@ -22,6 +22,9 @@ export function cancelWords(status: BookingDto["status"]) {
     : { title: "Cancel this booking?", button: "Cancel booking", busy: "Cancelling…", done: "cancelled", failed: "Failed to cancel" }
 }
 
+/** The message after an answer. "This booking" reads well in a question, not here. */
+export const doneText = (title: string | null | undefined, done: string) => `${title || "Booking"} ${done}`
+
 /** Whether an edit really changes the extras. Sent unchanged they count as a change, which a closed booking refuses. */
 export function extrasChanged(booked: string[], picked: string[]): boolean {
   const next = new Set(picked)

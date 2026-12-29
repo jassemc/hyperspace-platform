@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cancelText, cancelWords, extrasChanged } from "./booking-rules"
+import { cancelText, cancelWords, doneText, extrasChanged } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -40,5 +40,15 @@ describe("extrasChanged", () => {
     expect(extrasChanged(["a"], ["a", "b"])).toBe(true)
     expect(extrasChanged(["a"], [])).toBe(true)
     expect(extrasChanged(["a"], ["b"])).toBe(true)
+  })
+})
+
+describe("doneText", () => {
+  it("names a booking by its title", () => {
+    expect(doneText("Stand-up", "declined")).toBe("Stand-up declined")
+  })
+  it("says just booking without a title", () => {
+    expect(doneText(null, "declined")).toBe("Booking declined")
+    expect(doneText("", "marked as a no-show")).toBe("Booking marked as a no-show")
   })
 })

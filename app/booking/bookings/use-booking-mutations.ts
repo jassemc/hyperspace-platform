@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
-import { cancelWords } from "./booking-rules"
+import { cancelWords, doneText } from "./booking-rules"
 import { cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction } from "./actions"
 
 export interface ConfirmOptions {
@@ -83,7 +83,7 @@ export function useBookingMutations(booking: BookingDto) {
       const result = await action({}, formData)
       if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
-        toast.success(`${label} ${done}`)
+        toast.success(doneText(booking.title, done))
         router.refresh()
         return true
       }
