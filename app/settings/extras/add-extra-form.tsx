@@ -8,6 +8,7 @@ import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { TagList } from "@/components/form/tag-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
 import { formatPriceHt } from "@/lib/format"
 import { getListAmenities } from "@/lib/service"
@@ -27,8 +28,9 @@ export function AddExtraForm(props: Readonly<AddExtraFormProps>) {
 }
 
 function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>) {
+  const vatDefault = useVatDefault()
   const [name, setName] = useState(extra?.name ?? "")
-  const [price, setPrice] = useState(() => startPrice(extra))
+  const [price, setPrice] = useState(() => startPrice(extra, vatDefault))
   const [deposit, setDeposit] = useState(String(extra?.deposit ?? 0))
   const [amenityId, setAmenityId] = useState(extra?.amenityId ?? "")
   const amenities = useList<AmenityDto>(loadAmenities)
@@ -66,7 +68,7 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
             title="Amenity"
             hint="Choose the one it stands for, and the extra gets its icon. It can also have none."
             findLabel="Find an amenity"
-            empty="There are no amenities yet. Add them under Space."
+            empty="There are no amenities yet. Add them under Settings, Catalog."
             tags={icons}
             loading={amenities.items === null}
             failed={amenities.failed}

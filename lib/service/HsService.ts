@@ -213,6 +213,111 @@ export interface UpdateLocationDto {
   active?: boolean;
 }
 
+export interface BusinessSettingsDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Hyperspace" */
+  legalName: string | null;
+  /**
+   * Matricule fiscal.
+   * @example "1234567/A/M/000"
+   */
+  taxId: string | null;
+  /**
+   * Registre de commerce (RC).
+   * @example "B0100002020"
+   */
+  registrationNumber: string | null;
+  address: AddressDto | null;
+  /** @example "contact@example.com" */
+  email: string | null;
+  /** @example "+216 00 000 000" */
+  phone: string | null;
+  /**
+   * Tunisian IBAN without spaces.
+   * @example "TN5910006035183598478831"
+   */
+  iban: string | null;
+  /**
+   * Default VAT rate, as a percentage.
+   * @example 19
+   */
+  vatRate: number;
+  /**
+   * Timbre fiscal, in TND.
+   * @example 1
+   */
+  stampDuty: number;
+  /** @example "HS" */
+  invoicePrefix: string;
+  /**
+   * Days from the issue date until an invoice is due.
+   * @example 30
+   */
+  paymentDays: number;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface UpdateBusinessSettingsDto {
+  /** @example "Hyperspace" */
+  legalName?: string | null;
+  /**
+   * Matricule fiscal.
+   * @example "1234567/A/M/000"
+   */
+  taxId?: string | null;
+  /**
+   * Registre de commerce (RC).
+   * @example "B0100002020"
+   */
+  registrationNumber?: string | null;
+  address?: AddressDto | null;
+  /** @example "contact@example.com" */
+  email?: string | null;
+  /** @example "+216 00 000 000" */
+  phone?: string | null;
+  /**
+   * Tunisian IBAN: TN and 22 digits, with valid check digits; spaces are removed.
+   * @example "TN5910006035183598478831"
+   */
+  iban?: string | null;
+  /**
+   * Default VAT rate for new prices: a percentage from 0 to 100, 2 decimals.
+   * @example 19
+   */
+  vatRate?: number;
+  /**
+   * Timbre fiscal in TND: 0 to 100, 3 decimals.
+   * @example 1
+   */
+  stampDuty?: number;
+  /**
+   * 1 to 10 letters or digits, stored in upper case; used from the next invoice.
+   * @example "HS"
+   */
+  invoicePrefix?: string;
+  /**
+   * Whole days from the issue date until an invoice is due, 0 for on receipt; used from the next invoice.
+   * @example 30
+   */
+  paymentDays?: number;
+}
+
 /**
  * DERIVED status (OfficeRnD vocabulary) — computed from membership,
  * charge and opportunity data, never stored, never manually set.
@@ -888,8 +993,8 @@ export interface CreatePlanDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -942,8 +1047,8 @@ export interface UpdatePlanDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1571,8 +1676,7 @@ export interface CreateResourceRateDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage. Defaults to 19 (19%).
-   * @default 19
+   * VAT rate as a percentage. Defaults to the rate in the business settings.
    * @example 19
    */
   vatRate?: number;
@@ -1598,8 +1702,7 @@ export interface UpdateResourceRateDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage. Defaults to 19 (19%).
-   * @default 19
+   * VAT rate as a percentage. Defaults to the rate in the business settings.
    * @example 19
    */
   vatRate?: number;
@@ -1644,8 +1747,8 @@ export interface CreateExtraDto {
    */
   priceHt: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1668,8 +1771,8 @@ export interface UpdateExtraDto {
    */
   priceHt?: number;
   /**
-   * VAT rate as a percentage (19 = 19%, 20.5 = 20.5%).
-   * @default 19
+   * VAT rate as a percentage (20.5 = 20.5%). Defaults to the rate in the business settings.
+   * @example 19
    */
   vatRate?: number;
   /** @default 0 */
@@ -1855,7 +1958,8 @@ export interface CreateChargeDto {
    * @format uuid
    */
   planId?: string;
-  kind: "one_off" | "store";
+  /** `deposit` only gives a deposit back: `amountHt` must be negative (422 `invalid_charge_kind`). */
+  kind: "one_off" | "store" | "deposit";
   /**
    * Required unless `planId` is given (then the plan's name); a value that is sent
    * is validated even alongside `planId`, so an empty string is refused.
@@ -1870,7 +1974,7 @@ export interface CreateChargeDto {
   amountHt?: number;
   /**
    * VAT rate as a percentage. When omitted: the plan's `vatRate` if `planId` is given,
-   * otherwise 19 (19%). A sent value always wins, with or without `planId`.
+   * otherwise the rate in the business settings. A sent value always wins, with or without `planId`.
    * @example 19
    */
   vatRate?: number;
@@ -1879,6 +1983,24 @@ export interface CreateChargeDto {
 }
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
+
+export interface WithholdingDto {
+  /**
+   * The number on the client's certificate.
+   * @example "RS-2026-0117"
+   */
+  certificateNumber: string;
+  /**
+   * Withheld, in dinars.
+   * @example 17.85
+   */
+  amount: number;
+  /**
+   * When it was recorded, or the date given for it.
+   * @format date-time
+   */
+  paidAt: string;
+}
 
 export interface InvoiceDto {
   /**
@@ -1901,7 +2023,10 @@ export interface InvoiceDto {
    * @example "Lumina Dev Studio SARL"
    */
   companyName?: string | null;
-  /** @example "HS-2026-0042" */
+  /**
+   * The prefix comes from the business settings; null on a draft.
+   * @example "HS-2026-0042"
+   */
   number: string | null;
   /** @example "2026-07-12" */
   issuedAt: string;
@@ -1912,13 +2037,23 @@ export interface InvoiceDto {
   totalHt: number;
   /** @example 61.75 */
   totalVat: number;
-  /** @example 386.75 */
+  /**
+   * Timbre fiscal in dinars, included in `totalTtc`; 0 on credit notes and zero invoices.
+   * @example 1
+   */
+  stampDuty: number;
+  /**
+   * HT + VAT + timbre.
+   * @example 387.75
+   */
   totalTtc: number;
   /**
-   * Σ recorded payments (settlement progress).
+   * Σ recorded payments, tax withheld included (settlement progress).
    * @example 200
    */
   paid: number;
+  /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
+  withholdings?: Array<WithholdingDto>;
   /** The frozen line items (auditable per-line VAT). */
   charges: Array<ChargeDto>;
   /**
@@ -1967,7 +2102,7 @@ export interface CreateInvoiceDto {
    */
   chargeIds?: Array<string>;
   /**
-   * Defaults to the issue date (due on receipt).
+   * Defaults to the issue date plus `paymentDays` of the business settings.
    * @example "2026-08-11"
    */
   dueAt?: string;
@@ -1979,7 +2114,7 @@ export interface CreateInvoiceDto {
   draft?: boolean;
 }
 
-export type PaymentMethod = "cash" | "virement" | "card" | "check";
+export type PaymentMethod = "cash" | "virement" | "card" | "check" | "withholding";
 
 export interface PaymentDto {
   /**
@@ -2034,7 +2169,10 @@ export interface CreatePaymentDto {
   /** @example 200 */
   amount: number;
   method: PaymentMethod;
-  /** @example "VIR-2026-4471" */
+  /**
+   * For `withholding`, the certificate number: required (422 `withholding_reference_required`), trimmed.
+   * @example "VIR-2026-4471"
+   */
   reference?: string;
   /**
    * Defaults to now.
@@ -2045,10 +2183,52 @@ export interface CreatePaymentDto {
 
 export interface PaymentStatsDto {
   /**
-   * Sum of the payments dated in the range, TTC in dinars.
+   * Sum of the payments dated in the range, TTC in dinars; `withholding` payments left out.
    * @example 2150
    */
   receivedTtc: number;
+}
+
+export interface WithholdingRowDto {
+  /**
+   * The number on the client's certificate.
+   * @example "RS-2026-0117"
+   */
+  certificateNumber: string;
+  /**
+   * Withheld, in dinars.
+   * @example 17.85
+   */
+  amount: number;
+  /**
+   * When it was recorded, or the date given for it.
+   * @format date-time
+   */
+  paidAt: string;
+  /**
+   * The payment it was recorded as.
+   * @format uuid
+   */
+  id: string;
+  /** @format uuid */
+  invoiceId: string;
+  /** @example "HS-2026-0042" */
+  invoiceNumber: string;
+  /**
+   * The client as printed on the invoice.
+   * @example "Atelier Nord SARL"
+   */
+  customerName: string;
+}
+
+export interface WithholdingReportDto {
+  /**
+   * Sum of the rows, in dinars.
+   * @example 17.85
+   */
+  total: number;
+  /** Every withholding of the range, oldest first. */
+  rows: Array<WithholdingRowDto>;
 }
 
 export interface CreditTransactionDto {
@@ -3967,6 +4147,195 @@ export interface CoverableBookingDto {
   savingHt: number;
 }
 
+export interface ExpenseCategoryRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Supplies" */
+  name: string;
+}
+
+export type ExpenseMethod = "cash" | "card" | "check" | "virement";
+
+export interface ExpenseDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /**
+   * The day it was paid, in Tunis time.
+   * @format date
+   * @example "2026-12-26"
+   */
+  spentOn: string;
+  category: ExpenseCategoryRefDto;
+  /**
+   * The total on the receipt, in dinars.
+   * @example 86.4
+   */
+  amount: number;
+  /** @example "Coffee and cups" */
+  description: string;
+  method: ExpenseMethod;
+  /**
+   * The user who recorded it.
+   * @format uuid
+   */
+  recordedBy: string | null;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface ExpensePageDto {
+  results: Array<ExpenseDto>;
+  meta: PageMetaDto;
+  /**
+   * Sum of every expense that matches, not only this page, in dinars. Admins only: absent for staff.
+   * @example 618.4
+   */
+  total?: number;
+}
+
+export interface ExpenseStatsDto {
+  /**
+   * Sum of the expenses dated in the range, in dinars.
+   * @example 618.4
+   */
+  spent: number;
+}
+
+export interface CreateExpenseDto {
+  /**
+   * The total on the receipt, in dinars, up to three decimals.
+   * @example 86.4
+   */
+  amount: number;
+  /** @format uuid */
+  categoryId: string;
+  /**
+   * What was bought, and from whom.
+   * @example "Coffee and cups"
+   */
+  description: string;
+  /**
+   * Today in Tunis when left out; never later than that.
+   * @format date
+   * @example "2026-12-26"
+   */
+  spentOn?: string;
+  /** @default "cash" */
+  method?: ExpenseMethod;
+}
+
+export interface UpdateExpenseDto {
+  /**
+   * The total on the receipt, in dinars, up to three decimals.
+   * @example 86.4
+   */
+  amount?: number;
+  /** @format uuid */
+  categoryId?: string;
+  /**
+   * What was bought, and from whom.
+   * @example "Coffee and cups"
+   */
+  description?: string;
+  /**
+   * Today in Tunis when left out; never later than that.
+   * @format date
+   * @example "2026-12-26"
+   */
+  spentOn?: string;
+  /** @default "cash" */
+  method?: ExpenseMethod;
+}
+
+export interface ExpenseCategoryDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "Supplies" */
+  name: string;
+  /** @example "Coffee, paper, soap." */
+  description: string | null;
+  /**
+   * Ascending place in the list.
+   * @example 5
+   */
+  sortOrder: number;
+  /**
+   * The one a new expense starts with; exactly one category has it.
+   * @example false
+   */
+  isDefault: boolean;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CreateExpenseCategoryDto {
+  /**
+   * Unique, whatever its case.
+   * @example "Supplies"
+   */
+  name: string;
+  /** @example "Coffee, paper, soap." */
+  description?: string | null;
+  /**
+   * Ascending place in the list.
+   * @default 0
+   */
+  sortOrder?: number;
+  /**
+   * True makes it the default in place of the current one.
+   * @default false
+   */
+  isDefault?: boolean;
+}
+
+export interface UpdateExpenseCategoryDto {
+  /**
+   * Unique, whatever its case.
+   * @example "Supplies"
+   */
+  name?: string;
+  /** @example "Coffee, paper, soap." */
+  description?: string | null;
+  /**
+   * Ascending place in the list.
+   * @default 0
+   */
+  sortOrder?: number;
+  /**
+   * True makes it the default in place of the current one.
+   * @default false
+   */
+  isDefault?: boolean;
+}
+
 export interface RevenueBucketDto {
   /**
    * Month ('2026-07') or plan name ('Part time') / charge-kind bucket.
@@ -3981,6 +4350,38 @@ export interface RevenueBucketDto {
   totalTtc: number;
   /** @example 4 */
   chargeCount: number;
+}
+
+export interface RunningCostsMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Payments received in the month, TTC in dinars; `withholding` payments left out.
+   * @example 8420
+   */
+  receivedTtc: number;
+  /**
+   * Expenses of the month, in dinars.
+   * @example 1310.5
+   */
+  spent: number;
+}
+
+export interface ExpenseBreakdownDto {
+  /** @format uuid */
+  categoryId: string;
+  /**
+   * The category's name today, for past months too.
+   * @example "Supplies"
+   */
+  name: string;
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Spent on this category in the month, in dinars.
+   * @example 86.4
+   */
+  amount: number;
 }
 
 export interface ActiveByPlanDto {
@@ -4923,6 +5324,21 @@ export interface PaymentStatsParams {
   to: string;
 }
 
+export interface ListWithholdingsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
 export interface ListCreditsParams {
   /**
    * The number of items to skip before starting to collect the result set, starting from 0.
@@ -5323,6 +5739,76 @@ export interface OpportunityStatsParams {
   awaitingBooking?: boolean;
 }
 
+export interface ListExpensesParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort: Sort;
+  /**
+   * First day listed, in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from?: string;
+  /**
+   * Last day listed, in Tunis time.
+   * @format date
+   * @example "2026-12-31"
+   */
+  to?: string;
+  /**
+   * The id of one category.
+   * @format uuid
+   */
+  category?: string;
+  /** The search term to filter results. */
+  q?: string;
+}
+
+export interface ExpenseStatsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface ListExpenseCategoriesParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort: Sort;
+  /** The search term to filter results. */
+  q?: string;
+}
+
 export interface AnalyticsOccupancyParams {
   /** @example "2026-07-13T00:00:00Z" */
   from: string;
@@ -5341,6 +5827,36 @@ export interface AnalyticsRevenueParams {
   to: string;
   /** @default "month" */
   groupBy?: "month" | "plan";
+}
+
+export interface AnalyticsRunningCostsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsExpensesParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
 }
 
 export interface AnalyticsMembershipsParams {
@@ -5545,6 +6061,52 @@ export namespace Api {
     export type RequestBody = UpdateLocationDto;
     export type RequestHeaders = {};
     export type ResponseBody = LocationDto;
+  }
+
+  /**
+   * @description The seller's details on invoices and the invoice defaults.
+   * @tags Business settings
+   * @name GetBusinessSettings
+   * @summary Get the business settings
+   * @request GET:/api/v1/business-settings
+   * @secure
+   * @response `200` `(BusinessSettingsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BusinessSettingsDto`
+   */
+  export namespace GetBusinessSettings {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = BusinessSettingsDto;
+  }
+
+  /**
+   * @description Only the fields sent are changed; null clears a seller detail.
+   * @tags Business settings
+   * @name UpdateBusinessSettings
+   * @summary Update the business settings
+   * @request PATCH:/api/v1/business-settings
+   * @secure
+   * @response `200` `(BusinessSettingsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BusinessSettingsDto`
+   */
+  export namespace UpdateBusinessSettings {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = UpdateBusinessSettingsDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = BusinessSettingsDto;
   }
 
   /**
@@ -7175,10 +7737,10 @@ export namespace Api {
   }
 
   /**
-   * @description plan_fee, deposit and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+   * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
    * @tags Billing
    * @name CreateCharge
-   * @summary Create a manual charge (one_off / store)
+   * @summary Create a manual charge (one_off / store / deposit given back)
    * @request POST:/api/v1/charges
    * @secure
    * @response `201` `(ChargeDto)` 201
@@ -7275,7 +7837,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line) and draws the next sequential HS-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
    * @tags Billing
    * @name CreateInvoice
    * @summary Issue an invoice (§6.4)
@@ -7401,7 +7963,7 @@ export namespace Api {
   }
 
   /**
-   * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals from the charges as they stand now. The invoice becomes immutable.
+   * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
    * @tags Billing
    * @name IssueInvoice
    * @summary Issue a draft invoice
@@ -7412,7 +7974,7 @@ export namespace Api {
    * @response `403` `((ResponseErrorDto))` 403
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `InvoiceDto`
@@ -7455,7 +8017,7 @@ export namespace Api {
   }
 
   /**
-   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
+   * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side. `withholding` (retenue à la source) is the amount on the client’s certificate: it settles the invoice without being money received, and needs the certificate number as `reference`.
    * @tags Billing
    * @name RecordPayment
    * @summary Record a payment against an invoice
@@ -7482,7 +8044,7 @@ export namespace Api {
   }
 
   /**
-   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
    * @tags Billing
    * @name PaymentStats
    * @summary Money received in a date range (admin only)
@@ -7515,6 +8077,42 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = PaymentStatsDto;
+  }
+
+  /**
+   * @description Every `withholding` payment by payment date, oldest first and not paged, with the total: what the accountant sets off against the company’s own tax. `from` and `to` are calendar days in Tunis time, both included.
+   * @tags Billing
+   * @name ListWithholdings
+   * @summary Retenues à la source in a date range (admin only)
+   * @request GET:/api/v1/payments/withholdings
+   * @secure
+   * @response `200` `(WithholdingReportDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `WithholdingReportDto`
+   */
+  export namespace ListWithholdings {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = WithholdingReportDto;
   }
 
   /**
@@ -9109,6 +9707,299 @@ export namespace Api {
   }
 
   /**
+   * @description Filters by day (`from` and `to`, both included), `category` and `q`, which looks in the description. `total` sums every match, not only this page, and is there for admins only.
+   * @tags Expenses
+   * @name ListExpenses
+   * @summary List expenses, newest first
+   * @request GET:/api/v1/expenses
+   * @secure
+   * @response `200` `(ExpensePageDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpensePageDto`
+   */
+  export namespace ListExpenses {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /**
+       * First day listed, in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from?: string;
+      /**
+       * Last day listed, in Tunis time.
+       * @format date
+       * @example "2026-12-31"
+       */
+      to?: string;
+      /**
+       * The id of one category.
+       * @format uuid
+       */
+      category?: string;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpensePageDto;
+  }
+
+  /**
+   * @description Dated today and paid in cash unless said otherwise.
+   * @tags Expenses
+   * @name CreateExpense
+   * @summary Record an expense
+   * @request POST:/api/v1/expenses
+   * @secure
+   * @response `201` `(ExpenseDto)` 201
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseDto`
+   */
+  export namespace CreateExpense {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateExpenseDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseDto;
+  }
+
+  /**
+   * @description `from` and `to` are calendar days, both included.
+   * @tags Expenses
+   * @name ExpenseStats
+   * @summary Money spent in a date range (admin only)
+   * @request GET:/api/v1/expenses/stats
+   * @secure
+   * @response `200` `(ExpenseStatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseStatsDto`
+   */
+  export namespace ExpenseStats {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseStatsDto;
+  }
+
+  /**
+   * No description
+   * @tags Expenses
+   * @name UpdateExpense
+   * @summary Change an expense
+   * @request PATCH:/api/v1/expenses/{id}
+   * @secure
+   * @response `200` `(ExpenseDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseDto`
+   */
+  export namespace UpdateExpense {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateExpenseDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseDto;
+  }
+
+  /**
+   * @description It leaves every list and total; the row is kept in the database.
+   * @tags Expenses
+   * @name DeleteExpense
+   * @summary Delete an expense
+   * @request DELETE:/api/v1/expenses/{id}
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteExpense {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
+  }
+
+  /**
+ * No description
+ * @tags Expense Categories
+ * @name ListExpenseCategories
+ * @summary List expense categories in their set order
+ * @request GET:/api/v1/expense-categories
+ * @secure
+ * @response `200` `{
+    results: Array<ExpenseCategoryDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+*/
+  export namespace ListExpenseCategories {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = {
+      results: Array<ExpenseCategoryDto>;
+      meta: PageMetaDto;
+    };
+  }
+
+  /**
+   * No description
+   * @tags Expense Categories
+   * @name CreateExpenseCategory
+   * @summary Create an expense category (admin only)
+   * @request POST:/api/v1/expense-categories
+   * @secure
+   * @response `201` `(ExpenseCategoryDto)` 201
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseCategoryDto`
+   */
+  export namespace CreateExpenseCategory {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateExpenseCategoryDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseCategoryDto;
+  }
+
+  /**
+   * No description
+   * @tags Expense Categories
+   * @name GetExpenseCategory
+   * @summary Get an expense category
+   * @request GET:/api/v1/expense-categories/{id}
+   * @secure
+   * @response `200` `(ExpenseCategoryDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseCategoryDto`
+   */
+  export namespace GetExpenseCategory {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseCategoryDto;
+  }
+
+  /**
+   * @description A new name shows on old expenses too. `isDefault: true` takes the mark from the current default; `false` on that one is refused.
+   * @tags Expense Categories
+   * @name UpdateExpenseCategory
+   * @summary Change an expense category (admin only)
+   * @request PATCH:/api/v1/expense-categories/{id}
+   * @secure
+   * @response `200` `(ExpenseCategoryDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpenseCategoryDto`
+   */
+  export namespace UpdateExpenseCategory {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateExpenseCategoryDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseCategoryDto;
+  }
+
+  /**
    * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
    * @tags Analytics
    * @name AnalyticsOccupancy
@@ -9141,7 +10032,7 @@ export namespace Api {
   }
 
   /**
-   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind.
+   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
    * @tags Analytics
    * @name AnalyticsRevenue
    * @summary Revenue by month or plan (accrual over charges)
@@ -9168,6 +10059,78 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = RevenueBucketDto;
+  }
+
+  /**
+   * @description Received is payments by payment date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
+   * @tags Analytics
+   * @name AnalyticsRunningCosts
+   * @summary Money received and spent, by month (admin)
+   * @request GET:/api/v1/analytics/running-costs
+   * @secure
+   * @response `200` `(RunningCostsMonthDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<RunningCostsMonthDto>`
+   */
+  export namespace AnalyticsRunningCosts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = RunningCostsMonthDto;
+  }
+
+  /**
+   * @description One row per category and month with something in it, under the name the category has today.
+   * @tags Analytics
+   * @name AnalyticsExpenses
+   * @summary Expenses by category and month (admin)
+   * @request GET:/api/v1/analytics/expenses
+   * @secure
+   * @response `200` `(ExpenseBreakdownDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<ExpenseBreakdownDto>`
+   */
+  export namespace AnalyticsExpenses {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpenseBreakdownDto;
   }
 
   /**
@@ -10068,6 +11031,58 @@ export class HsService<SecurityDataType extends unknown> {
     updateLocation: (id: string, data: UpdateLocationDto, params: RequestParams = {}) =>
       this.http.request<LocationDto, ResponseErrorDto | LocationDto>({
         path: `/api/v1/locations/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The seller's details on invoices and the invoice defaults.
+     *
+     * @tags Business settings
+     * @name GetBusinessSettings
+     * @summary Get the business settings
+     * @request GET:/api/v1/business-settings
+     * @secure
+     * @response `200` `(BusinessSettingsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BusinessSettingsDto`
+     */
+    getBusinessSettings: (params: RequestParams = {}) =>
+      this.http.request<BusinessSettingsDto, ResponseErrorDto | BusinessSettingsDto>({
+        path: `/api/v1/business-settings`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Only the fields sent are changed; null clears a seller detail.
+     *
+     * @tags Business settings
+     * @name UpdateBusinessSettings
+     * @summary Update the business settings
+     * @request PATCH:/api/v1/business-settings
+     * @secure
+     * @response `200` `(BusinessSettingsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BusinessSettingsDto`
+     */
+    updateBusinessSettings: (data: UpdateBusinessSettingsDto, params: RequestParams = {}) =>
+      this.http.request<BusinessSettingsDto, ResponseErrorDto | BusinessSettingsDto>({
+        path: `/api/v1/business-settings`,
         method: "PATCH",
         body: data,
         secure: true,
@@ -11542,11 +12557,11 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description plan_fee, deposit and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+     * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
      *
      * @tags Billing
      * @name CreateCharge
-     * @summary Create a manual charge (one_off / store)
+     * @summary Create a manual charge (one_off / store / deposit given back)
      * @request POST:/api/v1/charges
      * @secure
      * @response `201` `(ChargeDto)` 201
@@ -11630,7 +12645,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line) and draws the next sequential HS-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
      *
      * @tags Billing
      * @name CreateInvoice
@@ -11760,7 +12775,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals from the charges as they stand now. The invoice becomes immutable.
+     * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
      *
      * @tags Billing
      * @name IssueInvoice
@@ -11772,7 +12787,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `403` `((ResponseErrorDto))` 403
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `InvoiceDto`
@@ -11814,7 +12829,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side.
+     * @description Payments accumulate; when Σ payments reach the TTC total the invoice flips to paid. A payment exceeding the remaining balance is rejected (the recording locks the invoice row, so concurrent payments cannot double-settle); a draft must be issued first. recorded_by is the calling staff user, resolved server-side. `withholding` (retenue à la source) is the amount on the client’s certificate: it settles the invoice without being money received, and needs the certificate number as `reference`.
      *
      * @tags Billing
      * @name RecordPayment
@@ -11843,7 +12858,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included.
+     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
      *
      * @tags Billing
      * @name PaymentStats
@@ -11861,6 +12876,32 @@ export class HsService<SecurityDataType extends unknown> {
     paymentStats: (query: PaymentStatsParams, params: RequestParams = {}) =>
       this.http.request<PaymentStatsDto, ResponseErrorDto | PaymentStatsDto>({
         path: `/api/v1/payments/stats`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Every `withholding` payment by payment date, oldest first and not paged, with the total: what the accountant sets off against the company’s own tax. `from` and `to` are calendar days in Tunis time, both included.
+     *
+     * @tags Billing
+     * @name ListWithholdings
+     * @summary Retenues à la source in a date range (admin only)
+     * @request GET:/api/v1/payments/withholdings
+     * @secure
+     * @response `200` `(WithholdingReportDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `WithholdingReportDto`
+     */
+    listWithholdings: (query: ListWithholdingsParams, params: RequestParams = {}) =>
+      this.http.request<WithholdingReportDto, ResponseErrorDto | WithholdingReportDto>({
+        path: `/api/v1/payments/withholdings`,
         method: "GET",
         query: query,
         secure: true,
@@ -13208,6 +14249,258 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Filters by day (`from` and `to`, both included), `category` and `q`, which looks in the description. `total` sums every match, not only this page, and is there for admins only.
+     *
+     * @tags Expenses
+     * @name ListExpenses
+     * @summary List expenses, newest first
+     * @request GET:/api/v1/expenses
+     * @secure
+     * @response `200` `(ExpensePageDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpensePageDto`
+     */
+    listExpenses: (query: ListExpensesParams, params: RequestParams = {}) =>
+      this.http.request<ExpensePageDto, ResponseErrorDto | ExpensePageDto>({
+        path: `/api/v1/expenses`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Dated today and paid in cash unless said otherwise.
+     *
+     * @tags Expenses
+     * @name CreateExpense
+     * @summary Record an expense
+     * @request POST:/api/v1/expenses
+     * @secure
+     * @response `201` `(ExpenseDto)` 201
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseDto`
+     */
+    createExpense: (data: CreateExpenseDto, params: RequestParams = {}) =>
+      this.http.request<ExpenseDto, ResponseErrorDto | ExpenseDto>({
+        path: `/api/v1/expenses`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `from` and `to` are calendar days, both included.
+     *
+     * @tags Expenses
+     * @name ExpenseStats
+     * @summary Money spent in a date range (admin only)
+     * @request GET:/api/v1/expenses/stats
+     * @secure
+     * @response `200` `(ExpenseStatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseStatsDto`
+     */
+    expenseStats: (query: ExpenseStatsParams, params: RequestParams = {}) =>
+      this.http.request<ExpenseStatsDto, ResponseErrorDto | ExpenseStatsDto>({
+        path: `/api/v1/expenses/stats`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Expenses
+     * @name UpdateExpense
+     * @summary Change an expense
+     * @request PATCH:/api/v1/expenses/{id}
+     * @secure
+     * @response `200` `(ExpenseDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseDto`
+     */
+    updateExpense: (id: string, data: UpdateExpenseDto, params: RequestParams = {}) =>
+      this.http.request<ExpenseDto, ResponseErrorDto | ExpenseDto>({
+        path: `/api/v1/expenses/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description It leaves every list and total; the row is kept in the database.
+     *
+     * @tags Expenses
+     * @name DeleteExpense
+     * @summary Delete an expense
+     * @request DELETE:/api/v1/expenses/{id}
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteExpense: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/expenses/${id}`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+ * No description
+ *
+ * @tags Expense Categories
+ * @name ListExpenseCategories
+ * @summary List expense categories in their set order
+ * @request GET:/api/v1/expense-categories
+ * @secure
+ * @response `200` `{
+    results: Array<ExpenseCategoryDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+ */
+    listExpenseCategories: (query: ListExpenseCategoriesParams, params: RequestParams = {}) =>
+      this.http.request<
+        {
+          results: Array<ExpenseCategoryDto>;
+          meta: PageMetaDto;
+        },
+        ResponseErrorDto | void
+      >({
+        path: `/api/v1/expense-categories`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Expense Categories
+     * @name CreateExpenseCategory
+     * @summary Create an expense category (admin only)
+     * @request POST:/api/v1/expense-categories
+     * @secure
+     * @response `201` `(ExpenseCategoryDto)` 201
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseCategoryDto`
+     */
+    createExpenseCategory: (data: CreateExpenseCategoryDto, params: RequestParams = {}) =>
+      this.http.request<ExpenseCategoryDto, ResponseErrorDto | ExpenseCategoryDto>({
+        path: `/api/v1/expense-categories`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Expense Categories
+     * @name GetExpenseCategory
+     * @summary Get an expense category
+     * @request GET:/api/v1/expense-categories/{id}
+     * @secure
+     * @response `200` `(ExpenseCategoryDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseCategoryDto`
+     */
+    getExpenseCategory: (id: string, params: RequestParams = {}) =>
+      this.http.request<ExpenseCategoryDto, ResponseErrorDto | ExpenseCategoryDto>({
+        path: `/api/v1/expense-categories/${id}`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description A new name shows on old expenses too. `isDefault: true` takes the mark from the current default; `false` on that one is refused.
+     *
+     * @tags Expense Categories
+     * @name UpdateExpenseCategory
+     * @summary Change an expense category (admin only)
+     * @request PATCH:/api/v1/expense-categories/{id}
+     * @secure
+     * @response `200` `(ExpenseCategoryDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpenseCategoryDto`
+     */
+    updateExpenseCategory: (id: string, data: UpdateExpenseCategoryDto, params: RequestParams = {}) =>
+      this.http.request<ExpenseCategoryDto, ResponseErrorDto | ExpenseCategoryDto>({
+        path: `/api/v1/expense-categories/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
      *
      * @tags Analytics
@@ -13234,7 +14527,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind.
+     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
      *
      * @tags Analytics
      * @name AnalyticsRevenue
@@ -13252,6 +14545,58 @@ export class HsService<SecurityDataType extends unknown> {
     analyticsRevenue: (query: AnalyticsRevenueParams, params: RequestParams = {}) =>
       this.http.request<RevenueBucketDto, ResponseErrorDto | Array<RevenueBucketDto>>({
         path: `/api/v1/analytics/revenue`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Received is payments by payment date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
+     *
+     * @tags Analytics
+     * @name AnalyticsRunningCosts
+     * @summary Money received and spent, by month (admin)
+     * @request GET:/api/v1/analytics/running-costs
+     * @secure
+     * @response `200` `(RunningCostsMonthDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<RunningCostsMonthDto>`
+     */
+    analyticsRunningCosts: (query: AnalyticsRunningCostsParams, params: RequestParams = {}) =>
+      this.http.request<RunningCostsMonthDto, ResponseErrorDto | Array<RunningCostsMonthDto>>({
+        path: `/api/v1/analytics/running-costs`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description One row per category and month with something in it, under the name the category has today.
+     *
+     * @tags Analytics
+     * @name AnalyticsExpenses
+     * @summary Expenses by category and month (admin)
+     * @request GET:/api/v1/analytics/expenses
+     * @secure
+     * @response `200` `(ExpenseBreakdownDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<ExpenseBreakdownDto>`
+     */
+    analyticsExpenses: (query: AnalyticsExpensesParams, params: RequestParams = {}) =>
+      this.http.request<ExpenseBreakdownDto, ResponseErrorDto | Array<ExpenseBreakdownDto>>({
+        path: `/api/v1/analytics/expenses`,
         method: "GET",
         query: query,
         secure: true,

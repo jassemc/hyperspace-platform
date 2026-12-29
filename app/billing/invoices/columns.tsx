@@ -7,7 +7,7 @@ import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
-import { formatDate, formatPriceHt, todayInTunis } from "@/lib/format"
+import { formatDate, formatPriceHt, formatTtc, todayInTunis } from "@/lib/format"
 import { dueWords } from "@/components/record/account"
 import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "./invoice-status"
 import { leftToPay } from "./left-to-pay"
@@ -69,17 +69,7 @@ export const createColumns = ({
     accessorKey: "totalTtc",
     header: "Total",
     meta: { stacked: `col-start-1 ${third}` },
-    cell: ({ row }) => {
-      const invoice = row.original
-      return (
-        <div className="flex flex-col">
-          <span>{formatPriceHt(invoice.totalTtc)}</span>
-          <span className="text-xs text-muted-foreground">
-            {formatPriceHt(invoice.totalHt)} HT + {formatPriceHt(invoice.totalVat)} VAT
-          </span>
-        </div>
-      )
-    },
+    cell: ({ row }) => <span>{formatTtc(row.original.totalTtc)}</span>,
   },
   {
     accessorKey: "paid",

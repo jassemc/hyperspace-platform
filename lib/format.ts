@@ -32,7 +32,8 @@ export function formatHt(value: number | null | undefined): string {
 
 /** A sum of prices: sums pick up float noise that would print as a third decimal. */
 export function formatSum(value: number): string {
-    return formatPriceHt(Math.round(value * 1000) / 1000)
+    // Plus 0: noise just below zero rounds to -0, which would print its sign.
+    return formatPriceHt(Math.round(value * 1000) / 1000 + 0)
 }
 
 /** What is paid in the end, VAT included, e.g. `190.4 TND TTC`. */

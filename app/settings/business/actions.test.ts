@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({ updateBusinessSettings: vi.fn() }))
+vi.mock("@/lib/service", () => api)
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+
+import type { BusinessSettingsDto } from "@/lib/service/HsService"
+import { updateBusinessAction } from "./actions"
+
+const before = {
+  legalName: "Hyperspace", taxId: "1234567/A/M/000", registrationNumber: "B01", email: "contact@example.com", phone: "71 000 000",
+  iban: "TN5910006035183598478831", address: { street: "12 rue des Oliviers", zip: "7000", city: "Bizerte", country: "Tunisie" },
+  vatRate: 7, stampDuty: 0.6, invoicePrefix: "HYP", paymentDays: 30,
+} as BusinessSettingsDto
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData()
+  const all = {
+    legalName: "Hyperspace", taxId: "1234567/A/M/000", registrationNumber: "B01", email: "contact@example.com", phone: "71 000 000", iban: "TN59 1000 6035 1835 9847 8831",
+    street: "12 rue des Oliviers", zip: "7000", city: "Bizerte", country: "Tunisie",
+    ...fields,
+  }
+  for (const [name, value] of Object.entries(all)) data.set(name, value)
+  return data
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe("saving the business details", () => {
+  it("sends emptied fields as null", async () => {
+    const emptied = { legalName: "", taxId: " ", registrationNumber: "", email: "", phone: "", iban: "" }
+    expect(await updateBusinessAction({}, form(emptied), before)).toEqual({ success: true })
+    expect(api.updateBusinessSettings.mock.calls[0][0]).toMatchObject({
+      legalName: null, taxId: null, registrationNumber: null, email: null, phone: null, iban: null,
+    })
+  })
+
+  it("sends an address as null only when every part is empty", async () => {
+    await updateBusinessAction({}, form({ street: "", zip: "", city: "", country: "" }), before)
+    expect(api.updateBusinessSettings.mock.calls[0][0].address).toBeNull()
+
+    await updateBusinessAction({}, form({ street: "" }), before)
+    expect(api.updateBusinessSettings.mock.calls[1][0].address).toEqual({ street: undefined, zip: "7000", city: "Bizerte", country: "Tunisie" })
+  })
+
+  it("sends only what was changed, so another admin's change stays", async () => {
+    await updateBusinessAction({}, form({ phone: "72 111 111" }), before)
+    expect(api.updateBusinessSettings).toHaveBeenCalledWith({ phone: "72 111 111" })
+  })
+
+  it("sends nothing when nothing was changed, and leaves the billing settings alone", async () => {
+    expect(await updateBusinessAction({}, form({}), before)).toEqual({ success: true })
+    expect(api.updateBusinessSettings).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ iban: "TN59 1000" }, "The IBAN needs TN and 22 digits."],
+    [{ iban: "TN5910006035183598478832" }, "Check the IBAN: one of its digits is wrong."],
+    [{ email: "a@b" }, "Check the email address."],
+  ])("refuses %o in plain words", async (fields, error) => {
+    expect(await updateBusinessAction({}, form(fields as Record<string, string>), before)).toEqual({ success: false, error })
+    expect(api.updateBusinessSettings).not.toHaveBeenCalled()
+  })
+})

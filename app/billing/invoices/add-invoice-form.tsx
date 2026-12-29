@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -12,13 +13,15 @@ import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/f
 import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
-import { createInvoiceAction, type ActionState } from "./actions"
+import { createInvoiceAction, type CreatedState } from "./actions"
+import { dueWithoutChoice } from "./due-date"
 import { invoiceTotals } from "./invoice-selection"
 
 const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
+  business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
 }
 
 interface AddInvoiceFormProps {
@@ -73,11 +76,13 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
+  const stampDuty = useStampDuty()
+  const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
-  const { save, pending, error, state } = useFormSave<ActionState>({
+  const { save, pending, error, state } = useFormSave<CreatedState>({
     action: createInvoiceAction,
-    done: "Invoice created",
+    done: ({ dueAt: due }) => (due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
     onClose,
@@ -106,12 +111,16 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           <SummaryFacts
             facts={[
               { label: "Customer", value: customer?.title },
-              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : "Today" },
+              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label },
             ]}
           />
           {ticked.length > 0 && (
             <SummarySection>
-              <SummaryPrice {...invoiceTotals(ticked)} totalLabel="To pay" />
+              <SummaryPrice
+                {...invoiceTotals(ticked, stampDuty ?? 0)}
+                totalLabel="To pay"
+                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+              />
             </SummarySection>
           )}
           <SaveBlock
@@ -178,13 +187,13 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
 
       <DayField
         label="To pay by"
-        hint="Leave it empty and it is due today."
+        hint={due.hint}
         className="sm:max-w-xs"
         name="dueAt"
         value={dueAt}
         onChange={setDueAt}
         min={businessToday()}
-        placeholder="Today"
+        placeholder={due.label}
         clearable
       />
     </FormDialog>

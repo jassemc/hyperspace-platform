@@ -136,7 +136,7 @@ export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProp
       <HomeLink />
       <nav aria-label="Main" className="flex flex-col gap-3">
         {navigation.map((group) => (
-          <Group key={group.title ?? "daily"} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
+          <Group key={group.items[0].url} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
         ))}
       </nav>
       <div className="mt-auto border-t pt-3">
