@@ -3,13 +3,13 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { SelectField, TextField } from "@/components/form/fields"
+import { DayField, SelectField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
-import { formatSum } from "@/lib/format"
+import { businessToday, formatSum } from "@/lib/format"
 import type { PaymentMethod } from "@/lib/service/HsService"
 import { recordPaymentAction } from "./actions"
-import { PAYMENT_METHODS, referenceField, startPayment, withMethod } from "./payment-methods"
+import { missingCertificate, paidAtOf, PAYMENT_METHODS, referenceField, startPayment, withMethod } from "./payment-methods"
 
 /** The API's refusals for a payment, in the UI's words. */
 const PAYMENT_PROBLEMS: Record<string, string> = {
@@ -56,6 +56,8 @@ export function RecordPaymentDialog({
       formData.set("amount", amount)
       formData.set("method", method)
       if (reference) formData.set("reference", reference)
+      const paidAt = paidAtOf(fields)
+      if (paidAt) formData.set("paidAt", paidAt)
 
       const result = await recordPaymentAction({}, formData)
       if (result.success) {
@@ -78,8 +80,7 @@ export function RecordPaymentDialog({
   const paid = Number(amount)
   const rest = Math.round((invoice.outstanding - paid) * 1000) / 1000
   const wrong = amount.trim() === "" || !(paid > 0) ? "Type an amount above 0." : rest < 0 ? `Only ${formatSum(invoice.outstanding)} is left to pay.` : null
-  const { required, ...referenceText } = referenceField(method)
-  const missing = wrong ?? (required && !reference.trim() ? "Type the certificate number." : null)
+  const missing = wrong ?? missingCertificate(fields)
 
   return (
     <FormDialog
@@ -111,10 +112,20 @@ export function RecordPaymentDialog({
       </div>
       <TextField
         name="reference"
-        {...referenceText}
+        {...referenceField(method)}
         value={reference}
         onChange={(event) => setFields({ ...fields, reference: event.target.value })}
       />
+      {method === "withholding" && (
+        <DayField
+          label="Date on the certificate"
+          hint="It decides the month and year your accountant counts it in."
+          name="certificateDay"
+          value={fields.certificateDay}
+          onChange={(certificateDay) => setFields({ ...fields, certificateDay })}
+          max={businessToday()}
+        />
+      )}
     </FormDialog>
   )
 }

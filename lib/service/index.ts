@@ -60,6 +60,7 @@ import type {
   ListResourceRatesParams,
   ListResourceTypesParams,
   ListResourcesParams,
+  ListWithholdingsParams,
   MemberStatsParams,
   MembershipStatsParams,
   OnboardLeadDto,
@@ -366,6 +367,10 @@ export async function recordPayment(id: string, data: CreatePaymentDto, params?:
 
 export async function getPaymentStats(query: PaymentStatsParams, params?: RequestParams) {
   return hsService.api.paymentStats(query, params);
+}
+
+export async function getListWithholdings(query: ListWithholdingsParams, params?: RequestParams) {
+  return hsService.api.listWithholdings(query, params);
 }
 
 export async function getListCredits(query: ListCreditsParams, params?: RequestParams) {

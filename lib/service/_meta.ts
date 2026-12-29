@@ -902,6 +902,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "listWithholdings",
+      path: "/api/v1/payments/withholdings",
+      functionName: "getListWithholdings",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "ListWithholdingsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(WithholdingReportDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "listCredits",
       path: "/api/v1/credits",
       functionName: "getListCredits",

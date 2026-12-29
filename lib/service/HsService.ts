@@ -1974,6 +1974,24 @@ export interface CreateChargeDto {
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
 
+export interface WithholdingDto {
+  /**
+   * The number on the client's certificate.
+   * @example "RS-2026-0117"
+   */
+  certificateNumber: string;
+  /**
+   * Withheld, in dinars.
+   * @example 17.85
+   */
+  amount: number;
+  /**
+   * When it was recorded, or the date given for it.
+   * @format date-time
+   */
+  paidAt: string;
+}
+
 export interface InvoiceDto {
   /**
    * Unique identifier
@@ -2020,10 +2038,12 @@ export interface InvoiceDto {
    */
   totalTtc: number;
   /**
-   * Σ recorded payments (settlement progress).
+   * Σ recorded payments, tax withheld included (settlement progress).
    * @example 200
    */
   paid: number;
+  /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
+  withholdings?: Array<WithholdingDto>;
   /** The frozen line items (auditable per-line VAT). */
   charges: Array<ChargeDto>;
   /**
@@ -2157,6 +2177,48 @@ export interface PaymentStatsDto {
    * @example 2150
    */
   receivedTtc: number;
+}
+
+export interface WithholdingRowDto {
+  /**
+   * The number on the client's certificate.
+   * @example "RS-2026-0117"
+   */
+  certificateNumber: string;
+  /**
+   * Withheld, in dinars.
+   * @example 17.85
+   */
+  amount: number;
+  /**
+   * When it was recorded, or the date given for it.
+   * @format date-time
+   */
+  paidAt: string;
+  /**
+   * The payment it was recorded as.
+   * @format uuid
+   */
+  id: string;
+  /** @format uuid */
+  invoiceId: string;
+  /** @example "HS-2026-0042" */
+  invoiceNumber: string;
+  /**
+   * The client as printed on the invoice.
+   * @example "Atelier Nord SARL"
+   */
+  customerName: string;
+}
+
+export interface WithholdingReportDto {
+  /**
+   * Sum of the rows, in dinars.
+   * @example 17.85
+   */
+  total: number;
+  /** Every withholding of the range, oldest first. */
+  rows: Array<WithholdingRowDto>;
 }
 
 export interface CreditTransactionDto {
@@ -5019,6 +5081,21 @@ export interface PaymentStatsParams {
   to: string;
 }
 
+export interface ListWithholdingsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
 export interface ListCreditsParams {
   /**
    * The number of items to skip before starting to collect the result set, starting from 0.
@@ -7651,6 +7728,42 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = PaymentStatsDto;
+  }
+
+  /**
+   * @description Every `withholding` payment by payment date, oldest first and not paged, with the total: what the accountant sets off against the company’s own tax. `from` and `to` are calendar days in Tunis time, both included.
+   * @tags Billing
+   * @name ListWithholdings
+   * @summary Retenues à la source in a date range (admin only)
+   * @request GET:/api/v1/payments/withholdings
+   * @secure
+   * @response `200` `(WithholdingReportDto)` 200
+   * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `WithholdingReportDto`
+   */
+  export namespace ListWithholdings {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = WithholdingReportDto;
   }
 
   /**
@@ -12043,6 +12156,32 @@ export class HsService<SecurityDataType extends unknown> {
     paymentStats: (query: PaymentStatsParams, params: RequestParams = {}) =>
       this.http.request<PaymentStatsDto, ResponseErrorDto | PaymentStatsDto>({
         path: `/api/v1/payments/stats`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Every `withholding` payment by payment date, oldest first and not paged, with the total: what the accountant sets off against the company’s own tax. `from` and `to` are calendar days in Tunis time, both included.
+     *
+     * @tags Billing
+     * @name ListWithholdings
+     * @summary Retenues à la source in a date range (admin only)
+     * @request GET:/api/v1/payments/withholdings
+     * @secure
+     * @response `200` `(WithholdingReportDto)` 200
+     * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `WithholdingReportDto`
+     */
+    listWithholdings: (query: ListWithholdingsParams, params: RequestParams = {}) =>
+      this.http.request<WithholdingReportDto, ResponseErrorDto | WithholdingReportDto>({
+        path: `/api/v1/payments/withholdings`,
         method: "GET",
         query: query,
         secure: true,

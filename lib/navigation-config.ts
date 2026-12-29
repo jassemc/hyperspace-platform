@@ -45,6 +45,7 @@ export const navigation: NavGroup[] = [
     items: [
       { title: "Invoices", url: "/billing/invoices" },
       { title: "Charges", url: "/billing/charges" },
+      { title: "Retenue à la source", url: "/billing/withholdings", adminOnly: true },
       { title: "Plans", url: "/space/plan" },
       { title: "Plan categories", url: "/settings/plan-categories" },
       { title: "Room prices", url: "/billing/resource-rates" },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatHt, formatRelativeTime, nextDay } from "./format"
+import { formatHt, formatRelativeTime, nextDay, formatSum } from "./format"
 
 /**
  * #87 (O-01): "which website requests came in over the weekend" is the
@@ -62,5 +62,11 @@ describe("formatHt", () => {
     expect(formatHt(240)).toBe("240 TND HT")
     expect(formatHt(0)).toBe("0 TND HT")
     expect(formatHt(null)).toBe("-")
+  })
+})
+
+describe("formatSum", () => {
+  it("shows no minus sign for float noise around zero", () => {
+    expect(formatSum(0.3 - (0.1 + 0.2))).toBe("0 TND")
   })
 })
