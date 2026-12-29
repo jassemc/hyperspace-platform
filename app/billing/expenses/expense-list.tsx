@@ -9,7 +9,7 @@ import { RowButton } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import { formatCalendarDate, formatSum } from "@/lib/format"
 import type { ExpenseCategoryDto, ExpenseDto } from "@/lib/service/HsService"
-import { ExpenseLine } from "./expense-line"
+import { ExpenseForm } from "./expense-form"
 import { EXPENSE_METHODS } from "./expense-values"
 import { MonthSelect } from "./month-select"
 
@@ -35,11 +35,8 @@ export function ExpenseList({
   month: string
   today: string
 }>) {
-  /** The line that is open: for a new expense, for the one with this id, or none. */
-  const [open, setOpen] = useState<"new" | string | null>(null)
-  const close = () => setOpen(null)
-  // An expense moved to another month takes its line with it.
-  if (open && open !== "new" && expenses && !expenses.some(({ id }) => id === open)) close()
+  /** What the form is open for: a new expense, this one, or nothing. */
+  const [open, setOpen] = useState<"new" | ExpenseDto | null>(null)
 
   return (
     <div className="w-full pt-6 pb-8">
@@ -65,17 +62,7 @@ export function ExpenseList({
             options: (categories ?? []).map(({ id, name }) => ({ value: id, label: name })),
           },
         ]}
-        pinned={
-          open === "new" && (
-            <div className="rounded-xl border bg-secondary/50 p-4">
-              <ExpenseLine categories={categories} onClose={close} />
-            </div>
-          )
-        }
-        rowForm={(expense) =>
-          expense.id === open && <ExpenseLine expense={expense} categories={categories} onClose={close} />
-        }
-        onRowClick={({ id }) => setOpen(id)}
+        onRowClick={setOpen}
         footer={
           total !== undefined && (
             <p className="flex justify-between gap-4 border-t bg-muted/50 px-4 py-3 font-bold">
@@ -106,7 +93,7 @@ export function ExpenseList({
             id: "description",
             header: "What",
             meta: { className: "whitespace-normal wrap-anywhere", stacked: "col-start-1 row-start-1" },
-            cell: ({ row }) => <RowButton onClick={() => setOpen(row.original.id)}>{row.original.description}</RowButton>,
+            cell: ({ row }) => <RowButton onClick={() => setOpen(row.original)}>{row.original.description}</RowButton>,
           },
           {
             id: "method",
@@ -122,6 +109,9 @@ export function ExpenseList({
           },
         ]}
       />
+      {open && (
+        <ExpenseForm expense={open === "new" ? undefined : open} categories={categories} onClose={() => setOpen(null)} />
+      )}
     </div>
   )
 }

@@ -1,7 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
+import { useRef, useState } from "react"
 import { DayField, SelectField, TextField } from "@/components/form/fields"
+import { FormDialog } from "@/components/form/form-dialog"
+import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
 import type { ActionState } from "@/lib/action-state"
@@ -19,12 +21,13 @@ function firstCategory(categories: ExpenseCategoryDto[]): string {
   return start?.id ?? ""
 }
 
-/** One expense, from the receipt in hand. For a new one it stays open for the next receipt. */
-export function ExpenseLine({
+/** One expense, from the receipt in hand. Mount it only while open: it starts from its props once. */
+export function ExpenseForm({
   expense,
   categories: loaded,
   onClose,
 }: Readonly<{
+  /** The one to change. A new one without it. */
   expense?: ExpenseDto
   /** Null when they could not be loaded. */
   categories: ExpenseCategoryDto[] | null
@@ -41,8 +44,9 @@ export function ExpenseLine({
   const [wrongAmount, setWrongAmount] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+  /** The form stays for the next receipt once this one is saved. */
+  const another = useRef(false)
   const focusAmount = () => form.current?.querySelector<HTMLInputElement>("#amount")?.focus()
-  useEffect(focusAmount, [])
 
   const { save, pending, error } = useFormSave<ActionState>({
     action: expense ? updateExpenseAction : createExpenseAction,
@@ -54,8 +58,8 @@ export function ExpenseLine({
     },
     fallback: "Could not save the expense. Try again.",
     onClose: () => {
-      if (expense) return onClose()
-      rememberCategory(category)
+      if (!expense) rememberCategory(category)
+      if (!another.current) return onClose()
       setAmount("")
       setDescription("")
       focusAmount()
@@ -63,55 +67,84 @@ export function ExpenseLine({
   })
 
   const read = parseAmount(amount)
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const submit = (data: FormData, stay = false) => {
     if (pending) return
     if (read === null) {
       setWrongAmount(true)
       focusAmount()
       return
     }
-    save(new FormData(event.currentTarget))
+    another.current = stay
+    save(data)
   }
-  const closeOnEscape = (event: KeyboardEvent<HTMLFormElement>) => {
-    // An open calendar closes first, and does so itself.
-    const inCalendar = (event.target as Element).closest("[data-own-escape]")
-    if (event.key === "Escape" && !inCalendar && !deleting && !pending) onClose()
+  const recordAnother = () => {
+    if (form.current?.reportValidity()) submit(new FormData(form.current), true)
   }
 
   return (
     <>
-      <form
-        ref={form}
-        aria-label={expense ? "Change the expense" : "Record an expense"}
-        onSubmit={submit}
-        onKeyDown={closeOnEscape}
-        className="grid gap-4 @2xl:grid-cols-[10rem_14rem_1fr]"
+      <FormDialog
+        small
+        title={expense ? "Edit expense" : "Record expense"}
+        description={expense ? undefined : "What the space paid, as it is on the receipt."}
+        // The answer decides what happens next, so it cannot be closed before.
+        onClose={() => !pending && onClose()}
+        onSubmit={(data) => submit(data)}
+        formRef={form}
+        aside={
+          <>
+            <SaveBlock
+              label={expense ? "Save changes" : "Record expense"}
+              pending={pending}
+              missing={categories.length === 0 ? "Could not load the categories. Reload to try again." : null}
+              error={error}
+            />
+            {expense ? (
+              <Button type="button" variant="ghost" size="touch" className="text-destructive" disabled={pending} onClick={() => setDeleting(true)}>
+                Delete expense
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="touch" disabled={pending || categories.length === 0} onClick={recordAnother}>
+                Record and add another
+              </Button>
+            )}
+          </>
+        }
       >
         {expense && <input type="hidden" name="id" value={expense.id} />}
-        <TextField
-          name="amount"
-          label="Amount in TND"
-          placeholder="86.400"
-          inputMode="decimal"
-          autoComplete="off"
-          value={amount}
-          readOnly={pending}
-          onChange={(event) => {
-            setAmount(event.target.value)
-            setWrongAmount(false)
-          }}
-          problem={wrongAmount ? "Type an amount above zero, like 86.400." : null}
-          // The list writes 1,200 for a thousand, and here a comma starts the millimes.
-          hint={read !== null && amount.includes(",") && `This is ${formatSum(read)}.`}
-          required
-        />
-        <SelectField name="categoryId" label="Category" value={category} onChange={(event) => setCategory(event.target.value)} required>
-          {!category && <option value="">Choose one</option>}
-          {categories.map(({ id, name }) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </SelectField>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            name="amount"
+            label="Amount, in TND"
+            placeholder="86.400"
+            inputMode="decimal"
+            autoComplete="off"
+            value={amount}
+            readOnly={pending}
+            onChange={(event) => {
+              setAmount(event.target.value)
+              setWrongAmount(false)
+            }}
+            problem={wrongAmount ? "Type an amount above zero, like 86.400." : null}
+            // The list writes 1,200 for a thousand, and here a comma starts the millimes.
+            hint={read !== null && amount.includes(",") && `This is ${formatSum(read)}.`}
+            required
+            data-autofocus
+          />
+          <SelectField
+            name="categoryId"
+            label="Category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            hint={expense && loaded === null && "The other categories could not be loaded."}
+            required
+          >
+            {!category && <option value="">Choose one</option>}
+            {categories.map(({ id, name }) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </SelectField>
+        </div>
         <TextField
           name="description"
           label="What"
@@ -125,34 +158,15 @@ export function ExpenseLine({
           title="What was bought, and from whom"
           required
         />
-        <div className="grid items-start gap-4 @lg:grid-cols-2 @2xl:col-span-2">
-          {/* The calendar needs more room than its column has. Nothing is drawn beside it there. */}
-          <DayField name="spentOn" label="Date" value={day} onChange={(next) => setPicked(next === today && !expense ? null : next)} max={today} className="grid-cols-1 @2xl:[&_[data-own-escape]]:w-80" />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <DayField name="spentOn" label="Date" value={day} onChange={(next) => setPicked(next === today && !expense ? null : next)} max={today} />
           <SelectField name="method" label="Paid by" defaultValue={expense?.method ?? "cash"}>
             {EXPENSE_METHODS.map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </SelectField>
         </div>
-        <div className="flex flex-wrap items-center gap-3 @2xl:justify-end @2xl:self-end">
-          {expense && (
-            <Button type="button" variant="ghost" size="touch" className="text-destructive" disabled={pending} onClick={() => setDeleting(true)}>
-              Delete
-            </Button>
-          )}
-          <Button type="button" variant="outline" size="touch" onClick={onClose}>
-            {expense ? "Cancel" : "Close"}
-          </Button>
-          <Button type="submit" size="touch" disabled={pending || categories.length === 0} className="min-w-24">
-            {pending ? "Saving…" : expense ? "Save" : "Add"}
-          </Button>
-        </div>
-        {(error || loaded === null) && (
-          <p role="alert" className="font-semibold text-destructive @2xl:col-span-3">
-            {error ?? "Could not load the categories. Reload to try again."}
-          </p>
-        )}
-      </form>
+      </FormDialog>
       {expense && <DeleteExpenseAlert expense={expense} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />}
     </>
   )
