@@ -28,6 +28,8 @@ export function DayPicker({ id, title, name, value, onChange, min, max, placehol
   const { open, field, button, toggle, close } = useDayPanel()
   const today = businessToday()
   const shortcuts: [string, string][] = [
+    // Only for a day that cannot be later than some day: something that has happened.
+    ...(max ? ([["Yesterday", addDays(today, -1)]] satisfies [string, string][]) : []),
     ["Today", today],
     ["Tomorrow", addDays(today, 1)],
   ]

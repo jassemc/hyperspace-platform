@@ -68,7 +68,7 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
             title="Amenity"
             hint="Choose the one it stands for, and the extra gets its icon. It can also have none."
             findLabel="Find an amenity"
-            empty="There are no amenities yet. Add them under Space."
+            empty="There are no amenities yet. Add them under Settings, Catalog."
             tags={icons}
             loading={amenities.items === null}
             failed={amenities.failed}

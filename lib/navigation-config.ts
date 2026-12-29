@@ -3,6 +3,8 @@ export interface NavItem {
   url: string
   /** Left out of the menu for everyone else. The page and the API check again. */
   adminOnly?: boolean
+  /** The lists that share this entry, its own among them. */
+  pages?: { title: string; url: string }[]
 }
 
 export interface NavGroup {
@@ -20,6 +22,13 @@ export const roomTypeUrl = (slug: string) => `${ROOMS_URL}?type=${slug}`
 /** One room, open in its list. Without its type it opens in the list of all rooms. */
 export const roomUrl = (id: string, typeSlug?: string) =>
   typeSlug ? `${roomTypeUrl(typeSlug)}&room=${id}` : `${ROOMS_URL}?room=${id}`
+
+export const CATALOG = [
+  { title: "Room types", url: "/settings/resource-types" },
+  { title: "Amenities", url: "/settings/amenities" },
+  { title: "Plan categories", url: "/settings/plan-categories" },
+  { title: "Expense categories", url: "/settings/expense-categories" },
+]
 
 export const navigation: NavGroup[] = [
   {
@@ -45,23 +54,28 @@ export const navigation: NavGroup[] = [
     items: [
       { title: "Invoices", url: "/billing/invoices" },
       { title: "Charges", url: "/billing/charges" },
+      { title: "Expenses", url: "/billing/expenses" },
       { title: "Retenue à la source", url: "/billing/withholdings", adminOnly: true },
       { title: "Plans", url: "/space/plan" },
-      { title: "Plan categories", url: "/settings/plan-categories" },
       { title: "Room prices", url: "/billing/resource-rates" },
       { title: "Extras", url: "/settings/extras" },
       { title: "Discounts", url: "/billing/discounts" },
-      { title: "Business", url: "/settings/business" },
     ],
   },
   {
     title: "Space",
     items: [
-      { title: "Location", url: "/settings/locations" },
       // The menu shows an entry for each room type in its place.
       { title: "Rooms and desks", url: ROOMS_URL },
-      { title: "Room types", url: "/settings/resource-types" },
-      { title: "Amenities", url: "/settings/amenities" },
+    ],
+  },
+  {
+    title: "Settings",
+    items: [
+      { title: "Business", url: "/settings/business" },
+      { title: "Location & hours", url: "/settings/locations" },
+      { title: "Billing", url: "/settings/billing" },
+      { title: "Catalog", url: CATALOG[0].url, pages: CATALOG },
     ],
   },
 ]
@@ -78,7 +92,7 @@ export function activeUrl(pathname: string, roomType?: string | null): string | 
   if (pathname === ROOMS_URL && roomType) return roomTypeUrl(roomType)
   return navigation
     .flatMap((group) => group.items)
-    .find(({ url }) => pathname === url || pathname.startsWith(`${url}/`))?.url
+    .find(({ url, pages = [{ url }] }) => pages.some((page) => pathname === page.url || pathname.startsWith(`${page.url}/`)))?.url
 }
 
 /** Whether this page is one of the section's. */

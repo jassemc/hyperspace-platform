@@ -3,11 +3,11 @@
 import { createContext, use, type ReactNode } from "react"
 import type { BusinessSettingsDto } from "@/lib/service/HsService"
 
-type Defaults = Pick<BusinessSettingsDto, "vatRate" | "stampDuty">
+type Defaults = Pick<BusinessSettingsDto, "vatRate" | "stampDuty" | "paymentDays">
 
 const Settings = createContext<Promise<Defaults | undefined> | null>(null)
 
-/** Gives the forms inside it the VAT rate and the timbre; undefined when they could not be loaded. */
+/** Gives the forms inside it the billing settings; undefined when they could not be loaded. */
 export function BillingDefaults({
   settings,
   children,
@@ -28,4 +28,9 @@ export function useVatDefault(): number {
 /** The timbre fiscal a new invoice gets, in TND. Undefined when it could not be loaded. */
 export function useStampDuty(): number | undefined {
   return useDefaults()?.stampDuty
+}
+
+/** The days a client has to pay a new invoice. Undefined when they could not be loaded. */
+export function usePaymentDays(): number | undefined {
+  return useDefaults()?.paymentDays
 }

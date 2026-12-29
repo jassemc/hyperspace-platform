@@ -5,8 +5,8 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { isAdmin } from "@/lib/auth/role"
 import { businessToday, formatAmount, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import { getChargeStats, getInvoiceStats, getPaymentStats } from "@/lib/service"
-import type { ChargeStatsDto, InvoiceStatsDto, PaymentStatsDto } from "@/lib/service/HsService"
+import { getChargeStats, getExpenseStats, getInvoiceStats, getPaymentStats } from "@/lib/service"
+import type { ChargeStatsDto, ExpenseStatsDto, InvoiceStatsDto, PaymentStatsDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { moneyPeriods } from "./money-periods"
 import { SectionTitle } from "./section"
@@ -19,7 +19,7 @@ export async function Money() {
   return (
     <section className="px-4 pt-8 md:px-8">
       <SectionTitle>Money in {periods.month}</SectionTitle>
-      <Suspense fallback={<Skeleton className="mt-3 h-28 w-full max-md:h-80" />}>
+      <Suspense fallback={<Skeleton className="mt-3 h-28 w-full max-xl:h-56 max-md:h-105" />}>
         <Figures periods={periods} />
       </Suspense>
     </section>
@@ -27,15 +27,18 @@ export async function Money() {
 }
 
 async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyPeriods> }>) {
-  const [received, before, invoices, charges] = await Promise.all([
+  const { to: today } = periods.soFar
+  const [received, before, invoices, charges, spent, spentToday] = await Promise.all([
     loadOrNull("money received", getPaymentStats(periods.soFar) as Promise<PaymentStatsDto>),
     loadOrNull("money received last month", getPaymentStats(periods.before) as Promise<PaymentStatsDto>),
     loadOrNull("invoice totals", getInvoiceStats() as Promise<InvoiceStatsDto>),
     loadOrNull("charge totals", getChargeStats() as Promise<ChargeStatsDto>),
+    loadOrNull("money spent", getExpenseStats(periods.soFar) as Promise<ExpenseStatsDto>),
+    loadOrNull("money spent today", getExpenseStats({ from: today, to: today }) as Promise<ExpenseStatsDto>),
   ])
 
   return (
-    <div className="mt-3 grid gap-0.75 overflow-hidden rounded-lg md:grid-cols-[1.6fr_1.15fr_1fr]">
+    <div className="mt-3 grid gap-0.75 overflow-hidden rounded-lg md:grid-cols-2 xl:grid-cols-[1.5fr_1.15fr_1fr_1fr]">
       <Figure
         title="Received"
         href="/billing/invoices?status=paid"
@@ -55,6 +58,9 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
       </Figure>
       <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges?.uninvoicedHt} unit="TND HT" className="bg-accent">
         Not on an invoice yet
+      </Figure>
+      <Figure title="Spent" href="/billing/expenses" amount={spent?.spent} className="bg-secondary">
+        {spentToday ? `${formatPriceHt(spentToday.spent)} today` : "Today could not be loaded"}
       </Figure>
     </div>
   )

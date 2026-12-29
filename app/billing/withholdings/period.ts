@@ -2,7 +2,8 @@ import type { DateRange } from "@/app/reports/report-range"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-const isDay = (value: string | null | undefined): value is string =>
+/** A real day, as `YYYY-MM-DD`. */
+export const isDay = (value: string | null | undefined): value is string =>
   Boolean(value && DAY.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value))
 
 export interface NamedPeriod extends DateRange {

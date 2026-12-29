@@ -128,6 +128,8 @@ interface DataTableProps<TData, TValue> {
     aside?: React.ReactNode
     /** The row whose record is open beside the list. */
     selectedRow?: (row: TData) => boolean
+    /** Closes the list, under its last row, e.g. a total. */
+    footer?: React.ReactNode
     /** Opens the record from anywhere on its row. The name stays the way in by keyboard. */
     onRowClick?: (row: TData) => void
     /**
@@ -191,6 +193,7 @@ export function DataTable<TData, TValue>({
     tools,
     aside,
     selectedRow,
+    footer,
     onRowClick,
     serverSearch = false,
     searchPlaceholder = "Find a name",
@@ -653,6 +656,7 @@ export function DataTable<TData, TValue>({
                         )}
                     </TableBody>
                 </Table>
+                {data.length > 0 && footer}
                 </div>
                 )}
 
