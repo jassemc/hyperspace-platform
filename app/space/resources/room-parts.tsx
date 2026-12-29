@@ -30,7 +30,7 @@ export function AmenityTags({ amenities }: Readonly<{ amenities: ResourceDto["am
 
 /**
  * Today's bookings as a bar from opening to closing: blue is booked, yellow
- * waits for an answer, the line is now. The words beside it say the same.
+ * waits for an answer, dark is out of use, the line is now. The words beside it say the same.
  */
 export function DayBar({
   day,
@@ -42,6 +42,13 @@ export function DayBar({
   return (
     <div aria-hidden="true">
       <div className="relative h-3 rounded-sm bg-tint">
+        {day.closures.map(({ id, startMs, endMs }) => (
+          <span
+            key={id}
+            className="absolute inset-y-0 min-w-1 rounded-sm bg-blue-950"
+            style={{ left: `${((startMs - day.startMs) / (day.endMs - day.startMs)) * 100}%`, width: `${((endMs - startMs) / (day.endMs - day.startMs)) * 100}%` }}
+          />
+        ))}
         {day.blocks.map(({ id, left, width, waiting }) => (
           <span
             key={id}

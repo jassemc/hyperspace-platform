@@ -29,6 +29,17 @@ describe("todayFact", () => {
   })
 })
 
+describe("todayFact of a room out of use", () => {
+  const blocked = (from: string, to: string) => ({ ...day(block("15:00", "16:00")), closures: [block(from, to)] })
+  it("says so, and until when", () => {
+    expect(todayFact(blocked("09:00", "12:00"), at("10:00")).value).toBe("Blocked until 12:00")
+    expect(todayFact(blocked("09:00", "18:00"), at("10:00")).value).toBe("Blocked for the rest of the day")
+  })
+  it("is free only until it starts", () => {
+    expect(todayFact(blocked("12:00", "13:00"), at("10:00")).value).toBe("Free until 12:00")
+  })
+})
+
 describe("holderFact", () => {
   const held = (startsAt: string, endsAt: string | null, customer: string | null) => ({ startsAt, endsAt, customer })
 
@@ -154,6 +165,7 @@ describe("roomDay", () => {
     bookings: [
       { id: "b", startsAt: "2026-12-28T09:00:00Z", endsAt: "2026-12-28T10:00:00Z", status: "pending" as const, title: null, customerName: "Amira" },
     ],
+    blocks: [],
   }
 
   it("draws the bookings that came with the room, and is open until midnight", () => {

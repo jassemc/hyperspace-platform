@@ -15,11 +15,12 @@ import {
 // Not redefined here: this is the third caller, and three copies of a
 // "today, in the location's zone" helper is how one of them drifts.
 import { todayIn } from "@/components/booking/calendar/types"
+import type { BookedSlot } from "@/lib/availability"
 import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { cn } from "@/lib/utils"
 import { DayTimeline } from "./day-timeline"
 import { durationLabel, FreeTimes } from "./free-times"
-import { earliestStart, openStarts, timeProblem } from "./open-times"
+import { freeFrom, nextFreeDay, timeProblem } from "./open-times"
 import { draftDurationMinutes, moveToDay, type SlotDraft } from "./slot-draft"
 import { TypedTimes } from "./typed-times"
 import { monthOf, useMonthAvailability } from "./use-month-availability"
@@ -54,13 +55,18 @@ function dayStatusLabel(
   date: string,
   count: number,
   day: AvailabilityDayDto | undefined,
+  taken: BookedSlot[],
   nowMs: number,
   timeZone: string
 ): string {
   if (count > 0) return `${count} free`
   if (!day || day.windows.length === 0) return "Closed"
   const dayEnd = Math.max(...day.windows.map((w) => wallClockToUtcMs(date, w.close, timeZone)))
-  return nowMs >= dayEnd ? "Past" : "Fully booked"
+  if (nowMs >= dayEnd) return "Past"
+  const blocked = taken.some(
+    (one) => one.blocked && Date.parse(one.startsAt) < dayEnd && Date.parse(one.endsAt) > wallClockToUtcMs(date, "00:00", timeZone)
+  )
+  return blocked ? "Blocked or booked" : "Fully booked"
 }
 
 const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
@@ -106,15 +112,6 @@ export function BookingSlotPicker({
   // Not re-read on an interval — a slot list that silently drops its
   // first row mid-click is worse than one a few minutes stale.
   const [nowMs] = useState(() => Date.now())
-
-  // The earliest navigable month: today's, unless the initial value (a
-  // reschedule already in the past) starts before it — fixed at mount, not
-  // re-tracked as the user pages, or paging itself would keep dragging the
-  // floor backwards with them and never actually bound anything.
-  const [minMonth] = useState(() => {
-    const valueMonth = monthOf(value?.startsAt || today)
-    return valueMonth < today.slice(0, 7) ? valueMonth : today.slice(0, 7)
-  })
 
   // The invariant "a slot belongs to the resource it was picked for" lives
   // here, not in the caller: switching resources already invalidates the
@@ -182,7 +179,7 @@ export function BookingSlotPicker({
       const dayWindows = availability.days.find((entry) => entry.date === day)
       if (!dayWindows) return []
       return startOptionsForDuration(
-        freeRangesForDay(dayWindows, availability.bookings, nowMs, timeZone),
+        freeRangesForDay(dayWindows, availability.bookings, freeFrom(day, today, nowMs), timeZone),
         minutes
       ).filter(
         // Both edges, not just the start: a slot whose start lands
@@ -195,7 +192,7 @@ export function BookingSlotPicker({
           roundTripsCleanly(slot.endUtc, timeZone)
       )
     },
-    [availability, activeDuration, nowMs, timeZone]
+    [availability, activeDuration, nowMs, timeZone, today]
   )
 
   const startOptions = useMemo(
@@ -216,18 +213,15 @@ export function BookingSlotPicker({
       new Map(
         (availability?.days ?? []).map((day) => [
           day.date,
-          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, nowMs, timeZone),
+          dayStatusLabel(day.date, countByDay.get(day.date) ?? 0, day, availability?.bookings ?? [], freeFrom(day.date, today, nowMs), timeZone),
         ])
       ),
-    [availability, countByDay, nowMs, timeZone]
+    [availability, countByDay, nowMs, timeZone, today]
   )
 
   // Where to send the user when the selected day has nothing left —
   // the month's next day with bookable time (public wizard's rule).
-  const nextOpenDay = useMemo(() => {
-    const open = [...countByDay].filter(([day, count]) => count > 0 && day.startsWith(month)).map(([day]) => day)
-    return open.find((day) => !date || day > date) ?? open[0] ?? null
-  }, [countByDay, month, date])
+  const nextOpenDay = useMemo(() => nextFreeDay(countByDay, month, date, today), [countByDay, month, date, today])
 
   const selectedSlot: Slot | null = useMemo(() => {
     if (!value?.startsAt || !value.endsAt) return null
@@ -267,9 +261,7 @@ export function BookingSlotPicker({
   }
 
   const shownDay = date?.startsWith(month) ? date : null
-  // Only a new booking has to start from now on: one that has begun can still be made longer.
-  const earliest = excludeBookingId ? null : earliestStart(nowMs, timeZone)
-  const problem = timeProblem(availability, value, timeZone, earliest)
+  const problem = timeProblem(availability, value, timeZone)
   const closedOn = (day: string) => availability?.days.find((entry) => entry.date === day)?.windows.length === 0
   const otherZone = Intl.DateTimeFormat().resolvedOptions().timeZone !== timeZone
 
@@ -279,12 +271,12 @@ export function BookingSlotPicker({
         <RangeCalendar
           range={date ? { from: date, to: null } : null}
           today={today}
-          min={`${minMonth}-01`}
           month={month}
           autoFocus={false}
           // No counts yet while the month loads: allow the pick rather than
           // showing a dead grid on every page-turn.
-          blocked={(day) => (anyTime ? day < today || closedOn(day) || openStarts(availability?.days, day, earliest).length === 0 : loading ? day < today : !countByDay.get(day))}
+          // Today stays open when its free times are over: an earlier one can still be typed.
+          blocked={(day) => (anyTime || day === today ? closedOn(day) : !loading && !countByDay.get(day))}
           note={loading || failed ? undefined : (day) => dayStatusByKey.get(day) ?? "Closed"}
           onPick={pickDay}
           onMonth={setMonth}
@@ -302,7 +294,7 @@ export function BookingSlotPicker({
             date={shownDay}
             selected={selectedSlot}
             timeZone={timeZone}
-            nowMs={nowMs}
+            nowMs={freeFrom(shownDay, today, nowMs)}
           />
         )}
         {/* Always there, so that it is announced. */}
@@ -319,7 +311,7 @@ export function BookingSlotPicker({
         )}
 
         {anyTime ? (
-          shownDay && <TypedTimes date={shownDay} days={availability?.days} earliest={earliest} value={value} onChange={onChange} />
+          shownDay && <TypedTimes date={shownDay} days={availability?.days} value={value} onChange={onChange} />
         ) : (
           <FreeTimes
             durations={durations}
@@ -335,7 +327,9 @@ export function BookingSlotPicker({
                   {loading
                     ? "Loading the free times…"
                     : shownDay
-                      ? `Nothing free for ${durationLabel(activeDuration)} on this day.`
+                      ? shownDay === today
+                        ? `Nothing free for ${durationLabel(activeDuration)} from now on. Type the time to record an earlier one.`
+                        : `Nothing free for ${durationLabel(activeDuration)} on this day.`
                       : "Pick a day with free time."}
                 </p>
                 {!loading && nextOpenDay && (

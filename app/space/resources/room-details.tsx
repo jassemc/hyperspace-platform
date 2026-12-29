@@ -17,6 +17,7 @@ import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
 import { openRoomAction } from "./panel-data"
+import { RoomBlocks } from "./room-blocks"
 import { bookingLength, freeTimes, priceTiles } from "./room-facts"
 import { statusLook } from "./resource-status"
 import { AmenityTags, RoomStatus } from "./room-parts"
@@ -31,6 +32,15 @@ function Timeline({ day: board, now }: Readonly<{ day: RoomDay; now: number }>) 
       <div className="relative h-12 overflow-hidden rounded-md bg-tint">
         {board.hours.slice(1).map((hour) => (
           <span key={hour} className="absolute inset-y-0 w-px bg-background" style={{ left: `${place(hour)}%` }} />
+        ))}
+        {board.closures.map((closure) => (
+          <span
+            key={closure.id}
+            className="absolute inset-y-1 flex items-center overflow-hidden rounded-sm bg-blue-950 text-sm text-white"
+            style={{ left: `${place(closure.startMs)}%`, width: `${place(closure.endMs) - place(closure.startMs)}%` }}
+          >
+            <span className="truncate px-2">Blocked, {closure.reason}</span>
+          </span>
         ))}
         {board.blocks.map(({ id, name, left, width, waiting }) => (
           <span
@@ -67,10 +77,10 @@ function Timeline({ day: board, now }: Readonly<{ day: RoomDay; now: number }>) 
 /** Is it free, who comes today, and what can still be booked. */
 function Today({ room, day }: Readonly<{ room: ResourceDto; day: RoomDay }>) {
   const now = useNow()
-  const { blocks, open } = day
+  const { blocks, closures, open } = day
   const at = (ms: number) => formatTimeOfDay(new Date(ms).toISOString(), day.timeZone)
   const span = ({ startMs, endMs }: { startMs: number; endMs: number }) => `${at(startMs)} to ${at(endMs)}`
-  const free = freeTimes(open, blocks, now, room.minDurationMin ?? 0)
+  const free = freeTimes(open, [...blocks, ...closures], now, room.minDurationMin ?? 0)
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
@@ -258,6 +268,11 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
       {canBook && active && (
         <CardRow title="Today">
           {day ? <Today room={room} day={day} /> : <p>Could not load today&apos;s bookings.</p>}
+        </CardRow>
+      )}
+      {canBook && active && latest.today && (
+        <CardRow title="Out of use">
+          <RoomBlocks room={room} timeZone={latest.today.timezone} />
         </CardRow>
       )}
       {(resourceType?.canAssign || holders.length > 0) && (

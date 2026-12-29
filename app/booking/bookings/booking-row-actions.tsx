@@ -50,7 +50,7 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} />
+          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onChange={(change) => can[change]()} />
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -60,8 +60,8 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
         booking={booking}
         label={label}
         pending={pending === "cancel"}
-        onConfirm={async () => {
-          if (await cancel()) setAsking(null)
+        onConfirm={async (reason) => {
+          if (await cancel(reason)) setAsking(null)
         }}
       />
 

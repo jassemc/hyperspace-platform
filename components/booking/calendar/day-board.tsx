@@ -1,9 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { Check } from "lucide-react"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, startAt, type CalendarRoom, type Span } from "./calendar-day"
 
 /** Wide enough for a customer's name in an hour; past this the board scrolls. */
@@ -116,6 +118,17 @@ export function DayBoard<Room extends BoardRoom>({
                   <span className="truncate">Closed</span>
                 </div>
               ))}
+              {room.closures.map((closure) => (
+                <div
+                  key={closure.id}
+                  title={`${closure.reason}, ${at(closure.startMs)} to ${at(closure.endMs)}`}
+                  className={cn("absolute top-1 h-13 overflow-hidden rounded-md px-2 py-1 text-[0.9375rem] leading-tight", CLOSURE_GROUND)}
+                  style={place(closure)}
+                >
+                  <span className="block truncate font-bold">Blocked</span>
+                  <span className="block truncate">{closure.reason}</span>
+                </div>
+              ))}
               {onBook &&
                 (wanted ? (
                   <button
@@ -148,7 +161,7 @@ export function DayBoard<Room extends BoardRoom>({
               )}
               {room.blocks.map((block) => {
                 const time = `${at(block.startMs)} to ${at(block.endMs)}`
-                const label = `${block.name}, ${block.waiting ? "waiting, " : ""}${time}`
+                const label = `${block.name}, ${block.waiting ? "waiting, " : block.arrived ? "arrived, " : ""}${time}`
                 return (
                   <button
                     key={block.id}
@@ -167,7 +180,10 @@ export function DayBoard<Room extends BoardRoom>({
                     )}
                     style={{ left: `${block.left}%`, width: `calc(${block.width}% - 4px)` }}
                   >
-                    <span className="block truncate font-bold">{block.name}</span>
+                    <span className="flex items-center gap-1 font-bold">
+                      {block.arrived && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" strokeWidth={3} />}
+                      <span className="truncate">{block.name}</span>
+                    </span>
                     <span className="block truncate">{block.waiting ? "Waiting" : at(block.startMs)}</span>
                   </button>
                 )

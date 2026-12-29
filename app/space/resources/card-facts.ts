@@ -9,7 +9,7 @@ import type { Fact, PriceTile } from "@/components/cards/parts"
 import { priceTiles, roomNow } from "./room-facts"
 
 export type RoomDay = Omit<Board, "rooms"> &
-  Pick<Board["rooms"][number], "blocks"> & {
+  Pick<Board["rooms"][number], "blocks" | "closures"> & {
     /** The hours it is open; the board only knows them in whole hours. */
     open: { startMs: number; endMs: number }[]
   }
@@ -28,10 +28,10 @@ export interface Clock {
 /** The day of a room as the cards draw it. Undefined for one nobody can book. */
 export function roomDay({ id, name, today }: Pick<ResourceDto, "id" | "name" | "today">): RoomDay | undefined {
   if (!today) return undefined
-  const { bookings, date, timezone, windows } = today
+  const { blocks: closures, bookings, date, timezone, windows } = today
   const blocks = bookings.map(({ id: bookingId, ...booking }) => ({ ...booking, bookingId }))
   const { rooms, ...board } = buildBoard(
-    { timezone, resources: [{ resource: { id, name }, days: [{ date, windows }], blocks }] },
+    { timezone, resources: [{ resource: { id, name }, days: [{ date, windows }], blocks, closures }] },
     date,
   )
   const open = windows.map(({ open: from, close }) => {
@@ -40,7 +40,7 @@ export function roomDay({ id, name, today }: Pick<ResourceDto, "id" | "name" | "
     // Closing at midnight is the start of the next day.
     return { startMs, endMs: endMs > startMs ? endMs : wallClockToUtcMs(addDays(date, 1), "00:00", timezone) }
   })
-  return { ...board, blocks: rooms[0].blocks, open }
+  return { ...board, blocks: rooms[0].blocks, closures: rooms[0].closures, open }
 }
 
 /** Who has the room or the office around it. Null when nobody has, now or later: its status says so already. */

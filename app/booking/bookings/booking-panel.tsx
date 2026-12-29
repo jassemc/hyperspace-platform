@@ -121,6 +121,7 @@ export function BookingPanel({
           {day}, {time}
           <PanelNote>{bookingDuration(booking)}</PanelNote>
         </PanelRow>
+        {booking.arrivedAt && <PanelRow label="Arrived">{formatDateTime(booking.arrivedAt, timeZone)}</PanelRow>}
         <PanelRow label="Room">
           <Link href={roomUrl(booking.resource.id, room?.resourceType?.slug)} prefetch={false} className={panelLink}>
             {booking.resource.name}
@@ -215,6 +216,10 @@ export function BookingPanel({
           </PanelNote>
           <PanelNote>{formatDateTime(booking.createdAt, timeZone)}</PanelNote>
         </PanelRow>
+        {booking.guests.length > 0 && (
+          <PanelText label={`Guests (${booking.guests.length})`}>{booking.guests.join("\n")}</PanelText>
+        )}
+        {booking.cancelReason && <PanelText label="Reason">{booking.cancelReason}</PanelText>}
         {booking.notes && <PanelText label="Notes">{booking.notes}</PanelText>}
       </dl>
       {(data === "failed" || loaded?.details.error) && (

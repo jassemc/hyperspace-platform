@@ -126,7 +126,7 @@ export function CalendarViews({
             </>
           ) : wanted && day.rooms.length === 0 ? (
             <p className="text-lg font-bold">
-              {over ? "This time has passed. Choose a later one." : `No room can be booked from ${search!.from} to ${search!.to}.`}
+              {over ? "This time has passed. Choose a later one, or record it with New booking." : `No room can be booked from ${search!.from} to ${search!.to}.`}
             </p>
           ) : (
             <>

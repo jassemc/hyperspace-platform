@@ -8,7 +8,9 @@ import {
   updateBooking,
   cancelBooking,
   confirmBooking,
+  setBookingArrival,
   setBookingCredits,
+  undoNoShow,
   getConfirmBookingCreditChoice,
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
@@ -42,6 +44,7 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
+import { guestNames } from "./guests"
 
 export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
@@ -143,6 +146,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     endsAt: endsAtUtc,
     title: text(formData, "title"),
     notes: text(formData, "notes"),
+    guests: guestNames(text(formData, "guests") ?? ""),
     extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
     isFree,
     freeReason: isFree ? (freeReason as CreateBookingDto["freeReason"]) : undefined,
@@ -239,6 +243,7 @@ export async function updateBookingAction(
       // as "" so it actually clears — see the helper above.
       title: clearableText(formData, "title"),
       notes: clearableText(formData, "notes"),
+      guests: formData.has("guests") ? guestNames(clearableText(formData, "guests") ?? "") : undefined,
       status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
       startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
       endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,
@@ -334,6 +339,34 @@ export async function markNoShowAction(
   }
 }
 
+/** Notes that the people of a booking are here, or takes it back. */
+export async function arrivalAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+
+    await setBookingArrival(id, { arrived: formData.get("arrived") === "yes" })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to change the arrival")
+  }
+}
+
+/** Takes a no-show back: the booking is again what it was before. */
+export async function undoNoShowAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+
+    await undoNoShow(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to take the no-show back")
+  }
+}
+
 export async function cancelBookingAction(
   prevState: ActionState,
   formData: FormData
@@ -342,7 +375,7 @@ export async function cancelBookingAction(
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
 
-    await cancelBooking(id)
+    await cancelBooking(id, { reason: text(formData, "reason") })
     revalidate()
     return { success: true }
   } catch (error) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { openStarts, openTimes, timeProblem } from "./open-times"
+import { freeFrom, nextFreeDay, openTimes, timeProblem } from "./open-times"
 
 const days = [
   { date: "2027-01-04", windows: [{ open: "09:00", close: "12:00" }, { open: "14:15", close: "16:00" }] },
@@ -24,15 +24,6 @@ describe("openTimes", () => {
   })
 })
 
-describe("openStarts", () => {
-  it("leaves out the starts that are over", () => {
-    expect(openStarts(days, "2027-01-04", "2027-01-04T11:10")).toEqual(["11:30", "14:15", "14:30", "15:00", "15:30"])
-    expect(openStarts(days, "2027-01-04", "2027-01-04T15:45")).toEqual([])
-    expect(openStarts(days, "2027-01-04", "2027-01-03T15:45")).toHaveLength(10)
-    expect(openStarts(days, "2027-01-04", null)).toHaveLength(10)
-  })
-})
-
 describe("timeProblem", () => {
   const bookings = [
     { startsAt: "2027-01-04T10:00:00Z", endsAt: "2027-01-04T11:00:00Z", status: "confirmed" as const },
@@ -50,6 +41,16 @@ describe("timeProblem", () => {
     expect(on("09:00", "12:00")).toBe("Already booked from 10:00 to 11:00. Choose another time.")
     expect(on("14:30", "16:00")).toBe("A request is waiting for 15:00 to 15:30. Answer it first, or choose another time.")
   })
+  it("says the room is blocked, not booked", () => {
+    const say = (endsAt: string) =>
+      timeProblem(
+        { days, bookings: [{ startsAt: "2027-01-04T10:00:00Z", endsAt, status: "confirmed", blocked: true }] },
+        { startsAt: "2027-01-04T10:00", endsAt: "2027-01-04T11:00" },
+        "UTC",
+      )
+    expect(say("2027-01-04T12:00:00Z")).toBe("The room is blocked from 10:00 to 12:00. Choose another time.")
+    expect(say("2027-01-06T12:00:00Z")).toBe("The room is blocked at this time. Choose another day or another room.")
+  })
   it("gives the hours of the location, whatever the zone here", () => {
     const clash = timeProblem({ days, bookings }, { startsAt: "2027-01-04T11:30", endsAt: "2027-01-04T12:00" }, "Africa/Tunis")
     expect(clash).toBe("Already booked from 11:00 to 12:00. Choose another time.")
@@ -65,15 +66,34 @@ describe("timeProblem", () => {
     expect(on("22:00", "00:00", "2027-01-11", "2027-01-12")).toBeNull()
     expect(on("23:30", "00:30", "2027-01-11", "2027-01-12")).toMatch(/^The room is open/)
   })
-  it("refuses a start that is over, unless there is no limit", () => {
-    const time = { startsAt: "2027-01-04T09:00", endsAt: "2027-01-04T10:00" }
-    expect(timeProblem({ days, bookings }, time, "UTC", "2027-01-04T09:00")).toBeNull()
-    expect(timeProblem({ days, bookings }, time, "UTC", "2027-01-04T09:01")).toBe("That time is over. Choose a later one.")
+  it("has nothing to say about a time that is over, which staff may record", () => {
+    expect(timeProblem({ days, bookings }, { startsAt: "2020-01-06T09:00", endsAt: "2020-01-06T10:00" }, "UTC")).toBeNull()
   })
   it("does not judge a day it does not know, half a pair, or no time", () => {
     expect(on("03:00", "04:00", "2027-02-01")).toBeNull()
     expect(on("03:00", "")).toBeNull()
     expect(timeProblem(null, { startsAt: "2027-01-04T10:00", endsAt: "2027-01-04T11:00" }, "UTC")).toBeNull()
     expect(timeProblem({ days, bookings }, null, "UTC")).toBeNull()
+  })
+})
+
+describe("freeFrom", () => {
+  const now = Date.parse("2027-01-04T10:20:00Z")
+  it("offers what is left of today, and all of any other day", () => {
+    expect(freeFrom("2027-01-04", "2027-01-04", now)).toBe(now)
+    expect(freeFrom("2027-01-03", "2027-01-04", now)).toBe(0)
+    expect(freeFrom("2027-01-05", "2027-01-04", now)).toBe(0)
+  })
+})
+
+describe("nextFreeDay", () => {
+  const free = new Map([["2027-01-02", 4], ["2027-01-04", 0], ["2027-01-06", 2], ["2027-02-01", 3]])
+  it("is the next one in the month with free time", () => {
+    expect(nextFreeDay(free, "2027-01", "2027-01-04", "2027-01-04")).toBe("2027-01-06")
+    expect(nextFreeDay(free, "2027-01", "2027-01-01", "2027-01-04")).toBe("2027-01-02")
+  })
+  it("never sends anyone back to a day that is over", () => {
+    expect(nextFreeDay(free, "2027-01", "2027-01-06", "2027-01-04")).toBe("2027-01-06")
+    expect(nextFreeDay(new Map([["2027-01-02", 4]]), "2027-01", "2027-01-06", "2027-01-04")).toBeNull()
   })
 })

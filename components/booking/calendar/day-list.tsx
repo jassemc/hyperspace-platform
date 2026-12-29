@@ -1,6 +1,7 @@
 import type { BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, type CalendarDay, type CalendarRoom, type Span } from "./calendar-day"
 import { blockGround, seats } from "./day-board"
 
@@ -39,6 +40,7 @@ export function BookingLine({
         <b>{block.name}</b>
         {room && <span className="block text-sm">{room}</span>}
         {block.waiting && <span className="block text-sm">Waiting</span>}
+        {block.arrived && <span className="block text-sm">Arrived</span>}
       </span>
     </button>
   )
@@ -78,8 +80,9 @@ export function DayList({
     <div className="space-y-6">
       {day.rooms.map((room) => {
         const lines = [
-          ...room.blocks.map((block) => ({ startMs: block.startMs, block, gap: null })),
-          ...room.free.map((gap) => ({ startMs: gap.startMs, block: null, gap })),
+          ...room.blocks.map((block) => ({ startMs: block.startMs, block, gap: null, closure: null })),
+          ...room.free.map((gap) => ({ startMs: gap.startMs, block: null, gap, closure: null })),
+          ...room.closures.map((closure) => ({ startMs: closure.startMs, block: null, gap: null, closure })),
         ].toSorted((a, b) => a.startMs - b.startMs)
         return (
           <section key={room.id} aria-label={room.name}>
@@ -89,8 +92,18 @@ export function DayList({
             <ul className="space-y-2">
               {wanted
                 ? free(room, wanted, wanted)
-                : lines.map(({ block, gap }) =>
-                    block ? (
+                : lines.map(({ block, gap, closure }) =>
+                    closure ? (
+                      <li key={closure.id} className={cn("flex min-h-11 items-center gap-3 rounded-md px-3 py-1.5", CLOSURE_GROUND)}>
+                        <span className="w-28 shrink-0 tabular-nums">
+                          {at(closure.startMs)} to {at(closure.endMs)}
+                        </span>
+                        <span className="min-w-0 wrap-anywhere">
+                          <b>Blocked</b>
+                          <span className="block text-sm">{closure.reason}</span>
+                        </span>
+                      </li>
+                    ) : block ? (
                       <li key={block.id}>
                         <BookingLine
                           block={block}
@@ -101,7 +114,7 @@ export function DayList({
                         />
                       </li>
                     ) : (
-                      free(room, gap, bookingAt(room, gap.startMs))
+                      gap && free(room, gap, bookingAt(room, gap.startMs))
                     ),
                   )}
             </ul>

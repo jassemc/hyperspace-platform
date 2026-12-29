@@ -11,10 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-/**
- * A no-show is a one-way status (the API has no route back to confirmed),
- * so it asks first.
- */
+/** A no-show frees the room, and someone else can take it, so it asks first. */
 export function MarkNoShowAlert({
   open,
   onOpenChange,
@@ -34,8 +31,8 @@ export function MarkNoShowAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Mark as a no-show?</AlertDialogTitle>
           <AlertDialogDescription>
-            {label} will be recorded as a no-show. Billing and credits are not affected, and
-            this cannot be undone from here.
+            {label} will be recorded as a no-show. Billing and credits are not affected.
+            You can take it back as long as nobody else books the room.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

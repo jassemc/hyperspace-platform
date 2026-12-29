@@ -4,8 +4,8 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
-import { cancelWords } from "./booking-rules"
-import { cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction } from "./actions"
+import { arrival, bookingMessage, cancelWords, doneText, type BookingMutationKind } from "./booking-rules"
+import { arrivalAction, cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction, undoNoShowAction } from "./actions"
 
 export interface ConfirmOptions {
   isFree: boolean
@@ -18,8 +18,6 @@ export interface ConfirmOptions {
 /** True when done, false when refused, or the question to answer before it is. */
 export type ConfirmResult = boolean | BookingCreditChoiceDto
 
-export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "credits"
-
 /**
  * Why a booking cannot be flagged as a no-show right now, or null when it
  * can. Mirrors the API's own rules (only confirmed/pending rows, and only
@@ -31,31 +29,6 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
   if (booking.status === "cancelled") return "Cancelled bookings cannot be a no-show"
   if (new Date(booking.startsAt) > now) return "The booking has not started yet"
   return null
-}
-
-const BOOKING_PROBLEMS: Record<string, string> = {
-  booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",
-  booking_not_pending: "This booking is no longer waiting for an answer. Reload to see its current state.",
-  booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
-  booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",
-  booking_already_cancelled: "This booking is already cancelled.",
-  discount_code_invalid:
-    "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
-  discount_not_found: "The discount kept on this booking no longer exists. Pick another discount or \"No discount\".",
-}
-
-/**
- * The API's problem types for this flow, in the UI's words. Anything
- * else falls through to the server's own message.
- */
-function messageFor(result: { error?: string; problemType?: string }, fallback: string): string {
-  if (result.problemType === "no_show_requires_staff") {
-    return "Only staff can flag a no-show."
-  }
-  if (result.problemType === "no_show_before_start") {
-    return "A booking can only be flagged as a no-show after its start time."
-  }
-  return BOOKING_PROBLEMS[result.problemType ?? ""] ?? result.error ?? fallback
 }
 
 /**
@@ -83,11 +56,11 @@ export function useBookingMutations(booking: BookingDto) {
       const result = await action({}, formData)
       if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
-        toast.success(`${label} ${done}`)
+        toast.success(doneText(booking.title, done))
         router.refresh()
         return true
       }
-      toast.error(messageFor(result, failed))
+      toast.error(bookingMessage(kind, result, failed))
       return false
     } finally {
       setPending(null)
@@ -99,7 +72,7 @@ export function useBookingMutations(booking: BookingDto) {
     try {
       const result = await setBookingCreditsAction(booking.id, useCredits)
       if (!result.success) {
-        toast.error(messageFor(result, "The credits could not be changed"))
+        toast.error(bookingMessage("credits", result, "The credits could not be changed"))
         return false
       }
       toast.success(useCredits ? "Paid with credits" : "Credits given back")
@@ -142,8 +115,13 @@ export function useBookingMutations(booking: BookingDto) {
         ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     setCredits,
-    cancel: () => run("cancel", cancelBookingAction, cancelling.done, cancelling.failed),
+    cancel: (reason: string) => run("cancel", cancelBookingAction, cancelling.done, cancelling.failed, { reason }),
     markNoShow: () =>
       run("no_show", markNoShowAction, "marked as a no-show", "Failed to mark as no-show"),
+    arrival: arrival(booking),
+    markArrived: () => run("arrival", arrivalAction, "marked as arrived", "Failed to mark as arrived", { arrived: "yes" }),
+    undoArrival: () => run("arrival", arrivalAction, "is no longer marked as arrived", "Failed to undo the arrival"),
+    canUndoNoShow: booking.status === "no_show",
+    undoNoShow: () => run("no_show_undone", undoNoShowAction, "is no longer a no-show", "Failed to take the no-show back"),
   }
 }
