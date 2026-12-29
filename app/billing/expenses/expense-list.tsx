@@ -2,18 +2,16 @@
 
 import { useState } from "react"
 import { Plus } from "lucide-react"
-import { monthYear, type DateRange } from "@/app/reports/report-range"
+import type { DateRange } from "@/app/reports/report-range"
 import { DataTable } from "@/components/data-table"
 import { ListHeader } from "@/components/list-page"
-import { rangeText, toInstants } from "@/components/pickers/range-filter"
 import { RowButton } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import { formatCalendarDate, formatSum } from "@/lib/format"
 import type { ExpenseCategoryDto, ExpenseDto } from "@/lib/service/HsService"
-import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { ExpenseForm } from "./expense-form"
-import { EXPENSE_METHODS } from "./expense-values"
-import { MonthSelect } from "./month-select"
+import { EXPENSE_METHODS, periodText } from "./expense-values"
+import { PeriodButton } from "./period-button"
 
 export function ExpenseList({
   expenses,
@@ -22,8 +20,7 @@ export function ExpenseList({
   categories,
   category,
   narrowed,
-  month,
-  dates,
+  period,
   today,
 }: Readonly<{
   /** Null when they could not be loaded, which must not read as none. */
@@ -35,15 +32,14 @@ export function ExpenseList({
   category?: string
   /** A category or a search leaves some of the days' expenses out. */
   narrowed: boolean
-  month: string
-  /** Days chosen in place of the month. */
-  dates: DateRange | null
+  /** The days the list covers. */
+  period: DateRange
   today: string
 }>) {
   /** What the form is open for: a new expense, this one, or nothing. */
   const [open, setOpen] = useState<"new" | ExpenseDto | null>(null)
 
-  const chosen = dates && toInstants(dates, DEFAULT_TIMEZONE)
+  const dates = periodText(period, today)
 
   return (
     <div className="w-full pt-6 pb-8">
@@ -58,25 +54,10 @@ export function ExpenseList({
         totalCount={count}
         serverSearch
         searchPlaceholder="Find an expense"
-        keepParams={["month"]}
-        emptyText={`No expenses recorded in ${monthYear(month)}.`}
-        tools={<MonthSelect month={dates ? null : month} today={today} />}
-        // The API counts days in Tunis, wherever the reader is.
-        timeZone={DEFAULT_TIMEZONE}
+        keepParams={["month", "from", "to"]}
+        emptyText={`No expenses recorded for ${dates}.`}
+        tools={<PeriodButton period={period} today={today} />}
         filters={[
-          {
-            kind: "dateRange",
-            label: "Dates",
-            fromKey: "from",
-            toKey: "to",
-            fromValue: chosen?.fromIso,
-            toValue: chosen?.toIso,
-            presets: [
-              { label: "Last 7 days", days: 6 },
-              { label: "Last 30 days", days: 29 },
-              { label: "Last 90 days", days: 89 },
-            ],
-          },
           {
             key: "category",
             label: "Category",
@@ -89,7 +70,7 @@ export function ExpenseList({
           total !== undefined && (
             <p className="flex justify-between gap-4 border-t bg-muted/50 px-4 py-3 font-bold">
               <span>
-                Total for {dates ? rangeText(dates) : monthYear(month)}
+                Total for {dates}
                 {narrowed && ", with these filters"}
               </span>
               <span className="shrink-0 tabular-nums">{formatSum(total)}</span>
@@ -126,7 +107,7 @@ export function ExpenseList({
           {
             id: "amount",
             header: "Amount",
-            meta: { className: "text-right tabular-nums", stacked: "col-start-2 row-start-1 font-bold" },
+            meta: { className: "text-right tabular-nums", stacked: "col-start-2 row-start-1 justify-self-end font-bold" },
             cell: ({ row }) => formatSum(row.original.amount),
           },
         ]}

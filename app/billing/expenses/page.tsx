@@ -6,7 +6,7 @@ import { firstParam, pageQuery, resolveSearchParams, type ListPageProps } from "
 import { getListExpenseCategories, getListExpenses } from "@/lib/service"
 import type { ExpenseCategoryDto, ExpensePageDto } from "@/lib/service/HsService"
 import { ExpenseList } from "./expense-list"
-import { chosenDays, monthRange } from "./expense-values"
+import { periodOf } from "./expense-values"
 
 export const metadata: Metadata = { title: "Expenses" }
 
@@ -16,12 +16,13 @@ export default async function ExpensesPage({ searchParams }: Readonly<ListPagePr
   const category = firstParam(params.category) || undefined
   // The API counts days in Tunis, wherever the reader is.
   const today = businessToday()
-  const { month, ...monthDays } = monthRange(firstParam(params.month), today)
-  const dates = chosenDays(firstParam(params.from), firstParam(params.to))
-  const days = dates ?? monthDays
+  const period = periodOf(
+    { month: firstParam(params.month), from: firstParam(params.from), to: firstParam(params.to) },
+    today,
+  )
 
   const [expenses, categories] = await Promise.all([
-    loadOrNull<ExpensePageDto>("expenses", getListExpenses({ ...days, category, q, limit, offset, sort: "DESC" })),
+    loadOrNull<ExpensePageDto>("expenses", getListExpenses({ ...period, category, q, limit, offset, sort: "DESC" })),
     // The API returns them in display order.
     loadAll<ExpenseCategoryDto>("expense categories", getListExpenseCategories),
   ])
@@ -34,8 +35,7 @@ export default async function ExpensesPage({ searchParams }: Readonly<ListPagePr
       categories={categories}
       category={category}
       narrowed={Boolean(category || q)}
-      month={month}
-      dates={dates}
+      period={period}
       today={today}
     />
   )

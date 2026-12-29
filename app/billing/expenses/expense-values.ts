@@ -1,8 +1,8 @@
-import { monthsIn, wholeMonths, type DateRange } from "@/app/reports/report-range"
+import { monthYear, type DateRange } from "@/app/reports/report-range"
 import { PAYMENT_METHODS } from "@/app/billing/invoices/payment-methods"
-import { toDays } from "@/components/pickers/range-filter"
+import { isDay } from "@/app/billing/withholdings/period"
+import { rangeText } from "@/components/pickers/range-filter"
 import type { ExpenseMethod } from "@/lib/service/HsService"
-import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
 /** How an expense can be paid. Tax a client withheld is never one of the ways. */
 export const EXPENSE_METHODS = PAYMENT_METHODS.filter(
@@ -17,23 +17,47 @@ export function parseAmount(typed: string): number | null {
 }
 
 /** The days of a `YYYY-MM` month. This month, up to today, when there is none or it makes no sense. */
-export function monthRange(month: string | undefined, today: string): DateRange & { month: string } {
+export function monthRange(month: string | undefined, today: string): DateRange {
   const current = today.slice(0, 7)
   if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= current) {
-    return { from: `${current}-01`, to: today, month: current }
+    return { from: `${current}-01`, to: today }
   }
   const [year, number] = month.split("-").map(Number)
-  return { from: `${month}-01`, to: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10), month }
+  return { from: `${month}-01`, to: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10) }
 }
 
-/** The days of the date filter, which writes instants. Null when it is not a whole range, and the month counts instead. */
-export function chosenDays(fromIso: string | undefined, toIso: string | undefined): DateRange | null {
-  const { from, to } = toDays(fromIso, toIso, DEFAULT_TIMEZONE)
-  return from && to && from <= to ? { from, to } : null
+/** The month before a day's, as `YYYY-MM`. */
+export function monthBefore(day: string): string {
+  const [year, month] = day.split("-").map(Number)
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7)
 }
 
-/** The months to choose from, newest first: the last two years, and the one that is open. */
-export function monthOptions(open: string | null, today: string): string[] {
-  const months = monthsIn(wholeMonths(today, 24)).reverse()
-  return !open || months.includes(open) ? months : [...months, open]
+type PeriodParams = { month?: string; from?: string; to?: string }
+
+/** The days in the address: a first and a last one, or a month. This month when they make no sense. */
+export function periodOf({ month, from, to }: PeriodParams, today: string): DateRange {
+  return isDay(from) && isDay(to) && from <= to ? { from, to } : monthRange(month, today)
+}
+
+/** The month these days are the whole of, or the whole of so far. */
+function wholeMonth({ from, to }: DateRange, today: string): string | null {
+  const month = from.slice(0, 7)
+  const whole = monthRange(month, today)
+  return whole.from === from && whole.to === to ? month : null
+}
+
+/** What the address says for these days. Nothing for this month, so a saved link always opens the month it is. */
+export function periodQuery(range: DateRange, today: string): PeriodParams {
+  const month = wholeMonth(range, today)
+  if (!month) return { from: range.from, to: range.to }
+  return today.startsWith(month) ? {} : { month }
+}
+
+/** "December 2026", or "1 Oct to 29 Dec 2026". */
+export function periodText(range: DateRange, today: string): string {
+  const month = wholeMonth(range, today)
+  if (month) return monthYear(month)
+  const year = range.to.slice(0, 4)
+  const text = rangeText(range)
+  return range.from.startsWith(year) ? text.replace(` ${year} to `, " to ") : text
 }

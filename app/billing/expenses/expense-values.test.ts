@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { chosenDays, monthOptions, monthRange, parseAmount } from "./expense-values"
+import { monthBefore, monthRange, parseAmount, periodOf, periodQuery, periodText } from "./expense-values"
 
 describe("parseAmount", () => {
   it.each([
@@ -15,50 +15,56 @@ describe("parseAmount", () => {
   )
 })
 
-describe("monthRange", () => {
-  const today = "2026-12-28"
-  const current = { from: "2026-12-01", to: today, month: "2026-12" }
+const today = "2026-12-28"
+const thisMonth = { from: "2026-12-01", to: today }
 
+describe("monthRange", () => {
   it("ends the current month today, and a past month on its last day", () => {
-    expect(monthRange(undefined, today)).toEqual(current)
-    expect(monthRange("2026-12", today)).toEqual(current)
-    expect(monthRange("2026-02", today)).toEqual({ from: "2026-02-01", to: "2026-02-28", month: "2026-02" })
+    expect(monthRange(undefined, today)).toEqual(thisMonth)
+    expect(monthRange("2026-12", today)).toEqual(thisMonth)
+    expect(monthRange("2026-02", today)).toEqual({ from: "2026-02-01", to: "2026-02-28" })
     expect(monthRange("2024-02", today).to).toBe("2024-02-29")
   })
 
   it.each(["2027-01", "2026-13", "2026-00", "december", "2026-1"])("falls back to the current month for %j", (month) =>
-    expect(monthRange(month, today)).toEqual(current),
+    expect(monthRange(month, today)).toEqual(thisMonth),
   )
 })
 
-describe("chosenDays", () => {
-  it("reads the filter's instants as whole days in Tunis", () => {
-    expect(chosenDays("2026-11-14T23:00:00.000Z", "2026-12-10T23:00:00.000Z")).toEqual({ from: "2026-11-15", to: "2026-12-10" })
-    expect(chosenDays("2026-12-04T23:00:00.000Z", "2026-12-05T23:00:00.000Z")).toEqual({ from: "2026-12-05", to: "2026-12-05" })
+describe("monthBefore", () => {
+  it("goes back over a new year", () => {
+    expect(monthBefore("2026-12-31")).toBe("2026-11")
+    expect(monthBefore("2027-01-05")).toBe("2026-12")
+  })
+})
+
+describe("periodOf", () => {
+  it("takes whole days before the month", () => {
+    expect(periodOf({ month: "2026-10", from: "2026-10-05", to: "2026-11-05" }, today)).toEqual({ from: "2026-10-05", to: "2026-11-05" })
   })
 
   it.each([
-    [undefined, undefined],
-    ["2026-11-14T23:00:00.000Z", undefined],
-    [undefined, "2026-12-10T23:00:00.000Z"],
-    ["2026-12-10T23:00:00.000Z", "2026-11-14T23:00:00.000Z"],
-    ["soon", "later"],
-  ])("leaves it to the month for %j to %j", (from, to) => expect(chosenDays(from, to)).toBeNull())
+    {},
+    { from: "2026-10-05" },
+    { to: "2026-10-05" },
+    { from: "2026-11-05", to: "2026-10-05" },
+    { from: "soon", to: "2026-02-30" },
+  ])("falls back to the month for %j", (params) => {
+    expect(periodOf(params, today)).toEqual(thisMonth)
+    expect(periodOf({ ...params, month: "2026-10" }, today)).toEqual({ from: "2026-10-01", to: "2026-10-31" })
+  })
 })
 
-describe("monthOptions", () => {
-  it("goes back two years from this month", () => {
-    const months = monthOptions("2026-12", "2026-12-28")
-    expect(months).toHaveLength(24)
-    expect(months[0]).toBe("2026-12")
-    expect(months.at(-1)).toBe("2025-01")
-  })
-
-  it("adds nothing while other dates are chosen", () => {
-    expect(monthOptions(null, "2026-12-28")).toHaveLength(24)
-  })
-
-  it("keeps an older month that is open", () => {
-    expect(monthOptions("2023-05", "2026-12-28").at(-1)).toBe("2023-05")
+describe.each([
+  ["this month", thisMonth, {}, "December 2026"],
+  ["another month", { from: "2026-10-01", to: "2026-10-31" }, { month: "2026-10" }, "October 2026"],
+  ["days in one year", { from: "2026-10-01", to: "2026-12-28" }, { from: "2026-10-01", to: "2026-12-28" }, "1 Oct to 28 Dec 2026"],
+  ["days in two years", { from: "2025-12-20", to: "2026-01-05" }, { from: "2025-12-20", to: "2026-01-05" }, "20 Dec 2025 to 5 Jan 2026"],
+  ["one day", { from: "2026-12-05", to: "2026-12-05" }, { from: "2026-12-05", to: "2026-12-05" }, "5 Dec 2026"],
+])("%s", (_, range, query, text) => {
+  it("has its address and its words", () => {
+    expect(periodQuery(range, today)).toEqual(query)
+    expect(periodOf(query, today)).toEqual(range)
+    expect(periodText(range, today)).toBe(text)
   })
 })

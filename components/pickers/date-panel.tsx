@@ -4,6 +4,30 @@ import { useEffect, useRef, type ReactNode } from "react"
 import { nextRange, type DayRange } from "@/components/pickers/day-range"
 import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+/** Dates by their name, over a calendar. */
+export function DateShortcuts<T>({
+  shortcuts,
+  onPick,
+  className,
+}: Readonly<{ shortcuts: [string, T][]; onPick: (value: T) => void; className?: string }>) {
+  if (shortcuts.length === 0) return null
+  return (
+    <div className={cn("flex flex-wrap gap-2", className)}>
+      {shortcuts.map(([name, value]) => (
+        <button
+          key={name}
+          type="button"
+          onClick={() => onPick(value)}
+          className="h-9 cursor-pointer rounded-full px-3 text-sm font-semibold outline-none ring-1 ring-foreground/15 transition-colors hover:bg-secondary hover:ring-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /** The booking page's calendar panel. It opens in the form, not over it, where the window would cut it off. */
 function CalendarPanel<T>({
@@ -43,20 +67,7 @@ function CalendarPanel<T>({
           {status}
         </p>
       )}
-      {shortcuts.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {shortcuts.map(([name, value]) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => onPick(value)}
-              className="h-9 cursor-pointer rounded-full px-3 text-sm font-semibold outline-none ring-1 ring-foreground/15 transition-colors hover:bg-secondary hover:ring-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
+      <DateShortcuts shortcuts={shortcuts} onPick={onPick} className="mt-3" />
       {children}
       <div className="mt-2 flex items-center justify-between border-t py-3">{footer}</div>
     </div>
