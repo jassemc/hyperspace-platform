@@ -21,18 +21,14 @@ export function openTimes(days: DayWindows[] | undefined, date: string, edge: "s
     .map((time) => (time === "24:00" ? "00:00" : time))
 }
 
-/** Said before saving, and when the API refuses the start. */
-export const TIME_IS_OVER = "That time is over. Choose a later one."
+/** From when the free times of `day` are listed: today what is left of it, any other day all of it. */
+export const freeFrom = (day: string, today: string, nowMs: number) => (day === today ? nowMs : 0)
 
-/** How long after its start the API still takes a new booking. */
-const START_GRACE_MS = 15 * 60_000
-
-/** The first start the API takes for a new booking, `YYYY-MM-DDTHH:mm`. */
-export const earliestStart = (nowMs: number, timeZone: string) => toWallClock(new Date(nowMs - START_GRACE_MS).toISOString(), timeZone)
-
-/** The starts of a day that are not over. `earliest` is null for a booking that is there already. */
-export const openStarts = (days: DayWindows[] | undefined, date: string, earliest: string | null) =>
-  openTimes(days, date, "start").filter((time) => !earliest || `${date}T${time}` >= earliest)
+/** Where to go from a day with nothing free: the next one of the month, or the first from today on. */
+export function nextFreeDay(freeByDay: Map<string, number>, month: string, day: string | null, today: string): string | null {
+  const open = [...freeByDay].filter(([date, count]) => count > 0 && date.startsWith(month)).map(([date]) => date)
+  return open.find((date) => !day || date > day) ?? open.find((date) => date >= today) ?? null
+}
 
 /** Whether a whole time is inside one stretch of opening hours; it can end at midnight. */
 function isOpen(windows: DayWindows["windows"], { startsAt, endsAt }: SlotDraft): boolean {
@@ -42,17 +38,15 @@ function isOpen(windows: DayWindows["windows"], { startsAt, endsAt }: SlotDraft)
 }
 
 /**
- * Why the API would refuse a time: it is over, or the room is closed or taken. Null when it
+ * Why the API would refuse a time: the room is closed or taken. Null when it
  * would not, while the time is half a pair, or the day is not known.
  */
 export function timeProblem(
   availability: Pick<Availability, "days" | "bookings"> | null,
   time: SlotDraft | null,
-  timeZone: string,
-  earliest: string | null = null
+  timeZone: string
 ): string | null {
   if (!time?.startsAt || !time.endsAt) return null
-  if (earliest && time.startsAt < earliest) return TIME_IS_OVER
   const windows = windowsOn(availability?.days, time.startsAt.slice(0, 10))
   if (!availability || !windows) return null
   if (windows.length === 0) return "The room is closed that day. Choose another day."

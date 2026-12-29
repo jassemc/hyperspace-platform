@@ -57,3 +57,18 @@ export function bookingMessage(
     return "Someone else has the room at this time now, so this booking cannot come back."
   return PROBLEMS[problemType] ?? error ?? fallback
 }
+
+/** A booking made just after it began is an ordinary one. */
+const START_GRACE_MS = 15 * 60_000
+
+/** What to ask before a time that began a while ago is saved; null when there is nothing to ask. */
+export function pastQuestion(
+  { startsAt, endsAt }: { startsAt: string; endsAt: string },
+  now: Date = new Date(),
+): { title: string; text: string } | null {
+  if (now.getTime() - Date.parse(startsAt) <= START_GRACE_MS) return null
+  const price = "It is saved and priced like any other booking."
+  return Date.parse(endsAt) <= now.getTime()
+    ? { title: "Book a time that is over?", text: price }
+    : { title: "Book a time that has started?", text: price }
+}

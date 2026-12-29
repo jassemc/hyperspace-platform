@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bookingMessage, cancelText, cancelWords, doneText, extrasChanged } from "./booking-rules"
+import { bookingMessage, cancelText, cancelWords, doneText, extrasChanged, pastQuestion } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -66,5 +66,20 @@ describe("bookingMessage", () => {
   it("falls back to what the API says, then to its own words", () => {
     expect(bookingMessage("cancel", { problemType: "other", error: "Too late" }, "Failed")).toBe("Too late")
     expect(bookingMessage("cancel", {}, "Failed")).toBe("Failed")
+  })
+})
+
+describe("pastQuestion", () => {
+  const on = (startsAt: string, endsAt: string) => pastQuestion({ startsAt, endsAt }, now)?.title ?? null
+  it("asks nothing about a time to come, or one that has just begun", () => {
+    expect(on("2026-12-28T13:00:00Z", "2026-12-28T14:00:00Z")).toBeNull()
+    expect(on("2026-12-28T11:45:00Z", "2026-12-28T13:00:00Z")).toBeNull()
+  })
+  it("asks once it began more than 15 minutes ago", () => {
+    expect(on("2026-12-28T11:44:00Z", "2026-12-28T13:00:00Z")).toBe("Book a time that has started?")
+  })
+  it("asks about a time that is over, however long ago", () => {
+    expect(on("2026-12-28T09:00:00Z", "2026-12-28T12:00:00Z")).toBe("Book a time that is over?")
+    expect(on("2019-03-01T09:00:00Z", "2019-03-01T10:00:00Z")).toBe("Book a time that is over?")
   })
 })

@@ -15,7 +15,8 @@ import { BookingMoreFields } from "./booking-more-fields"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
-import { TIME_IS_OVER } from "./open-times"
+import { pastQuestion } from "./booking-rules"
+import { PastBookingAlert } from "./past-booking-alert"
 import type { SlotDraft } from "./slot-draft"
 import { BOOKING_STATUS_LABELS } from "./booking-status"
 import { BookingSummary, type PriceCheck } from "./booking-summary"
@@ -39,7 +40,6 @@ interface BookingFormDialogProps {
 
 const PROBLEMS: Record<string, string> = {
   booking_conflict: "That time was just taken. Pick another time or another room.",
-  booking_start_in_past: TIME_IS_OVER,
   member_email_taken: EMAIL_TAKEN,
   booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
   // A new time, extras or discount together with a no-show mark, or after one.
@@ -84,6 +84,8 @@ function BookingForm({
   const [isFree, setIsFree] = useState(false)
   // What was sent when the question came back: the answer goes with the same fields.
   const [sent, setSent] = useState<FormData | null>(null)
+  /** Waits for a yes, because its time has passed. */
+  const [held, setHeld] = useState<FormData | null>(null)
   const [leftOpen, setLeftOpen] = useState<ActionState["creditQuestion"]>()
   const question = state.creditQuestion === leftOpen ? undefined : state.creditQuestion
 
@@ -133,31 +135,38 @@ function BookingForm({
     return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree) }
   }
 
+  const iso = (wallClock: string) =>
+    new Date(wallClockToUtcMs(wallClock.slice(0, 10), wallClock.slice(11), timeZone)).toISOString()
+  const period = time && { startsAt: iso(time.startsAt), endsAt: iso(time.endsAt) }
+  const words = period && bookingWhen(period, timeZone)
+
   const when = () => {
-    if (!time) return null
-    const iso = (wallClock: string) =>
-      new Date(wallClockToUtcMs(wallClock.slice(0, 10), wallClock.slice(11), timeZone)).toISOString()
-    const window = { startsAt: iso(time.startsAt), endsAt: iso(time.endsAt) }
-    if (window.endsAt <= window.startsAt) return "The end is before the start"
-    const { day, time: hours } = bookingWhen(window, timeZone)
+    if (!period || !words) return null
+    if (period.endsAt <= period.startsAt) return "The end is before the start"
     return (
       <>
-        {day}
+        {words.day}
         <br />
-        {hours}, {bookingDuration(window)}
+        {words.time}, {bookingDuration(period)}
       </>
     )
   }
+
+  const send = (data: FormData) => {
+    setHeld(null)
+    setSavedWith(choices)
+    setSent(data)
+    save(data)
+  }
+  // An edit that leaves the time alone has nothing to ask.
+  const passed = () => (period && period.endsAt > period.startsAt && (!editing || timesChanged) ? pastQuestion(period) : null)
+  const heldQuestion = held && passed()
 
   return (
     <FormDialog
       title={editing ? "Edit booking" : "New booking"}
       onClose={onClose}
-      onSubmit={(data) => {
-        setSavedWith(choices)
-        setSent(data)
-        save(data)
-      }}
+      onSubmit={(data) => (passed() ? setHeld(data) : send(data))}
       formRef={formRef}
       aside={
         <BookingSummary
@@ -176,6 +185,14 @@ function BookingForm({
         </BookingSummary>
       }
     >
+      {held && heldQuestion && words && (
+        <PastBookingAlert
+          question={heldQuestion}
+          when={`${words.day}, ${words.time}`}
+          onConfirm={() => send(held)}
+          onBack={() => setHeld(null)}
+        />
+      )}
       {question && sent && (
         <CreditQuestionDialog
           choice={question}
