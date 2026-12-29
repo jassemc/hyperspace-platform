@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { monthOptions, monthRange, parseAmount } from "./expense-values"
+import { chosenDays, monthOptions, monthRange, parseAmount } from "./expense-values"
 
 describe("parseAmount", () => {
   it.each([
@@ -31,12 +31,31 @@ describe("monthRange", () => {
   )
 })
 
+describe("chosenDays", () => {
+  it("reads the filter's instants as whole days in Tunis", () => {
+    expect(chosenDays("2026-11-14T23:00:00.000Z", "2026-12-10T23:00:00.000Z")).toEqual({ from: "2026-11-15", to: "2026-12-10" })
+    expect(chosenDays("2026-12-04T23:00:00.000Z", "2026-12-05T23:00:00.000Z")).toEqual({ from: "2026-12-05", to: "2026-12-05" })
+  })
+
+  it.each([
+    [undefined, undefined],
+    ["2026-11-14T23:00:00.000Z", undefined],
+    [undefined, "2026-12-10T23:00:00.000Z"],
+    ["2026-12-10T23:00:00.000Z", "2026-11-14T23:00:00.000Z"],
+    ["soon", "later"],
+  ])("leaves it to the month for %j to %j", (from, to) => expect(chosenDays(from, to)).toBeNull())
+})
+
 describe("monthOptions", () => {
   it("goes back two years from this month", () => {
     const months = monthOptions("2026-12", "2026-12-28")
     expect(months).toHaveLength(24)
     expect(months[0]).toBe("2026-12")
     expect(months.at(-1)).toBe("2025-01")
+  })
+
+  it("adds nothing while other dates are chosen", () => {
+    expect(monthOptions(null, "2026-12-28")).toHaveLength(24)
   })
 
   it("keeps an older month that is open", () => {
