@@ -1,4 +1,6 @@
 import type { PaymentMethod } from "@/lib/service/HsService"
+import { wallClockToUtcMs } from "@/lib/slots"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "cash", label: "Cash" },
@@ -9,10 +11,10 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 ]
 
 /** What the reference of a payment is called. Tax the client withheld counts only with its certificate. */
-export function referenceField(method: PaymentMethod): { label: string; hint: string; required: boolean } {
+export function referenceField(method: PaymentMethod): { label: string; hint: string } {
   return method === "withholding"
-    ? { label: "Certificate number", hint: "On the certificate the client gives you.", required: true }
-    : { label: "Reference", hint: "The number of the transfer or the receipt.", required: false }
+    ? { label: "Certificate number", hint: "On the certificate the client gives you." }
+    : { label: "Reference", hint: "The number of the transfer or the receipt." }
 }
 
 /** What the amount starts with. Tax withheld is only a part, so its amount has to be typed. */
@@ -24,12 +26,15 @@ export interface PaymentFields {
   method: PaymentMethod
   amount: string
   reference: string
+  /** The day on the certificate of a retenue à la source, `YYYY-MM-DD`; empty for every other payment. */
+  certificateDay: string
 }
 
 export const startPayment = (outstanding: number): PaymentFields => ({
   method: "virement",
   amount: startAmount("virement", outstanding),
   reference: "",
+  certificateDay: "",
 })
 
 /** An amount someone typed stays. A transfer's reference never becomes a certificate number, or the other way round. */
@@ -40,5 +45,17 @@ export function withMethod(fields: PaymentFields, method: PaymentMethod, outstan
     method,
     amount: untouched ? startAmount(method, outstanding) : fields.amount,
     reference: sameReference ? fields.reference : "",
+    certificateDay: method === "withholding" ? fields.certificateDay : "",
   }
 }
+
+/** What a retenue à la source still needs from its certificate; null for every other payment. */
+export function missingCertificate({ method, reference, certificateDay }: PaymentFields): string | null {
+  if (method !== "withholding") return null
+  if (!reference.trim()) return "Type the certificate number."
+  return certificateDay ? null : "Choose the date on the certificate."
+}
+
+/** The start of that day in Tunis, by which the API sorts it into a month. Undefined means now. */
+export const paidAtOf = ({ certificateDay }: PaymentFields): string | undefined =>
+  certificateDay ? new Date(wallClockToUtcMs(certificateDay, "00:00", DEFAULT_TIMEZONE)).toISOString() : undefined

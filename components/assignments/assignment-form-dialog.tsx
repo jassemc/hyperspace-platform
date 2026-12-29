@@ -89,7 +89,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
             name="resourceId"
             options={roomOptions}
             failed={rooms.failed}
-            empty="There is no room to give. Room types that are given to a membership are set under Space."
+            empty="There is no room to give. Room types that are given to a membership are set under Settings, Catalog."
             value={chosen}
             onChange={setChosen}
           />

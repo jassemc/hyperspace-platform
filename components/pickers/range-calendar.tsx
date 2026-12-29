@@ -45,6 +45,7 @@ export function RangeCalendar({
   goesOn = false,
   onPick,
   onMonth,
+  onWholeMonth,
 }: Readonly<{
   range: DayRange | null
   today: string
@@ -65,6 +66,8 @@ export function RangeCalendar({
   onPick: (day: string) => void
   /** Another month is shown, `YYYY-MM`. */
   onMonth?: (month: string) => void
+  /** Offers the month that is shown, `YYYY-MM`, as one choice. */
+  onWholeMonth?: (month: string) => void
 }>) {
   const titleId = useId()
   const [cursor, setCursor] = useState(() => {
@@ -144,6 +147,16 @@ export function RangeCalendar({
         <h4 id={titleId} aria-live="polite" className="font-bold">{monthName(`${month}-01`)}</h4>
         {arrow("Next month", 1)}
       </div>
+      {onWholeMonth && (
+        <button
+          type="button"
+          aria-label={`Whole month, ${monthName(`${month}-01`)}`}
+          onClick={() => onWholeMonth(month)}
+          className="mx-auto mb-2 block h-9 cursor-pointer rounded-full bg-secondary px-4 text-sm font-semibold text-primary outline-none transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          Whole month
+        </button>
+      )}
       <table role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown} className="mt-1 w-full table-fixed border-collapse">
         <thead>
           <tr>

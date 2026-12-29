@@ -11,6 +11,7 @@ import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
 import { OccupancySection } from "./occupancy-section"
 import { RevenueSection } from "./revenue-section"
+import { RunningCostsSection } from "./running-costs-section"
 
 export const metadata: Metadata = { title: "Reports" }
 
@@ -43,6 +44,9 @@ export default async function ReportsPage() {
         <div className="space-y-10">
           <Suspense fallback={<Loading />}>
             <RevenueSection />
+          </Suspense>
+          <Suspense fallback={<Loading />}>
+            <RunningCostsSection />
           </Suspense>
           <Cards title="Bookings">
             <BookingCards />

@@ -3,9 +3,11 @@ import type { RequestParams } from "@hscowork/service-generator/runtime";
 import "server-only";
 import { hsService } from "./api";
 import type {
+  AnalyticsExpensesParams,
   AnalyticsMembershipsParams,
   AnalyticsOccupancyParams,
   AnalyticsRevenueParams,
+  AnalyticsRunningCostsParams,
   BookingQuoteRequestDto,
   CompanyStatsParams,
   ConfirmBookingDto,
@@ -19,6 +21,8 @@ import type {
   CreateCompanyDto,
   CreateContactRequestDto,
   CreateDiscountDto,
+  CreateExpenseCategoryDto,
+  CreateExpenseDto,
   CreateExtraDto,
   CreateInvoiceDto,
   CreateLocationDto,
@@ -34,6 +38,7 @@ import type {
   CreateResourceRateDto,
   CreateResourceTypeDto,
   EndAssignmentDto,
+  ExpenseStatsParams,
   FileDto,
   GetBookingCalendarParams,
   GetBookingStatsParams,
@@ -49,6 +54,8 @@ import type {
   ListCompaniesParams,
   ListCreditsParams,
   ListDiscountsParams,
+  ListExpenseCategoriesParams,
+  ListExpensesParams,
   ListExtrasParams,
   ListInvoicesParams,
   ListLocationsParams,
@@ -60,6 +67,7 @@ import type {
   ListResourceRatesParams,
   ListResourceTypesParams,
   ListResourcesParams,
+  ListWithholdingsParams,
   MemberStatsParams,
   MembershipStatsParams,
   OnboardLeadDto,
@@ -78,6 +86,8 @@ import type {
   UpdateCompanyDto,
   UpdateCreditDto,
   UpdateDiscountDto,
+  UpdateExpenseCategoryDto,
+  UpdateExpenseDto,
   UpdateExtraDto,
   UpdateLocationDto,
   UpdateMemberCompanyDto,
@@ -368,6 +378,10 @@ export async function getPaymentStats(query: PaymentStatsParams, params?: Reques
   return hsService.api.paymentStats(query, params);
 }
 
+export async function getListWithholdings(query: ListWithholdingsParams, params?: RequestParams) {
+  return hsService.api.listWithholdings(query, params);
+}
+
 export async function getListCredits(query: ListCreditsParams, params?: RequestParams) {
   return hsService.api.listCredits(query, params);
 }
@@ -556,12 +570,56 @@ export async function listCoverableBookings(data: CoverableBookingsQueryDto, par
   return hsService.api.listCoverableBookings(data, params);
 }
 
+export async function getListExpenses(query: ListExpensesParams, params?: RequestParams) {
+  return hsService.api.listExpenses(query, params);
+}
+
+export async function createExpense(data: CreateExpenseDto, params?: RequestParams) {
+  return hsService.api.createExpense(data, params);
+}
+
+export async function getExpenseStats(query: ExpenseStatsParams, params?: RequestParams) {
+  return hsService.api.expenseStats(query, params);
+}
+
+export async function updateExpense(id: string, data: UpdateExpenseDto, params?: RequestParams) {
+  return hsService.api.updateExpense(id, data, params);
+}
+
+export async function deleteExpense(id: string, params?: RequestParams) {
+  return hsService.api.deleteExpense(id, params);
+}
+
+export async function getListExpenseCategories(query: ListExpenseCategoriesParams, params?: RequestParams) {
+  return hsService.api.listExpenseCategories(query, params);
+}
+
+export async function createExpenseCategory(data: CreateExpenseCategoryDto, params?: RequestParams) {
+  return hsService.api.createExpenseCategory(data, params);
+}
+
+export async function getExpenseCategory(id: string, params?: RequestParams) {
+  return hsService.api.getExpenseCategory(id, params);
+}
+
+export async function updateExpenseCategory(id: string, data: UpdateExpenseCategoryDto, params?: RequestParams) {
+  return hsService.api.updateExpenseCategory(id, data, params);
+}
+
 export async function getAnalyticsOccupancy(query: AnalyticsOccupancyParams, params?: RequestParams) {
   return hsService.api.analyticsOccupancy(query, params);
 }
 
 export async function getAnalyticsRevenue(query: AnalyticsRevenueParams, params?: RequestParams) {
   return hsService.api.analyticsRevenue(query, params);
+}
+
+export async function getAnalyticsRunningCosts(query: AnalyticsRunningCostsParams, params?: RequestParams) {
+  return hsService.api.analyticsRunningCosts(query, params);
+}
+
+export async function getAnalyticsExpenses(query: AnalyticsExpensesParams, params?: RequestParams) {
+  return hsService.api.analyticsExpenses(query, params);
 }
 
 export async function getAnalyticsMemberships(query: AnalyticsMembershipsParams, params?: RequestParams) {

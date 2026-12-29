@@ -24,7 +24,7 @@ export function RoomFormAmenities({
       title="Amenities"
       hint="What it comes with. The website shows them with the room."
       findLabel="Find an amenity"
-      empty="There are no amenities yet. Add them under Space."
+      empty="There are no amenities yet. Add them under Settings, Catalog."
       tags={[...(listed ?? []), ...saved.filter(({ id }) => !listed?.some((amenity) => amenity.id === id))]}
       loading={listed === null}
       failed={failed}
