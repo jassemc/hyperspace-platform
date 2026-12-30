@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "../members/[id]/member-route"
+import { membershipPath } from "../memberships/[id]/membership-route"
 import { halfDaysUsed, PASS_PAYMENT } from "./pass-words"
 
 export const columns: ColumnDef<MembershipDto>[] = [
@@ -57,4 +58,23 @@ export const columns: ColumnDef<MembershipDto>[] = [
       return <StatusTag tone={tone}>{label}</StatusTag>
     },
   },
+]
+
+/** For the passes of one person: the day comes first, and names the pass. */
+export const personColumns: ColumnDef<MembershipDto>[] = [
+  {
+    accessorKey: "startsAt",
+    header: "Day",
+    meta: { stacked: "col-start-1 row-start-1 min-w-0" },
+    cell: ({ row }) => {
+      const { id, startsAt, name } = row.original
+      return (
+        <div className="flex flex-col">
+          <RowLink href={membershipPath(id)} className="text-base">{formatDate(startsAt)}</RowLink>
+          <span className="text-xs text-muted-foreground">{name}</span>
+        </div>
+      )
+    },
+  },
+  ...columns.slice(2),
 ]

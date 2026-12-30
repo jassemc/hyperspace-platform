@@ -80,7 +80,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
                 allHref={memberPath(member.id, "memberships")}
               />
             )}
-            {dayPasses.total > 0 && <PassList passes={dayPasses} name={member.fullName} />}
+            {dayPasses.total > 0 && <PassList passes={dayPasses} allHref={memberPath(member.id, "passes")} />}
           </RecordCards>
         )}
       </div>
