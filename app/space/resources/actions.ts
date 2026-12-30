@@ -27,6 +27,9 @@ const ticked = (formData: FormData) => ({
   availability: availability(formData),
   minDurationMin: limit(formData, "minDurationMin"),
   maxDurationMin: limit(formData, "maxDurationMin"),
+  bookingGapMin: limit(formData, "bookingGapMin"),
+  minNoticeHours: limit(formData, "minNoticeHours"),
+  maxAdvanceDays: limit(formData, "maxAdvanceDays"),
   cancellationHours: num(formData, "cancellationHours"),
 })
 

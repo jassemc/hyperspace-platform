@@ -1492,6 +1492,21 @@ export interface ResourceDto {
   bookingTimes?: WeeklyOpeningHoursDto | null;
   minDurationMin?: number | null;
   maxDurationMin?: number | null;
+  /**
+   * Minutes kept free between two bookings; null is none. Staff may book inside it.
+   * @example 30
+   */
+  bookingGapMin?: number | null;
+  /**
+   * Hours ahead that members and visitors must book; null is no limit.
+   * @example 2
+   */
+  minNoticeHours?: number | null;
+  /**
+   * Days ahead that members and visitors may book; null is no limit.
+   * @example 60
+   */
+  maxAdvanceDays?: number | null;
   /** @example 24 */
   cancellationHours: number;
   /**
@@ -1534,6 +1549,21 @@ export interface ResourceStatusDto {
 }
 
 export interface CreateResourceDto {
+  /**
+   * Minutes kept free between two bookings by the hour; null is none. Staff may book inside it.
+   * @example 30
+   */
+  bookingGapMin?: number | null;
+  /**
+   * Hours ahead that members and visitors must book; null is no limit.
+   * @example 2
+   */
+  minNoticeHours?: number | null;
+  /**
+   * Days ahead that members and visitors may book; null is no limit.
+   * @example 60
+   */
+  maxAdvanceDays?: number | null;
   /** @format uuid */
   locationId: string;
   /** @format uuid */
@@ -1595,6 +1625,21 @@ export interface CreateResourceDto {
 }
 
 export interface UpdateResourceDto {
+  /**
+   * Minutes kept free between two bookings by the hour; null is none. Staff may book inside it.
+   * @example 30
+   */
+  bookingGapMin?: number | null;
+  /**
+   * Hours ahead that members and visitors must book; null is no limit.
+   * @example 2
+   */
+  minNoticeHours?: number | null;
+  /**
+   * Days ahead that members and visitors may book; null is no limit.
+   * @example 60
+   */
+  maxAdvanceDays?: number | null;
   /** @format uuid */
   locationId?: string;
   /** @format uuid */
@@ -3432,6 +3477,13 @@ export interface BookedSlotDto {
   blocked: boolean;
 }
 
+export interface BookingGapDto {
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+}
+
 export interface AvailabilityDto {
   /** @format uuid */
   resourceId: string;
@@ -3446,11 +3498,23 @@ export interface AvailabilityDto {
   minDurationMin?: number | null;
   /** @example 480 */
   maxDurationMin?: number | null;
+  /**
+   * Hours ahead that members and visitors must book; null is no limit.
+   * @example 2
+   */
+  minNoticeHours: number | null;
+  /**
+   * Days ahead that members and visitors may book, counted at the location; null is no limit.
+   * @example 60
+   */
+  maxAdvanceDays: number | null;
   /** @example 24 */
   cancellationHours: number;
   days: Array<AvailabilityDayDto>;
   /** Bookings, requests and blocks overlapping the range, clipped to it. */
   bookings: Array<BookedSlotDto>;
+  /** Times the gap between bookings keeps free: refused to members and visitors, open to staff. */
+  gaps: Array<BookingGapDto>;
 }
 
 export interface RoomBlockDto {
@@ -10641,7 +10705,7 @@ export namespace Api {
    * @request POST:/api/v1/public/booking-requests/quote
    * @response `200` `(PublicBookingQuoteDto)` 200
    * @response `401` `(ResponseErrorDto)` Unauthorized
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `PublicBookingQuoteDto`
@@ -10665,6 +10729,7 @@ export namespace Api {
    * @request POST:/api/v1/public/booking-requests
    * @response `201` `(BookingRequestResultDto)` 201
    * @response `401` `(ResponseErrorDto)` Unauthorized
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -15224,7 +15289,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/booking-requests/quote
      * @response `200` `(PublicBookingQuoteDto)` 200
      * @response `401` `(ResponseErrorDto)` Unauthorized
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `PublicBookingQuoteDto`
@@ -15248,6 +15313,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @request POST:/api/v1/public/booking-requests
      * @response `201` `(BookingRequestResultDto)` 201
      * @response `401` `(ResponseErrorDto)` Unauthorized
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error

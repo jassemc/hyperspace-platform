@@ -65,3 +65,24 @@ export function timeProblem(
     ? `A request is waiting for ${from} to ${to}. Answer it first, or choose another time.`
     : `Already booked from ${from} to ${to}. Choose another time.`
 }
+
+/**
+ * What a visitor would be refused at this time, for staff to know before they
+ * save it. The minimum notice is left out: a walk-in is always short notice.
+ */
+export function timeWarning(
+  availability: Pick<Availability, "gaps" | "maxAdvanceDays"> | null,
+  time: SlotDraft | null,
+  timeZone: string,
+  today: string
+): string | null {
+  if (!availability || !time?.startsAt || !time.endsAt) return null
+  const { gaps = [], maxAdvanceDays } = availability
+  const inGap = gaps.some(
+    ({ startsAt, endsAt }) => toWallClock(startsAt, timeZone) < time.endsAt && toWallClock(endsAt, timeZone) > time.startsAt
+  )
+  if (inGap) return "This takes some of the free time the room keeps between two bookings. You can still book it."
+  if (maxAdvanceDays && time.startsAt.slice(0, 10) > addDays(today, maxAdvanceDays))
+    return `This is further ahead than the ${maxAdvanceDays} ${maxAdvanceDays === 1 ? "day" : "days"} set for this room. You can still book it.`
+  return null
+}

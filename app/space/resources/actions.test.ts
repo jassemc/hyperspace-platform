@@ -73,12 +73,19 @@ describe("the rooms around and inside a room", () => {
 describe("the booking rules", () => {
   it("are left alone when the form did not ask them", async () => {
     await updateResourceAction({}, form({}))
-    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ minDurationMin: undefined, maxDurationMin: undefined, cancellationHours: undefined })
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ minDurationMin: undefined, maxDurationMin: undefined, cancellationHours: undefined, bookingGapMin: undefined })
   })
 
   it("are saved, and no limit takes the old one away", async () => {
-    await updateResourceAction({}, form({ minDurationMin: "", maxDurationMin: "240", cancellationHours: "0" }))
-    expect(api.updateResource.mock.calls[0][1]).toMatchObject({ minDurationMin: null, maxDurationMin: 240, cancellationHours: 0 })
+    await updateResourceAction({}, form({ minDurationMin: "", maxDurationMin: "240", cancellationHours: "0", bookingGapMin: "30", minNoticeHours: "", maxAdvanceDays: "60" }))
+    expect(api.updateResource.mock.calls[0][1]).toMatchObject({
+      minDurationMin: null,
+      maxDurationMin: 240,
+      cancellationHours: 0,
+      bookingGapMin: 30,
+      minNoticeHours: null,
+      maxAdvanceDays: 60,
+    })
   })
 
   it("are saved with a new room", async () => {

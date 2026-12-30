@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceRateDto } from "@/lib/service/HsService"
-import { bookingLength, freeTimes, priceTiles, roomNow } from "./room-facts"
+import { bookingLength, daysAhead, freeTimes, hoursBefore, priceTiles, roomNow } from "./room-facts"
 
 const at = (time: string) => Date.parse(`2026-12-28T${time}:00Z`)
 const block = (from: string, to: string) => ({ startMs: at(from), endMs: at(to) })
@@ -98,5 +98,12 @@ describe("freeTimes", () => {
 
   it("leaves out what is too short to book", () => {
     expect(freeTimes(open, [block("09:30", "17:00")], at("08:00"), 60)).toEqual([block("17:00", "18:00")])
+  })
+})
+
+describe("hoursBefore and daysAhead", () => {
+  it("counts in days from two days on", () => {
+    expect([1, 24, 48, 50, 168].map(hoursBefore)).toEqual(["1 hour", "24 hours", "2 days", "50 hours", "7 days"])
+    expect([1, 30].map(daysAhead)).toEqual(["1 day", "30 days"])
   })
 })
