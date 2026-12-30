@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { NavigationNudge } from "@/components/navigation-nudge";
 
 const hanken = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-hanken" });
 
@@ -25,6 +26,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {children}
         <Toaster richColors closeButton />
+        <NavigationNudge />
       </body>
     </html>
   );
