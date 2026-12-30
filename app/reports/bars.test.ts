@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { barHeights, chartRows, hasBars, shares } from "./bar-math"
+import { barHeights, chartRows, figureText, hasBars, shares } from "./bar-math"
 
 describe("barHeights", () => {
   it("scales to the largest", () => expect(barHeights([50, 100, 0])).toEqual([50, 100, 0]))
@@ -35,4 +35,13 @@ describe("hasBars", () => {
     expect(hasBars([{ parts: [-5, 0] }])).toBe(false)
     expect(hasBars([])).toBe(false)
   })
+})
+
+describe("figureText", () => {
+  it("writes money with its currency", () => expect(figureText(1310.5, "money")).toBe("1,310.5 TND"))
+  it.each([
+    [0, "0"],
+    [12, "12"],
+    [1200, "1,200"],
+  ])("writes a count of %d as a plain whole number", (count, text) => expect(figureText(count, "count")).toBe(text))
 })

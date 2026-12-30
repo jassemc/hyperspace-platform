@@ -21,7 +21,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatSum } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { barHeights, chartRows, hasBars, shares, type ChartRow, type MonthRow } from "./bar-math"
+import { barHeights, chartRows, figureText, hasBars, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
 
 const COLOURS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]
 const FILLS = ["bg-chart-1", "bg-chart-2", "bg-chart-3"]
@@ -31,14 +31,17 @@ const KEYS = ["p0", "p1", "p2"] as const
 export function PairedBars({
   rows,
   legend,
+  unit,
 }: Readonly<{
   rows: { label: string; first: number; second: number; unfinished?: boolean }[]
   legend: [string, string]
+  unit?: Unit
 }>) {
   return (
     <MonthChart
       rows={rows.map(({ label, first, second, unfinished }) => ({ label, parts: [first, second], unfinished }))}
       legend={legend}
+      unit={unit}
     />
   )
 }
@@ -47,19 +50,29 @@ export function PairedBars({
 export function MonthBars({
   rows,
   legend,
-}: Readonly<{ rows: { label: string; value: number; unfinished?: boolean }[]; legend: string }>) {
+  unit,
+}: Readonly<{ rows: { label: string; value: number; unfinished?: boolean }[]; legend: string; unit?: Unit }>) {
   return (
-    <MonthChart rows={rows.map(({ label, value, unfinished }) => ({ label, parts: [value], unfinished }))} legend={[legend]} />
+    <MonthChart
+      rows={rows.map(({ label, value, unfinished }) => ({ label, parts: [value], unfinished }))}
+      legend={[legend]}
+      unit={unit}
+    />
   )
 }
 
 /** One bar for each month, its two or three parts on top of each other. */
-export function StackedBars({ rows, legend }: Readonly<{ rows: MonthRow[]; legend: string[] }>) {
-  return <MonthChart rows={rows} legend={legend} stacked />
+export function StackedBars({ rows, legend, unit }: Readonly<{ rows: MonthRow[]; legend: string[]; unit?: Unit }>) {
+  return <MonthChart rows={rows} legend={legend} unit={unit} stacked />
 }
 
 /** Hidden from screen readers, like every chart here: the table under it says the same. */
-function MonthChart({ rows, legend, stacked = false }: Readonly<{ rows: MonthRow[]; legend: string[]; stacked?: boolean }>) {
+function MonthChart({
+  rows,
+  legend,
+  unit = "money",
+  stacked = false,
+}: Readonly<{ rows: MonthRow[]; legend: string[]; unit?: Unit; stacked?: boolean }>) {
   if (!hasBars(rows)) return null
   const data = chartRows(rows)
   const keys = KEYS.slice(0, legend.length)
@@ -74,7 +87,15 @@ function MonthChart({ rows, legend, stacked = false }: Readonly<{ rows: MonthRow
         <BarChart accessibilityLayer={false} data={data} margin={{ top: 6, right: 0, bottom: 0, left: 0 }} barGap={2}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" height={36} interval={0} tickLine={false} tick={(props) => <MonthTick {...props} rows={data} />} />
-          <YAxis width="auto" tickCount={4} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={formatSum} />
+          <YAxis
+            width="auto"
+            tickCount={4}
+            allowDecimals={unit === "money"}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: "var(--muted-foreground)" }}
+            tickFormatter={(value: number) => figureText(value, unit)}
+          />
           <ChartTooltip
             isAnimationActive={false}
             itemSorter="dataKey"
@@ -90,7 +111,7 @@ function MonthChart({ rows, legend, stacked = false }: Readonly<{ rows: MonthRow
                     <>
                       <span className={cn("size-2.5 shrink-0 rounded-xs", FILLS[part])} />
                       {legend[part]}
-                      <span className="ml-auto font-medium tabular-nums">{formatSum(figure)}</span>
+                      <span className="ml-auto font-medium tabular-nums">{figureText(figure, unit)}</span>
                     </>
                   )
                 }}

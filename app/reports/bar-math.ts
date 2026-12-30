@@ -1,3 +1,7 @@
+import { formatAmount, formatSum } from "@/lib/format"
+
+export type Unit = "money" | "count"
+
 export interface MonthRow {
   label: string
   parts: number[]
@@ -39,4 +43,9 @@ export function barHeights(values: number[]): number[] {
 /** Each part as a percentage of the total. */
 export function shares(parts: number[], total: number): number[] {
   return parts.map((part) => (total > 0 ? (Math.max(part, 0) / total) * 100 : 0))
+}
+
+/** A figure as the axis and the tooltip write it. */
+export function figureText(value: number, unit: Unit): string {
+  return unit === "count" ? formatAmount(Math.round(value)) : formatSum(value)
 }
