@@ -5,17 +5,18 @@ import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
+import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
 import { problem, text, textList, type ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
 import { primaryLocation } from "@/lib/locations"
-import { checkIn, createInvoice, createMember, createMembership, getListCharges, recordPayment } from "@/lib/service"
-import type { ChargeDto, MemberDto, MembershipDto, PaymentMethod } from "@/lib/service/HsService"
+import { checkIn, createInvoice, createMembership, getListCharges, recordPayment } from "@/lib/service"
+import type { ChargeDto, MembershipDto, PaymentMethod } from "@/lib/service/HsService"
 import type { Unfinished } from "./pass-sale"
 
 export interface SaleState extends ActionState {
   /** Added for this sale, so a second try after a refusal does not add them again. */
-  added?: { memberId: string; typed: string }
+  added?: AddedPerson
   /** The pass is sold although a later step failed: selling again would charge twice. */
   sold?: { memberId: string; unfinished: Unfinished[] }
 }
@@ -48,7 +49,6 @@ async function chargesOf(membershipId: string): Promise<string[]> {
 export async function sellPassAction(previous: SaleState, formData: FormData): Promise<SaleState> {
   const planId = text(formData, "planId")
   const person = postedPerson(formData)
-  const typed = JSON.stringify(person)
   let added = previous.added
   let memberId = text(formData, "memberId")
   let membership: MembershipDto
@@ -56,9 +56,7 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
   try {
     if (!planId) return { ...previous, success: false, error: "Choose a pass." }
     if (person) {
-      if (added?.typed !== typed) {
-        added = { memberId: ((await createMember(person)) as MemberDto).id, typed }
-      }
+      added = await addPerson(person, added)
       memberId = added.memberId
     }
     if (!memberId) return { ...previous, success: false, error: "Choose who buys it." }
