@@ -57,6 +57,13 @@ export function bookingLength(min?: number | null, max?: number | null): string 
   return max ? `Up to ${duration(max)}` : null
 }
 
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
+
+/** Whole days from two days on: "1 hour", "24 hours", "3 days". */
+export const hoursBefore = (hours: number) => (hours >= 48 && hours % 24 === 0 ? count(hours / 24, "day") : count(hours, "hour"))
+
+export const daysAhead = (days: number) => count(days, "day")
+
 const SHORTEST_FIRST: RateIntervalType[] = ["hour", "half_day", "day", "week", "month", "once"]
 
 /** The prices of a room by length, a weekend price with the normal one it replaces. HT: before VAT. */

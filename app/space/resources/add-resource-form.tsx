@@ -77,6 +77,9 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
     shortest: String(room?.minDurationMin ?? ""),
     longest: String(room?.maxDurationMin ?? ""),
     cancel: String(room?.cancellationHours ?? 0),
+    gap: String(room?.bookingGapMin ?? ""),
+    notice: String(room?.minNoticeHours ?? ""),
+    ahead: String(room?.maxAdvanceDays ?? ""),
   })
   const locations = useList<LocationDto>(loadLocations)
   const types = useList<ResourceTypeDto>(loadTypes)
@@ -316,7 +319,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               {typeName} is not booked by time, so its own hours are not used. Choose “Same as the space” to take them off.
             </p>
           )}
-          {sections.hours === "used" && <RoomRules rules={rules} onChange={setRules} saved={room} />}
+          {sections.hours === "used" && <RoomRules rules={rules} onChange={setRules} saved={room} byTheHour={type?.bookingMode === "hourly"} />}
           <RoomDates periods={periods} onChange={setPeriods} timeZone={timeZone} />
         </>
       ),

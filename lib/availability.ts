@@ -9,10 +9,13 @@ export interface BookedSlot {
   blocked?: boolean
 }
 
+/** Left out by a backend older than the room booking rules. */
+type RoomRule = "gaps" | "minNoticeHours" | "maxAdvanceDays"
+
 /** The generated AvailabilityDto, with the taken slots always under `bookings`. */
-export type Availability = Omit<AvailabilityDto, "busy" | "bookings"> & {
+export type Availability = Omit<AvailabilityDto, "busy" | "bookings" | RoomRule> & {
   bookings: BookedSlot[]
-}
+} & Partial<Pick<AvailabilityDto, RoomRule>>
 
 /** What the backend sends: `bookings`, or `busy` from a backend older than its PR #104. */
 type AvailabilityResponse = Omit<Availability, "bookings"> & {
