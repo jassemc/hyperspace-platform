@@ -2763,6 +2763,11 @@ export interface CheckinDto {
   method: CheckinMethod;
   entitlementUsed: EntitlementUsed;
   /**
+   * The request a trial day answers; null on other visits.
+   * @format uuid
+   */
+  opportunityId?: string | null;
+  /**
    * Who is on site, resolved server-side so no separate member lookup is
    * needed (#85). Mirrors BookingDto.member.
    */
@@ -2812,6 +2817,43 @@ export interface CreateCheckinDto {
   checkedOutAt?: string;
 }
 
+export interface CheckOutDto {
+  /**
+   * Staff-only. When they left; defaults to now.
+   * @example "2026-07-13T12:30:00Z"
+   */
+  checkedOutAt?: string;
+}
+
+export interface VisitHistoryDto {
+  /** @example 3 */
+  visitorVisits: number;
+  /** @example 1 */
+  trialDays: number;
+  /** @format date-time */
+  lastTrialAt: string | null;
+}
+
+export interface CheckoutTermsDto {
+  /**
+   * Leaving after this uses the second half-day; null when it costs nothing more.
+   * @format date-time
+   */
+  secondHalfDayFrom: string | null;
+  /** The day already paid it; leaving earlier gives it back. */
+  secondHalfDaySpent: boolean;
+  /** False when no credit is left to pay it with. */
+  creditAvailable: boolean;
+}
+
+export interface UpdateCheckinDto {
+  /**
+   * When a finished visit really ended.
+   * @example "2026-07-13T12:30:00Z"
+   */
+  checkedOutAt: string;
+}
+
 export interface OccupancyBucketDto {
   /** @format date-time */
   bucket: string;
@@ -2835,6 +2877,21 @@ export interface OccupancyBucketDto {
    * @example 31
    */
   totalCheckins?: number;
+}
+
+export interface SeatsDto {
+  /** @example 9 */
+  capacity: number;
+  /**
+   * Check-ins open right now.
+   * @example 7
+   */
+  present: number;
+  /**
+   * Memberships with daily access and no desk or room of their own, on that day.
+   * @example 5
+   */
+  held: number;
 }
 
 export interface BookingResourceDto {
@@ -5730,6 +5787,11 @@ export interface ListCheckinsParams {
   q?: string;
 }
 
+export interface GetVisitHistoryParams {
+  /** @format uuid */
+  memberId: string;
+}
+
 export interface GetOccupancyParams {
   /** @example "2026-07-13T00:00:00Z" */
   from: string;
@@ -5737,6 +5799,16 @@ export interface GetOccupancyParams {
   to: string;
   /** @default "hour" */
   granularity?: "hour" | "day";
+  /** @format uuid */
+  locationId?: string;
+}
+
+export interface GetSeatsParams {
+  /**
+   * First day to look at; today when omitted.
+   * @example "2026-07-13"
+   */
+  from?: string;
   /** @format uuid */
   locationId?: string;
 }
@@ -9114,7 +9186,7 @@ export namespace Api {
   }
 
   /**
-   * No description
+   * @description Staff may set `checkedOutAt`. A visit paid with a half-day credit that began before 13:00 and ends after it spends a second credit; when none is left the visit still closes and nothing is spent.
    * @tags Attendance
    * @name CheckOut
    * @summary Check out (close the presence interval)
@@ -9122,10 +9194,10 @@ export namespace Api {
    * @secure
    * @response `200` `(CheckinDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CheckinDto`
@@ -9135,7 +9207,86 @@ export namespace Api {
       id: string;
     };
     export type RequestQuery = {};
+    export type RequestBody = CheckOutDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = CheckinDto;
+  }
+
+  /**
+   * @description Staff/admin only. Visitor and trial-day check-ins so far. Nothing is refused on them: staff decide about a second trial day.
+   * @tags Attendance
+   * @name GetVisitHistory
+   * @summary How often somebody came for free
+   * @request GET:/api/v1/checkins/history
+   * @secure
+   * @response `200` `(VisitHistoryDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `VisitHistoryDto`
+   */
+  export namespace GetVisitHistory {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      memberId: string;
+    };
     export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VisitHistoryDto;
+  }
+
+  /**
+   * @description Staff/admin only. Says from when leaving uses a second half-day credit, and whether one is left.
+   * @tags Attendance
+   * @name GetCheckoutTerms
+   * @summary What the leaving time costs a visit
+   * @request GET:/api/v1/checkins/{id}/checkout-terms
+   * @secure
+   * @response `200` `(CheckoutTermsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CheckoutTermsDto`
+   */
+  export namespace GetCheckoutTerms {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CheckoutTermsDto;
+  }
+
+  /**
+   * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+   * @tags Attendance
+   * @name UpdateCheckin
+   * @summary Correct when a finished visit ended
+   * @request PATCH:/api/v1/checkins/{id}
+   * @secure
+   * @response `200` `(CheckinDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CheckinDto`
+   */
+  export namespace UpdateCheckin {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateCheckinDto;
     export type RequestHeaders = {};
     export type ResponseBody = CheckinDto;
   }
@@ -9170,6 +9321,37 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = OccupancyBucketDto;
+  }
+
+  /**
+   * @description People checked in now, and memberships holding a daily seat on the given day, against the open-space capacity. A warning for staff: no check-in or sale is refused on it.
+   * @tags Attendance
+   * @name GetSeats
+   * @summary Open-space seats, taken and sold
+   * @request GET:/api/v1/attendance/seats
+   * @secure
+   * @response `200` `(SeatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `SeatsDto`
+   */
+  export namespace GetSeats {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day to look at; today when omitted.
+       * @example "2026-07-13"
+       */
+      from?: string;
+      /** @format uuid */
+      locationId?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SeatsDto;
   }
 
   /**
@@ -13946,7 +14128,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * No description
+     * @description Staff may set `checkedOutAt`. A visit paid with a half-day credit that began before 13:00 and ends after it spends a second credit; when none is left the visit still closes and nothing is spent.
      *
      * @tags Attendance
      * @name CheckOut
@@ -13955,19 +14137,102 @@ export class HsService<SecurityDataType extends unknown> {
      * @secure
      * @response `200` `(CheckinDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CheckinDto`
      */
-    checkOut: (id: string, params: RequestParams = {}) =>
+    checkOut: (id: string, data: CheckOutDto, params: RequestParams = {}) =>
       this.http.request<CheckinDto, ResponseErrorDto | CheckinDto>({
         path: `/api/v1/checkins/${id}/checkout`,
         method: "POST",
+        body: data,
         secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Visitor and trial-day check-ins so far. Nothing is refused on them: staff decide about a second trial day.
+     *
+     * @tags Attendance
+     * @name GetVisitHistory
+     * @summary How often somebody came for free
+     * @request GET:/api/v1/checkins/history
+     * @secure
+     * @response `200` `(VisitHistoryDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `VisitHistoryDto`
+     */
+    getVisitHistory: (query: GetVisitHistoryParams, params: RequestParams = {}) =>
+      this.http.request<VisitHistoryDto, ResponseErrorDto | VisitHistoryDto>({
+        path: `/api/v1/checkins/history`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Says from when leaving uses a second half-day credit, and whether one is left.
+     *
+     * @tags Attendance
+     * @name GetCheckoutTerms
+     * @summary What the leaving time costs a visit
+     * @request GET:/api/v1/checkins/{id}/checkout-terms
+     * @secure
+     * @response `200` `(CheckoutTermsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CheckoutTermsDto`
+     */
+    getCheckoutTerms: (id: string, params: RequestParams = {}) =>
+      this.http.request<CheckoutTermsDto, ResponseErrorDto | CheckoutTermsDto>({
+        path: `/api/v1/checkins/${id}/checkout-terms`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+     *
+     * @tags Attendance
+     * @name UpdateCheckin
+     * @summary Correct when a finished visit ended
+     * @request PATCH:/api/v1/checkins/{id}
+     * @secure
+     * @response `200` `(CheckinDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CheckinDto`
+     */
+    updateCheckin: (id: string, data: UpdateCheckinDto, params: RequestParams = {}) =>
+      this.http.request<CheckinDto, ResponseErrorDto | CheckinDto>({
+        path: `/api/v1/checkins/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),
@@ -13991,6 +14256,32 @@ export class HsService<SecurityDataType extends unknown> {
     getOccupancy: (query: GetOccupancyParams, params: RequestParams = {}) =>
       this.http.request<OccupancyBucketDto, ResponseErrorDto | Array<OccupancyBucketDto>>({
         path: `/api/v1/attendance/occupancy`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description People checked in now, and memberships holding a daily seat on the given day, against the open-space capacity. A warning for staff: no check-in or sale is refused on it.
+     *
+     * @tags Attendance
+     * @name GetSeats
+     * @summary Open-space seats, taken and sold
+     * @request GET:/api/v1/attendance/seats
+     * @secure
+     * @response `200` `(SeatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `SeatsDto`
+     */
+    getSeats: (query: GetSeatsParams, params: RequestParams = {}) =>
+      this.http.request<SeatsDto, ResponseErrorDto | SeatsDto>({
+        path: `/api/v1/attendance/seats`,
         method: "GET",
         query: query,
         secure: true,

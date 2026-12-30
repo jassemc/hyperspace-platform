@@ -79,7 +79,7 @@ export async function InTheSpace() {
                   {ENTITLEMENT_LABELS[checkin.entitlementUsed]}, since {since(checkin.checkedInAt)}
                 </div>
               </div>
-              <CheckoutButton checkinId={checkin.id} memberName={name} />
+              <CheckoutButton visit={{ id: checkin.id, checkedInAt: checkin.checkedInAt, memberName: name }} />
             </li>
           )
         })}

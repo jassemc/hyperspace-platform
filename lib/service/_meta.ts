@@ -1220,7 +1220,46 @@ const meta = {
       pathParams: [{ name: "id", type: "string", optional: false }],
       requestParams: [],
       combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CheckOutDto" },
+      responseType: "(CheckinDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getVisitHistory",
+      path: "/api/v1/checkins/history",
+      functionName: "getVisitHistory",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "GetVisitHistoryParams" }],
+      combinedPathAndRequestParams: [],
       payload: null,
+      responseType: "(VisitHistoryDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getCheckoutTerms",
+      path: "/api/v1/checkins/${id}/checkout-terms",
+      functionName: "getCheckoutTerms",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(CheckoutTermsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PATCH",
+      usage: "updateCheckin",
+      path: "/api/v1/checkins/${id}",
+      functionName: "updateCheckin",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdateCheckinDto" },
       responseType: "(CheckinDto)",
     },
 
@@ -1235,6 +1274,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(OccupancyBucketDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getSeats",
+      path: "/api/v1/attendance/seats",
+      functionName: "getSeats",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "GetSeatsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(SeatsDto)",
     },
 
     {

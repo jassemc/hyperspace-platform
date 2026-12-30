@@ -1,4 +1,8 @@
+import { everyMinutes } from "@/components/pickers/day-time"
 import { wallClockToUtcMs } from "@/lib/slots"
+
+/** Finer than a booking: people come and go when they do. */
+export const VISIT_TIMES = everyMinutes(15)
 
 export interface VisitWindow {
   /** Wall-clock times at the location, `YYYY-MM-DDTHH:mm`; an empty end means "still here". */

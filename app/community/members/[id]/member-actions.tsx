@@ -3,7 +3,7 @@
 import { useState } from "react"
 import dynamic from "next/dynamic"
 import { CalendarPlus, Copy, Edit, IdCard, LogIn, LogOut, Receipt, UserCog } from "lucide-react"
-import { useCheckout } from "@/app/booking/checkins/checkout-button"
+import { useLeaving } from "@/app/booking/checkins/checkout-button"
 import { useBookingForm } from "@/components/shell/booking-form"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -29,18 +29,19 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
   const [open, setOpen] = useState<"check-in" | "membership" | "charge" | "edit" | "status" | null>(null)
   const close = () => setOpen(null)
   const { pending, setStatus } = useMemberMutations(member)
-  const checkout = useCheckout({ checkinId: member.checkins.onSite?.id, memberName: member.fullName })
+  const { onSite } = member.checkins
+  const leaving = useLeaving(onSite ? { id: onSite.id, checkedInAt: onSite.checkedInAt, memberName: member.fullName } : null)
   const { openForm, loading, bookingForm } = useBookingForm({ memberId: member.id, customerName: member.fullName })
 
   return (
     <>
-      <RecordMenu label={member.fullName} head busy={loading || pending !== null || checkout.pending}>
+      <RecordMenu label={member.fullName} head busy={loading || pending !== null || leaving.pending}>
         <DropdownMenuItem onSelect={openForm}>
           <CalendarPlus />
           Book a room
         </DropdownMenuItem>
-        {member.checkins.onSite ? (
-          <DropdownMenuItem onSelect={checkout.checkOut}>
+        {onSite ? (
+          <DropdownMenuItem onSelect={leaving.start}>
             <LogOut />
             Check out
           </DropdownMenuItem>
@@ -72,6 +73,7 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
           Copy ID
         </DropdownMenuItem>
       </RecordMenu>
+      {leaving.form}
 
       {bookingForm}
       {open === "check-in" && (

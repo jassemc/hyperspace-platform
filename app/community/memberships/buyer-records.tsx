@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useState } from "react"
+import { Notice } from "@/components/form/notice"
 import { TickList } from "@/components/form/tick-list"
 import { useList } from "@/components/form/use-list"
 import { formatDate } from "@/lib/format"
@@ -51,8 +52,8 @@ export function HasPlanAlready({
   const own = stillRuns(useList<MembershipDto>(load).items ?? [], startsAt)
   if (!own) return null
   return (
-    <p role="status" className="rounded-lg bg-soon-tint px-3.5 py-2.5 font-semibold text-soon">
+    <Notice>
       They already have {own.plan.name}, since {formatDate(own.startsAt)}. This adds a second one.
-    </p>
+    </Notice>
   )
 }
