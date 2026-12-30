@@ -8,12 +8,16 @@ import { currentRole } from "@/lib/auth/role"
 import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { BookingCards } from "./booking-cards"
+import { CollectionSection } from "./collection-section"
+import { IncomeSection } from "./income-section"
+import { IncomeSourcesSection } from "./income-sources-section"
 import { LeadCards } from "./lead-cards"
 import { MemberCards } from "./member-cards"
 import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
 import { OccupancySection } from "./occupancy-section"
 import { Part } from "./part"
+import { ReceivedSection } from "./received-section"
 import { monthYear } from "./report-range"
 import { RevenueSection } from "./revenue-section"
 import { RunningCostsSection } from "./running-costs-section"
@@ -82,6 +86,18 @@ export default async function ReportsPage() {
             </nav>
           </div>
           <Part id="money" title={PARTS.money}>
+            <Suspense fallback={<Loading />}>
+              <ReceivedSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <IncomeSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <IncomeSourcesSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <CollectionSection />
+            </Suspense>
             <Suspense fallback={<Loading />}>
               <RevenueSection />
             </Suspense>

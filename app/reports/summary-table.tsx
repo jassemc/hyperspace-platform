@@ -14,8 +14,10 @@ interface SummaryTableProps {
     subtitle?: string
     headers: string[]
     /** Absent when they could not be loaded. */
-    rows: string[][] | null | undefined
+    rows: ReactNode[][] | null | undefined
     emptyMessage: string
+    /** The one figure to read first, in words. */
+    figure?: ReactNode
     /** Drawn over the table, from the same figures. */
     chart?: ReactNode
 }
@@ -30,6 +32,7 @@ export function SummaryTable({
     headers,
     rows,
     emptyMessage,
+    figure,
     chart,
 }: Readonly<SummaryTableProps>) {
     return (
@@ -37,6 +40,7 @@ export function SummaryTable({
             <div className="mb-3">
                 <SectionTitle>{title}</SectionTitle>
                 {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
+                {figure && <p className="pt-2 text-lg font-semibold">{figure}</p>}
             </div>
 
             {chart}
@@ -60,7 +64,7 @@ export function SummaryTable({
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                /* Rows are plain strings with no id, and two of them can be
+                                /* Rows are plain cells with no id, and two of them can be
                                    identical — two uninvoiced charges for the same room, at the
                                    same rate, read the same. Nothing here reorders or edits in
                                    place, so position is the only identity available, and the
