@@ -888,6 +888,32 @@ const meta = {
 
     {
       namespace: "api",
+      method: "POST",
+      usage: "recordRefund",
+      path: "/api/v1/invoices/${id}/refunds",
+      functionName: "recordRefund",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CreateRefundDto" },
+      responseType: "(RecordRefundResultDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "listPayments",
+      path: "/api/v1/payments",
+      functionName: "getListPayments",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "ListPaymentsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(PaymentPageDto)",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "paymentStats",
       path: "/api/v1/payments/stats",
@@ -1105,6 +1131,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "ResumeMembershipDto" },
       responseType: "(MembershipPauseDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "returnMembershipDeposit",
+      path: "/api/v1/memberships/${id}/deposit-return",
+      functionName: "returnMembershipDeposit",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ReturnDepositDto" },
+      responseType: "(DepositReturnResultDto)",
     },
 
     {

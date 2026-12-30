@@ -6,6 +6,7 @@ import { ArrowLeft, Download } from "lucide-react"
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
 import { apiString } from "@/lib/api-value"
+import { currentRole } from "@/lib/auth/role"
 import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,8 +17,12 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { invoiceStatusLabel, isCreditNote, owedBack } from "../credit-note"
+import { autoRenewalTag, invoiceActions, invoiceTitle } from "../invoice-actions"
+import { INVOICE_STATUS_TONES } from "../invoice-status"
 import { leftToPay } from "../left-to-pay"
-import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "../invoice-status"
+import { DraftButtons } from "./draft-buttons"
+import { RefundButton } from "./refund-button"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
 function lineVat(charge: ChargeDto): number {
@@ -47,9 +52,13 @@ export default async function InvoicePage({
     ])
 
     const billedTo = company?.billingName || company?.name || member?.fullName || "Unknown customer"
-    const outstanding = leftToPay(invoice)
+    const creditNote = isCreditNote(invoice)
+    // A credit note that is void or still a draft owes nothing back.
+    const outstanding = creditNote ? (invoice.status === "sent" ? owedBack(invoice) : 0) : leftToPay(invoice)
     const withholdings = invoice.withholdings ?? []
     const withheld = withholdings.reduce((sum, { amount }) => sum + amount, 0)
+    const offered = invoiceActions(invoice, await currentRole())
+    const renewalTag = autoRenewalTag(invoice)
 
     return (
         <div className="w-full py-6">
@@ -66,30 +75,45 @@ export default async function InvoicePage({
                  * void invoices marked ANNULÉE. This is a plain link so the
                  * browser handles the download.
                  */}
-                <Button asChild>
-                    <a href={`/api/invoices/${invoice.id}/download`}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Download PDF
-                    </a>
-                </Button>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                    {offered.includes("issue") && <DraftButtons draft={{ id: invoice.id, autoRenewal: invoice.autoRenewal }} />}
+                    {offered.includes("refund") && (
+                        <RefundButton
+                            creditNote={{ id: invoice.id, label: invoice.number ?? "this credit note", owed: owedBack(invoice) }}
+                        />
+                    )}
+                    {offered.includes("download") && (
+                        <Button asChild>
+                            <a href={`/api/invoices/${invoice.id}/download`}>
+                                <Download className="mr-2 h-4 w-4" />
+                                Download PDF
+                            </a>
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <div className="space-y-6 px-4">
                 <section className="rounded-md border p-6">
                     <div className="flex flex-wrap items-start justify-between gap-6">
                         <div>
-                            <h1 className="font-mono text-2xl font-semibold">{invoice.number}</h1>
-                            <p className="pt-1 text-sm text-muted-foreground">Billed to {billedTo}</p>
+                            <h1 className="font-mono text-2xl font-semibold">{invoiceTitle(invoice)}</h1>
+                            <p className="pt-1 text-sm text-muted-foreground">
+                                {creditNote ? "Credit note for" : "Billed to"} {billedTo}
+                            </p>
                         </div>
-                        <StatusTag tone={INVOICE_STATUS_TONES[invoice.status] ?? "off"}>
-                            {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
-                        </StatusTag>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            {renewalTag && <StatusTag tone="plain">{renewalTag}</StatusTag>}
+                            <StatusTag tone={INVOICE_STATUS_TONES[invoice.status] ?? "off"}>
+                                {invoiceStatusLabel(invoice)}
+                            </StatusTag>
+                        </div>
                     </div>
 
                     <dl className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">
                         <div>
-                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">Issued</dt>
-                            <dd className="pt-0.5">{formatDate(invoice.issuedAt)}</dd>
+                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{offered.includes("issue") ? "Prepared" : "Issued"}</dt>
+                            <dd className="pt-0.5">{formatDate(invoice.issuedAt ?? invoice.createdAt)}</dd>
                         </div>
                         <div>
                             <dt className="text-xs uppercase tracking-wide text-muted-foreground">Due</dt>
@@ -100,7 +124,9 @@ export default async function InvoicePage({
                             <dd className="pt-0.5 tabular-nums">{formatPriceHt(invoice.totalTtc)}</dd>
                         </div>
                         <div>
-                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">Outstanding</dt>
+                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                                {creditNote ? "Still to give back" : "Outstanding"}
+                            </dt>
                             <dd className="pt-0.5 tabular-nums">{formatPriceHt(outstanding)}</dd>
                         </div>
                     </dl>
@@ -176,10 +202,17 @@ export default async function InvoicePage({
                                 <dd className="shrink-0 tabular-nums">{formatPriceHt(amount)}</dd>
                             </div>
                         ))}
-                        <div className="flex w-56 justify-between">
-                            <dt className="text-muted-foreground">{withholdings.length > 0 ? "Received" : "Paid"}</dt>
-                            <dd className="tabular-nums">{formatSum(invoice.paid - withheld)}</dd>
-                        </div>
+                        {creditNote ? (
+                            <div className="flex w-56 justify-between">
+                                <dt className="text-muted-foreground">Refunded</dt>
+                                <dd className="tabular-nums">{formatSum(invoice.refunded)}</dd>
+                            </div>
+                        ) : (
+                            <div className="flex w-56 justify-between">
+                                <dt className="text-muted-foreground">{withholdings.length > 0 ? "Received" : "Paid"}</dt>
+                                <dd className="tabular-nums">{formatSum(invoice.paid - withheld)}</dd>
+                            </div>
+                        )}
                     </dl>
                 </section>
             </div>

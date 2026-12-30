@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { createInvoice, recordPayment, voidInvoice } from "@/lib/service"
-import { createInvoiceAction, recordPaymentAction, voidInvoiceAction } from "./actions"
+import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
+import { revalidatePath } from "next/cache"
+import { createInvoiceAction, discardDraftAction, issueInvoiceAction, recordPaymentAction, recordRefundAction, voidInvoiceAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
-vi.mock("@/lib/service", () => ({ createInvoice: vi.fn(), recordPayment: vi.fn(), voidInvoice: vi.fn() }))
+vi.mock("@/lib/service", () => ({ deleteDraftInvoice: vi.fn(), issueInvoice: vi.fn(), createInvoice: vi.fn(), recordPayment: vi.fn(), recordRefund: vi.fn(), voidInvoice: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData()
@@ -15,11 +16,14 @@ const form = (fields: Record<string, string>) => {
 const ACTIONS = [
   ["create", createInvoiceAction, form({ memberId: "m1", chargeIds: "c1" })],
   ["pay", recordPaymentAction, form({ id: "i1", amount: "10", method: "cash" })],
+  ["refund", recordRefundAction, form({ id: "i1", amount: "10", method: "cash" })],
   ["void", voidInvoiceAction, form({ id: "i1" })],
+  ["issue", issueInvoiceAction, form({ id: "i1" })],
+  ["discard", discardDraftAction, form({ id: "i1" })],
 ] as const
 
 const failWith = (error: Error) => {
-  for (const call of [createInvoice, recordPayment, voidInvoice]) vi.mocked(call).mockRejectedValue(error)
+  for (const call of [createInvoice, recordPayment, recordRefund, voidInvoice, issueInvoice, deleteDraftInvoice]) vi.mocked(call).mockRejectedValue(error)
 }
 
 describe("a refused invoice action", () => {
@@ -33,5 +37,64 @@ describe("a refused invoice action", () => {
   it("says when the payment may be recorded all the same", async () => {
     failWith(new TypeError("fetch failed"))
     expect(await recordPaymentAction({}, form({ id: "i1", amount: "10", method: "cash" }))).toMatchObject({ error: "Failed to record payment", unsure: true })
+  })
+})
+
+describe("recordRefundAction", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("sends the refund and says when the credit note is given back in full", async () => {
+    vi.mocked(recordRefund).mockResolvedValue({ refund: {}, refunded: 47.6, settled: true } as never)
+    const data = form({ id: "i1", amount: "27.6", method: "virement", reference: "TR-9", paidAt: "2026-12-28T23:00:00.000Z" })
+
+    expect(await recordRefundAction({}, data)).toEqual({ success: true, settled: true })
+    expect(recordRefund).toHaveBeenCalledWith("i1", { amount: 27.6, method: "virement", reference: "TR-9", paidAt: "2026-12-28T23:00:00.000Z" })
+  })
+
+  it.each([
+    [{ id: "i1", amount: "0", method: "cash" }, "Type an amount above 0."],
+    [{ id: "i1", amount: "10", method: "withholding" }, "Choose how the money was given back."],
+  ])("refuses %j before anything is sent", async (fields, error) => {
+    expect(await recordRefundAction({}, form(fields))).toEqual({ success: false, error })
+    expect(recordRefund).not.toHaveBeenCalled()
+  })
+
+  it("passes the reason on by its code, and says when the refund may be recorded all the same", async () => {
+    vi.mocked(recordRefund).mockRejectedValue(new HttpError("x", 409, { type: "refund_exceeds_balance", detail: "x" }))
+    expect(await recordRefundAction({}, form({ id: "i1", amount: "10", method: "cash" }))).toMatchObject({ problemType: "refund_exceeds_balance", unsure: false })
+
+    vi.mocked(recordRefund).mockRejectedValue(new TypeError("fetch failed"))
+    expect(await recordRefundAction({}, form({ id: "i1", amount: "10", method: "cash" }))).toMatchObject({ error: "The refund could not be recorded.", unsure: true })
+  })
+})
+
+describe("a draft invoice", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("is issued, and the number it got comes back", async () => {
+    vi.mocked(issueInvoice).mockResolvedValue({ number: "HS-2026-0073" } as never)
+    expect(await issueInvoiceAction({}, form({ id: "i1" }))).toEqual({ success: true, number: "HS-2026-0073" })
+    expect(issueInvoice).toHaveBeenCalledWith("i1")
+    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices/[id]", "page")
+  })
+
+  it("is discarded, and the lists of invoices and charges load again", async () => {
+    vi.mocked(deleteDraftInvoice).mockResolvedValue(undefined as never)
+    expect(await discardDraftAction({}, form({ id: "i1" }))).toEqual({ success: true })
+    expect(deleteDraftInvoice).toHaveBeenCalledWith("i1")
+    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices")
+    expect(revalidatePath).toHaveBeenCalledWith("/billing/charges")
+  })
+
+  it("passes on by its code that the details of the business are missing", async () => {
+    vi.mocked(issueInvoice).mockRejectedValue(new HttpError("x", 422, { type: "business_settings_incomplete", detail: "Fill in the business settings first: tax id" }))
+    expect(await issueInvoiceAction({}, form({ id: "i1" }))).toMatchObject({ success: false, problemType: "business_settings_incomplete" })
+  })
+
+  it("is not sent without an id", async () => {
+    expect(await issueInvoiceAction({}, form({}))).toMatchObject({ success: false })
+    expect(await discardDraftAction({}, form({}))).toMatchObject({ success: false })
+    expect(issueInvoice).not.toHaveBeenCalled()
+    expect(deleteDraftInvoice).not.toHaveBeenCalled()
   })
 })

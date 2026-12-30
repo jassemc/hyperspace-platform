@@ -10,6 +10,12 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "withholding", label: "Retenue à la source" },
 ]
 
+/** How money is given back. Tax withheld never is. */
+export type RefundMethod = Exclude<PaymentMethod, "withholding">
+export const REFUND_METHODS = PAYMENT_METHODS.filter(
+  (method): method is { value: RefundMethod; label: string } => method.value !== "withholding",
+)
+
 /** What the reference of a payment is called. Tax the client withheld counts only with its certificate. */
 export function referenceField(method: PaymentMethod): { label: string; hint: string } {
   return method === "withholding"
@@ -57,5 +63,5 @@ export function missingCertificate({ method, reference, certificateDay }: Paymen
 }
 
 /** The start of that day in Tunis, by which the API sorts it into a month. Undefined means now. */
-export const paidAtOf = ({ certificateDay }: PaymentFields): string | undefined =>
+export const paidAtOf = ({ certificateDay }: Pick<PaymentFields, "certificateDay">): string | undefined =>
   certificateDay ? new Date(wallClockToUtcMs(certificateDay, "00:00", DEFAULT_TIMEZONE)).toISOString() : undefined

@@ -14,6 +14,7 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog"
 import { voidInvoiceAction } from "./actions"
+import { VOID_PROBLEMS } from "./credit-note"
 
 /** Voiding is irreversible, so it always confirms first. */
 export function VoidInvoiceAlert({
@@ -36,7 +37,7 @@ export function VoidInvoiceAlert({
         onOpenChange(false)
         router.refresh()
       } else {
-        toast.error(result.error ?? "Failed to void invoice")
+        toast.error(VOID_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "Failed to void invoice")
       }
     } finally {
       setPending(false)

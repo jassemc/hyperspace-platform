@@ -54,6 +54,7 @@ export const navigation: NavGroup[] = [
     title: "Billing",
     items: [
       { title: "Invoices", url: "/billing/invoices" },
+      { title: "Payments", url: "/billing/payments" },
       { title: "Charges", url: "/billing/charges" },
       { title: "Expenses", url: "/billing/expenses" },
       { title: "Retenue à la source", url: "/billing/withholdings", adminOnly: true },

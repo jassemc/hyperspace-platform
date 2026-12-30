@@ -11,6 +11,7 @@ import {
   renewMembership,
   pauseMembership,
   resumeMembership,
+  returnMembershipDeposit,
 } from "@/lib/service"
 import type {
   CoverableBookingDto,
@@ -22,6 +23,7 @@ import type {
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num, textList } from "@/lib/action-state"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
+import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
 import { membershipCustomer } from "./membership-customer"
 
 
@@ -197,5 +199,27 @@ export async function resumeMembershipAction(prevState: ActionState, formData: F
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to resume membership")
+  }
+}
+
+/** `chargesHref` is where the new lines wait to be invoiced; `held` is what stays on the membership. */
+export type DepositReturnState = ActionState & { returnedHt?: number; held?: number; chargesHref?: string }
+
+export async function returnDepositAction(prevState: DepositReturnState, formData: FormData): Promise<DepositReturnState> {
+  try {
+    const id = text(formData, "id")
+    const amount = num(formData, "amountHt")
+    const held = num(formData, "held")
+    if (!id) return { success: false, error: "The deposit could not be given back. Reload and try again." }
+    if (amount === undefined || amount <= 0) return { success: false, error: "Type an amount above 0." }
+
+    const { charges, returnedHt, depositHeldHt } = await returnMembershipDeposit(id, {
+      amountHt: held === undefined ? amount : depositAmount(amount, held),
+    })
+    revalidate()
+    revalidatePath("/billing/charges")
+    return { success: true, returnedHt, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
+  } catch (error) {
+    return problem(error, "The deposit could not be given back.")
   }
 }

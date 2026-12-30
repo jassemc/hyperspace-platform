@@ -1,3 +1,4 @@
+import { currentRole } from "@/lib/auth/role"
 import { loadCount, loadPage } from "@/lib/load-page"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { getListInvoices } from "@/lib/service"
@@ -18,7 +19,8 @@ export async function InvoiceTableSection({
       ? undefined
       : loadCount("invoice count", getListInvoices({ limit: 1, offset: 0, sort: "DESC", q, ...invoiceTab(value).filter }))
 
-  const [{ results, total }, allCount, ...counted] = await Promise.all([
+  const [role, { results, total }, allCount, ...counted] = await Promise.all([
+    currentRole(),
     loadPage<InvoiceDto>("invoices", getListInvoices({ limit, offset, sort: "DESC", q, ...filter })),
     count(),
     ...INVOICE_STATUS_TABS.map(({ value }) => count(value)),
@@ -31,6 +33,7 @@ export async function InvoiceTableSection({
       totalCount={total}
       counts={Object.fromEntries(INVOICE_STATUS_TABS.map(({ value }, index) => [value, value === tab ? shown : counted[index]]))}
       allCount={tab ? allCount : shown}
+      role={role}
     />
   )
 }

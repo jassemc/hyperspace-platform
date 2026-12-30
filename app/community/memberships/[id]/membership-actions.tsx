@@ -1,26 +1,29 @@
 "use client"
 
 import { useState } from "react"
-import { Ban, Copy, Edit, Pause, Play, RotateCw } from "lucide-react"
+import { Ban, Copy, Edit, Pause, Play, RotateCw, Undo2 } from "lucide-react"
 import { AssignmentsSection } from "@/components/assignments/assignments-section"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { copyText } from "@/lib/copy-text"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { CancelMembershipAlert } from "../cancel-membership-alert"
+import { depositHeld } from "../deposit-return"
 import { MembershipFormDialog } from "../membership-form-dialog"
 import { PauseMembershipDialog } from "../pause-membership-dialog"
 import { RenewMembershipAlert } from "../renew-membership-alert"
 import { ResumeMembershipAlert } from "../resume-membership-alert"
+import { ReturnDepositDialog } from "../return-deposit-dialog"
 import { assignBlocker, useMembershipMutations } from "../use-membership-mutations"
 
 /** Only what this membership allows now. */
 export function MembershipActions({ membership }: Readonly<{ membership: MembershipDto }>) {
-  const [open, setOpen] = useState<"edit" | "renew" | "pause" | "resume" | "cancel" | null>(null)
+  const [open, setOpen] = useState<"edit" | "renew" | "pause" | "resume" | "deposit" | "cancel" | null>(null)
   const close = () => setOpen(null)
   const toggle = (next: boolean) => !next && close()
   const { label, pending, canRenew, canPause, canResume, canCancel, renew, pause, resume, cancel } =
     useMembershipMutations(membership)
+  const held = depositHeld(membership)
   const closeWhen = async (done: Promise<boolean>) => {
     if (await done) close()
   }
@@ -48,6 +51,12 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
           <DropdownMenuItem onSelect={() => setOpen("resume")}>
             <Play />
             Resume
+          </DropdownMenuItem>
+        )}
+        {held > 0 && (
+          <DropdownMenuItem onSelect={() => setOpen("deposit")}>
+            <Undo2 />
+            Give back deposit
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => copyText(membership.id, "The membership ID")}>
@@ -88,6 +97,7 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
           onConfirm={(fields) => closeWhen(resume(fields))}
         />
       )}
+      {open === "deposit" && <ReturnDepositDialog membershipId={membership.id} label={label} held={held} onClose={close} />}
       <CancelMembershipAlert
         open={open === "cancel"}
         onOpenChange={toggle}
