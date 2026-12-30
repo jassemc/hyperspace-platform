@@ -15,7 +15,20 @@ import { cn } from "@/lib/utils"
 import { monthBefore, monthRange, periodQuery, periodText } from "./expense-values"
 
 /** The days the list covers: a whole month, or any first and last day. */
-export function PeriodButton({ period, today }: Readonly<{ period: DateRange; today: string }>) {
+export function PeriodButton({
+  period,
+  today,
+  text = periodText(period, today),
+  toQuery = periodQuery,
+  shortcuts,
+}: Readonly<{
+  period: DateRange
+  today: string
+  /** For a list that names its days another way, or says other things in its address. */
+  text?: string
+  toQuery?: (range: DateRange, today: string) => Record<string, string>
+  shortcuts?: [string, DateRange][]
+}>) {
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
@@ -23,7 +36,6 @@ export function PeriodButton({ period, today }: Readonly<{ period: DateRange; to
   const [open, setOpen] = useState(false)
   /** A first day still waiting for its last one. */
   const [first, setFirst] = useState<string | null>(null)
-  const text = periodText(period, today)
 
   const show = (next: boolean) => {
     setFirst(null)
@@ -33,7 +45,7 @@ export function PeriodButton({ period, today }: Readonly<{ period: DateRange; to
     show(false)
     const params = new URLSearchParams(searchParams.toString())
     for (const key of ["month", "from", "to", "page"]) params.delete(key)
-    for (const [key, value] of Object.entries(periodQuery(range, today))) params.set(key, value)
+    for (const [key, value] of Object.entries(toQuery(range, today))) params.set(key, value)
     const query = params.toString()
     startTransition(() => router.replace(query ? `?${query}` : pathname))
   }
@@ -64,12 +76,14 @@ export function PeriodButton({ period, today }: Readonly<{ period: DateRange; to
         className="max-h-(--radix-popover-content-available-height) w-88 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-xl"
       >
         <DateShortcuts
-          shortcuts={[
-            ["This month", monthRange(undefined, today)],
-            ["Last month", monthRange(monthBefore(today), today)],
-            ["Last 90 days", lastDays(today, 90)],
-            ["This year", { from: `${today.slice(0, 4)}-01-01`, to: today }],
-          ]}
+          shortcuts={
+            shortcuts ?? [
+              ["This month", monthRange(undefined, today)],
+              ["Last month", monthRange(monthBefore(today), today)],
+              ["Last 90 days", lastDays(today, 90)],
+              ["This year", { from: `${today.slice(0, 4)}-01-01`, to: today }],
+            ]
+          }
           onPick={choose}
         />
         <RangeCalendar

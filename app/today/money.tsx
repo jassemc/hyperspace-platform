@@ -41,7 +41,7 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
     <div className="mt-3 grid gap-0.75 overflow-hidden rounded-lg md:grid-cols-2 xl:grid-cols-[1.5fr_1.15fr_1fr_1fr]">
       <Figure
         title="Received"
-        href="/billing/invoices?status=paid"
+        href={`/billing/payments?month=${today.slice(0, 7)}`}
         amount={received?.receivedTtc}
         className="bg-foreground text-background"
       >
