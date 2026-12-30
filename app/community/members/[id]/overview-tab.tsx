@@ -13,11 +13,12 @@ import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import { getListMemberships } from "@/lib/service"
 import type { MemberDetailsDto, MembershipDto } from "@/lib/service/HsService"
+import { PassList } from "@/app/community/passes/pass-list"
 import { memberPath } from "./member-route"
 
 /** Most of it comes with the member; an employer's plan and unanswered requests do not. */
 export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDto }>) {
-  const { memberships, credits, bookings, invoices, charges, checkins } = member
+  const { memberships, dayPasses, credits, bookings, invoices, charges, checkins } = member
   const [timeZone, current, waiting] = await Promise.all([
     primaryTimeZone(),
     currentPlan({ memberId: member.id }, memberships),
@@ -39,7 +40,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
         ) : (
           <PlanItem {...current} today={today} showRooms />
         )}
-        <CreditItems credits={creditsLeft(credits.balances, [...memberships.items, ...(employerPlans?.results ?? [])])} today={today} timeZone={timeZone} />
+        <CreditItems credits={creditsLeft(credits.balances, [...memberships.items, ...dayPasses.items, ...(employerPlans?.results ?? [])])} today={today} timeZone={timeZone} />
         <ToPayItem invoices={invoices} charges={charges} />
         <NextBookingItem booking={bookings.items[0]} waiting={waiting && waiting.total} today={today} timeZone={timeZone} />
       </AccountBand>
@@ -54,7 +55,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
           />
           <RecentActivity checkins={checkins.items} credits={credits} today={today} timeZone={timeZone} />
         </RecordCards>
-        {(member.notes || owes || holdsMore) && (
+        {(member.notes || owes || holdsMore || dayPasses.total > 0) && (
           <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
             {member.notes && (
               <RecordSection title="Notes">
@@ -79,6 +80,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
                 allHref={memberPath(member.id, "memberships")}
               />
             )}
+            {dayPasses.total > 0 && <PassList passes={dayPasses} name={member.fullName} />}
           </RecordCards>
         )}
       </div>

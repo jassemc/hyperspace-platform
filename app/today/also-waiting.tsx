@@ -46,6 +46,7 @@ export async function AlsoWaiting() {
           ...page,
           sort: "ASC",
           status: "active",
+          dayPass: false,
           expiringBefore: expiringBefore(timeZone),
         }),
       ),

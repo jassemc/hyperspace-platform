@@ -25,6 +25,7 @@ function instant(formData: FormData, field: string): string | undefined {
 function revalidate() {
   revalidatePath("/today")
   revalidatePath("/booking/checkins")
+  revalidatePath("/community/passes")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
 }
 

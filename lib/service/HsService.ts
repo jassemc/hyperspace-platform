@@ -526,7 +526,7 @@ export type MemberSegment =
   | "other";
 
 /**
- * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+ * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
  * open opportunities; with none, the company's `drop-in`, else `contact`.
  */
 export type MemberStatus = "lead" | "drop-in" | "pending" | "active" | "former" | "contact";
@@ -554,7 +554,7 @@ export interface MemberDto {
   isContactPerson: boolean;
   segment?: MemberSegment | null;
   /**
-   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+   * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
    * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
@@ -597,8 +597,8 @@ export interface MemberWeekStatsDto {
    */
   created: number;
   /**
-   * Members whose FIRST own membership starts that week (by starts_at). A
-   * company-billed membership is not theirs, so company-only cover never counts.
+   * Members whose FIRST own membership starts that week (by starts_at). Day passes and
+   * company-billed memberships do not count.
    * @example 2
    */
   joined: number;
@@ -2455,6 +2455,16 @@ export interface MembershipResourceDto {
   endsAt: string | null;
 }
 
+export type DayPassPayment = "not_invoiced" | "open" | "paid";
+
+export interface DayPassDto {
+  /** @example 2 */
+  halfDays: number;
+  /** @example 1 */
+  halfDaysUsed: number;
+  payment: DayPassPayment;
+}
+
 export interface MembershipDto {
   /**
    * Unique identifier
@@ -2508,6 +2518,8 @@ export interface MembershipDto {
   nextRenewalAt?: string | null;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
+  /** Set on a day pass, null on a membership; absent from write responses. */
+  dayPass?: DayPassDto | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -3984,6 +3996,13 @@ export interface MemberMembershipsSummaryDto {
   items: Array<MembershipDto>;
 }
 
+export interface MemberDayPassesSummaryDto {
+  /** @example 2 */
+  total: number;
+  /** Newest five by creation. */
+  items: Array<MembershipDto>;
+}
+
 export interface MemberBookingsSummaryDto {
   /**
    * Every booking, past and cancelled ones too.
@@ -4082,7 +4101,7 @@ export interface MemberDetailsDto {
   isContactPerson: boolean;
   segment?: MemberSegment | null;
   /**
-   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+   * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
    * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
@@ -4094,6 +4113,7 @@ export interface MemberDetailsDto {
   /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
   currentPlans?: Array<CurrentPlanDto>;
   memberships: MemberMembershipsSummaryDto;
+  dayPasses: MemberDayPassesSummaryDto;
   bookings: MemberBookingsSummaryDto;
   checkins: MemberCheckinsSummaryDto;
   credits: MemberCreditsSummaryDto;
@@ -5700,6 +5720,8 @@ export interface ListMembershipsParams {
   expiringBefore?: string;
   /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
   renewalDue?: boolean;
+  /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+  dayPass?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5714,6 +5736,8 @@ export interface MembershipStatsParams {
   expiringBefore?: string;
   /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
   renewalDue?: boolean;
+  /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+  dayPass?: boolean;
   /** @format uuid */
   planId?: string;
   /**
@@ -6569,7 +6593,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then day passes and one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  * @tags Members
  * @name ListMembers
  * @summary List members
@@ -8676,6 +8700,8 @@ export namespace Api {
       expiringBefore?: string;
       /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
       renewalDue?: boolean;
+      /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+      dayPass?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -8737,6 +8763,8 @@ export namespace Api {
       expiringBefore?: string;
       /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
       renewalDue?: boolean;
+      /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+      dayPass?: boolean;
       /** @format uuid */
       planId?: string;
       /**
@@ -11788,7 +11816,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then day passes and one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  *
  * @tags Members
  * @name ListMembers

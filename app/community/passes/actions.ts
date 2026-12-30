@@ -20,7 +20,7 @@ export interface SaleState extends ActionState {
 }
 
 function revalidate() {
-  for (const path of ["/today", "/reports", "/booking/checkins", "/community/memberships", "/community/members", "/community/opportunities", "/billing/invoices", "/billing/charges"]) {
+  for (const path of ["/today", "/reports", "/booking/checkins", "/community/memberships", "/community/passes", "/community/members", "/community/opportunities", "/billing/invoices", "/billing/charges"]) {
     revalidatePath(path)
   }
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")

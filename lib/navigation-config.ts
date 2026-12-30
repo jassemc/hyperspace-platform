@@ -47,6 +47,7 @@ export const navigation: NavGroup[] = [
       { title: "People", url: "/community/members" },
       { title: "Companies", url: "/community/companies" },
       { title: "Memberships", url: "/community/memberships" },
+      { title: "Day passes", url: "/community/passes" },
     ],
   },
   {

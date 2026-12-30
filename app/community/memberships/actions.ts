@@ -28,6 +28,7 @@ import { membershipCustomer } from "./membership-customer"
 function revalidate() {
   revalidatePath("/today")
   revalidatePath("/community/memberships")
+  revalidatePath("/community/passes")
   revalidatePath("/community/memberships/[id]", "page")
   revalidatePath("/community/members")
   revalidatePath("/community/companies")

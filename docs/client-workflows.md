@@ -247,6 +247,9 @@ pass from today, invoices it, records the payment and checks them in.
 - A pass is a plan sold once whose half-day credits last one day. Occasional is
   for weeks, so it is sold as a membership
 - It is good on the day it is sold only
+- Day passes have their own page, **Community → Day passes**, and their own
+  section on a person's page. They are not listed under Memberships, and
+  whoever only bought one is a **Drop-in**, not a member
 - When a step after the sale fails, the form says which one. Do that step by
   hand and do not sell the pass again
 
