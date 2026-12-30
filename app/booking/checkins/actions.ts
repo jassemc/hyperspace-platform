@@ -4,6 +4,8 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { checkIn, checkOut, getCheckoutTerms, updateCheckin } from "@/lib/service"
+import { addPerson, type AddedPerson } from "@/components/form/add-person"
+import { postedPerson } from "@/components/form/new-person"
 import { primaryTimeZone } from "@/lib/locations"
 import { problem, text, type ActionState } from "@/lib/action-state"
 import type { CreateCheckinDto } from "@/lib/service/HsService"
@@ -32,13 +34,29 @@ function revalidate() {
   revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
+export interface CheckInState extends ActionState {
+  /** Added for this visit, so a second try after a refusal does not add them again. */
+  added?: AddedPerson
+  /** The new person is on record, only their visit was refused. */
+  onRecord?: boolean
+}
+
 export async function checkInAction(
-  prevState: ActionState,
+  prevState: CheckInState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<CheckInState> {
+  let added = prevState.added
+  let onRecord = false
   try {
-    const memberId = text(formData, "memberId")
-    if (!memberId) return { success: false, error: "Choose a person" }
+    const person = postedPerson(formData)
+    if (person) {
+      added = await addPerson(person, added)
+      onRecord = true
+      revalidatePath("/community/members")
+      revalidateTag(STATS_CACHE_TAGS.members)
+    }
+    const memberId = person ? added?.memberId : text(formData, "memberId")
+    if (!memberId) return { success: false, error: "Choose a person", added }
 
     const force = text(formData, "force")
 
@@ -59,7 +77,7 @@ export async function checkInAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to check in")
+    return { ...problem(error, "Failed to check in"), added, onRecord }
   }
 }
 
