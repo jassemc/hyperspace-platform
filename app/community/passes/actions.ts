@@ -20,7 +20,7 @@ export interface SaleState extends ActionState {
 }
 
 function revalidate() {
-  for (const path of ["/today", "/reports", "/booking/checkins", "/community/memberships", "/community/passes", "/community/members", "/community/opportunities", "/billing/invoices", "/billing/charges"]) {
+  for (const path of ["/today", "/reports", "/booking/checkins", "/community/memberships", "/community/passes", "/community/members", "/community/opportunities", "/billing/invoices", "/billing/charges", "/billing/payments"]) {
     revalidatePath(path)
   }
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
@@ -31,10 +31,10 @@ function revalidate() {
 const reason = (error: unknown) =>
   mayBeSaved(error) ? "No clear answer came back, so look before you do it by hand." : (problem(error, "Do it by hand.").error ?? "")
 
-/** The charges this sale made. The list cannot be asked by membership, so they are picked out of what is open. */
-async function chargesOf(membershipId: string, memberId: string): Promise<string[]> {
-  const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, memberId })
-  return ((page.results ?? []) as ChargeDto[]).filter((charge) => charge.membershipId === membershipId).map(({ id }) => id)
+/** The charges this sale made. */
+async function chargesOf(membershipId: string): Promise<string[]> {
+  const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, membershipId })
+  return ((page.results ?? []) as ChargeDto[]).map(({ id }) => id)
 }
 
 /**
@@ -74,7 +74,7 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
   const unfinished: Unfinished[] = []
   const method = text(formData, "method") as PaymentMethod | undefined
   try {
-    const chargeIds = await chargesOf(membership.id, memberId)
+    const chargeIds = await chargesOf(membership.id)
     if (chargeIds.length > 0) {
       const invoice = await createInvoice({ memberId, chargeIds })
       if (method) {

@@ -22,6 +22,9 @@ function revalidate() {
   revalidatePath("/billing/invoices/[id]", "page")
   revalidatePath("/billing/payments")
   revalidatePath("/billing/charges")
+  // Whether a pass is paid, and the deposit a membership holds, follow the invoice.
+  revalidatePath("/community/passes")
+  revalidatePath("/community/memberships/[id]", "page")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
 }
