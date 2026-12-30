@@ -9,6 +9,7 @@ import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { BookingCards } from "./booking-cards"
 import { CollectionSection } from "./collection-section"
+import { DayPassesSection } from "./day-passes-section"
 import { IncomeSection } from "./income-section"
 import { IncomeSourcesSection } from "./income-sources-section"
 import { LeadCards } from "./lead-cards"
@@ -27,6 +28,7 @@ import { RevenueSection } from "./revenue-section"
 import { RoomTypesSection } from "./room-types-section"
 import { RunningCostsSection } from "./running-costs-section"
 import { TopRowTiles } from "./top-row-tiles"
+import { TrialDaysSection } from "./trial-days-section"
 
 export const metadata: Metadata = { title: "Reports" }
 
@@ -127,6 +129,12 @@ export default async function ReportsPage() {
             </Suspense>
             <Suspense fallback={<Loading />}>
               <MembershipSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <TrialDaysSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <DayPassesSection />
             </Suspense>
           </Part>
           <Part id="opportunities" title={PARTS.opportunities}>

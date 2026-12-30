@@ -1,15 +1,25 @@
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LOAD_FAILED } from "@/app/today/section"
-import { getAnalyticsMembershipMovement, getAnalyticsOpportunities, getAnalyticsQuietMembers } from "@/lib/service"
+import {
+  getAnalyticsDayPasses,
+  getAnalyticsMembershipMovement,
+  getAnalyticsOpportunities,
+  getAnalyticsQuietMembers,
+  getAnalyticsTrialDays,
+} from "@/lib/service"
+import { DayPassesSection } from "./day-passes-section"
 import { MovementSection } from "./movement-section"
 import { OpportunitySections } from "./opportunity-sections"
 import { QuietMembersSection } from "./quiet-members-section"
+import { TrialDaysSection } from "./trial-days-section"
 
 vi.mock("@/lib/service", () => ({
+  getAnalyticsDayPasses: vi.fn(),
   getAnalyticsMembershipMovement: vi.fn(),
   getAnalyticsOpportunities: vi.fn(),
   getAnalyticsQuietMembers: vi.fn(),
+  getAnalyticsTrialDays: vi.fn(),
 }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 
@@ -33,7 +43,16 @@ const noOpportunities = {
   bySource: [], byInterest: [], hoursToFirstContact: null, contactedCounted: 0, daysToWon: null, wonCounted: 0,
 }
 
+const trialMonth = (month: string, figures: object = {}) => ({
+  month, requested: 0, requestedCame: 0, came: 0, bought: 0, tookMembership: 0, repeats: 0, stillCounting: false, ...figures,
+})
+const inOctober = () => vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z"), toFake: ["Date"] })
+const regular = (id: number, figures: object = {}) => ({
+  memberId: `m${id}`, memberName: `Person ${id}`, bought: 3, paidHt: 0, lastCheckinAt: null, ...figures,
+})
+
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.useRealTimers())
 
 describe("memberships started and ended", () => {
   it("writes the net change of each month", async () => {
@@ -113,7 +132,97 @@ describe("what becomes of opportunities", () => {
   })
 })
 
+describe("trial days", () => {
+  beforeEach(inOctober)
+
+  it("writes each month in the order of the headers, and says which are still counting", async () => {
+    answer(getAnalyticsTrialDays, {
+      linkedSince: "2026-09-04",
+      months: [
+        trialMonth("2026-08", { requested: 8, requestedCame: 5, came: 6, bought: 3, tookMembership: 2, repeats: 1 }),
+        trialMonth("2026-09", { came: 4, stillCounting: true }),
+        trialMonth("2026-10", { requested: 2, stillCounting: true }),
+      ],
+    })
+    const markup = await html(TrialDaysSection)
+    expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
+      "Month", "Asked on the website", "Of those came", "Came on a trial day", "Bought within 30 days", "Took a membership",
+      "Second trial days",
+    ])
+    expect(tables(markup)).toEqual([
+      [
+        ["August 2026", "8", "5", "6", "3", "2", "1"],
+        ["September 2026, still counting", "0", "0", "4", "0", "0", "0"],
+        ["October 2026, still counting", "2", "0", "0", "0", "0", "0"],
+      ],
+    ])
+    expect(markup).toContain('aria-hidden="true"')
+    expect(getAnalyticsTrialDays).toHaveBeenCalledWith({ from: "2026-05-01", to: "2026-10-15" })
+  })
+
+  const subtitle =
+    "Counted when staff choose Trial day at check-in. A trial checked in as Visitor is missed."
+  it.each([
+    ["2026-09-04", `>${subtitle} Requests are linked to their trial day since 4 Sept 2026.<`],
+    [null, `>${subtitle}<`],
+  ])("says since when requests are linked: %s", async (linkedSince, text) => {
+    answer(getAnalyticsTrialDays, { linkedSince, months: [trialMonth("2026-10", { came: 1 })] })
+    expect(await html(TrialDaysSection)).toContain(text)
+  })
+
+  it("keeps a month with requests nobody came for", async () => {
+    answer(getAnalyticsTrialDays, { linkedSince: null, months: [trialMonth("2026-08", { requested: 2 })] })
+    expect(tables(await html(TrialDaysSection))).toEqual([[["August 2026", "2", "0", "0", "0", "0", "0"]]])
+  })
+
+  it("is empty without bars", async () => {
+    answer(getAnalyticsTrialDays, { linkedSince: null, months: [trialMonth("2026-10", { stillCounting: true })] })
+    const markup = await html(TrialDaysSection)
+    expect(tables(markup)).toEqual([[["Nobody asked for a trial day or came on one in the last six months."]]])
+    expect(markup).not.toContain('aria-hidden="true"')
+  })
+})
+
+describe("day passes", () => {
+  beforeEach(inOctober)
+
+  it("writes the months, and who keeps buying", async () => {
+    answer(getAnalyticsDayPasses, {
+      months: [
+        { month: "2026-09", sold: 14, paid: 11, incomeHt: 352.94 },
+        { month: "2026-10", sold: 2, paid: 0, incomeHt: 50.42 },
+      ],
+      regulars: [regular(1, { bought: 5, paidHt: 105.882, lastCheckinAt: "2026-10-05T23:30:00Z" }), regular(2)],
+    })
+    const markup = await html(DayPassesSection)
+    const [months, [often, never]] = tables(markup)
+    expect(months).toEqual([
+      ["September 2026", "14", "11", "352.94 TND"],
+      ["October 2026, so far", "2", "0", "50.42 TND"],
+    ])
+    expect(markup.match(/href="\/community\/passes"/g)).toHaveLength(2)
+    expect(markup).toContain("Buying day passes often (2)")
+    expect(markup).toContain('href="/community/members/m1"')
+    expect(often.slice(0, 3)).toEqual(["Person 1", "5", "105.882 TND"])
+    expect(often[3]).toMatch(/^Tue,? 6 Oct 2026$/)
+    expect(never).toEqual(["Person 2", "3", "0 TND", "Never"])
+  })
+
+  it("is empty in plain words, without bars", async () => {
+    answer(getAnalyticsDayPasses, { months: [{ month: "2026-10", sold: 0, paid: 0, incomeHt: 0 }], regulars: [] })
+    const markup = await html(DayPassesSection)
+    expect(tables(markup)).toEqual([
+      [["No day passes in the last six months."]],
+      [["Nobody bought three day passes in the last 30 days."]],
+    ])
+    expect(markup).toContain("Buying day passes often (0)")
+    expect(markup).not.toContain('aria-hidden="true"')
+  })
+})
+
 it.each([
+  ["Trial days", TrialDaysSection, getAnalyticsTrialDays, 1],
+  ["Buying day passes often", DayPassesSection, getAnalyticsDayPasses, 2],
   ["Memberships started and ended", MovementSection, getAnalyticsMembershipMovement, 1],
   ["Quiet members", QuietMembersSection, getAnalyticsQuietMembers, 1],
   ["How fast we answer", OpportunitySections, getAnalyticsOpportunities, 4],
