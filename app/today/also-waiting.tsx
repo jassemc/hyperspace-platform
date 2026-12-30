@@ -1,91 +1,59 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
+import { OPPORTUNITY_INTEREST_LABELS, OPPORTUNITY_STAGE_LABELS } from "@/app/community/opportunities/opportunity-meta"
 import { WAITING_LIST } from "@/app/community/opportunities/opportunity-parts"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { dueRenewal } from "@/app/community/memberships/membership-dates"
 import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
-import { allPages } from "@/lib/all-pages"
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatHt, formatPriceHt, formatRelativeTime } from "@/lib/format"
-import { primaryTimeZone } from "@/lib/locations"
-import { pageResult } from "@/lib/search-params"
-import { getListCharges, getListInvoices, getListMemberships, getListOpportunities } from "@/lib/service"
-import type { ChargeDto, InvoiceDto, MembershipDto, OpportunityDto } from "@/lib/service/HsService"
+import { formatHt, formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
+import type { InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
 import { LOAD_FAILED, SectionTitle } from "./section"
-import { chargesByCustomer, dayMonth, daysLate, endingSoon, expiringBefore, toRenew } from "./waiting"
+import { loadDay, loadWaiting } from "./today-data"
+import { dayMonth, daysLate, endingSoon, quietFor, thenPlan } from "./waiting"
 import { CreateInvoice, MarkContacted, RecordPayment, Renew } from "./waiting-actions"
 
-const SHOWN = 5
-
 export async function AlsoWaiting() {
-  const timeZone = await primaryTimeZone()
-  const [leadPage, charges, overduePage, renewals, memberships] = await Promise.all([
-    loadOrNull(
-      "new opportunities",
-      // A lead whose booking waits for an answer is the request above, not a second entry.
-      getListOpportunities({ limit: SHOWN, offset: 0, sort: "ASC", stage: "new", awaitingBooking: false }),
-    ),
-    loadOrNull(
-      "uninvoiced charges",
-      allPages<ChargeDto>((page) => getListCharges({ ...page, sort: "ASC", uninvoiced: true })),
-    ),
-    loadOrNull(
-      "overdue invoices",
-      getListInvoices({ limit: SHOWN, offset: 0, sort: "ASC", overdue: true }),
-    ),
-    loadOrNull(
-      "renewals due",
-      allPages<MembershipDto>((page) => getListMemberships({ ...page, sort: "ASC", renewalDue: true })),
-    ),
-    loadOrNull(
-      "memberships ending soon",
-      allPages<MembershipDto>((page) =>
-        getListMemberships({
-          ...page,
-          sort: "ASC",
-          status: "active",
-          dayPass: false,
-          expiringBefore: expiringBefore(timeZone),
-        }),
-      ),
-    ),
-  ])
-
-  const leads = leadPage && pageResult<OpportunityDto>(leadPage)
-  const customers = charges && chargesByCustomer(charges)
-  const overdue = overduePage && pageResult<InvoiceDto>(overduePage)
-  const today = businessToday(timeZone)
-  const due = renewals && toRenew(renewals)
-  const ending = memberships && endingSoon(memberships)
-  const clear =
-    leads?.total === 0 && customers?.length === 0 && overdue?.total === 0 && due?.length === 0 && ending?.length === 0
+  const [{ date: today }, waiting] = await Promise.all([loadDay(), loadWaiting()])
 
   return (
     <section id="waiting">
       <SectionTitle>Also waiting for you</SectionTitle>
+      {waiting ? <Groups waiting={waiting} today={today} /> : <p className="pt-3 text-destructive">{LOAD_FAILED}</p>}
+    </section>
+  )
+}
+
+function Groups({ waiting, today }: Readonly<{ waiting: WaitingDto; today: string }>) {
+  const { newOpportunities, followUp, readyToInvoice, invoicesToIssue, overdueInvoices, toRenew, startingThisWeek, endingSoon: ending } = waiting
+  const clear = Object.values(waiting).every((group) => group.total === 0)
+  const now = Date.now()
+
+  return (
+    <>
       {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice, late invoices and renewals appear here.</p>}
-      <Group title="New opportunities" total={leads?.total} href="/community/opportunities?status=new">
-        {leads?.results.map((lead) => (
+      <Group title="New opportunities" group={newOpportunities} href="/community/opportunities?status=new">
+        {newOpportunities.rows.map((lead) => (
           <Row
             key={lead.id}
-            title={
-              <Link
-                href={`/community/opportunities?status=new&opportunity=${lead.id}`}
-                prefetch={false}
-                className="hover:underline"
-              >
-                {lead.member.fullName}
-              </Link>
-            }
-            detail={`Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}.${lead.onWaitingList ? ` ${WAITING_LIST}.` : ""} Wrote ${formatRelativeTime(lead.createdAt)}.${lead.booking?.status === "cancelled" ? " The booking was cancelled." : ""}`}
+            title={<RowLink href={`/community/opportunities?status=new&opportunity=${lead.id}`}>{lead.member.fullName}</RowLink>}
+            detail={`${wants(lead)}${lead.onWaitingList ? ` ${WAITING_LIST}.` : ""} Wrote ${formatRelativeTime(lead.createdAt)}.${lead.booking?.status === "cancelled" ? " The booking was cancelled." : ""}`}
             action={<MarkContacted id={lead.id} name={lead.member.fullName} />}
           />
         ))}
       </Group>
-      <Group title="Ready to invoice" total={customers?.length} href="/billing/charges?status=uninvoiced">
-        {customers?.slice(0, SHOWN).map((customer) => (
+      <Group title="Follow up" group={followUp} href="/community/opportunities?status=contacted">
+        {followUp.rows.map((lead) => (
+          <Row
+            key={lead.id}
+            title={<RowLink href={`/community/opportunities?opportunity=${lead.id}`}>{lead.member.fullName}</RowLink>}
+            detail={`${wants(lead)} ${OPPORTUNITY_STAGE_LABELS[lead.stage]}, ${quietFor(lead.updatedAt, now)}.`}
+            action={null}
+          />
+        ))}
+      </Group>
+      <Group title="Ready to invoice" group={readyToInvoice} href="/billing/charges?status=uninvoiced">
+        {readyToInvoice.rows.map((customer) => (
           <Row
             key={customer.id}
             title={customer.name}
@@ -94,77 +62,110 @@ export async function AlsoWaiting() {
           />
         ))}
       </Group>
-      <Group title="Overdue invoices" total={overdue?.total} href="/billing/invoices?status=overdue">
-        {overdue?.results.map((invoice) => {
-          const customer = invoice.companyName ?? invoice.memberName ?? "Unnamed customer"
+      <Group title="Invoices to issue" group={invoicesToIssue} href="/billing/invoices?status=draft">
+        {invoicesToIssue.rows.map((invoice) => (
+          <Row
+            key={invoice.id}
+            title={<RowLink href={`/billing/invoices/${invoice.id}`}>{invoiceCustomer(invoice)}</RowLink>}
+            detail={`Automatic renewal, ${formatTtc(invoice.totalTtc)}`}
+            action={<Review href={`/billing/invoices/${invoice.id}`} label={`Review the draft invoice for ${invoiceCustomer(invoice)}`} />}
+          />
+        ))}
+      </Group>
+      <Group title="Overdue invoices" group={overdueInvoices} href="/billing/invoices?status=overdue">
+        {overdueInvoices.rows.map((invoice) => {
+          const customer = invoiceCustomer(invoice)
           const label = invoice.number ?? "this invoice"
           const outstanding = leftToPay(invoice)
           return (
             <Row
               key={invoice.id}
-              title={
-                <Link href={`/billing/invoices/${invoice.id}`} prefetch={false} className="hover:underline">
-                  {customer}
-                </Link>
-              }
+              title={<RowLink href={`/billing/invoices/${invoice.id}`}>{customer}</RowLink>}
               detail={`${label}, ${formatPriceHt(outstanding)}, ${daysLate(invoice.dueAt, today)}`}
               action={<RecordPayment invoice={{ id: invoice.id, label, outstanding }} customer={customer} />}
             />
           )
         })}
       </Group>
-      <Group title="Memberships to renew" total={due?.length} href="/community/memberships?renewalDue=true">
-        {due?.slice(0, SHOWN).map((membership) => (
+      <Group title="Memberships to renew" group={toRenew} href="/community/memberships?renewalDue=true">
+        {toRenew.rows.map((membership) => (
           <Row
             key={membership.id}
-            title={
-              <Link href={membershipPath(membership.id)} prefetch={false} className="hover:underline">
-                {membership.company?.name || membership.member?.fullName || "Unnamed customer"}
-              </Link>
-            }
-            detail={`${membership.name}. ${dueRenewal(membership, today)}`}
+            title={<RowLink href={membershipPath(membership.id)}>{membershipCustomer(membership)}</RowLink>}
+            detail={[`${membership.name}. ${dueRenewal(membership, today)}`, thenPlan(membership.plannedChange)].filter(Boolean).join(", ")}
             action={<Renew membership={membership} />}
           />
         ))}
       </Group>
-      <Group title="Memberships ending in 30 days" total={ending?.length} href="/community/memberships?status=active">
-        {ending?.slice(0, SHOWN).map(({ membership, leaving }) => (
+      <Group title="Memberships starting this week" group={startingThisWeek} href="/community/memberships?status=pending">
+        {startingThisWeek.rows.map((membership) => (
           <Row
             key={membership.id}
-            title={membership.company?.name || membership.member?.fullName || "Unnamed customer"}
-            detail={`${membership.name}, ends ${dayMonth(membership.endsAt ?? "")}${leaving ? ". Leaving" : ""}`}
-            action={leaving ? null : (
-                <Button asChild variant="outline" size="touch" className="max-md:flex-1">
-                  <Link href={membershipPath(membership.id)} prefetch={false} aria-label={`Review ${membership.name}`}>
-                    Review
-                  </Link>
-                </Button>
-              )}
+            title={<RowLink href={membershipPath(membership.id)}>{membershipCustomer(membership)}</RowLink>}
+            detail={`${membership.name}, starts ${dayMonth(membership.startsAt)}`}
+            action={<Review href={membershipPath(membership.id)} label={`Review ${membership.name}`} />}
           />
         ))}
       </Group>
-    </section>
+      <Group title="Memberships ending in 30 days" group={ending} href="/community/memberships?status=active">
+        {endingSoon(ending.rows).map(({ membership, leaving }) => (
+          <Row
+            key={membership.id}
+            title={membershipCustomer(membership)}
+            detail={`${membership.name}, ends ${dayMonth(membership.endsAt ?? "")}${leaving ? ". Leaving" : ""}`}
+            action={leaving ? null : <Review href={membershipPath(membership.id)} label={`Review ${membership.name}`} />}
+          />
+        ))}
+      </Group>
+    </>
   )
 }
 
-/** Nothing when the list is empty; the failure when it could not be loaded. */
+const wants = (lead: OpportunityDto) => `Wants ${lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]}.`
+
+const invoiceCustomer = (invoice: InvoiceDto) => invoice.companyName ?? invoice.memberName ?? "Unnamed customer"
+
+const membershipCustomer = (membership: MembershipDto) =>
+  membership.company?.name || membership.member?.fullName || "Unnamed customer"
+
+/** Nothing when the list is empty. */
 function Group({
   title,
-  total,
+  group: { total, rows },
   href,
   children,
-}: Readonly<{ title: string; total: number | undefined; href: string; children: ReactNode }>) {
+}: Readonly<{ title: string; group: { total: number; rows: unknown[] }; href: string; children: ReactNode }>) {
   if (total === 0) return null
   return (
     <div className="pt-4">
-      <h3 className="text-[0.9375rem] font-semibold text-muted-foreground">{title}</h3>
-      {total === undefined ? <p className="py-2 text-destructive">{LOAD_FAILED}</p> : <ul>{children}</ul>}
-      {total !== undefined && total > SHOWN && (
+      <h3 className="text-[0.9375rem] font-semibold text-muted-foreground">
+        {title} ({total})
+      </h3>
+      <ul>{children}</ul>
+      {total > rows.length && (
         <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">
           See all {total}
         </Link>
       )}
     </div>
+  )
+}
+
+function RowLink({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
+  return (
+    <Link href={href} prefetch={false} className="hover:underline">
+      {children}
+    </Link>
+  )
+}
+
+function Review({ href, label }: Readonly<{ href: string; label: string }>) {
+  return (
+    <Button asChild variant="outline" size="touch" className="max-md:flex-1">
+      <Link href={href} prefetch={false} aria-label={label}>
+        Review
+      </Link>
+    </Button>
   )
 }
 

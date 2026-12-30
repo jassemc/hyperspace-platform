@@ -6,9 +6,8 @@ import { useOpportunityStage } from "@/app/community/opportunities/use-opportuni
 import { RenewMembershipAlert } from "@/app/community/memberships/renew-membership-alert"
 import { useMembershipMutations } from "@/app/community/memberships/use-membership-mutations"
 import { Button } from "@/components/ui/button"
-import type { MembershipDto } from "@/lib/service/HsService"
+import type { CustomerChargesDto, MembershipDto } from "@/lib/service/HsService"
 import type { InvoiceToPay } from "@/app/billing/invoices/record-payment-dialog"
-import type { CustomerCharges } from "./waiting"
 
 const AddInvoiceForm = dynamic(() =>
   import("@/app/billing/invoices/add-invoice-form").then((m) => m.AddInvoiceForm),
@@ -53,13 +52,13 @@ export function Renew({ membership }: Readonly<{ membership: MembershipDto }>) {
 }
 
 const OpenForm = createContext<{
-  invoice: (customer: CustomerCharges) => void
+  invoice: (customer: CustomerChargesDto) => void
   payment: (invoice: InvoiceToPay) => void
 }>({ invoice: () => {}, payment: () => {} })
 
 /** Holds the open form above the rows: finishing the work, or a refresh, can remove the row. */
 export function WaitingForms({ children }: Readonly<{ children: ReactNode }>) {
-  const [customer, setCustomer] = useState<CustomerCharges | null>(null)
+  const [customer, setCustomer] = useState<CustomerChargesDto | null>(null)
   const [unpaid, setUnpaid] = useState<InvoiceToPay | null>(null)
   const [open] = useState({ invoice: setCustomer, payment: setUnpaid })
 
@@ -80,7 +79,7 @@ export function WaitingForms({ children }: Readonly<{ children: ReactNode }>) {
   )
 }
 
-export function CreateInvoice({ customer }: Readonly<{ customer: CustomerCharges }>) {
+export function CreateInvoice({ customer }: Readonly<{ customer: CustomerChargesDto }>) {
   const open = useContext(OpenForm)
   return (
     <Button {...action} onClick={() => open.invoice(customer)} aria-label={`Create invoice for ${customer.name}`}>
