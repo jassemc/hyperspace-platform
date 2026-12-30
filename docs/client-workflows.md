@@ -127,6 +127,17 @@ The `plan_fee` charge is already waiting in **Billing → Charges** (filter
 at the cycle's end) and writes the next `plan_fee` charge. Cycles are anchored to
 `startsAt`. Recurring plans only.
 
+**Or let the system do it.** An admin ticks **Renew memberships automatically**
+in **Settings → Billing**. From that day, every hour, each recurring membership
+whose next cycle has started is renewed exactly as the button would, one cycle
+at a time, and its new charges are put on a **draft invoice** (tagged *Automatic
+renewal*) for staff to check and issue. See [Drafts](#drafts).
+
+Cycles that were already due before the switch was turned on are **not** billed
+by it. They stay in the renewals-due lists: renew those by hand. Switching it
+off and on again starts from the new day. The **Renew** button works the same
+either way.
+
 ### 6. Close it
 **Cancel** on the membership row. This sets `cancelledAt = today` and computes
 `endsAt` from the **snapshot's** notice period — not from today's catalog, and
@@ -309,8 +320,8 @@ credit behind it.
 
 | Charge kind | Raised by |
 |---|---|
-| `plan_fee` | membership create, and every renew |
-| `deposit` | membership create, when the plan has one |
+| `plan_fee` | membership create, and every renew (by the button or the automatic renewal) |
+| `deposit` | membership create, when the plan has one; negative when it is given back from the membership |
 | `booking` | booking confirm |
 | `one_off`, `store` | staff, by hand |
 
@@ -321,8 +332,23 @@ charges, set a due date.
 On save the system claims those charges race-safely, freezes HT/VAT/TTC (VAT
 rounded per line) and draws the next sequential number `HS-YYYY-NNNN`.
 
-**Invoices are born issued** — status `sent`, not draft. There is no draft stage
-to review in.
+**Invoices you add are born issued** — status `sent`, not draft. There is no
+draft stage to review in.
+
+### Drafts
+In the app, only the automatic renewal prepares drafts. They wait under **Billing →
+Invoices → Draft** (the tab shows how many), with no number and no PDF yet.
+On the row menu or the draft's own page, admin and staff can:
+
+- **Issue invoice** — it gets its number and today's date and becomes `sent`;
+  from then on it cannot be changed. Refused while the seller details (legal
+  name, tax number, address) are missing in **Settings → Business**.
+- **Discard draft** — the draft is gone and its lines go back to the uninvoiced
+  charges. The renewal itself stays, and is not billed a second time: invoice
+  those charges with **Add Invoice**.
+
+A draft takes no payment and cannot be voided. An invoice that came from the
+automatic renewal keeps its *Automatic renewal* tag after it is issued.
 
 ### Sending it to the client
 
@@ -347,16 +373,18 @@ totals and payment progress — not for printing.
 the invoice flips to `paid` by itself. Partial payments are fine.
 
 > The printed invoice shows the **paid total only**, never a payment history.
-> Payments can be recorded but not read back — the API has a `POST` for them and
-> no `GET`. Method, date and reference are captured and then invisible, so a
-> client querying what they paid cannot be answered from the app.
+> Payments and refunds are read back in **Billing → Payments**: who paid, when,
+> how much, how and with which reference, for any day or period.
 
 ### Credit notes
 A charge with a **negative** amount is a credit-note line. An invoice built from
-a negative selection *is* a credit note. There is no separate screen.
+a negative selection *is* a credit note. There is no separate screen. Money
+given back for one is recorded with **Record refund** on the credit note; once
+all of it is given back it reads *Refunded*.
 
 ### Voiding
-**Void** requires **zero recorded payments**. It releases the charges back to
+**Void** is for **admins only** — staff are not offered it — and requires
+**zero recorded payments**. It releases the charges back to
 uninvoiced so they can be re-invoiced. If money has been taken, issue a credit
 note instead.
 
@@ -376,8 +404,10 @@ In order, because each step depends on the one before:
 5. **Send the final invoice** — download the PDF and email it. Nothing is sent
    automatically
 6. **Collect** — record the final payment
-7. **Settle the deposit** — refund with a negative `one_off` charge, or keep it.
-   A negative invoice prints as a credit note
+7. **Settle the deposit** — to refund it, open the membership and choose
+   **Give back deposit** (all of it, or a part). That adds a negative `deposit`
+   charge; invoice it to make the credit note, then **Record refund** on the
+   credit note when the money is handed over. Or keep it
 8. **Let the status settle** — it derives to `former` once the membership ends.
    Pin `former` only to close them out early
 
@@ -405,7 +435,7 @@ is what you want for accounting and for winning them back.
 | Group plans for the website | Settings → Catalog → Plan categories | sales sections the public catalog filters by |
 | Put a photo on a resource | Space → Resources → edit | `PUT /resources/{id}/image`, uploads immediately |
 | Take payment | Invoice row → Record payment | auto-flips to `paid` at full TTC |
-| Undo a bill | Invoice row → Void | needs zero payments |
+| Undo a bill | Invoice row → Void | admins only; needs zero payments |
 | Retire a resource | Space → Resources → Archive | `active: false` — reversible, no hard delete |
 | End the relationship | Membership row → Cancel | notice period from the snapshot |
 
@@ -424,6 +454,8 @@ is what you want for accounting and for winning them back.
 - **Moving a member between companies clears their billing and contact roles.**
 - **You cannot hand-write a `plan_fee`.** If one is missing, the membership was
   not created or renewed through the proper flow.
+- **Automatic renewal does not issue or send anything.** It prepares a draft;
+  somebody still has to issue it. A zero-sum cycle gets no draft at all.
 - **Nothing is emailed automatically.** Downloading the PDF and sending it is a
   manual step.
 - **Payment history is not readable.** Only the paid total comes back, so keep

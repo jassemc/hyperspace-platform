@@ -1,36 +1,63 @@
 "use client"
 
 import { useState } from "react"
-import { Ban, Banknote, Download } from "lucide-react"
+import { Ban, Banknote, Download, FileCheck, Trash2, Undo2 } from "lucide-react"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { VoidInvoiceAlert } from "./void-invoice-alert"
+import { owedBack } from "./credit-note"
+import { DiscardDraftAlert, IssueDraftAlert } from "./draft-invoice-alerts"
+import { type InvoiceAction, invoiceActions } from "./invoice-actions"
 import { leftToPay } from "./left-to-pay"
 import { RecordPaymentDialog } from "./record-payment-dialog"
+import { RecordRefundDialog } from "./record-refund-dialog"
 
 /** A click on the row opens the invoice, so the menu does not offer it. */
-export function InvoiceRowMenu({ invoice }: Readonly<{ invoice: InvoiceDto }>) {
-  const [open, setOpen] = useState<"pay" | "void" | null>(null)
+export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto; role: StaffRole | null }>) {
+  const [open, setOpen] = useState<InvoiceAction | null>(null)
   const label = invoice.number ?? "this draft invoice"
   const outstanding = leftToPay(invoice)
+  const offered = invoiceActions(invoice, role)
+  const toggle = (action: InvoiceAction) => (next: boolean) => setOpen(next ? action : null)
 
   return (
     <>
       <RecordMenu label={label}>
-        {invoice.status === "sent" && outstanding > 0 && (
+        {offered.includes("issue") && (
+          <DropdownMenuItem onSelect={() => setOpen("issue")}>
+            <FileCheck />
+            Issue invoice
+          </DropdownMenuItem>
+        )}
+        {offered.includes("pay") && (
           <DropdownMenuItem onSelect={() => setOpen("pay")}>
             <Banknote />
             Record a payment
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem asChild>
-          <a href={`/api/invoices/${invoice.id}/download`}>
-            <Download />
-            Download PDF
-          </a>
-        </DropdownMenuItem>
-        {invoice.status !== "void" && invoice.status !== "paid" && (
+        {offered.includes("refund") && (
+          <DropdownMenuItem onSelect={() => setOpen("refund")}>
+            <Undo2 />
+            Record refund
+          </DropdownMenuItem>
+        )}
+        {offered.includes("download") && (
+          <DropdownMenuItem asChild>
+            <a href={`/api/invoices/${invoice.id}/download`}>
+              <Download />
+              Download PDF
+            </a>
+          </DropdownMenuItem>
+        )}
+        {offered.includes("discard") && (
+          <DropdownMenuItem variant="destructive" onSelect={() => setOpen("discard")}>
+            <Trash2 />
+            Discard draft
+          </DropdownMenuItem>
+        )}
+        {offered.includes("void") && (
           <DropdownMenuItem variant="destructive" onSelect={() => setOpen("void")}>
             <Ban />
             Void
@@ -40,12 +67,12 @@ export function InvoiceRowMenu({ invoice }: Readonly<{ invoice: InvoiceDto }>) {
       {open === "pay" && (
         <RecordPaymentDialog invoice={{ id: invoice.id, label, outstanding }} onClose={() => setOpen(null)} />
       )}
-      <VoidInvoiceAlert
-        invoiceId={invoice.id}
-        label={label}
-        open={open === "void"}
-        onOpenChange={(next) => setOpen(next ? "void" : null)}
-      />
+      {open === "refund" && (
+        <RecordRefundDialog creditNote={{ id: invoice.id, label, owed: owedBack(invoice) }} onClose={() => setOpen(null)} />
+      )}
+      <IssueDraftAlert draft={invoice} open={open === "issue"} onOpenChange={toggle("issue")} />
+      <DiscardDraftAlert draft={invoice} open={open === "discard"} onOpenChange={toggle("discard")} />
+      <VoidInvoiceAlert invoiceId={invoice.id} label={label} open={open === "void"} onOpenChange={toggle("void")} />
     </>
   )
 }

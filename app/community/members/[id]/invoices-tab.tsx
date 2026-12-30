@@ -1,4 +1,5 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
+import { currentRole } from "@/lib/auth/role"
 import { getListInvoices } from "@/lib/service"
 import type { InvoiceDto, MemberDetailsDto } from "@/lib/service/HsService"
 import {
@@ -22,6 +23,7 @@ export async function InvoicesTab({
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
   const { filter } = invoiceTab(firstParam(params.status))
+  const role = await currentRole()
 
   let results: InvoiceDto[] | null = null
   let total = 0
@@ -52,6 +54,7 @@ export async function InvoicesTab({
         hideCustomer
         counts={q ? undefined : invoiceCounts(member.invoices)}
         allCount={q ? undefined : member.invoices.total}
+        role={role}
       />
     </div>
   )

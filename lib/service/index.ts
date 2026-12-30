@@ -35,6 +35,7 @@ import type {
   CreatePlanCategoryDto,
   CreatePlanDto,
   CreatePlanRequestDto,
+  CreateRefundDto,
   CreateResourceDto,
   CreateResourceRateDto,
   CreateResourceTypeDto,
@@ -64,6 +65,7 @@ import type {
   ListMembersParams,
   ListMembershipsParams,
   ListOpportunitiesParams,
+  ListPaymentsParams,
   ListPlanCategoriesParams,
   ListPlansParams,
   ListResourceRatesParams,
@@ -82,6 +84,7 @@ import type {
   PublicResourceAvailabilityParams,
   RelocateAssignmentDto,
   ResumeMembershipDto,
+  ReturnDepositDto,
   SetArrivalDto,
   SetBookingCreditsDto,
   UpdateAmenityDto,
@@ -379,6 +382,14 @@ export async function recordPayment(id: string, data: CreatePaymentDto, params?:
   return hsService.api.recordPayment(id, data, params);
 }
 
+export async function recordRefund(id: string, data: CreateRefundDto, params?: RequestParams) {
+  return hsService.api.recordRefund(id, data, params);
+}
+
+export async function getListPayments(query: ListPaymentsParams, params?: RequestParams) {
+  return hsService.api.listPayments(query, params);
+}
+
 export async function getPaymentStats(query: PaymentStatsParams, params?: RequestParams) {
   return hsService.api.paymentStats(query, params);
 }
@@ -445,6 +456,10 @@ export async function pauseMembership(id: string, data: CreateMembershipPauseDto
 
 export async function resumeMembership(id: string, data: ResumeMembershipDto, params?: RequestParams) {
   return hsService.api.resumeMembership(id, data, params);
+}
+
+export async function returnMembershipDeposit(id: string, data: ReturnDepositDto, params?: RequestParams) {
+  return hsService.api.returnMembershipDeposit(id, data, params);
 }
 
 export async function renewMembership(id: string, params?: RequestParams) {

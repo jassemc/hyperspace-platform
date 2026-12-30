@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createInvoice, recordPayment, voidInvoice } from "@/lib/service"
+import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { mayBeSaved } from "./payment-problem"
-import type { CreateInvoiceDto, CreatePaymentDto, PaymentMethod } from "@/lib/service/HsService"
+import { asEnum } from "@/lib/search-params"
+import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, PaymentMethod } from "@/lib/service/HsService"
+import { REFUND_METHODS } from "./payment-methods"
 
 export type PaymentState = ActionState & {
   /** The payment may have been recorded all the same. */
@@ -17,6 +19,8 @@ function revalidate() {
   revalidatePath("/today")
   revalidatePath("/reports")
   revalidatePath("/billing/invoices")
+  revalidatePath("/billing/invoices/[id]", "page")
+  revalidatePath("/billing/payments")
   revalidatePath("/billing/charges")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
@@ -85,6 +89,63 @@ export async function recordPaymentAction(
     return { success: true }
   } catch (error) {
     return { ...problem(error, "Failed to record payment"), unsure: mayBeSaved(error) }
+  }
+}
+
+/** `settled` says the credit note is now given back in full. */
+export type RefundState = PaymentState & { settled?: boolean }
+
+export async function recordRefundAction(prevState: RefundState, formData: FormData): Promise<RefundState> {
+  try {
+    const id = text(formData, "id")
+    const amount = num(formData, "amount")
+    const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
+
+    if (!id) return { success: false, error: "The refund could not be recorded. Reload and try again." }
+    if (amount === undefined || amount <= 0) return { success: false, error: "Type an amount above 0." }
+    if (!method) return { success: false, error: "Choose how the money was given back." }
+
+    const data: CreateRefundDto = {
+      amount,
+      method,
+      reference: text(formData, "reference"),
+      paidAt: text(formData, "paidAt"),
+    }
+
+    const { settled } = await recordRefund(id, data)
+    revalidate()
+    return { success: true, settled }
+  } catch (error) {
+    return { ...problem(error, "The refund could not be recorded."), unsure: mayBeSaved(error) }
+  }
+}
+
+/** `number` is the one the invoice got. */
+export type IssuedState = ActionState & { number?: string | null }
+
+export async function issueInvoiceAction(prevState: IssuedState, formData: FormData): Promise<IssuedState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The draft could not be issued. Reload and try again." }
+
+    const { number } = await issueInvoice(id)
+    revalidate()
+    return { success: true, number }
+  } catch (error) {
+    return problem(error, "The draft could not be issued.")
+  }
+}
+
+export async function discardDraftAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The draft could not be discarded. Reload and try again." }
+
+    await deleteDraftInvoice(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The draft could not be discarded.")
   }
 }
 
