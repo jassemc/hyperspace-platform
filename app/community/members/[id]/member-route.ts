@@ -1,6 +1,7 @@
 export const MEMBER_TABS = [
   "overview",
   "memberships",
+  "passes",
   "bookings",
   "checkins",
   "credits",
@@ -13,6 +14,7 @@ export type MemberTab = (typeof MEMBER_TABS)[number]
 export const MEMBER_TAB_LABELS: Record<MemberTab, string> = {
   overview: "Overview",
   memberships: "Memberships",
+  passes: "Day passes",
   bookings: "Bookings",
   checkins: "Check-ins",
   credits: "Credits",

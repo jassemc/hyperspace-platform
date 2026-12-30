@@ -7,12 +7,12 @@ import { membershipPath } from "../memberships/[id]/membership-route"
 import { halfDaysUsed, PASS_PAYMENT } from "./pass-words"
 
 /** The newest day passes on a person's page, apart from their memberships. */
-export function PassList({ passes, name }: Readonly<{ passes: MemberDayPassesSummaryDto; name: string }>) {
+export function PassList({ passes, allHref }: Readonly<{ passes: MemberDayPassesSummaryDto; allHref: string }>) {
   const { items, total } = passes
   return (
     <RecordSection
       title="Day passes"
-      aside={total > items.length && <SeeAll href={`/community/passes?name=${encodeURIComponent(name)}`}>See all {total}</SeeAll>}
+      aside={total > items.length && <SeeAll href={allHref}>See all {total}</SeeAll>}
     >
         <RecordRows>
           {items.map(({ id, startsAt, dayPass }) => (

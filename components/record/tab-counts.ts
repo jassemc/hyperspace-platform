@@ -2,13 +2,14 @@ import type { InvoiceTab } from "@/app/billing/invoices/invoice-status"
 import type { CompanyDetailsDto, MemberDetailsDto } from "@/lib/service/HsService"
 
 type Customer = Pick<MemberDetailsDto, "memberships" | "bookings" | "credits" | "charges" | "invoices"> &
-  Partial<Pick<MemberDetailsDto, "checkins"> & Pick<CompanyDetailsDto, "members">>
+  Partial<Pick<MemberDetailsDto, "checkins" | "dayPasses"> & Pick<CompanyDetailsDto, "members">>
 
 /** How many rows each tab of a member or a company lists. */
-export function tabCounts({ members, memberships, bookings, checkins, credits, charges, invoices }: Customer) {
+export function tabCounts({ members, memberships, dayPasses, bookings, checkins, credits, charges, invoices }: Customer) {
   return {
     members: members?.total,
     memberships: memberships.total,
+    passes: dayPasses?.total,
     bookings: bookings.total,
     checkins: checkins?.total,
     credits: credits.total,

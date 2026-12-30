@@ -10,6 +10,7 @@ import { MemberHeader } from "./member-header";
 import { tabCounts } from "@/components/record/tab-counts";
 import { OverviewTab } from "./overview-tab";
 import { MembershipsTab } from "./memberships-tab";
+import { PassesTab } from "./passes-tab";
 import { BookingsTab } from "./bookings-tab";
 import { CheckinsTab } from "./checkins-tab";
 import { CreditsTab } from "./credits-tab";
@@ -47,6 +48,9 @@ export default async function MemberDetailsPage({
               member={member}
               searchParams={resolvedSearchParams}
             />
+          )}
+          {activeTab === "passes" && (
+            <PassesTab member={member} searchParams={resolvedSearchParams} />
           )}
           {activeTab === "bookings" && (
             <BookingsTab member={member} searchParams={resolvedSearchParams} />

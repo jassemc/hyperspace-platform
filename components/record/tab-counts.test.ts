@@ -4,6 +4,7 @@ import { invoiceCounts, tabCounts } from "./tab-counts"
 
 const member = {
   memberships: { total: 2, active: 1 },
+  dayPasses: { total: 6 },
   bookings: { total: 5, upcoming: 0 },
   checkins: { total: 40 },
   credits: { total: 21, recent: [{}, {}, {}, {}, {}] },
@@ -15,6 +16,7 @@ describe("tabCounts", () => {
   it("counts every row a tab lists, not only the ones that need work", () => {
     expect(tabCounts(member)).toEqual({
       memberships: 2,
+      passes: 6,
       bookings: 5,
       checkins: 40,
       credits: 21,
@@ -24,10 +26,11 @@ describe("tabCounts", () => {
   })
 
   it("counts the people of a company, who have no visits of their own there", () => {
-    const { checkins, ...shared } = member
+    const { checkins, dayPasses, ...shared } = member
     const company = { ...shared, members: { total: 12, active: 3 } } as unknown as CompanyDetailsDto
     expect(checkins.total).toBe(40)
-    expect(tabCounts(company)).toMatchObject({ members: 12, memberships: 2, checkins: undefined })
+    expect(dayPasses.total).toBe(6)
+    expect(tabCounts(company)).toMatchObject({ members: 12, memberships: 2, passes: undefined, checkins: undefined })
   })
 })
 

@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button"
 const SellPassForm = dynamic(() => import("./sell-pass-form").then((m) => m.SellPassForm))
 
 /** `main` where selling is what the page is for. */
-export function SellPassButton({ main = false }: Readonly<{ main?: boolean }>) {
+export function SellPassButton({
+  main = false,
+  defaultMemberId,
+  defaultMemberName,
+}: Readonly<{ main?: boolean; defaultMemberId?: string; defaultMemberName?: string }>) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -16,7 +20,7 @@ export function SellPassButton({ main = false }: Readonly<{ main?: boolean }>) {
         <Ticket />
         Sell a pass
       </Button>
-      {open && <SellPassForm onClose={() => setOpen(false)} />}
+      {open && <SellPassForm onClose={() => setOpen(false)} defaultMemberId={defaultMemberId} defaultMemberName={defaultMemberName} />}
     </>
   )
 }
