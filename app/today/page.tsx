@@ -6,6 +6,8 @@ import { InTheSpace } from "./in-the-space"
 import { RoomsToday } from "./rooms-today"
 import { Money } from "./money"
 import { AlsoWaiting } from "./also-waiting"
+import { ExpectedToday } from "./expected-today"
+import { Tomorrow } from "./tomorrow"
 import { WaitingForms } from "./waiting-actions"
 
 export const metadata: Metadata = { title: "Today" }
@@ -32,7 +34,7 @@ export default function TodayPage() {
       <Suspense fallback={null}>
         <Money />
       </Suspense>
-      <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11 md:px-8">
+      <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-6 md:px-8">
         <div className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
           <WaitingForms>
             <Suspense fallback={<ListSkeleton />}>
@@ -40,12 +42,18 @@ export default function TodayPage() {
             </Suspense>
           </WaitingForms>
         </div>
-        <div className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
+        <div className="min-w-0 flex-[2_1_19rem] space-y-9 max-md:basis-full">
+          <Suspense fallback={<ListSkeleton />}>
+            <ExpectedToday />
+          </Suspense>
           <Suspense fallback={<ListSkeleton />}>
             <InTheSpace />
           </Suspense>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <Tomorrow />
+      </Suspense>
     </>
   )
 }

@@ -31,6 +31,8 @@ interface AddCheckinFormProps {
   /** Opened from a member's page: it starts on them. */
   defaultMemberId?: string
   defaultMemberName?: string
+  /** What "Covered by" starts on; "Their plan" without it. */
+  defaultBasis?: "plan" | "visitor" | "trial"
   isOpen: boolean
   onClose: () => void
 }
@@ -40,12 +42,12 @@ export function AddCheckinForm(props: Readonly<AddCheckinFormProps>) {
   return props.isOpen ? <CheckinForm {...props} /> : null
 }
 
-function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<AddCheckinFormProps>) {
+function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis = "plan" }: Readonly<AddCheckinFormProps>) {
   const [member, setMember] = useState(() => openingCustomer({ memberId: defaultMemberId, name: defaultMemberName }))
   const [when, setWhen] = useState<"now" | "earlier">("now")
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
-  const [basis, setBasis] = useState<"plan" | "visitor" | "trial">("plan")
+  const [basis, setBasis] = useState(defaultBasis)
   // Whom the tick for another trial day was for.
   const [againFor, setAgainFor] = useState("")
   const [locations, setLocations] = useState<LocationDto[]>([])
