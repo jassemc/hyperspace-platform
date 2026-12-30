@@ -113,7 +113,7 @@ export default async function InvoicePage({
                     <dl className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">
                         <div>
                             <dt className="text-xs uppercase tracking-wide text-muted-foreground">{offered.includes("issue") ? "Prepared" : "Issued"}</dt>
-                            <dd className="pt-0.5">{formatDate(invoice.issuedAt)}</dd>
+                            <dd className="pt-0.5">{formatDate(invoice.issuedAt ?? invoice.createdAt)}</dd>
                         </div>
                         <div>
                             <dt className="text-xs uppercase tracking-wide text-muted-foreground">Due</dt>
