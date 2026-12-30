@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest"
+import {
+  canRecordPayment,
+  canRecordRefund,
+  canVoid,
+  creditNoteWords,
+  invoiceStatusTag,
+  isCreditNote,
+  owedBack,
+  REFUND_PROBLEMS,
+  refundAmountProblem,
+  refundPaidAt,
+  VOID_PROBLEMS,
+} from "./credit-note"
+
+const invoice = { status: "sent", totalTtc: 238, paid: 0, refunded: 0, dueAt: "2027-01-15" } as const
+const creditNote = { status: "sent", totalTtc: -47.6, paid: 0, refunded: 0, dueAt: "2026-12-28" } as const
+const today = "2026-12-30"
+
+describe("owedBack", () => {
+  it("is what a credit note comes to, less what was already given back", () => {
+    expect(owedBack(creditNote)).toBe(47.6)
+    expect(owedBack({ ...creditNote, refunded: 20 })).toBe(27.6)
+    expect(owedBack({ ...creditNote, refunded: 47.6 })).toBe(0)
+  })
+
+  it("does not leak floating point noise into the refund form", () => {
+    expect(owedBack({ totalTtc: -0.3, refunded: 0.1 })).toBe(0.2)
+  })
+
+  it("is nothing on an invoice the customer pays", () => {
+    expect(owedBack(invoice)).toBe(0)
+    expect(isCreditNote(invoice)).toBe(false)
+    expect(isCreditNote(creditNote)).toBe(true)
+  })
+})
+
+describe("what an invoice offers", () => {
+  it("is a refund on an issued credit note that is not fully given back, never a payment", () => {
+    expect(canRecordRefund(creditNote)).toBe(true)
+    expect(canRecordPayment(creditNote)).toBe(false)
+    expect(canRecordRefund({ ...creditNote, refunded: 20 })).toBe(true)
+  })
+
+  it("is a payment on an issued invoice with something left to pay, never a refund", () => {
+    expect(canRecordPayment(invoice)).toBe(true)
+    expect(canRecordRefund(invoice)).toBe(false)
+    expect(canRecordPayment({ ...invoice, paid: 238, status: "paid" })).toBe(false)
+  })
+
+  it.each(["draft", "void", "paid"] as const)("is neither on a %s credit note", (status) => {
+    const refunded = status === "paid" ? 47.6 : 0
+    expect(canRecordRefund({ ...creditNote, status, refunded })).toBe(false)
+    expect(canRecordPayment({ ...creditNote, status, refunded })).toBe(false)
+  })
+
+  it("keeps a credit note with a refund on it from being voided", () => {
+    expect(canVoid(creditNote)).toBe(true)
+    expect(canVoid(invoice)).toBe(true)
+    expect(canVoid({ ...creditNote, refunded: 20 })).toBe(false)
+    expect(canVoid({ ...invoice, status: "paid" })).toBe(false)
+    expect(canVoid({ ...invoice, status: "void" })).toBe(false)
+  })
+})
+
+describe("invoiceStatusTag", () => {
+  it("reads Refunded, not Paid, on a credit note that was given back in full", () => {
+    const refunded = { ...creditNote, status: "paid", refunded: 47.6 } as const
+    const paid = { ...invoice, status: "paid", paid: 238 } as const
+    expect(invoiceStatusTag(refunded, today)).toEqual({ label: "Refunded", tone: "good" })
+    expect(invoiceStatusTag(paid, today)).toEqual({ label: "Paid", tone: "good" })
+  })
+
+  it("is never overdue on a credit note, which nobody has to pay", () => {
+    expect(invoiceStatusTag(creditNote, today)).toEqual({ label: "Sent", tone: "coming" })
+    expect(invoiceStatusTag({ ...invoice, dueAt: "2026-12-28" }, today)).toEqual({ label: "Overdue", tone: "bad" })
+    expect(invoiceStatusTag(invoice, today)).toEqual({ label: "Sent", tone: "coming" })
+  })
+
+  it("keeps Void and Draft as they are", () => {
+    expect(invoiceStatusTag({ ...creditNote, status: "void" }, today).label).toBe("Void")
+    expect(invoiceStatusTag({ ...creditNote, status: "draft" }, today).label).toBe("Draft")
+  })
+})
+
+describe("creditNoteWords", () => {
+  it("says what was given back and what is still owed", () => {
+    expect(creditNoteWords(creditNote)).toBe("Credit note, 47.6 TND to give back")
+    expect(creditNoteWords({ ...creditNote, refunded: 20 })).toBe("Credit note, 20 TND refunded, 27.6 TND to give back")
+    expect(creditNoteWords({ ...creditNote, status: "paid", refunded: 47.6 })).toBe("Credit note, 47.6 TND refunded")
+  })
+
+  it("owes nothing once it is void", () => {
+    expect(creditNoteWords({ ...creditNote, status: "void" })).toBe("Credit note")
+  })
+})
+
+describe("refundAmountProblem", () => {
+  it("wants an amount above zero", () => {
+    expect(refundAmountProblem("", 47.6)).toBe("Type an amount above 0.")
+    expect(refundAmountProblem("0", 47.6)).toBe("Type an amount above 0.")
+    expect(refundAmountProblem("-5", 47.6)).toBe("Type an amount above 0.")
+    expect(refundAmountProblem("abc", 47.6)).toBe("Type an amount above 0.")
+  })
+
+  it("takes a part or all of what is owed back, and nothing above it", () => {
+    expect(refundAmountProblem("20", 47.6)).toBeNull()
+    expect(refundAmountProblem("47.6", 47.6)).toBeNull()
+    expect(refundAmountProblem("47.601", 47.6)).toBe("Only 47.6 TND is left to give back.")
+  })
+})
+
+describe("refundPaidAt", () => {
+  it("is now for today, and the start of the day in Tunis for an earlier one", () => {
+    expect(refundPaidAt(today, today)).toBeUndefined()
+    expect(refundPaidAt("", today)).toBeUndefined()
+    expect(refundPaidAt("2026-12-29", today)).toBe("2026-12-28T23:00:00.000Z")
+  })
+})
+
+describe("the API's refusals", () => {
+  it.each(["invoice_not_issued", "invoice_void", "credit_note_already_refunded", "invoice_not_refundable", "refund_exceeds_balance"])(
+    "has plain words for %s",
+    (code) => expect(REFUND_PROBLEMS[code]).toMatch(/^[A-Z].*\.$/),
+  )
+
+  it("has plain words for a credit note that cannot be voided", () => {
+    expect(VOID_PROBLEMS.invoice_has_refunds).toMatch(/refund/)
+  })
+})

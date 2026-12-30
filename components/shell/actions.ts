@@ -8,7 +8,7 @@ import {
   getListMembers,
 } from "@/lib/service"
 import type { BookingDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
-import { INVOICE_STATUS_LABELS } from "@/app/billing/invoices/invoice-status"
+import { invoiceStatusLabel } from "@/app/billing/invoices/credit-note"
 import { bookingLookups, type BookingLookups } from "@/app/booking/bookings/lookups"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDateTime, formatEnumLabel, formatPriceHt } from "@/lib/format"
@@ -71,7 +71,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
             detail: [
               invoice.companyName ?? invoice.memberName,
               formatPriceHt(invoice.totalTtc),
-              INVOICE_STATUS_LABELS[invoice.status],
+              invoiceStatusLabel(invoice),
             ]
               .filter(Boolean)
               .join(", "),

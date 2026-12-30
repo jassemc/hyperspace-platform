@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { creditNoteWords, isCreditNote } from "@/app/billing/invoices/credit-note"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { CreditAmount } from "@/components/credit-amount"
 import type {
@@ -144,6 +145,7 @@ export function MoneyList({
           <RecordRows>
             {invoices.items.map((invoice) => {
               const due = dueWords(invoice, today)
+              const creditNote = isCreditNote(invoice)
               return (
               <RecordRow
                 key={invoice.id}
@@ -153,10 +155,14 @@ export function MoneyList({
                   </Link>
                 }
                 detail={
-                  <>
-                    <span className={due.late ? "font-semibold text-destructive" : undefined}>{due.words}</span>
-                    {invoice.paid > 0 && `, ${formatPriceHt(invoice.paid)} paid`}
-                  </>
+                  creditNote ? (
+                    creditNoteWords(invoice)
+                  ) : (
+                    <>
+                      <span className={due.late ? "font-semibold text-destructive" : undefined}>{due.words}</span>
+                      {invoice.paid > 0 && `, ${formatPriceHt(invoice.paid)} paid`}
+                    </>
+                  )
                 }
                 aside={formatPriceHt(invoice.totalTtc)}
               />

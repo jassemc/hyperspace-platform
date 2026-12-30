@@ -6,10 +6,9 @@ import { NoValue } from "@/components/stacked-label"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { ColumnDef } from "@tanstack/react-table"
-import type { InvoiceDto, InvoiceStatus } from "@/lib/service/HsService"
+import type { InvoiceDto } from "@/lib/service/HsService"
 import { formatDate, formatPriceHt, formatTtc, todayInTunis } from "@/lib/format"
-import { dueWords } from "@/components/record/account"
-import { INVOICE_STATUS_TONES, INVOICE_STATUS_LABELS } from "./invoice-status"
+import { canRecordRefund, invoiceStatusTag, isCreditNote, owedBack } from "./credit-note"
 import { leftToPay } from "./left-to-pay"
 import { InvoiceRowMenu } from "./invoice-row-menu"
 
@@ -78,6 +77,16 @@ export const createColumns = ({
     cell: ({ row }) => {
       const invoice = row.original
       const outstanding = leftToPay(invoice)
+      if (isCreditNote(invoice)) {
+        return (
+          <div className="flex flex-col">
+            <span>{formatPriceHt(invoice.refunded)} refunded</span>
+            {canRecordRefund(invoice) && (
+              <span className="text-xs text-muted-foreground">{formatPriceHt(owedBack(invoice))} to give back</span>
+            )}
+          </div>
+        )
+      }
       return (
         <div className="flex flex-col">
           <span>
@@ -96,15 +105,8 @@ export const createColumns = ({
     header: "Status",
     meta: { stacked: `col-start-2 ${second} justify-self-end` },
     cell: ({ row }) => {
-      const value = row.getValue<InvoiceStatus>("status")
-      if (row.original.totalTtc > 0 && dueWords(row.original, todayInTunis()).late) {
-        return <StatusTag tone="bad">Overdue</StatusTag>
-      }
-      return (
-        <StatusTag tone={INVOICE_STATUS_TONES[value] ?? "off"}>
-          {INVOICE_STATUS_LABELS[value] ?? value}
-        </StatusTag>
-      )
+      const { label, tone } = invoiceStatusTag(row.original, todayInTunis())
+      return <StatusTag tone={tone}>{label}</StatusTag>
     },
   },
   {
