@@ -12,12 +12,17 @@ import {
   pauseMembership,
   resumeMembership,
   returnMembershipDeposit,
+  changeMembershipPlan,
+  dropMembershipPlanChange,
+  previewMembershipPlanChange,
 } from "@/lib/service"
 import type {
+  ChangePlanDto,
   CoverableBookingDto,
   CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
+  PlanChangeDto,
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
@@ -221,5 +226,41 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
     return { success: true, returnedHt, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
   } catch (error) {
     return problem(error, "The deposit could not be given back.")
+  }
+}
+
+export type PlanChangeState = ActionState & { change?: PlanChangeDto }
+
+/** What a change of plan would do. Saves nothing. */
+export async function previewPlanChangeAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+  try {
+    return { success: true, change: await previewMembershipPlanChange(id, terms) }
+  } catch (error) {
+    return problem(error, "The change could not be worked out. Try again.")
+  }
+}
+
+export async function changePlanAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+  try {
+    const change = await changeMembershipPlan(id, terms)
+    revalidate()
+    revalidatePath("/billing/charges")
+    revalidatePath("/billing/invoices")
+    return { success: true, change }
+  } catch (error) {
+    return problem(error, "The plan could not be changed.")
+  }
+}
+
+export async function dropPlanChangeAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Membership ID is required" }
+
+    await dropMembershipPlanChange(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The planned change could not be dropped.")
   }
 }

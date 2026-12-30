@@ -9,11 +9,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Armchair, Ban, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
+import { ArrowLeftRight, Armchair, Ban, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
 import { CancelMembershipAlert } from "./cancel-membership-alert"
+import { ChangePlanForm } from "./change-plan-form"
 import { PauseMembershipDialog } from "./pause-membership-dialog"
+import { planChangeBlocker } from "./plan-change"
 import { RenewMembershipAlert } from "./renew-membership-alert"
 import { ResumeMembershipAlert } from "./resume-membership-alert"
 import type { MembershipActions } from "./use-membership-mutations"
@@ -59,9 +61,11 @@ export function MembershipRowActions({
   const [pauseOpen, setPauseOpen] = useState(false)
   const [resumeOpen, setResumeOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
 
   const isPaused = membership.status === "paused"
   const assignHint = assignBlocker(membership)
+  const planHint = planChangeBlocker(membership)
 
   return (
     <>
@@ -79,6 +83,13 @@ export function MembershipRowActions({
           <DropdownMenuItem onSelect={() => onEdit(membership)}>
             <Edit />
             Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={planHint !== null} title={planHint ?? "Move to another plan"} onSelect={() => setPlanOpen(true)}>
+            <ArrowLeftRight />
+            <span className="flex flex-col">
+              <span>Change plan</span>
+              {planHint && <span className="text-xs text-muted-foreground">{planHint}</span>}
+            </span>
           </DropdownMenuItem>
           <DropdownMenuItem disabled={assignHint !== null} title={assignHint ?? "Give a room or desk for a while"} onSelect={() => setAssignOpen(true)}>
             <Armchair />
@@ -174,6 +185,8 @@ export function MembershipRowActions({
           }}
         />
       )}
+
+      {planOpen && <ChangePlanForm membership={membership} onClose={() => setPlanOpen(false)} />}
 
       {assignOpen && (
         <AssignmentFormDialog anchor={{ kind: "membership", membership }} open={assignOpen} onOpenChange={setAssignOpen} />

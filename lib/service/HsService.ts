@@ -2636,6 +2636,20 @@ export interface MembershipResourceDto {
   endsAt: string | null;
 }
 
+export interface PlannedPlanChangeDto {
+  /** @format uuid */
+  planId: string;
+  /** @example "Full Time" */
+  planName: string;
+  /**
+   * Plan and extras less the discount, per cycle, HT in dinars.
+   * @example 300
+   */
+  cycleNetHt: number;
+  /** @example 1 */
+  cycleMonths: number;
+}
+
 export type DayPassPayment = "not_invoiced" | "open" | "paid";
 
 export interface DayPassDto {
@@ -2705,6 +2719,8 @@ export interface MembershipDto {
   depositHeldHt?: number;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
+  /** The plan it moves to at `nextRenewalAt`; null when none is planned (DECISIONS #225). */
+  plannedChange?: PlannedPlanChangeDto | null;
   /** Set on a day pass, null on a membership; absent from write responses. */
   dayPass?: DayPassDto | null;
   /**
@@ -2800,6 +2816,104 @@ export interface UpdateMembershipDto {
    * @example "2027-01-31"
    */
   endsAt?: string | null;
+}
+
+export type PlanChangeStart = "now" | "next_renewal";
+
+export interface MembershipQuoteLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+}
+
+export interface PlanChangeCreditsDto {
+  /** @example "meeting_room_hours" */
+  creditType: string;
+  /**
+   * What the new plan gives for the cycle.
+   * @example 20
+   */
+  granted: number;
+  /**
+   * Plan credits already used in this cycle, which count against the new ones.
+   * @example 4
+   */
+  used: number;
+  /**
+   * Left to use; never below zero.
+   * @example 16
+   */
+  available: number;
+}
+
+export interface PlanChangeDto {
+  startsFrom: PlanChangeStart;
+  /**
+   * First day of the first cycle on the new plan.
+   * @example "2026-09-01"
+   */
+  effectiveFrom: string;
+  /** @example "Full Time" */
+  planName: string;
+  /**
+   * The new plan for one whole cycle, HT in dinars.
+   * @example 300
+   */
+  cycleNetHt: number;
+  /**
+   * Of this cycle, already on an issued invoice, HT; 0 when nothing is, or at the next renewal.
+   * @example 200
+   */
+  invoicedHt: number;
+  /**
+   * The new charges. On an invoiced cycle only the difference, negative when the new plan costs
+   * less; at the next renewal what that renewal will charge.
+   */
+  lines: Array<MembershipQuoteLineDto>;
+  /**
+   * Sum of `lines`, HT in dinars.
+   * @example 100
+   */
+  totalHt: number;
+  /** Only for a change that counts now; empty at the next renewal. */
+  credits: Array<PlanChangeCreditsDto>;
+}
+
+export interface ChangePlanDto {
+  /** @format uuid */
+  planId: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Overrides the plan price for this membership only; null/omitted = plan price.
+   * VAT, deposit and extras are unaffected.
+   * @example 180
+   */
+  priceHt?: number;
+  /**
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
+   * @example 100
+   */
+  deposit?: number;
+  /**
+   * Plan discount to apply on every cycle (spec §5.2).
+   * @format uuid
+   */
+  discountId?: string;
+  startsFrom: PlanChangeStart;
 }
 
 export interface MembershipPauseDto {
@@ -4451,24 +4565,6 @@ export interface OnboardLeadDto {
    * POST /memberships/coverable-bookings. Omitted or empty covers none.
    */
   creditBookingIds?: Array<string>;
-}
-
-export interface MembershipQuoteLineDto {
-  kind: ChargeKind;
-  /** @example "Private Office — cycle 1 (2026-09-08)" */
-  description: string;
-  /**
-   * HT dinars; negative on `discount` lines.
-   * @example 900
-   */
-  amountHt: number;
-  /** @example 19 */
-  vatRate: number;
-  /**
-   * On a discount line and on the fee line it reduces (#55); null elsewhere.
-   * @example "LAUNCH20"
-   */
-  discountCode?: string | null;
 }
 
 export interface MembershipQuoteDto {
@@ -9175,6 +9271,86 @@ export namespace Api {
     export type RequestBody = UpdateMembershipDto;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipDto;
+  }
+
+  /**
+   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+   * @tags Memberships
+   * @name ChangeMembershipPlan
+   * @summary Move a membership to another plan
+   * @request POST:/api/v1/memberships/{id}/plan-change
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace ChangeMembershipPlan {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
+  }
+
+  /**
+   * @description Does nothing when none is planned.
+   * @tags Memberships
+   * @name DropMembershipPlanChange
+   * @summary Drop the change planned for the next renewal
+   * @request DELETE:/api/v1/memberships/{id}/plan-change
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DropMembershipPlanChange {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
+  }
+
+  /**
+   * @description The same answer and refusals as the change. Saves nothing.
+   * @tags Memberships
+   * @name PreviewMembershipPlanChange
+   * @summary What a change of plan would do
+   * @request POST:/api/v1/memberships/{id}/plan-change/preview
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace PreviewMembershipPlanChange {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
   }
 
   /**
@@ -14218,6 +14394,89 @@ export class HsService<SecurityDataType extends unknown> {
       this.http.request<MembershipDto, ResponseErrorDto | MembershipDto>({
         path: `/api/v1/memberships/${id}`,
         method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+     *
+     * @tags Memberships
+     * @name ChangeMembershipPlan
+     * @summary Move a membership to another plan
+     * @request POST:/api/v1/memberships/{id}/plan-change
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    changeMembershipPlan: (id: string, data: ChangePlanDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/plan-change`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Does nothing when none is planned.
+     *
+     * @tags Memberships
+     * @name DropMembershipPlanChange
+     * @summary Drop the change planned for the next renewal
+     * @request DELETE:/api/v1/memberships/{id}/plan-change
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    dropMembershipPlanChange: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/memberships/${id}/plan-change`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description The same answer and refusals as the change. Saves nothing.
+     *
+     * @tags Memberships
+     * @name PreviewMembershipPlanChange
+     * @summary What a change of plan would do
+     * @request POST:/api/v1/memberships/{id}/plan-change/preview
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    previewMembershipPlanChange: (id: string, data: ChangePlanDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/plan-change/preview`,
+        method: "POST",
         body: data,
         secure: true,
         type: ContentType.Json,

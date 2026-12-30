@@ -11,10 +11,9 @@ import { chooseFirst } from "@/components/form/missing"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
-import { cycleWords } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
-import { businessToday, formatPriceHt } from "@/lib/format"
-import { getListMembers, getListPlans } from "@/lib/service"
+import { businessToday } from "@/lib/format"
+import { getListMembers } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction } from "./actions"
 import { fullForPlan } from "@/app/booking/checkins/seats"
@@ -23,15 +22,13 @@ import { Notice } from "@/components/form/notice"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
 import { openEnd, runs } from "./membership-dates"
-import { membershipPrice } from "./membership-price"
+import { agreedAmount as amount, membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanDiscounts } from "./use-plan-discounts"
+import { usePlanPicker } from "./use-plan-picker"
 
 const everyTime = (months: PlanDto["cycleMonths"]) => (!months ? "Price" : months === 1 ? "Every month" : `Every ${months} months`)
-
-/** An agreed amount; empty, or not a number, keeps the plan's own. */
-const amount = (typed: string) => (typed.trim() === "" || !Number.isFinite(Number(typed)) ? undefined : Number(typed))
 
 export function NewMembershipForm({
   defaultMemberId,
@@ -44,10 +41,7 @@ export function NewMembershipForm({
   )
   // Who in the company uses it; empty is the whole company.
   const [seatId, setSeatId] = useState("")
-  const [plans, setPlans] = useState<PlanDto[] | null>(null)
-  const [plansFailed, setPlansFailed] = useState(false)
-  const [planTerm, setPlanTerm] = useState("")
-  const [planId, setPlanId] = useState("")
+  const { plan, planId, picker } = usePlanPicker()
   const [extraIds, setExtraIds] = useState<string[]>([])
   const [discountId, setDiscountId] = useState("")
   const [startsAt, setStartsAt] = useState(() => businessToday())
@@ -61,30 +55,6 @@ export function NewMembershipForm({
     fallback: "The membership could not be created.",
     onClose,
   })
-
-  useEffect(() => {
-    let cancelled = false
-    getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
-      .then((page) => !cancelled && setPlans((page.results ?? []) as PlanDto[]))
-      .catch((failure) => {
-        console.error("Failed to load the plans", failure)
-        if (!cancelled) setPlansFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const plan = plans?.find(({ id }) => id === planId)
-  const planOption = (item: PlanDto) => ({ id: item.id, title: item.name, detail: `${formatPriceHt(item.priceHt)} ${cycleWords(item.cycleMonths)}` })
-  const wanted = planTerm.trim().toLowerCase()
-  const planOptions = (plans ?? []).filter(({ name }) => name.toLowerCase().includes(wanted)).map(planOption)
-  const planMessage = () => {
-    if (plansFailed) return "The plans could not be loaded. Close the form and open it again."
-    if (plans === null) return "Loading the plans…"
-    if (plans.length === 0) return "No plan is on sale. Plans are added under Billing."
-    return planOptions.length === 0 ? `No plan called “${planTerm.trim()}”.` : null
-  }
 
   // Extras and discount belong to a plan: one the plan does not have never counts.
   const offered = plan?.extras ?? []
@@ -149,20 +119,7 @@ export function NewMembershipForm({
             />
             <div className="min-w-0">
               <input type="hidden" name="planId" value={planId} />
-              <SearchPicker
-                label="Plan"
-                placeholder="Name of a plan"
-                chosen={plan ? planOption(plan) : null}
-                onChoose={({ id }) => {
-                  setPlanTerm("")
-                  setPlanId(id)
-                }}
-                onClear={() => setPlanId("")}
-                term={planTerm}
-                onTermChange={setPlanTerm}
-                options={planOptions}
-                message={planMessage()}
-              />
+              <SearchPicker label="Plan" {...picker} />
             </div>
           </div>
 
