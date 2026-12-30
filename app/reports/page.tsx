@@ -17,12 +17,14 @@ import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
 import { MovementSection } from "./movement-section"
 import { OccupancySection } from "./occupancy-section"
+import { OpenSpaceSection } from "./open-space-section"
 import { OpportunitySections } from "./opportunity-sections"
 import { Part } from "./part"
 import { QuietMembersSection } from "./quiet-members-section"
 import { ReceivedSection } from "./received-section"
 import { monthYear } from "./report-range"
 import { RevenueSection } from "./revenue-section"
+import { RoomTypesSection } from "./room-types-section"
 import { RunningCostsSection } from "./running-costs-section"
 import { TopRowTiles } from "./top-row-tiles"
 
@@ -140,7 +142,13 @@ export default async function ReportsPage() {
               <BookingCards />
             </Cards>
             <Suspense fallback={<Loading />}>
+              <OpenSpaceSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
               <OccupancySection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <RoomTypesSection />
             </Suspense>
           </Part>
         </div>
