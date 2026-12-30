@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
@@ -26,6 +27,8 @@ function revalidate() {
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   for (const tag of ["stats:memberships", "stats:members", "stats:opportunities"]) revalidateTag(tag)
+  // A pass sold is charged, invoiced and often paid at once.
+  for (const tag of [STATS_CACHE_TAGS.payments, STATS_CACHE_TAGS.invoices, STATS_CACHE_TAGS.charges]) revalidateTag(tag)
 }
 
 const reason = (error: unknown) =>

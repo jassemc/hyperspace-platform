@@ -1,12 +1,10 @@
 import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { Skeleton } from "@/components/ui/skeleton"
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { isAdmin } from "@/lib/auth/role"
+import { chargeStats, expenseStats, invoiceStats, paymentStats } from "@/lib/cached-stats"
 import { businessToday, formatAmount, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import { getChargeStats, getExpenseStats, getInvoiceStats, getPaymentStats } from "@/lib/service"
-import type { ChargeStatsDto, ExpenseStatsDto, InvoiceStatsDto, PaymentStatsDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { moneyPeriods } from "./money-periods"
 import { SectionTitle } from "./section"
@@ -27,25 +25,31 @@ export async function Money() {
 }
 
 async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyPeriods> }>) {
-  const { to: today } = periods.soFar
-  const [received, before, invoices, charges, spent, spentToday] = await Promise.all([
-    loadOrNull("money received", getPaymentStats(periods.soFar) as Promise<PaymentStatsDto>),
-    loadOrNull("money received last month", getPaymentStats(periods.before) as Promise<PaymentStatsDto>),
-    loadOrNull("invoice totals", getInvoiceStats() as Promise<InvoiceStatsDto>),
-    loadOrNull("charge totals", getChargeStats() as Promise<ChargeStatsDto>),
-    loadOrNull("money spent", getExpenseStats(periods.soFar) as Promise<ExpenseStatsDto>),
-    loadOrNull("money spent today", getExpenseStats({ from: today, to: today }) as Promise<ExpenseStatsDto>),
+  const { soFar, before: sameDaysBefore, today } = periods
+  const [received, receivedToday, before, invoices, charges, spent, spentToday] = await Promise.all([
+    paymentStats(soFar.from, soFar.to),
+    paymentStats(today.from, today.to),
+    paymentStats(sameDaysBefore.from, sameDaysBefore.to),
+    invoiceStats(),
+    chargeStats(),
+    expenseStats(soFar.from, soFar.to),
+    expenseStats(today.from, today.to),
   ])
 
   return (
     <div className="mt-3 grid gap-0.75 overflow-hidden rounded-lg md:grid-cols-2 xl:grid-cols-[1.5fr_1.15fr_1fr_1fr]">
       <Figure
         title="Received"
-        href={`/billing/payments?month=${today.slice(0, 7)}`}
+        href={`/billing/payments?month=${today.to.slice(0, 7)}`}
         amount={received?.receivedTtc}
         className="bg-foreground text-background"
       >
-        {before ? `${formatPriceHt(before.receivedTtc)} ${periods.beforeLabel}` : "Last month could not be loaded"}
+        <span className="block font-semibold">
+          {receivedToday ? `${formatPriceHt(receivedToday.receivedTtc)} today` : "Today could not be loaded"}
+        </span>
+        <span className="block">
+          {before ? `${formatPriceHt(before.receivedTtc)} ${periods.beforeLabel}` : "Last month could not be loaded"}
+        </span>
       </Figure>
       <Figure title="To collect" href="/billing/invoices?status=sent" amount={invoices?.outstandingTtc} className="bg-tint">
         {invoices?.overdueCount ? (

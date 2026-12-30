@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils"
 import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, moreLabel, type CalendarDay, type CalendarRoom, type Span } from "./calendar-day"
 import { dayName } from "./calendar-state"
-import { blockGround, seats } from "./day-board"
+import { blockGround } from "./day-board"
+import { seats } from "./seats"
 import { BookingLine } from "./day-list"
 
 /** More than this and the rest is on the day itself. */

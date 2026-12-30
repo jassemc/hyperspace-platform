@@ -15,6 +15,7 @@ const block = (over: Partial<CalendarBlockDto> = {}): CalendarBlockDto => ({
   customerName: "Atlas Studio",
   source: "staff",
   arrivedAt: null,
+  unpaidTtc: 0,
   ...over,
 })
 
@@ -117,6 +118,20 @@ describe("buildBoard", () => {
       ["Atlas Studio", true],
       ["Board meeting", false],
       ["Booking", false],
+    ])
+  })
+})
+
+describe("unpaid", () => {
+  it("marks a block with something left to pay", () => {
+    const board = buildBoard(
+      calendar([block({ unpaidTtc: 150 }), block({ unpaidTtc: 0, arrivedAt: at("10:05") })]),
+      DAY,
+    )
+
+    expect(board.rooms[0].blocks.map((b) => [b.unpaid, b.arrived])).toEqual([
+      [true, false],
+      [false, true],
     ])
   })
 })

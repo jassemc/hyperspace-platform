@@ -14,6 +14,8 @@ export interface BoardBlock {
   waiting: boolean
   /** Its people are here. */
   arrived: boolean
+  /** Something is left to pay for it. */
+  unpaid: boolean
   /** Percentages of the board's width. */
   left: number
   width: number
@@ -44,7 +46,8 @@ export interface DayCalendar {
   resources: {
     resource: Pick<BookingCalendarDto["resources"][number]["resource"], "id" | "name">
     days: BookingCalendarDto["resources"][number]["days"]
-    blocks: (Omit<CalendarBlockDto, "source" | "arrivedAt"> & Partial<Pick<CalendarBlockDto, "arrivedAt">>)[]
+    blocks: (Omit<CalendarBlockDto, "source" | "arrivedAt" | "unpaidTtc"> &
+      Partial<Pick<CalendarBlockDto, "arrivedAt" | "unpaidTtc">>)[]
     closures: BookingCalendarDto["resources"][number]["closures"]
   }[]
 }
@@ -82,6 +85,7 @@ export function buildBoard(calendar: DayCalendar, date: string): Board {
         endMs: Math.min(dayEnd, Date.parse(block.endsAt)),
         waiting: block.status === "pending",
         arrived: Boolean(block.arrivedAt),
+        unpaid: (block.unpaidTtc ?? 0) > 0,
       }))
       .filter((block) => block.endMs > block.startMs),
   }))

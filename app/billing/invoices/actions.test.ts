@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { createInvoiceAction, discardDraftAction, issueInvoiceAction, recordPaymentAction, recordRefundAction, voidInvoiceAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ deleteDraftInvoice: vi.fn(), issueInvoice: vi.fn(), createInvoice: vi.fn(), recordPayment: vi.fn(), recordRefund: vi.fn(), voidInvoice: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
@@ -65,6 +65,19 @@ describe("recordRefundAction", () => {
 
     vi.mocked(recordRefund).mockRejectedValue(new TypeError("fetch failed"))
     expect(await recordRefundAction({}, form({ id: "i1", amount: "10", method: "cash" }))).toMatchObject({ error: "The refund could not be recorded.", unsure: true })
+  })
+})
+
+describe("the money on Today", () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it.each(ACTIONS)("is read again after %s", async (name, action, data) => {
+    vi.mocked(createInvoice).mockResolvedValue({ dueAt: "2027-01-05" } as never)
+    vi.mocked(recordRefund).mockResolvedValue({ settled: true } as never)
+    vi.mocked(issueInvoice).mockResolvedValue({ number: "1" } as never)
+
+    expect(await action({}, data), name).toMatchObject({ success: true })
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([["stats:payments"], ["stats:invoices"], ["stats:charges"]])
   })
 })
 

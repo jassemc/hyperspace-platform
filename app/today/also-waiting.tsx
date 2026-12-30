@@ -63,7 +63,7 @@ export async function AlsoWaiting() {
     leads?.total === 0 && customers?.length === 0 && overdue?.total === 0 && due?.length === 0 && ending?.length === 0
 
   return (
-    <section>
+    <section id="waiting">
       <SectionTitle>Also waiting for you</SectionTitle>
       {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice, late invoices and renewals appear here.</p>}
       <Group title="New opportunities" total={leads?.total} href="/community/opportunities?status=new">

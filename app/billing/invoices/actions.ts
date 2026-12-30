@@ -1,6 +1,7 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
@@ -27,6 +28,10 @@ function revalidate() {
   revalidatePath("/community/memberships/[id]", "page")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
+  // The money on Today.
+  revalidateTag(STATS_CACHE_TAGS.payments)
+  revalidateTag(STATS_CACHE_TAGS.invoices)
+  revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
 /** `dueAt` is the date it got, which the form may not have known. */

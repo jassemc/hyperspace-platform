@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { DayBoard } from "@/components/booking/calendar/day-board"
 import { useNow } from "@/components/booking/calendar/use-now"
 import { PageTitle } from "@/components/page-title"
@@ -21,6 +21,7 @@ export function RoomsBoard({
   board,
   requests,
   renderedAt,
+  summary,
 }: Readonly<{
   date: string
   timeZone: string
@@ -29,6 +30,8 @@ export function RoomsBoard({
   requests: BookingDto[] | null
   /** The server's clock, so the first paint already knows what is over. */
   renderedAt: number
+  /** The day in one line, under the date. */
+  summary: ReactNode
 }>) {
   const now = useNow() || renderedAt
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -44,13 +47,17 @@ export function RoomsBoard({
   return (
     <>
       <section
+        id="rooms"
         aria-label="Rooms today"
         className="flex flex-col gap-6 bg-primary px-4 pt-1 pb-7 text-primary-foreground md:px-8"
       >
-        <div className="md:text-[3.625rem] [&_h1]:md:text-[length:inherit]">
-          <PageTitle light={onDate(date, { day: "numeric", month: "long" })}>
-            {onDate(date, { weekday: "long" })}
-          </PageTitle>
+        <div>
+          <div className="md:text-[3.625rem] [&_h1]:md:text-[length:inherit]">
+            <PageTitle light={onDate(date, { day: "numeric", month: "long" })}>
+              {onDate(date, { weekday: "long" })}
+            </PageTitle>
+          </div>
+          {summary}
         </div>
 
         {!board ? (
@@ -62,7 +69,7 @@ export function RoomsBoard({
               <p className="font-semibold">No rooms can be booked yet. Add them under Space.</p>
             ) : (
               <div className="hidden md:block">
-                <DayBoard board={board} now={now} currentId={current?.id} onOpen={open} />
+                <DayBoard board={board} now={now} currentId={current?.id} onOpen={open} marksUnpaid />
               </div>
             )}
           </>
@@ -111,7 +118,8 @@ function NextList({
           <button type="button" onClick={() => onOpen(block)} className="flex min-h-11 w-full items-center gap-3.5 text-left">
             <b className="w-12 shrink-0">{formatTimeOfDay(new Date(block.startMs).toISOString(), board.timeZone)}</b>
             <span>
-              {block.name}, {block.room}
+              {block.name}
+              {block.unpaid && " unpaid"}, {block.room}
               {block.waiting && ", waiting"}
             </span>
           </button>

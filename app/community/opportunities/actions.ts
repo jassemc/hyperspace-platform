@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { postedPerson } from "@/components/form/new-person"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
@@ -198,6 +199,7 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
     revalidatePath("/community/memberships")
     revalidatePath("/space/resources")
     revalidateTag("stats:memberships")
+    revalidateTag(STATS_CACHE_TAGS.charges)
     return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
     return problem(error, "The membership could not be created.")

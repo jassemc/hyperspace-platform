@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
@@ -103,6 +104,7 @@ function revalidate() {
   // Answering a website request wins its lead or brings it back.
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
+  revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
 function bookingPayload(formData: FormData): CreateBookingDto | { error: string } {
