@@ -2,6 +2,7 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDayLabel } from "@/lib/format"
 import { getAnalyticsMemberships } from "@/lib/service"
 import type { MembershipAnalyticsDto } from "@/lib/service/HsService"
+import { RowBars } from "./bars"
 import { monthYear } from "./report-range"
 import { SummaryTable } from "./summary-table"
 
@@ -17,6 +18,19 @@ export async function MembershipSection() {
         title="Active memberships by plan"
         emptyMessage="No active memberships."
         headers={["Plan", "Active"]}
+        chart={
+          figures && (
+            <RowBars
+              unit="count"
+              rows={figures.activeByPlan.map(({ planName, activeCount }, index) => ({
+                // Two plans can share a name, and the answer holds no id.
+                id: String(index),
+                label: planName,
+                value: activeCount,
+              }))}
+            />
+          )
+        }
         rows={figures?.activeByPlan.map((row) => [row.planName, String(row.activeCount)])}
       />
       <SummaryTable

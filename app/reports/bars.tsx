@@ -19,7 +19,6 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { formatSum } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { barHeights, chartRows, figureText, hasBars, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
 
@@ -179,7 +178,8 @@ function MonthTick({ x, y, payload, rows }: XAxisTickContentProps & { rows: Char
 export function RowBars({
   rows,
   max,
-}: Readonly<{ rows: { id: string; label: string; value: number; note?: string }[]; max?: number }>) {
+  unit = "money",
+}: Readonly<{ rows: { id: string; label: string; value: number; note?: string }[]; max?: number; unit?: Unit }>) {
   const values = rows.map(({ value }) => value)
   if (!hasBars([{ parts: values }])) return null
   const widths = max === undefined ? barHeights(values) : shares(values, max)
@@ -190,9 +190,11 @@ export function RowBars({
           <span className="wrap-anywhere">{label}</span>
           {/* The figure takes its room first, so the longest bar cannot push it off a phone. */}
           <span className="flex items-center gap-2 pr-28">
-            <span className="h-5 min-w-0.5 shrink-0 rounded-r bg-chart-1" style={{ width: `${widths[index]}%` }} />
+            {widths[index] > 0 && (
+              <span className="h-5 min-w-0.5 shrink-0 rounded-r bg-chart-1" style={{ width: `${widths[index]}%` }} />
+            )}
             <span className="shrink-0 tabular-nums">
-              {formatSum(value)}
+              {figureText(value, unit)}
               {note && <span className="block text-xs text-muted-foreground">{note}</span>}
             </span>
           </span>

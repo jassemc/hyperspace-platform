@@ -20,7 +20,7 @@ export function recurringShare(recurringHt: number, oneOffHt: number): string {
   return shareText(recurringHt, Math.max(recurringHt, 0) + Math.max(oneOffHt, 0))
 }
 
-const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`
+export const counted = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
 export const recurringNow = (amountHt: number, memberships: number): string =>
   `Recurring income now: ${formatHt(amountHt)} a month, from ${counted(memberships, "membership")}`

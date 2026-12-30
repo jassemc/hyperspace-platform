@@ -15,8 +15,11 @@ import { LeadCards } from "./lead-cards"
 import { MemberCards } from "./member-cards"
 import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
+import { MovementSection } from "./movement-section"
 import { OccupancySection } from "./occupancy-section"
+import { OpportunitySections } from "./opportunity-sections"
 import { Part } from "./part"
+import { QuietMembersSection } from "./quiet-members-section"
 import { ReceivedSection } from "./received-section"
 import { monthYear } from "./report-range"
 import { RevenueSection } from "./revenue-section"
@@ -115,6 +118,12 @@ export default async function ReportsPage() {
               <MembershipCards />
             </Cards>
             <Suspense fallback={<Loading />}>
+              <MovementSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
+              <QuietMembersSection />
+            </Suspense>
+            <Suspense fallback={<Loading />}>
               <MembershipSection />
             </Suspense>
           </Part>
@@ -122,6 +131,9 @@ export default async function ReportsPage() {
             <Cards>
               <LeadCards />
             </Cards>
+            <Suspense fallback={<Loading />}>
+              <OpportunitySections />
+            </Suspense>
           </Part>
           <Part id="space" title={PARTS.space}>
             <Cards title="Bookings">
