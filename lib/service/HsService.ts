@@ -2060,10 +2060,16 @@ export interface InvoiceDto {
    */
   totalTtc: number;
   /**
-   * Σ recorded payments, tax withheld included (settlement progress).
+   * Σ recorded payments, tax withheld included (settlement progress). Always 0 on a credit note.
    * @example 200
    */
   paid: number;
+  /**
+   * Σ refunds given back on a credit note, in dinars, above zero; 0 on any other invoice.
+   * Still owed back = −`totalTtc` − `refunded`; at 0 the credit note's status is `paid`.
+   * @example 0
+   */
+  refunded: number;
   /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
   withholdings?: Array<WithholdingDto>;
   /** The frozen line items (auditable per-line VAT). */
@@ -2084,7 +2090,7 @@ export interface InvoiceDto {
 
 export interface InvoiceStatsDto {
   /**
-   * Still to collect on `sent` invoices, TTC in dinars: payments and credit notes deducted.
+   * Still to collect on `sent` invoices, TTC in dinars: payments and what credit notes still owe back deducted.
    * @example 1240.5
    */
   outstandingTtc: number;
@@ -2126,6 +2132,9 @@ export interface CreateInvoiceDto {
   draft?: boolean;
 }
 
+/** `payment`: money received on an invoice. `refund`: money given back on a credit note. */
+export type PaymentKind = "payment" | "refund";
+
 export type PaymentMethod = "cash" | "virement" | "card" | "check" | "withholding";
 
 export interface PaymentDto {
@@ -2137,7 +2146,12 @@ export interface PaymentDto {
   id: string;
   /** @format uuid */
   invoiceId: string;
-  /** @example 200 */
+  /** `payment`: money received on an invoice. `refund`: money given back on a credit note. */
+  kind: PaymentKind;
+  /**
+   * In dinars, above zero for both kinds.
+   * @example 200
+   */
   amount: number;
   method: PaymentMethod;
   /** @example "VIR-2026-4471" */
@@ -2193,9 +2207,150 @@ export interface CreatePaymentDto {
   paidAt?: string;
 }
 
+export interface RecordRefundResultDto {
+  /** The refund as recorded: a payment row of kind `refund`. */
+  refund: PaymentDto;
+  /**
+   * Σ refunds of the credit note after this one, in dinars.
+   * @example 142.8
+   */
+  refunded: number;
+  /**
+   * True when everything owed back was given: the credit note's status became `paid`.
+   * @example true
+   */
+  settled: boolean;
+}
+
+/** How the money went back; `withholding` is not a way to refund. */
+export type RefundMethod = "cash" | "virement" | "card" | "check";
+
+export interface CreateRefundDto {
+  /**
+   * Given back, in dinars, above zero; at most what is still owed back (422 `refund_exceeds_balance`).
+   * @example 142.8
+   */
+  amount: number;
+  /** How the money went back; `withholding` is not a way to refund. */
+  method: RefundMethod;
+  /** @example "VIR-2026-4471" */
+  reference?: string;
+  /**
+   * When the money went back. Defaults to now.
+   * @example "2026-07-12T14:30:00Z"
+   */
+  paidAt?: string;
+}
+
+export interface PaymentInvoiceRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "HS-2026-0042" */
+  number: string | null;
+}
+
+export type PaymentCustomerKind = "member" | "company";
+
+export interface PaymentCustomerDto {
+  /**
+   * The id of the member or of the company, by `kind`.
+   * @format uuid
+   */
+  id: string;
+  kind: PaymentCustomerKind;
+  /**
+   * The member's full name or the company's name, as it is today.
+   * @example "Lumina Dev Studio SARL"
+   */
+  name: string;
+}
+
+export interface PaymentRecorderDto {
+  /** @format uuid */
+  id: string;
+  /** @example "staff@hscowork.com" */
+  email: string | null;
+}
+
+export interface PaymentListItemDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** `payment`: money received on an invoice. `refund`: money given back on a credit note. */
+  kind: PaymentKind;
+  /**
+   * The day the money moved.
+   * @format date-time
+   */
+  paidAt: string;
+  /**
+   * In dinars, above zero for both kinds.
+   * @example 200
+   */
+  amount: number;
+  method: PaymentMethod;
+  /**
+   * Transfer or check reference; the certificate number of a `withholding`.
+   * @example "VIR-2026-4471"
+   */
+  reference: string | null;
+  invoice: PaymentInvoiceRefDto;
+  customer: PaymentCustomerDto;
+  /** The user who recorded it; null when that user no longer exists. */
+  recordedBy: PaymentRecorderDto | null;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface PaymentTotalsDto {
+  /** @example 1200 */
+  cash: number;
+  /** @example 800 */
+  virement: number;
+  /** @example 150 */
+  card: number;
+  /** @example 0 */
+  check: number;
+  /**
+   * Tax withheld by clients: settles invoices, but is not money received.
+   * @example 17.85
+   */
+  withholding: number;
+  /**
+   * Σ refunds given back, above zero; already deducted from the methods and from `received`.
+   * @example 142.8
+   */
+  refunded: number;
+  /**
+   * Money received, refunds deducted: every method except `withholding`.
+   * @example 2150
+   */
+  received: number;
+}
+
+export interface PaymentPageDto {
+  results: Array<PaymentListItemDto>;
+  meta: PageMetaDto;
+  /** Sums of every row that matches, not only this page. Admins only: absent for staff. */
+  totals?: PaymentTotalsDto;
+}
+
 export interface PaymentStatsDto {
   /**
-   * Sum of the payments dated in the range, TTC in dinars; `withholding` payments left out.
+   * Payments dated in the range minus refunds dated in it, TTC in dinars; `withholding` left out.
    * @example 2150
    */
   receivedTtc: number;
@@ -2461,6 +2616,12 @@ export interface MembershipDto {
    * @example "2026-09-01"
    */
   nextRenewalAt?: string | null;
+  /**
+   * Deposit still held, HT in dinars: charged less given back with
+   * `POST /memberships/:id/deposit-return`. Only on `GET /memberships/:id`.
+   * @example 900
+   */
+  depositHeldHt?: number;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
   /**
@@ -2616,6 +2777,30 @@ export interface ResumeMembershipDto {
    * @example "2026-09-20"
    */
   endsAt?: string;
+}
+
+export interface DepositReturnResultDto {
+  /** The negative `deposit` lines written, one per VAT rate, not yet invoiced. */
+  charges: Array<ChargeDto>;
+  /**
+   * Given back by this call, HT in dinars, above zero.
+   * @example 900
+   */
+  returnedHt: number;
+  /**
+   * Deposit still held on the membership after this call, HT in dinars.
+   * @example 0
+   */
+  depositHeldHt: number;
+}
+
+export interface ReturnDepositDto {
+  /**
+   * How much to give back, HT in dinars, above zero, up to three decimals. Left out: everything
+   * still held. More than is held is refused (422 `deposit_return_exceeds_held`).
+   * @example 900
+   */
+  amountHt?: number;
 }
 
 export interface AssignmentDto {
@@ -4490,7 +4675,7 @@ export interface RunningCostsMonthDto {
   /** @example "2026-12" */
   month: string;
   /**
-   * Payments received in the month, TTC in dinars; `withholding` payments left out.
+   * Payments received in the month minus refunds given back in it, TTC in dinars; `withholding` left out.
    * @example 8420
    */
   receivedTtc: number;
@@ -5410,6 +5595,11 @@ export interface ListChargesParams {
   discountCode?: string;
   /** @format uuid */
   companyId?: string;
+  /**
+   * Only the charges a membership produced: plan fees, deposits charged and given back, discounts.
+   * @format uuid
+   */
+  membershipId?: string;
   kind?: ChargeKind;
   /** true → only charges not yet on an invoice. */
   uninvoiced?: boolean;
@@ -5439,6 +5629,40 @@ export interface ListInvoicesParams {
   companyId?: string;
   /** true → only `sent` invoices past their due date, longest overdue first (`sort` is ignored). */
   overdue?: boolean;
+  /** The search term to filter results. */
+  q?: string;
+}
+
+export interface ListPaymentsParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort: Sort;
+  /**
+   * First day listed, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from?: string;
+  /**
+   * Last day listed, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-31"
+   */
+  to?: string;
+  method?: PaymentMethod;
+  /** Only payments, or only refunds. */
+  kind?: PaymentKind;
   /** The search term to filter results. */
   q?: string;
 }
@@ -7866,6 +8090,11 @@ export namespace Api {
       discountCode?: string;
       /** @format uuid */
       companyId?: string;
+      /**
+       * Only the charges a membership produced: plan fees, deposits charged and given back, discounts.
+       * @format uuid
+       */
+      membershipId?: string;
       kind?: ChargeKind;
       /** true → only charges not yet on an invoice. */
       uninvoiced?: boolean;
@@ -7881,7 +8110,7 @@ export namespace Api {
   }
 
   /**
-   * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+   * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. A membership’s deposit is given back with `POST /memberships/:id/deposit-return`, which keeps the right VAT rate and never exceeds what is held. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
    * @tags Billing
    * @name CreateCharge
    * @summary Create a manual charge (one_off / store / deposit given back)
@@ -8006,7 +8235,7 @@ export namespace Api {
   }
 
   /**
-   * @description Outstanding is net of payments and credit notes. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
+   * @description Outstanding is net of payments and of what credit notes still owe back. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
    * @tags Billing
    * @name InvoiceStats
    * @summary Money still to collect (admin only)
@@ -8188,7 +8417,89 @@ export namespace Api {
   }
 
   /**
-   * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
+   * @description The mirror of a payment: only an issued credit note (status `sent`, negative total) takes refunds. They accumulate; when they reach the total owed back the credit note becomes `paid`. A refund above what is still owed back is refused (the invoice row is locked, so two refunds cannot both pass). The money counts as given back on the refund’s own day in every received figure.
+   * @tags Billing
+   * @name RecordRefund
+   * @summary On a credit note only: the money given back (DECISIONS #210).
+   * @request POST:/api/v1/invoices/{id}/refunds
+   * @secure
+   * @response `201` `(RecordRefundResultDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `RecordRefundResultDto`
+   */
+  export namespace RecordRefund {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CreateRefundDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = RecordRefundResultDto;
+  }
+
+  /**
+   * @description Who paid or was refunded, when, how much and how. Filters by day (`from` and `to`, calendar days in Tunis time, both included), `method`, `kind` and `q`, which looks in the invoice number, the customer’s name and the reference. `totals` sums every match, not only this page, with refunds deducted, and is there for admins only.
+   * @tags Billing
+   * @name ListPayments
+   * @summary List payments and refunds, newest first
+   * @request GET:/api/v1/payments
+   * @secure
+   * @response `200` `(PaymentPageDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PaymentPageDto`
+   */
+  export namespace ListPayments {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort: Sort;
+      /**
+       * First day listed, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from?: string;
+      /**
+       * Last day listed, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-31"
+       */
+      to?: string;
+      method?: PaymentMethod;
+      /** Only payments, or only refunds. */
+      kind?: PaymentKind;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = PaymentPageDto;
+  }
+
+  /**
+   * @description Sums payments by payment date, not by invoice date, less the refunds given back in the range. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
    * @tags Billing
    * @name PaymentStats
    * @summary Money received in a date range (admin only)
@@ -8780,6 +9091,32 @@ export namespace Api {
     export type RequestBody = ResumeMembershipDto;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipPauseDto;
+  }
+
+  /**
+   * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No invoice is made: invoice the lines as a credit note, then record the refund on it.
+   * @tags Memberships
+   * @name ReturnMembershipDeposit
+   * @summary Writes the negative deposit lines; staff then invoice them as a credit note (DECISIONS #211).
+   * @request POST:/api/v1/memberships/{id}/deposit-return
+   * @secure
+   * @response `201` `(DepositReturnResultDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DepositReturnResultDto`
+   */
+  export namespace ReturnMembershipDeposit {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ReturnDepositDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = DepositReturnResultDto;
   }
 
   /**
@@ -10368,7 +10705,7 @@ export namespace Api {
   }
 
   /**
-   * @description Received is payments by payment date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
+   * @description Received is payments by payment date, less refunds by their date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
    * @tags Analytics
    * @name AnalyticsRunningCosts
    * @summary Money received and spent, by month (admin)
@@ -12863,7 +13200,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
+     * @description plan_fee and booking charges are flow-generated and cannot be created here. Negative amounts are credit-note lines. Kind `deposit` is only for giving a deposit back: its amount must be negative, and revenue does not change. A membership’s deposit is given back with `POST /memberships/:id/deposit-return`, which keeps the right VAT rate and never exceeds what is held. Passing `planId` derives amountHt/description/vatRate/accountingCode from a one-off catalog plan (any may still be overridden) — OfficeRnD’s "add a fee from a plan".
      *
      * @tags Billing
      * @name CreateCharge
@@ -12980,7 +13317,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Outstanding is net of payments and credit notes. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
+     * @description Outstanding is net of payments and of what credit notes still owe back. Overdue covers the invoices `GET /invoices?overdue=true` lists, net of payments.
      *
      * @tags Billing
      * @name InvoiceStats
@@ -13164,7 +13501,62 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sums payments by payment date, not by invoice date. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
+     * @description The mirror of a payment: only an issued credit note (status `sent`, negative total) takes refunds. They accumulate; when they reach the total owed back the credit note becomes `paid`. A refund above what is still owed back is refused (the invoice row is locked, so two refunds cannot both pass). The money counts as given back on the refund’s own day in every received figure.
+     *
+     * @tags Billing
+     * @name RecordRefund
+     * @summary On a credit note only: the money given back (DECISIONS #210).
+     * @request POST:/api/v1/invoices/{id}/refunds
+     * @secure
+     * @response `201` `(RecordRefundResultDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `RecordRefundResultDto`
+     */
+    recordRefund: (id: string, data: CreateRefundDto, params: RequestParams = {}) =>
+      this.http.request<RecordRefundResultDto, ResponseErrorDto | RecordRefundResultDto>({
+        path: `/api/v1/invoices/${id}/refunds`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Who paid or was refunded, when, how much and how. Filters by day (`from` and `to`, calendar days in Tunis time, both included), `method`, `kind` and `q`, which looks in the invoice number, the customer’s name and the reference. `totals` sums every match, not only this page, with refunds deducted, and is there for admins only.
+     *
+     * @tags Billing
+     * @name ListPayments
+     * @summary List payments and refunds, newest first
+     * @request GET:/api/v1/payments
+     * @secure
+     * @response `200` `(PaymentPageDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PaymentPageDto`
+     */
+    listPayments: (query: ListPaymentsParams, params: RequestParams = {}) =>
+      this.http.request<PaymentPageDto, ResponseErrorDto | PaymentPageDto>({
+        path: `/api/v1/payments`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Sums payments by payment date, not by invoice date, less the refunds given back in the range. `from` and `to` are calendar days in Tunis time, both included. `withholding` payments are left out: the client kept that money as tax.
      *
      * @tags Billing
      * @name PaymentStats
@@ -13633,6 +14025,34 @@ export class HsService<SecurityDataType extends unknown> {
     resumeMembership: (id: string, data: ResumeMembershipDto, params: RequestParams = {}) =>
       this.http.request<MembershipPauseDto, ResponseErrorDto | MembershipPauseDto>({
         path: `/api/v1/memberships/${id}/resume`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No invoice is made: invoice the lines as a credit note, then record the refund on it.
+     *
+     * @tags Memberships
+     * @name ReturnMembershipDeposit
+     * @summary Writes the negative deposit lines; staff then invoice them as a credit note (DECISIONS #211).
+     * @request POST:/api/v1/memberships/{id}/deposit-return
+     * @secure
+     * @response `201` `(DepositReturnResultDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DepositReturnResultDto`
+     */
+    returnMembershipDeposit: (id: string, data: ReturnDepositDto, params: RequestParams = {}) =>
+      this.http.request<DepositReturnResultDto, ResponseErrorDto | DepositReturnResultDto>({
+        path: `/api/v1/memberships/${id}/deposit-return`,
         method: "POST",
         body: data,
         secure: true,
@@ -15025,7 +15445,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Received is payments by payment date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
+     * @description Received is payments by payment date, less refunds by their date, `withholding` left out. Spent is expenses by their day. Months with neither are left out. Salaries and taxes are not recorded, so the difference is not profit.
      *
      * @tags Analytics
      * @name AnalyticsRunningCosts
