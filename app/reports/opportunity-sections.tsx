@@ -1,34 +1,30 @@
 import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
-import { LOAD_FAILED, SectionTitle } from "@/app/today/section"
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday } from "@/lib/format"
-import { getAnalyticsOpportunities } from "@/lib/service"
-import type { OpportunityFiguresDto, OpportunityMonthDto } from "@/lib/service/HsService"
+import { SectionTitle } from "@/app/today/section"
+import type { OpportunityMonthDto } from "@/lib/service/HsService"
 import { PairedBars, RowBars } from "./bars"
-import { firstContactAfter, wonAfter, wonShare } from "./people"
-import { monthYear, wholeMonths } from "./report-range"
+import { opportunityFigures } from "./figures"
+import { capitalised, FIGURES_FAILED, shareText } from "./figures-text"
+import { firstContactAfter, wonAfter } from "./people"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
 const NONE = "No opportunity arrived in the last six months."
 
 export async function OpportunitySections() {
-  const range = wholeMonths(businessToday(), MONTHS)
-  const figures = await loadOrNull(
-    "what becomes of opportunities",
-    getAnalyticsOpportunities(range) as Promise<OpportunityFiguresDto>,
-  )
+  const { current, label } = lastSixMonths(await reportToday())
+  const figures = await opportunityFigures()
 
   return (
     <div className="space-y-10">
-      <ByMonth months={figures?.months} current={range.to.slice(0, 7)} />
+      <ByMonth months={figures?.months} current={current} label={label} />
       <Breakdown
         title="By source"
         subtitle="How people found us, over the last six months together."
         name="Source"
         rows={figures?.bySource.map(({ source, arrived, won }) => ({
           id: source ?? "",
-          label: source ?? "Not recorded",
+          label: source ? capitalised(source) : "Not recorded",
           arrived,
           won,
         }))}
@@ -39,13 +35,13 @@ export async function OpportunitySections() {
         name="Interest"
         rows={figures?.byInterest.map(({ interest, arrived, won }) => ({
           id: interest,
-          label: OPPORTUNITY_INTEREST_LABELS[interest],
+          label: OPPORTUNITY_INTEREST_LABELS[interest] ?? interest,
           arrived,
           won,
         }))}
       />
       <section className="px-4">
-        <SectionTitle>How fast we answer</SectionTitle>
+        <SectionTitle as="h3">How fast we answer</SectionTitle>
         <p className="text-muted-foreground">Opportunities that arrived in the last six months.</p>
         {figures ? (
           <div className="space-y-1 pt-2 text-lg font-semibold">
@@ -53,14 +49,18 @@ export async function OpportunitySections() {
             <p>{wonAfter(figures.daysToWon, figures.wonCounted)}</p>
           </div>
         ) : (
-          <p className="pt-3 text-destructive">{LOAD_FAILED}</p>
+          <p className="pt-3 text-destructive">{FIGURES_FAILED}</p>
         )}
       </section>
     </div>
   )
 }
 
-function ByMonth({ months, current }: Readonly<{ months: OpportunityMonthDto[] | undefined; current: string }>) {
+function ByMonth({
+  months,
+  current,
+  label,
+}: Readonly<{ months: OpportunityMonthDto[] | undefined; current: string; label: (month: string) => string }>) {
   const busy = months && (months.some(({ arrived }) => arrived > 0) ? months : [])
   return (
     <SummaryTable
@@ -83,12 +83,12 @@ function ByMonth({ months, current }: Readonly<{ months: OpportunityMonthDto[] |
         )
       }
       rows={busy?.map(({ month, arrived, won, lost, open }) => [
-        month === current ? `${monthYear(month)}, so far` : monthYear(month),
+        label(month),
         String(arrived),
         String(won),
         String(lost),
         String(open),
-        wonShare(won, arrived),
+        shareText(won, arrived),
       ])}
     />
   )
@@ -119,12 +119,12 @@ function Breakdown({
               id,
               label,
               value: arrived,
-              note: `${wonShare(won, arrived)} won`,
+              note: `${shareText(won, arrived)} won`,
             }))}
           />
         )
       }
-      rows={rows?.map(({ label, arrived, won }) => [label, String(arrived), String(won), wonShare(won, arrived)])}
+      rows={rows?.map(({ label, arrived, won }) => [label, String(arrived), String(won), shareText(won, arrived)])}
     />
   )
 }

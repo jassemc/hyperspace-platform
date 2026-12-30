@@ -2,10 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LOAD_FAILED } from "@/app/today/section"
 import { getAnalyticsOpenSpace, getAnalyticsRoomTypes } from "@/lib/service"
+import { FIGURES_FAILED } from "./figures-text"
 import { OpenSpaceSection } from "./open-space-section"
 import { RoomTypesSection } from "./room-types-section"
 
 vi.mock("@/lib/service", () => ({ getAnalyticsOpenSpace: vi.fn(), getAnalyticsRoomTypes: vi.fn() }))
+vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 
 const answer = (load: unknown, value: unknown) => vi.mocked(load as () => Promise<unknown>).mockResolvedValue(value)
 const html = async (section: () => Promise<React.ReactElement>) => renderToStaticMarkup(await section())
@@ -14,6 +16,8 @@ const cells = (markup: string) =>
   [...markup.split("<tbody")[1].split("</tbody>")[0].matchAll(/<tr.*?<\/tr>/g)].map(([row]) =>
     [...row.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(([, cell]) => cell.replace(/<[^>]+>/g, "")),
   )
+const barWidths = (markup: string) =>
+  [...markup.matchAll(/style="width:([\d.]+)%"/g)].map(([, width]) => Number(width))
 const openSpace = (figures: object = {}) => ({
   seats: 9,
   hours: [9, 10, 11],
@@ -39,6 +43,10 @@ describe("open space by weekday and hour", () => {
     expect(cells(markup)).toEqual([["Monday", "0", "1.3", "4"], ["Saturday", "6.8", "9", "12"]])
     expect(markup.match(/scope="row"/g)).toHaveLength(2)
     expect(markup.match(/bg-chart-1/g)).toHaveLength(5)
+    const shadeOf = (figure: string) =>
+      new RegExp(`<td[^>]*class="([^"]*)"[^>]*>${figure}</td>`).exec(markup)?.[1].split(" ") ?? []
+    expect(shadeOf("1.3")).toContain("bg-chart-1/12")
+    expect(shadeOf("9")).toEqual(expect.arrayContaining(["bg-chart-1", "text-primary-foreground"]))
     expect(markup).toContain("Reached all 9 seats on 4 of the last 30 open days. Busiest: Saturday.")
     expect(markup).toContain("Seats sold today: 7 of 9, held by memberships with daily access.")
     expect(markup).toContain("Everyone checked in during an hour counts, whatever they came for.")
@@ -66,7 +74,7 @@ describe("open space by weekday and hour", () => {
   })
 })
 
-describe("meeting room and office", () => {
+describe("rooms by type", () => {
   it("writes the hours, the share and the income of each type", async () => {
     answer(getAnalyticsRoomTypes, [
       roomType("Meeting Room", { blockedHours: 12, paidHours: 41.5, creditHours: 10, freeHours: 3.5, incomeHt: 830 }),
@@ -74,17 +82,25 @@ describe("meeting room and office", () => {
     ])
     const markup = await html(RoomTypesSection)
     expect(getAnalyticsRoomTypes).toHaveBeenCalledWith({ days: 30 })
+    expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
+      "Type", "Rooms", "Booked hours", "Bookable hours", "Share used", "Paid", "Credits", "Free", "Income HT",
+    ])
     expect(cells(markup)).toEqual([
       ["Meeting Room", "1", "55", "220 (12 blocked)", "25%", "41.5", "10", "3.5", "830 TND"],
       ["Office", "2", "0", "0", "–", "0", "0", "0", "0 TND"],
     ])
   })
 
-  it("splits what was booked, so a share above 100% never overflows", async () => {
+  it("fills the bar with the bookable hours, so a room hardly used has a short one", async () => {
+    answer(getAnalyticsRoomTypes, [roomType("Office", { bookableHours: 200, paidHours: 2, freeHours: 4 })])
+    expect(barWidths(await html(RoomTypesSection))).toEqual([1, 0, 2])
+  })
+
+  it("fills it with what was booked when that is more, so it never overflows", async () => {
     answer(getAnalyticsRoomTypes, [roomType("Office", { bookableHours: 10, paidHours: 15, creditHours: 5 })])
     const markup = await html(RoomTypesSection)
     expect(cells(markup)[0][4]).toBe("200%")
-    expect([...markup.matchAll(/style="width:([\d.]+)%"/g)].map(([, width]) => Number(width))).toEqual([75, 25, 0])
+    expect(barWidths(markup)).toEqual([75, 25, 0])
   })
 
   it("has no bars when nothing was booked, and says so when there are no rooms", async () => {
@@ -96,14 +112,14 @@ describe("meeting room and office", () => {
 })
 
 it.each([
-  ["Open space by weekday and hour", OpenSpaceSection, getAnalyticsOpenSpace],
-  ["Meeting room and office", RoomTypesSection, getAnalyticsRoomTypes],
-])("says that %s could not be loaded, never that it is empty", async (title, section, load) => {
+  ["Open space by weekday and hour", OpenSpaceSection, getAnalyticsOpenSpace, FIGURES_FAILED],
+  ["Rooms by type", RoomTypesSection, getAnalyticsRoomTypes, LOAD_FAILED],
+])("says that %s could not be loaded, never that it is empty", async (title, section, load, failed) => {
   vi.spyOn(console, "warn").mockImplementation(() => {})
   vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
   const markup = await html(section)
   expect(markup).toContain(title)
-  expect(markup.split(LOAD_FAILED)).toHaveLength(2)
+  expect(markup.split(failed)).toHaveLength(2)
   expect(markup).not.toContain("<table")
   expect(markup).not.toContain("No check-ins")
 })

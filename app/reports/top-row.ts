@@ -1,4 +1,6 @@
 import { formatHt, formatSum, formatTtc } from "@/lib/format"
+import type { IncomeDto, MembershipMovementDto, OpenSpaceDto, OpportunityFiguresDto } from "@/lib/service/HsService"
+import { percent, signed } from "./figures-text"
 
 /** Null for what could not be loaded. */
 export interface TopRowInput {
@@ -29,7 +31,27 @@ export interface TopFigure {
 
 const NOT_LOADED = { value: "–", note: "could not be loaded" }
 
-const signed = (count: number) => (count > 0 ? `+${count}` : count < 0 ? `−${-count}` : "0")
+interface Loaded {
+  income: Pick<IncomeDto, "recurringNowHt"> | null
+  movement: MembershipMovementDto[] | null
+  opportunities: Pick<OpportunityFiguresDto, "months"> | null
+  openSpace: Pick<OpenSpaceDto, "seats" | "peakShareThisMonth"> | null
+}
+
+/** This month out of the answers the blocks below show whole: the last month of each is the one still running. */
+export function monthSoFar({ income, movement, opportunities, openSpace }: Loaded) {
+  const members = movement?.at(-1)
+  const requests = opportunities?.months.at(-1)
+  return {
+    recurringNowHt: income?.recurringNowHt ?? null,
+    active: members?.activeAtEnd ?? null,
+    net: members ? members.started - members.ended : null,
+    peakShare: openSpace?.peakShareThisMonth ?? null,
+    noSeats: openSpace?.seats === 0,
+    won: requests?.won ?? null,
+    arrived: requests?.arrived ?? null,
+  }
+}
 
 /** How this month is going, in six figures. */
 export function topRow(input: TopRowInput): TopFigure[] {
@@ -71,5 +93,5 @@ function openSpace(peakShare: number | null, noSeats?: boolean) {
   if (noSeats) return { value: "–", note: "no hot desks yet" }
   if (peakShare === null) return NOT_LOADED
   // More people than desks can be there at once.
-  return { value: `${Math.min(Math.round(peakShare * 100), 100)}% full`, note: "at the busiest this month" }
+  return { value: `${percent(Math.min(peakShare, 1))} full`, note: "at the busiest this month" }
 }

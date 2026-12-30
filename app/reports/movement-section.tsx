@@ -1,22 +1,13 @@
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday } from "@/lib/format"
-import { getAnalyticsMembershipMovement } from "@/lib/service"
-import type { MembershipMovementDto } from "@/lib/service/HsService"
 import { PairedBars } from "./bars"
-import { net } from "./people"
-import { monthYear, wholeMonths } from "./report-range"
+import { movementFigures } from "./figures"
+import { signed } from "./figures-text"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
-
 export async function MovementSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
-  const current = range.to.slice(0, 7)
-  // Documented as one row, but it answers with every month of the range.
-  const months = await loadOrNull(
-    "memberships started and ended",
-    getAnalyticsMembershipMovement(range) as Promise<unknown> as Promise<MembershipMovementDto[]>,
-  )
+  const { current, label } = lastSixMonths(await reportToday())
+  const months = await movementFigures()
   const moved =
     months && (months.some(({ started, ended, activeAtEnd }) => started || ended || activeAtEnd) ? months : [])
 
@@ -41,10 +32,10 @@ export async function MovementSection() {
         )
       }
       rows={moved?.map(({ month, started, ended, activeAtEnd }) => [
-        month === current ? `${monthYear(month)}, so far` : monthYear(month),
+        label(month),
         String(started),
         String(ended),
-        net(started, ended),
+        signed(started - ended),
         String(activeAtEnd),
       ])}
     />

@@ -1,13 +1,12 @@
 import Link from "next/link"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatSum } from "@/lib/format"
+import { formatSum } from "@/lib/format"
 import { getAnalyticsReceived } from "@/lib/service"
 import type { ReceivedMonthDto } from "@/lib/service/HsService"
 import { MonthBars } from "./bars"
-import { monthYear, wholeMonths } from "./report-range"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
-
-const MONTHS = 6
 
 const amounts = (row: ReceivedMonthDto) => [
   row.cash,
@@ -20,19 +19,14 @@ const amounts = (row: ReceivedMonthDto) => [
 ]
 
 export async function ReceivedSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
-  const current = range.to.slice(0, 7)
-  // Documented as one row, but it answers with every month of the range.
-  const months = await loadOrNull(
-    "money received by month",
-    getAnalyticsReceived(range) as Promise<unknown> as Promise<ReceivedMonthDto[]>,
-  )
+  const { range, current, label } = lastSixMonths(await reportToday())
+  const months = await loadOrNull("money received by month", getAnalyticsReceived(range))
   const moved = months && (months.some((row) => amounts(row).some(Boolean)) ? months : [])
 
   return (
     <SummaryTable
       title="Received by month"
-      subtitle="Money that arrived, by the day it was paid, less what was given back. Tax withheld by clients is shown apart."
+      subtitle="Money that arrived, by the day it was paid, less what was given back. Each way of paying is shown before refunds. Tax withheld by clients is shown apart."
       emptyMessage="Nothing received in the last six months."
       headers={["Month", "Cash", "Card", "Check", "Transfer", "Refunded", "Received TTC", "Withheld"]}
       chart={
@@ -54,7 +48,7 @@ export async function ReceivedSection() {
           prefetch={false}
           className="underline underline-offset-3"
         >
-          {row.month === current ? `${monthYear(row.month)}, so far` : monthYear(row.month)}
+          {label(row.month)}
         </Link>,
         ...amounts(row).map(formatSum),
       ])}

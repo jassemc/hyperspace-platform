@@ -1,17 +1,16 @@
 import Link from "next/link"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatDayLabel, formatSum } from "@/lib/format"
+import { formatDayLabel, formatSum } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { getAnalyticsDayPasses } from "@/lib/service"
 import type { DayPassFiguresDto, DayPassMonthDto, DayPassRegularDto } from "@/lib/service/HsService"
 import { MonthBars } from "./bars"
-import { monthYear, wholeMonths } from "./report-range"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
-
 export async function DayPassesSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
+  const { range, current, label } = lastSixMonths(await reportToday())
   const [figures, timeZone] = await Promise.all([
     loadOrNull("day passes by month", getAnalyticsDayPasses(range) as Promise<DayPassFiguresDto>),
     primaryTimeZone(),
@@ -19,13 +18,17 @@ export async function DayPassesSection() {
 
   return (
     <div className="space-y-10">
-      <ByMonth months={figures?.months} current={range.to.slice(0, 7)} />
+      <ByMonth months={figures?.months} current={current} label={label} />
       <Regulars people={figures?.regulars} timeZone={timeZone} />
     </div>
   )
 }
 
-function ByMonth({ months, current }: Readonly<{ months: DayPassMonthDto[] | undefined; current: string }>) {
+function ByMonth({
+  months,
+  current,
+  label,
+}: Readonly<{ months: DayPassMonthDto[] | undefined; current: string; label: (month: string) => string }>) {
   const busy = months && (months.some(({ sold }) => sold > 0) ? months : [])
   return (
     <SummaryTable
@@ -48,7 +51,7 @@ function ByMonth({ months, current }: Readonly<{ months: DayPassMonthDto[] | und
       }
       rows={busy?.map(({ month, sold, paid, incomeHt }) => [
         <Link key="month" href="/community/passes" prefetch={false} className="underline underline-offset-3">
-          {month === current ? `${monthYear(month)}, so far` : monthYear(month)}
+          {label(month)}
         </Link>,
         String(sold),
         String(paid),

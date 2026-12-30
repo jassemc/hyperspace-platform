@@ -1,24 +1,20 @@
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatSum } from "@/lib/format"
-import { getAnalyticsIncome } from "@/lib/service"
-import type { IncomeDto } from "@/lib/service/HsService"
+import { formatSum } from "@/lib/format"
 import { StackedBars } from "./bars"
+import { incomeFigures } from "./figures"
 import { recurringNow, recurringShare } from "./money"
-import { monthYear, wholeMonths } from "./report-range"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
-
 export async function IncomeSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
-  const current = range.to.slice(0, 7)
-  const income = await loadOrNull("recurring and one-off income", getAnalyticsIncome(range) as Promise<IncomeDto>)
+  const { current, label } = lastSixMonths(await reportToday())
+  const income = await incomeFigures()
   const months = income && (income.months.some(({ recurringHt, oneOffHt }) => recurringHt || oneOffHt) ? income.months : [])
 
   return (
     <SummaryTable
       title="Recurring and one-off income"
-      subtitle="Charges by the month they were made, without deposits. A plan fee given back counts against one-off."
+      subtitle="Charges by the month they were made, without deposits. A plan fee given back counts against one-off. A month with more given back than charged shows no one-off bar."
       figure={income && recurringNow(income.recurringNowHt, income.activeRecurring)}
       emptyMessage="No income in the last six months."
       headers={["Month", "Recurring HT", "One-off HT", "Total HT", "Recurring share"]}
@@ -35,7 +31,7 @@ export async function IncomeSection() {
         )
       }
       rows={months?.map(({ month, recurringHt, oneOffHt }) => [
-        month === current ? `${monthYear(month)}, so far` : monthYear(month),
+        label(month),
         formatSum(recurringHt),
         formatSum(oneOffHt),
         formatSum(recurringHt + oneOffHt),

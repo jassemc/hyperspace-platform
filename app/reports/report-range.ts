@@ -25,6 +25,16 @@ export function monthYear(month: string): string {
   )
 }
 
+/** What most of Reports covers: `current` is the month still running, and `label` says it is not over. */
+export function lastSixMonths(today: string) {
+  const current = today.slice(0, 7)
+  return {
+    range: wholeMonths(today, 6),
+    current,
+    label: (month: string) => (month === current ? `${monthYear(month)}, so far` : monthYear(month)),
+  }
+}
+
 /** Every month a range touches, as the API names them, oldest first. */
 export function monthsIn({ from, to }: DateRange): string[] {
   const [year, month] = from.split("-").map(Number)

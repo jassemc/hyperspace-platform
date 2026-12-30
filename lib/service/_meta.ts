@@ -1860,7 +1860,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsOccupancyParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(OccupancyBucketDto)",
+      responseType: "Array<OccupancyBucketDto>",
     },
 
     {
@@ -1873,7 +1873,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsRevenueParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(RevenueBucketDto)",
+      responseType: "Array<RevenueBucketDto>",
     },
 
     {
@@ -1886,7 +1886,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsReceivedParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(ReceivedMonthDto)",
+      responseType: "Array<ReceivedMonthDto>",
     },
 
     {
@@ -1925,7 +1925,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsRunningCostsParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(RunningCostsMonthDto)",
+      responseType: "Array<RunningCostsMonthDto>",
     },
 
     {
@@ -1938,7 +1938,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsExpensesParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(ExpenseBreakdownDto)",
+      responseType: "Array<ExpenseBreakdownDto>",
     },
 
     {
@@ -1964,7 +1964,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsMembershipMovementParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(MembershipMovementDto)",
+      responseType: "Array<MembershipMovementDto>",
     },
 
     {
@@ -2016,7 +2016,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsRoomTypesParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(RoomTypeFiguresDto)",
+      responseType: "Array<RoomTypeFiguresDto>",
     },
 
     {

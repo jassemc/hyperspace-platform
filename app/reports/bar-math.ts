@@ -10,6 +10,8 @@ export interface MonthRow {
 }
 
 export interface ChartRow {
+  /** Its place among the rows it was made from. */
+  index: number
   label: string
   unfinished: boolean
   p0: number
@@ -19,15 +21,21 @@ export interface ChartRow {
 
 /** What Recharts is given: short month names, and no bar below zero. */
 export function chartRows(rows: MonthRow[]): ChartRow[] {
-  return rows.map(({ label, parts, unfinished = false }) => {
+  return rows.map(({ label, parts, unfinished = false }, index) => {
     const [p0 = 0, ...others] = parts.map((part) => Math.max(part, 0))
     return {
+      index,
       label: label.slice(0, 3),
       unfinished,
       p0,
-      ...Object.fromEntries(others.map((part, index) => [`p${index + 1}`, part])),
+      ...Object.fromEntries(others.map((part, place) => [`p${place + 1}`, part])),
     }
   })
+}
+
+/** The pixels a bar has at least, so a tiny figure next to a large one is still seen. None for zero. */
+export function leastHeight(row: ChartRow | undefined, key: "p0" | "p1" | "p2"): number {
+  return (row?.[key] ?? 0) > 0 ? 2 : 0
 }
 
 /** False when there is nothing above zero to draw. */

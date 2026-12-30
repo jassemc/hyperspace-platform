@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LOAD_FAILED } from "@/app/today/section"
 import { getAnalyticsCollection, getAnalyticsIncome, getAnalyticsReceived, getAnalyticsRevenue } from "@/lib/service"
 import { CollectionSection } from "./collection-section"
 import { IncomeSection } from "./income-section"
 import { IncomeSourcesSection } from "./income-sources-section"
 import { ReceivedSection } from "./received-section"
+import { RevenueSection } from "./revenue-section"
 
 vi.mock("@/lib/service", () => ({
   getAnalyticsCollection: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@/lib/service", () => ({
   getAnalyticsReceived: vi.fn(),
   getAnalyticsRevenue: vi.fn(),
 }))
+vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 
 const answer = (load: unknown, value: unknown) => vi.mocked(load as () => Promise<unknown>).mockResolvedValue(value)
 const html = async (section: () => Promise<React.ReactElement>) => renderToStaticMarkup(await section())
@@ -28,12 +30,13 @@ const late = (...counts: [number, number][]) =>
   (["1-30", "31-60", "61+"] as const).map((age, i) => ({ age, count: counts[i][0], owedTtc: counts[i][1] }))
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.useRealTimers())
 
 describe("the Money blocks", () => {
   it("names the three ages of late invoices and draws a bar for each", async () => {
     answer(getAnalyticsCollection, { averageDaysToPay: 12.4, invoicesCounted: 38, late: late([3, 386.75], [0, 0], [1, 90]) })
     const markup = await html(CollectionSection)
-    expect(markup).toContain("Paid after 12 days on average (38 invoices)")
+    expect(markup).toContain("Paid after 12 days on average (38 invoices paid in the last six months)")
     expect(cells(markup)).toEqual([
       ["1 to 30 days", "3", "386.75 TND"],
       ["31 to 60 days", "0", "0 TND"],
@@ -50,6 +53,40 @@ describe("the Money blocks", () => {
     ])
     expect(markup).toContain('href="/billing/payments?month=2026-10"')
     expect(markup).not.toContain('aria-hidden="true"')
+    expect(markup).toContain("Each way of paying is shown before refunds.")
+  })
+
+  it("adds up a month, gives its recurring share, and opens with what comes in now", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z"), toFake: ["Date"] })
+    answer(getAnalyticsIncome, {
+      recurringNowHt: 6150,
+      activeRecurring: 27,
+      months: [
+        { month: "2026-09", recurringHt: 600, oneOffHt: 200 },
+        { month: "2026-10", recurringHt: 450.5, oneOffHt: -50 },
+      ],
+    })
+    const markup = await html(IncomeSection)
+    expect(cells(markup)).toEqual([
+      ["September 2026", "600 TND", "200 TND", "800 TND", "75%"],
+      ["October 2026, so far", "450.5 TND", "-50 TND", "400.5 TND", "100%"],
+    ])
+    const figure = markup.indexOf("Recurring income now: 6,150 TND HT a month, from 27 memberships")
+    expect(figure).toBeGreaterThan(markup.indexOf("<h3"))
+    expect(markup.indexOf("Charges by the month they were made")).toBeGreaterThan(figure)
+    expect(markup).toContain("A month with more given back than charged shows no one-off bar.")
+    expect(getAnalyticsIncome).toHaveBeenCalledWith({ from: "2026-05-01", to: "2026-10-15" })
+  })
+
+  it("marks the running month among the charges, and keeps a month without any", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z"), toFake: ["Date"] })
+    answer(getAnalyticsRevenue, [{ bucket: "2026-10", totalHt: 100, totalVat: 19, totalTtc: 119, chargeCount: 2 }])
+    const rows = cells(await html(RevenueSection))
+    expect(rows).toHaveLength(6)
+    expect(rows.slice(-2)).toEqual([
+      ["September 2026", "0 TND", "0 TND", "0 TND", "0"],
+      ["October 2026, so far", "100 TND", "19 TND", "119 TND", "2"],
+    ])
   })
 
   it("puts the largest source first and gives no share to one below zero", async () => {

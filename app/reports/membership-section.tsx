@@ -3,6 +3,7 @@ import { formatDayLabel } from "@/lib/format"
 import { getAnalyticsMemberships } from "@/lib/service"
 import type { MembershipAnalyticsDto } from "@/lib/service/HsService"
 import { RowBars } from "./bars"
+import { percent } from "./figures-text"
 import { monthYear } from "./report-range"
 import { SummaryTable } from "./summary-table"
 
@@ -52,7 +53,7 @@ export async function MembershipSection() {
           monthYear(row.cohort),
           String(row.started),
           String(row.ended),
-          `${Math.round(row.churnRate * 100)}%`,
+          percent(row.churnRate),
         ])}
       />
     </div>

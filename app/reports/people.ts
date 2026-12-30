@@ -1,13 +1,4 @@
-import { counted, shareText } from "./money"
-
-/** "+3", "0" or "−2", with a real minus sign. */
-export function net(started: number, ended: number): string {
-  const change = started - ended
-  if (change === 0) return "0"
-  return change > 0 ? `+${change}` : `−${-change}`
-}
-
-export const wonShare = (won: number, arrived: number): string => shareText(won, arrived)
+import { counted } from "./figures-text"
 
 /** Rounded before the unit is chosen, so it never reads "60 minutes" or "24 hours". */
 export function duration(hours: number | null): string {

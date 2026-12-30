@@ -5130,7 +5130,7 @@ export interface MembershipMovementDto {
    */
   ended: number;
   /**
-   * Active on the last day of the month, today for the current one; paused ones are not.
+   * Active on the last day of the month, today for the current one, 0 for a later one; not paused.
    * @example 27
    */
   activeAtEnd: number;
@@ -5272,7 +5272,7 @@ export interface OpenSpaceDto {
   /** The weekday with the most people over `hours`; null when nobody came. */
   busiestWeekday: Weekday | null;
   /**
-   * The fullest hour of this month, today included, over `seats`: 0.71 is 71%; null without seats.
+   * The fullest hour of this month, today included, over `seats`, at most 1; null without seats.
    * @example 0.71
    */
   peakShareThisMonth: number | null;
@@ -5313,7 +5313,7 @@ export interface RoomTypeFiguresDto {
   /** @example 3 */
   freeHours: number;
   /**
-   * Room price of the bookings, HT in dinars, without extras.
+   * Room price of the bookings that start in the range, HT in dinars, without extras.
    * @example 830
    */
   incomeHt: number;
@@ -11793,7 +11793,7 @@ export namespace Api {
    * @summary Occupancy analytics (admin)
    * @request GET:/api/v1/analytics/occupancy
    * @secure
-   * @response `200` `(OccupancyBucketDto)` 200
+   * @response `200` `Array<OccupancyBucketDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
@@ -11815,7 +11815,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = OccupancyBucketDto;
+    export type ResponseBody = Array<OccupancyBucketDto>;
   }
 
   /**
@@ -11825,7 +11825,7 @@ export namespace Api {
    * @summary Revenue by month or plan (accrual over charges)
    * @request GET:/api/v1/analytics/revenue
    * @secure
-   * @response `200` `(RevenueBucketDto)` 200
+   * @response `200` `Array<RevenueBucketDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -11845,7 +11845,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = RevenueBucketDto;
+    export type ResponseBody = Array<RevenueBucketDto>;
   }
 
   /**
@@ -11855,10 +11855,10 @@ export namespace Api {
    * @summary Money received by month and method (admin)
    * @request GET:/api/v1/analytics/received
    * @secure
-   * @response `200` `(ReceivedMonthDto)` 200
+   * @response `200` `Array<ReceivedMonthDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<ReceivedMonthDto>`
@@ -11881,7 +11881,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = ReceivedMonthDto;
+    export type ResponseBody = Array<ReceivedMonthDto>;
   }
 
   /**
@@ -11894,7 +11894,7 @@ export namespace Api {
    * @response `200` `(IncomeDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `IncomeDto`
@@ -11930,7 +11930,7 @@ export namespace Api {
    * @response `200` `(CollectionDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CollectionDto`
@@ -11963,7 +11963,7 @@ export namespace Api {
    * @summary Money received and spent, by month (admin)
    * @request GET:/api/v1/analytics/running-costs
    * @secure
-   * @response `200` `(RunningCostsMonthDto)` 200
+   * @response `200` `Array<RunningCostsMonthDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -11989,7 +11989,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = RunningCostsMonthDto;
+    export type ResponseBody = Array<RunningCostsMonthDto>;
   }
 
   /**
@@ -11999,7 +11999,7 @@ export namespace Api {
    * @summary Expenses by category and month (admin)
    * @request GET:/api/v1/analytics/expenses
    * @secure
-   * @response `200` `(ExpenseBreakdownDto)` 200
+   * @response `200` `Array<ExpenseBreakdownDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -12025,7 +12025,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = ExpenseBreakdownDto;
+    export type ResponseBody = Array<ExpenseBreakdownDto>;
   }
 
   /**
@@ -12059,16 +12059,16 @@ export namespace Api {
   }
 
   /**
-   * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range.
+   * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range, all zeros for a month that has not started.
    * @tags Analytics
    * @name AnalyticsMembershipMovement
    * @summary Memberships started and ended, by month (admin)
    * @request GET:/api/v1/analytics/membership-movement
    * @secure
-   * @response `200` `(MembershipMovementDto)` 200
+   * @response `200` `Array<MembershipMovementDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<MembershipMovementDto>`
@@ -12091,7 +12091,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = MembershipMovementDto;
+    export type ResponseBody = Array<MembershipMovementDto>;
   }
 
   /**
@@ -12104,7 +12104,7 @@ export namespace Api {
    * @response `200` `(QuietMembersDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `QuietMembersDto`
@@ -12135,7 +12135,7 @@ export namespace Api {
    * @response `200` `(OpportunityFiguresDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `OpportunityFiguresDto`
@@ -12193,13 +12193,13 @@ export namespace Api {
   }
 
   /**
-   * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. A booking that is partly in the range gives its hours inside it and its whole price.
+   * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
    * @tags Analytics
    * @name AnalyticsRoomTypes
    * @summary How the rooms that can be booked are used, by type (admin)
    * @request GET:/api/v1/analytics/room-types
    * @secure
-   * @response `200` `(RoomTypeFiguresDto)` 200
+   * @response `200` `Array<RoomTypeFiguresDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
@@ -12220,7 +12220,7 @@ export namespace Api {
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = RoomTypeFiguresDto;
+    export type ResponseBody = Array<RoomTypeFiguresDto>;
   }
 
   /**
@@ -12233,7 +12233,7 @@ export namespace Api {
    * @response `200` `(TrialDaysDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `TrialDaysDto`
@@ -12269,7 +12269,7 @@ export namespace Api {
    * @response `200` `(DayPassFiguresDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `DayPassFiguresDto`
@@ -17135,7 +17135,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Occupancy analytics (admin)
      * @request GET:/api/v1/analytics/occupancy
      * @secure
-     * @response `200` `(OccupancyBucketDto)` 200
+     * @response `200` `Array<OccupancyBucketDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
@@ -17144,7 +17144,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `default` `Array<OccupancyBucketDto>`
      */
     analyticsOccupancy: (query: AnalyticsOccupancyParams, params: RequestParams = {}) =>
-      this.http.request<OccupancyBucketDto, ResponseErrorDto | Array<OccupancyBucketDto>>({
+      this.http.request<Array<OccupancyBucketDto>, ResponseErrorDto | Array<OccupancyBucketDto>>({
         path: `/api/v1/analytics/occupancy`,
         method: "GET",
         query: query,
@@ -17161,7 +17161,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Revenue by month or plan (accrual over charges)
      * @request GET:/api/v1/analytics/revenue
      * @secure
-     * @response `200` `(RevenueBucketDto)` 200
+     * @response `200` `Array<RevenueBucketDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -17170,7 +17170,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `default` `Array<RevenueBucketDto>`
      */
     analyticsRevenue: (query: AnalyticsRevenueParams, params: RequestParams = {}) =>
-      this.http.request<RevenueBucketDto, ResponseErrorDto | Array<RevenueBucketDto>>({
+      this.http.request<Array<RevenueBucketDto>, ResponseErrorDto | Array<RevenueBucketDto>>({
         path: `/api/v1/analytics/revenue`,
         method: "GET",
         query: query,
@@ -17187,16 +17187,16 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Money received by month and method (admin)
      * @request GET:/api/v1/analytics/received
      * @secure
-     * @response `200` `(ReceivedMonthDto)` 200
+     * @response `200` `Array<ReceivedMonthDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<ReceivedMonthDto>`
      */
     analyticsReceived: (query: AnalyticsReceivedParams, params: RequestParams = {}) =>
-      this.http.request<ReceivedMonthDto, ResponseErrorDto | Array<ReceivedMonthDto>>({
+      this.http.request<Array<ReceivedMonthDto>, ResponseErrorDto | Array<ReceivedMonthDto>>({
         path: `/api/v1/analytics/received`,
         method: "GET",
         query: query,
@@ -17216,7 +17216,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(IncomeDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `IncomeDto`
@@ -17242,7 +17242,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(CollectionDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CollectionDto`
@@ -17265,7 +17265,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Money received and spent, by month (admin)
      * @request GET:/api/v1/analytics/running-costs
      * @secure
-     * @response `200` `(RunningCostsMonthDto)` 200
+     * @response `200` `Array<RunningCostsMonthDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -17274,7 +17274,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `default` `Array<RunningCostsMonthDto>`
      */
     analyticsRunningCosts: (query: AnalyticsRunningCostsParams, params: RequestParams = {}) =>
-      this.http.request<RunningCostsMonthDto, ResponseErrorDto | Array<RunningCostsMonthDto>>({
+      this.http.request<Array<RunningCostsMonthDto>, ResponseErrorDto | Array<RunningCostsMonthDto>>({
         path: `/api/v1/analytics/running-costs`,
         method: "GET",
         query: query,
@@ -17291,7 +17291,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @summary Expenses by category and month (admin)
      * @request GET:/api/v1/analytics/expenses
      * @secure
-     * @response `200` `(ExpenseBreakdownDto)` 200
+     * @response `200` `Array<ExpenseBreakdownDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
@@ -17300,7 +17300,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `default` `Array<ExpenseBreakdownDto>`
      */
     analyticsExpenses: (query: AnalyticsExpensesParams, params: RequestParams = {}) =>
-      this.http.request<ExpenseBreakdownDto, ResponseErrorDto | Array<ExpenseBreakdownDto>>({
+      this.http.request<Array<ExpenseBreakdownDto>, ResponseErrorDto | Array<ExpenseBreakdownDto>>({
         path: `/api/v1/analytics/expenses`,
         method: "GET",
         query: query,
@@ -17336,23 +17336,23 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range.
+     * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range, all zeros for a month that has not started.
      *
      * @tags Analytics
      * @name AnalyticsMembershipMovement
      * @summary Memberships started and ended, by month (admin)
      * @request GET:/api/v1/analytics/membership-movement
      * @secure
-     * @response `200` `(MembershipMovementDto)` 200
+     * @response `200` `Array<MembershipMovementDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<MembershipMovementDto>`
      */
     analyticsMembershipMovement: (query: AnalyticsMembershipMovementParams, params: RequestParams = {}) =>
-      this.http.request<MembershipMovementDto, ResponseErrorDto | Array<MembershipMovementDto>>({
+      this.http.request<Array<MembershipMovementDto>, ResponseErrorDto | Array<MembershipMovementDto>>({
         path: `/api/v1/analytics/membership-movement`,
         method: "GET",
         query: query,
@@ -17372,7 +17372,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(QuietMembersDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `QuietMembersDto`
@@ -17398,7 +17398,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(OpportunityFiguresDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `OpportunityFiguresDto`
@@ -17440,14 +17440,14 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. A booking that is partly in the range gives its hours inside it and its whole price.
+     * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
      *
      * @tags Analytics
      * @name AnalyticsRoomTypes
      * @summary How the rooms that can be booked are used, by type (admin)
      * @request GET:/api/v1/analytics/room-types
      * @secure
-     * @response `200` `(RoomTypeFiguresDto)` 200
+     * @response `200` `Array<RoomTypeFiguresDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
@@ -17456,7 +17456,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `default` `Array<RoomTypeFiguresDto>`
      */
     analyticsRoomTypes: (query: AnalyticsRoomTypesParams, params: RequestParams = {}) =>
-      this.http.request<RoomTypeFiguresDto, ResponseErrorDto | Array<RoomTypeFiguresDto>>({
+      this.http.request<Array<RoomTypeFiguresDto>, ResponseErrorDto | Array<RoomTypeFiguresDto>>({
         path: `/api/v1/analytics/room-types`,
         method: "GET",
         query: query,
@@ -17476,7 +17476,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(TrialDaysDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `TrialDaysDto`
@@ -17502,7 +17502,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(DayPassFiguresDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `DayPassFiguresDto`

@@ -1,16 +1,14 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatCalendarDate } from "@/lib/format"
+import { formatCalendarDate } from "@/lib/format"
 import { getAnalyticsTrialDays } from "@/lib/service"
 import type { TrialDaysDto } from "@/lib/service/HsService"
 import { PairedBars } from "./bars"
-import { monthYear, wholeMonths } from "./report-range"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
-
 export async function TrialDaysSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
-  const current = range.to.slice(0, 7)
+  const { range, current } = lastSixMonths(await reportToday())
   const trials = await loadOrNull("trial days", getAnalyticsTrialDays(range) as Promise<TrialDaysDto>)
   const months =
     trials && (trials.months.some(({ requested, came, repeats }) => requested || came || repeats) ? trials.months : [])

@@ -33,6 +33,12 @@ describe("the days with every seat taken", () => {
     expect(allSeatsTaken(openSpace())).toBe("Reached all 9 seats on 4 of the last 30 open days. Busiest: Tuesday.")
   })
 
+  it("reads well with one seat", () => {
+    expect(allSeatsTaken(openSpace({ seats: 1 }))).toBe(
+      "Reached the 1 seat on 4 of the last 30 open days. Busiest: Tuesday.",
+    )
+  })
+
   it("leaves the weekday out when nobody came", () => {
     expect(allSeatsTaken(openSpace({ daysAtAllSeats: 0, busiestWeekday: null }))).toBe(
       "Reached all 9 seats on 0 of the last 30 open days.",

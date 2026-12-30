@@ -1,28 +1,25 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatSum } from "@/lib/format"
+import { formatSum } from "@/lib/format"
 import { getAnalyticsExpenses, getAnalyticsRunningCosts } from "@/lib/service"
-import type { ExpenseBreakdownDto, RunningCostsMonthDto } from "@/lib/service/HsService"
 import { PairedBars, RowBars } from "./bars"
-import { monthsIn, monthYear, wholeMonths } from "./report-range"
+import { lastSixMonths, monthsIn, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { byCategory } from "./running-costs"
 import { SummaryTable } from "./summary-table"
 
-const MONTHS = 6
-
 /** What came in against what running the space cost, and where that went. */
 export async function RunningCostsSection() {
-  const range = wholeMonths(businessToday(), MONTHS)
+  const { range, current, label } = lastSixMonths(await reportToday())
   const names = monthsIn(range)
-  // Documented as one row, but both answer with a series.
   const [costs, expenses] = await Promise.all([
-    loadOrNull("running costs", getAnalyticsRunningCosts(range) as Promise<unknown> as Promise<RunningCostsMonthDto[]>),
-    loadOrNull("expenses by category", getAnalyticsExpenses(range) as Promise<unknown> as Promise<ExpenseBreakdownDto[]>),
+    loadOrNull("running costs", getAnalyticsRunningCosts(range)),
+    loadOrNull("expenses by category", getAnalyticsExpenses(range)),
   ])
   const months =
     costs &&
     names.map((month) => {
       const { receivedTtc = 0, spent = 0 } = costs.find((row) => row.month === month) ?? {}
-      return { month, received: receivedTtc, spent, unfinished: month === names.at(-1) }
+      return { month, received: receivedTtc, spent }
     })
   const categories = expenses && byCategory(expenses, names)
 
@@ -37,17 +34,17 @@ export async function RunningCostsSection() {
           months && (
             <PairedBars
               legend={["Received", "Spent"]}
-              rows={months.map(({ month, received, spent, unfinished }) => ({
+              rows={months.map(({ month, received, spent }) => ({
                 label: monthYear(month),
                 first: received,
                 second: spent,
-                unfinished,
+                unfinished: month === current,
               }))}
             />
           )
         }
-        rows={months?.map(({ month, received, spent, unfinished }) => [
-          unfinished ? `${monthYear(month)}, so far` : monthYear(month),
+        rows={months?.map(({ month, received, spent }) => [
+          label(month),
           formatSum(received),
           formatSum(spent),
           formatSum(received - spent),

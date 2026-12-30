@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { paidAfter, recurringNow, recurringShare, shareText, sourceName } from "./money"
+import { paidAfter, recurringNow, recurringShare, sourceName } from "./money"
 
 describe("sourceName", () => {
   it.each([
@@ -27,13 +27,6 @@ describe("recurringShare", () => {
   })
 })
 
-describe("shareText", () => {
-  it("writes whole percentages, and a dash when there is nothing to share", () => {
-    expect(shareText(1, 3)).toBe("33%")
-    expect(shareText(5, 0)).toBe("–")
-  })
-})
-
 describe("recurringNow", () => {
   it("says the amount a month and how many memberships bring it", () => {
     expect(recurringNow(6150, 27)).toBe("Recurring income now: 6,150 TND HT a month, from 27 memberships")
@@ -43,9 +36,9 @@ describe("recurringNow", () => {
 
 describe("paidAfter", () => {
   it.each([
-    [12.4, 38, "Paid after 12 days on average (38 invoices)"],
-    [1.2, 1, "Paid after 1 day on average (1 invoice)"],
-    [0, 2, "Paid after 0 days on average (2 invoices)"],
+    [12.4, 38, "Paid after 12 days on average (38 invoices paid in the last six months)"],
+    [1.2, 1, "Paid after 1 day on average (1 invoice paid in the last six months)"],
+    [0, 2, "Paid after 0 days on average (2 invoices paid in the last six months)"],
     [null, 0, "No invoice was fully paid in the last six months."],
   ])("writes %s days over %d", (days, invoices, text) => expect(paidAfter(days, invoices)).toBe(text))
 })

@@ -1,24 +1,24 @@
-import { LOAD_FAILED, SectionTitle } from "@/app/today/section"
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { getAnalyticsOpenSpace } from "@/lib/service"
+import { SectionTitle } from "@/app/today/section"
 import type { OpenSpaceDto } from "@/lib/service/HsService"
+import { openSpaceFigures } from "./figures"
+import { FIGURES_FAILED } from "./figures-text"
 import { HourGrid } from "./hour-grid"
 import { allSeatsTaken } from "./space"
 
 export async function OpenSpaceSection() {
-  const space = await loadOrNull("the open space by hour", getAnalyticsOpenSpace({ weeks: 4 }) as Promise<OpenSpaceDto>)
+  const space = await openSpaceFigures()
   const visited = space?.days.some(({ average }) => average.some((people) => people > 0)) ?? false
 
   return (
     <section className="px-4">
       <div className="mb-3">
-        <SectionTitle>Open space by weekday and hour</SectionTitle>
+        <SectionTitle as="h3">Open space by weekday and hour</SectionTitle>
         <p className="text-muted-foreground">
           People there on average, over the last four weeks up to yesterday.
           {visited && space && space.seats > 0 && " The darker the blue, the closer to all seats taken."}
         </p>
       </div>
-      {space ? <Figures space={space} visited={visited} /> : <p className="text-destructive">{LOAD_FAILED}</p>}
+      {space ? <Figures space={space} visited={visited} /> : <p className="text-destructive">{FIGURES_FAILED}</p>}
     </section>
   )
 }

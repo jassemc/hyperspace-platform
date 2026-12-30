@@ -1,21 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { duration, firstContactAfter, net, wonAfter, wonShare } from "./people"
-
-describe("net", () => {
-  it.each([
-    [5, 2, "+3"],
-    [2, 2, "0"],
-    [1, 3, "−2"],
-  ])("nets %d and %d", (started, ended, text) => expect(net(started, ended)).toBe(text))
-})
-
-describe("wonShare", () => {
-  it.each([
-    [6, 19, "32%"],
-    [0, 4, "0%"],
-    [0, 0, "–"],
-  ])("shares %d of %d", (won, arrived, text) => expect(wonShare(won, arrived)).toBe(text))
-})
+import { duration, firstContactAfter, wonAfter } from "./people"
 
 describe("duration", () => {
   it.each([

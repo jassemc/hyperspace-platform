@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { barHeights, chartRows, figureText, hasBars, shares } from "./bar-math"
+import { barHeights, chartRows, leastHeight, figureText, hasBars, shares } from "./bar-math"
 
 describe("barHeights", () => {
   it("scales to the largest", () => expect(barHeights([50, 100, 0])).toEqual([50, 100, 0]))
@@ -20,9 +20,16 @@ describe("chartRows", () => {
         { label: "December", parts: [120, 40], unfinished: true },
       ]),
     ).toEqual([
-      { label: "Nov", unfinished: false, p0: 300, p1: 0 },
-      { label: "Dec", unfinished: true, p0: 120, p1: 40 },
+      { index: 0, label: "Nov", unfinished: false, p0: 300, p1: 0 },
+      { index: 1, label: "Dec", unfinished: true, p0: 120, p1: 40 },
     ]))
+})
+
+describe("leastHeight", () => {
+  it("keeps a tiny figure visible, and draws nothing for zero, below zero or a missing row", () => {
+    const rows = chartRows([{ label: "November", parts: [9000, 0.5] }, { label: "December", parts: [9000, 0] }, { label: "January", parts: [9000, -4] }])
+    expect([0, 1, 2, 3].map((index) => leastHeight(rows[index], "p1"))).toEqual([2, 0, 0, 0])
+  })
 })
 
 describe("hasBars", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { topRow } from "./top-row"
+import { monthSoFar, topRow } from "./top-row"
 
 const FIGURES = {
   received: 8420,
@@ -16,6 +16,41 @@ const FIGURES = {
 }
 const tile = (label: string, changes: Partial<Parameters<typeof topRow>[0]>) =>
   topRow({ ...FIGURES, ...changes }).find((figure) => figure.label === label)
+
+describe("monthSoFar", () => {
+  const movement = [
+    { month: "2026-11", started: 9, ended: 1, activeAtEnd: 24 },
+    { month: "2026-12", started: 2, ended: 5, activeAtEnd: 21 },
+  ]
+  const opportunities = {
+    months: [
+      { month: "2026-11", arrived: 30, won: 12, lost: 1, open: 17 },
+      { month: "2026-12", arrived: 19, won: 6, lost: 3, open: 10 },
+    ],
+  }
+
+  it("takes the month still running, the last one, from the six-month answers", () => {
+    expect(
+      monthSoFar({
+        income: { recurringNowHt: 6150 },
+        movement,
+        opportunities,
+        openSpace: { seats: 9, peakShareThisMonth: 0.71 },
+      }),
+    ).toEqual({ recurringNowHt: 6150, active: 21, net: -3, peakShare: 0.71, noSeats: false, won: 6, arrived: 19 })
+  })
+
+  it("is null for what could not be loaded, which is not a space without desks", () => {
+    expect(monthSoFar({ income: null, movement: null, opportunities: null, openSpace: null })).toEqual({
+      recurringNowHt: null, active: null, net: null, peakShare: null, noSeats: false, won: null, arrived: null,
+    })
+  })
+
+  it("knows a space without hot desks", () => {
+    const openSpace = { seats: 0, peakShareThisMonth: null }
+    expect(monthSoFar({ income: null, movement, opportunities, openSpace })).toMatchObject({ peakShare: null, noSeats: true })
+  })
+})
 
 describe("topRow", () => {
   it("writes the six figures", () => {
@@ -74,7 +109,7 @@ describe("topRow", () => {
   it.each([
     [3, "+3 this month"],
     [0, "0 this month"],
-    [-2, "−2 this month"],
+    [-2, "-2 this month"],
   ])("signs a net of %d", (net, note) => expect(tile("Memberships", { net })?.note).toBe(note))
 
   it("never writes more than full", () => {

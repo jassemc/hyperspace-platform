@@ -1,26 +1,23 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { businessToday, formatDayLabel } from "@/lib/format"
-import { primaryTimeZone } from "@/lib/locations"
+import { formatDayLabel } from "@/lib/format"
 import { getAnalyticsOccupancy } from "@/lib/service"
-import type { OccupancyBucketDto } from "@/lib/service/HsService"
+import { percent } from "./figures-text"
 import { lastDays } from "./report-range"
+import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
 const DAYS = 30
 
-/** The API gives the rate as a fraction of capacity. */
-const percent = (rate: number) => `${Math.round(rate * 100)}%`
-
 export async function OccupancySection() {
-  const { from, to } = lastDays(businessToday(await primaryTimeZone()), DAYS)
-  // Documented as one bucket, but it answers with a series, oldest first.
+  const { from, to } = lastDays(await reportToday(), DAYS)
+  // Oldest first.
   const buckets = await loadOrNull(
     "occupancy",
     getAnalyticsOccupancy({
       from: `${from}T00:00:00Z`,
       to: `${to}T23:59:59Z`,
       granularity: "day",
-    }) as Promise<unknown> as Promise<OccupancyBucketDto[]>,
+    }),
   )
   const peak = Math.max(0, ...(buckets ?? []).map((bucket) => bucket.occupancyRate))
 

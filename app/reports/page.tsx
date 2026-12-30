@@ -5,8 +5,6 @@ import { SectionTitle } from "@/app/today/section"
 import { PageTitle } from "@/components/page-title"
 import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
-import { businessToday } from "@/lib/format"
-import { primaryTimeZone } from "@/lib/locations"
 import { BookingCards } from "./booking-cards"
 import { CollectionSection } from "./collection-section"
 import { DayPassesSection } from "./day-passes-section"
@@ -23,7 +21,8 @@ import { OpportunitySections } from "./opportunity-sections"
 import { Part } from "./part"
 import { QuietMembersSection } from "./quiet-members-section"
 import { ReceivedSection } from "./received-section"
-import { monthYear } from "./report-range"
+import { lastSixMonths, monthYear } from "./report-range"
+import { reportToday } from "./report-today"
 import { RevenueSection } from "./revenue-section"
 import { RoomTypesSection } from "./room-types-section"
 import { RunningCostsSection } from "./running-costs-section"
@@ -48,15 +47,16 @@ const PARTS = {
 
 /** Cards need a name of their own only where their part holds more than one row of them. */
 function Cards({ title, children }: Readonly<{ title?: string; children: ReactNode }>) {
+  const Block = title ? "section" : "div"
   return (
-    <section>
+    <Block>
       {title && (
         <div className="px-4 pb-3">
-          <SectionTitle>{title}</SectionTitle>
+          <SectionTitle as="h3">{title}</SectionTitle>
         </div>
       )}
       <Suspense fallback={<Loading />}>{children}</Suspense>
-    </section>
+    </Block>
   )
 }
 
@@ -172,6 +172,6 @@ export default async function ReportsPage() {
 }
 
 async function ThisMonth() {
-  const month = businessToday(await primaryTimeZone()).slice(0, 7)
-  return <p className="text-lg text-muted-foreground">{monthYear(month)} so far</p>
+  const { current } = lastSixMonths(await reportToday())
+  return <p className="text-lg text-muted-foreground">{monthYear(current)} so far</p>
 }

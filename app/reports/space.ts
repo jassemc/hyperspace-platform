@@ -1,7 +1,7 @@
 import { DAY_LABELS } from "@/app/settings/locations/location-meta"
 import { formatAmount } from "@/lib/format"
 import type { OpenSpaceDto, RoomTypeFiguresDto } from "@/lib/service/HsService"
-import { counted, shareText } from "./money"
+import { counted, shareText } from "./figures-text"
 
 /** How full an hour was: 0 for nobody, 4 for every seat taken. */
 export function shade(average: number, seats: number): 0 | 1 | 2 | 3 | 4 {
@@ -30,7 +30,7 @@ export function allSeatsTaken({
   if (openDaysCounted === 0) return "There is no open day to count yet."
   const reached =
     seats > 0
-      ? `Reached all ${counted(seats, "seat")} on ${daysAtAllSeats} of the last ${counted(openDaysCounted, "open day")}.`
+      ? `Reached ${seats === 1 ? "the 1 seat" : `all ${seats} seats`} on ${daysAtAllSeats} of the last ${counted(openDaysCounted, "open day")}.`
       : "There are no hot desks, so no hour can be full."
   return busiestWeekday ? `${reached} Busiest: ${DAY_LABELS[busiestWeekday]}.` : reached
 }

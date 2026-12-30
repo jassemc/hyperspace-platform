@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/chart"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { barHeights, chartRows, figureText, hasBars, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
+import { barHeights, chartRows, figureText, hasBars, leastHeight, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
 
 const COLOURS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]
 const FILLS = ["bg-chart-1", "bg-chart-2", "bg-chart-3"]
@@ -101,11 +101,11 @@ function MonthChart({
             content={
               <ChartTooltipContent
                 className="text-sm"
-                labelFormatter={(_, [item]) => rows[data.indexOf(item?.payload)]?.label}
+                labelFormatter={(_, [item]) => rows[item?.payload?.index]?.label}
                 formatter={(_value, _name, item) => {
                   const part = keys.findIndex((key) => key === item.dataKey)
                   // A figure below zero has no bar, but it is still said.
-                  const figure = rows[data.indexOf(item.payload)]?.parts[part] ?? 0
+                  const figure = rows[item.payload?.index]?.parts[part] ?? 0
                   return (
                     <>
                       <span className={cn("size-2.5 shrink-0 rounded-xs", FILLS[part])} />
@@ -132,6 +132,8 @@ function MonthChart({
               stackId={stacked ? "month" : undefined}
               barSize={stacked || keys.length === 1 ? 32 : 18}
               isAnimationActive={false}
+              // By place, as Recharts hands over the top of the stack and not the part.
+              minPointSize={(_top, place) => leastHeight(data[place], key)}
               shape={(props: BarShapeProps) => <MonthBar {...props} above={stacked ? keys.slice(index + 1) : []} />}
             />
           ))}
@@ -174,15 +176,14 @@ function MonthTick({ x, y, payload, rows }: XAxisTickContentProps & { rows: Char
   )
 }
 
-/** One bar for each row, with its figure at the end. `max` is what a full bar stands for, the largest row unless given. */
+/** One bar for each row, with its figure at the end. */
 export function RowBars({
   rows,
-  max,
   unit = "money",
-}: Readonly<{ rows: { id: string; label: string; value: number; note?: string }[]; max?: number; unit?: Unit }>) {
+}: Readonly<{ rows: { id: string; label: string; value: number; note?: string }[]; unit?: Unit }>) {
   const values = rows.map(({ value }) => value)
   if (!hasBars([{ parts: values }])) return null
-  const widths = max === undefined ? barHeights(values) : shares(values, max)
+  const widths = barHeights(values)
   return (
     <ul aria-hidden="true" className="grid max-w-3xl grid-cols-[fit-content(10rem)_1fr] gap-x-3 gap-y-2 pb-6 text-sm">
       {rows.map(({ id, label, value, note }, index) => (

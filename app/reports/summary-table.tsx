@@ -38,9 +38,9 @@ export function SummaryTable({
     return (
         <section className="px-4">
             <div className="mb-3">
-                <SectionTitle>{title}</SectionTitle>
+                <SectionTitle as="h3">{title}</SectionTitle>
+                {figure && <p className="py-1 text-lg font-semibold">{figure}</p>}
                 {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
-                {figure && <p className="pt-2 text-lg font-semibold">{figure}</p>}
             </div>
 
             {chart}

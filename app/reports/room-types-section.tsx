@@ -1,7 +1,6 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
 import { getAnalyticsRoomTypes } from "@/lib/service"
-import type { RoomTypeFiguresDto } from "@/lib/service/HsService"
 import { SplitRowBars } from "./bars"
 import { bookedHours, hours, usedShare } from "./space"
 import { SummaryTable } from "./summary-table"
@@ -9,18 +8,14 @@ import { SummaryTable } from "./summary-table"
 const DAYS = 30
 
 export async function RoomTypesSection() {
-  // Documented as one row, but it answers with every type.
-  const types = await loadOrNull(
-    "how the rooms are used",
-    getAnalyticsRoomTypes({ days: DAYS }) as Promise<unknown> as Promise<RoomTypeFiguresDto[]>,
-  )
+  const types = await loadOrNull("how the rooms are used", getAnalyticsRoomTypes({ days: DAYS }))
 
   return (
     <SummaryTable
-      title="Meeting room and office"
-      subtitle={`The last ${DAYS} days. A no-show counts as used. Hours covered by credits or given free bring no income.`}
+      title="Rooms by type"
+      subtitle={`The last ${DAYS} days. Paid, Credits and Free are hours. A no-show counts as used. Hours covered by credits or given free bring no income.`}
       emptyMessage="There is no room to book."
-      headers={["Type", "Rooms", "Booked", "Bookable", "Share", "Paid", "Credits", "Free", "Income HT"]}
+      headers={["Type", "Rooms", "Booked hours", "Bookable hours", "Share used", "Paid", "Credits", "Free", "Income HT"]}
       chart={
         types && (
           <SplitRowBars
@@ -29,7 +24,7 @@ export async function RoomTypesSection() {
               id: type.resourceTypeId,
               label: type.name,
               parts: [type.paidHours, type.creditHours, type.freeHours],
-              total: bookedHours(type),
+              total: Math.max(type.bookableHours, bookedHours(type)),
             }))}
           />
         )
