@@ -260,6 +260,18 @@ export interface BusinessSettingsDto {
    */
   paymentDays: number;
   /**
+   * true: each membership cycle is billed by itself on the day it starts, with a draft invoice
+   * for staff to issue. Cycles that started before `autoRenewFrom` are still renewed by hand.
+   * @example false
+   */
+  autoRenewMemberships: boolean;
+  /**
+   * The day (Africa/Tunis) automatic renewal was last switched on; null while it is off. Read-only.
+   * @format date
+   * @example "2026-12-30"
+   */
+  autoRenewFrom: string | null;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -316,6 +328,11 @@ export interface UpdateBusinessSettingsDto {
    * @example 30
    */
   paymentDays?: number;
+  /**
+   * Switch automatic renewal on or off. On stores today as `autoRenewFrom` (kept when it is
+   * already on) and bills only cycles starting from that day; off clears it.
+   */
+  autoRenewMemberships?: boolean;
 }
 
 /**
@@ -2070,6 +2087,12 @@ export interface InvoiceDto {
    * @example 0
    */
   refunded: number;
+  /**
+   * true when the automatic renewal of a membership made this invoice, as a draft for staff
+   * to issue or discard; it stays true once issued.
+   * @example false
+   */
+  autoRenewal: boolean;
   /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
   withholdings?: Array<WithholdingDto>;
   /** The frozen line items (auditable per-line VAT). */
