@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   activeChoice,
+  duringPeriod,
   fitMonths,
   MAX_MONTHS,
   monthLabel,
@@ -100,6 +101,16 @@ describe("quick choices", () => {
     expect(active("2026-07", "2026-12")).toBe("last-6")
     expect(active("2026-04", "2027-03", "2027-03-05")).toBe("last-12")
     expect(active("2026-02", "2026-12")).toBeNull()
+  })
+})
+
+describe("duringPeriod", () => {
+  const during = (from: string, to: string) => duringPeriod(readPeriod(from, to, today))
+
+  it("reads inside a sentence, without saying that the running month is not over", () => {
+    expect(during("2026-01", "2026-12")).toBe("from January to December 2026")
+    expect(during("2025-11", "2026-02")).toBe("from November 2025 to February 2026")
+    expect(during("2026-12", "2026-12")).toBe("in December 2026")
   })
 })
 

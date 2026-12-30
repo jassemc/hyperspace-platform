@@ -179,6 +179,14 @@ describe("ReportCard", () => {
     expect(markup).toMatch(/<a[^>]*href="\/billing\/payments"[^>]*>Payments<\/a>/)
   })
 
+  it.each([undefined, "bookings in 2026"])("shows a figure of zero (note: %s)", (figureNote) => {
+    expect(card({ figure: 0, figureNote })).toMatch(/<p class="[^"]*font-extrabold[^"]*">0<\/p>/)
+  })
+
+  it("shows no figure when there is none", () => {
+    expect(card({ figure: null, figureNote: "bookings in 2026" })).not.toMatch(/<p class="[^"]*font-extrabold/)
+  })
+
   it("spans both columns only when wide, and so does its skeleton", () => {
     expect(card({ wide: true })).toContain("xl:col-span-2")
     expect(card({})).not.toContain("xl:col-span-2")

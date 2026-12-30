@@ -5,28 +5,24 @@ import { PageTitle } from "@/components/page-title"
 import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
 import { BookingCards } from "./booking-cards"
-import { CollectionSection } from "./collection-section"
 import { DayPassesSection } from "./day-passes-section"
-import { IncomeSection } from "./income-section"
-import { IncomeSourcesSection } from "./income-sources-section"
 import { LeadCards } from "./lead-cards"
 import { MemberCards } from "./member-cards"
 import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
+import { MoneyTab } from "./money-tab"
 import { MovementSection } from "./movement-section"
 import { OccupancySection } from "./occupancy-section"
 import { OpenSpaceSection } from "./open-space-section"
 import { OpportunitySections } from "./opportunity-sections"
 import { PeriodPicker } from "./period-picker"
 import { QuietMembersSection } from "./quiet-members-section"
-import { ReceivedSection } from "./received-section"
 import { ReportNavigation } from "./report-navigation"
 import { activeChoice, readPeriod, readTab, type ReportPeriod, type ReportTab } from "./report-period"
 import { ReportTabs, TabSkeleton } from "./report-tabs"
 import { reportToday } from "./report-today"
-import { RevenueSection } from "./revenue-section"
 import { RoomTypesSection } from "./room-types-section"
-import { RunningCostsSection } from "./running-costs-section"
+import { RunningCostsTab } from "./running-costs-tab"
 import { TopRowTiles } from "./top-row-tiles"
 import { TrialDaysSection } from "./trial-days-section"
 
@@ -61,17 +57,9 @@ function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPerio
         </div>
       )
     case "money":
-      return (
-        <>
-          <Block><ReceivedSection /></Block>
-          <Block><IncomeSection /></Block>
-          <Block><IncomeSourcesSection /></Block>
-          <Block><CollectionSection /></Block>
-          <Block><RevenueSection /></Block>
-        </>
-      )
+      return <MoneyTab period={period} />
     case "running-costs":
-      return <Block><RunningCostsSection /></Block>
+      return <RunningCostsTab period={period} />
     case "people":
       return (
         <>

@@ -117,6 +117,12 @@ export function periodInWords({ fromMonth, toMonth, holdsCurrent }: ReportPeriod
   return holdsCurrent ? `${words}, ${monthName(toMonth)} so far` : words
 }
 
+/** As it reads inside a sentence: "from January to December 2026", or "in December 2026". */
+export function duringPeriod(period: ReportPeriod): string {
+  const words = periodInWords({ ...period, holdsCurrent: false })
+  return period.fromMonth === period.toMonth ? `in ${words}` : `from ${words}`
+}
+
 /** The same months one year earlier, whole even when the period ends today. */
 export function yearBefore({ fromMonth, toMonth, current }: ReportPeriod): ReportPeriod {
   const earlier = (month: string) => `${yearOf(month) - 1}${month.slice(4)}`

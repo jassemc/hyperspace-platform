@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { paidAfter, recurringNow, recurringShare, sourceName } from "./money"
+import { paidAfter, recurringShare, sourceName, sumIncome, sumLate, sumReceived } from "./money"
 
 describe("sourceName", () => {
   it.each([
@@ -27,18 +27,33 @@ describe("recurringShare", () => {
   })
 })
 
-describe("recurringNow", () => {
-  it("says the amount a month and how many memberships bring it", () => {
-    expect(recurringNow(6150, 27)).toBe("Recurring income now: 6,150 TND HT a month, from 27 memberships")
-    expect(recurringNow(200, 1)).toBe("Recurring income now: 200 TND HT a month, from 1 membership")
-  })
-})
-
 describe("paidAfter", () => {
   it.each([
-    [12.4, 38, "Paid after 12 days on average (38 invoices paid in the last six months)"],
-    [1.2, 1, "Paid after 1 day on average (1 invoice paid in the last six months)"],
-    [0, 2, "Paid after 0 days on average (2 invoices paid in the last six months)"],
-    [null, 0, "No invoice was fully paid in the last six months."],
-  ])("writes %s days over %d", (days, invoices, text) => expect(paidAfter(days, invoices)).toBe(text))
+    [12.4, "12 days on average"],
+    [1.2, "1 day on average"],
+    [0, "0 days on average"],
+    [null, null],
+  ])("writes %s days", (days, text) => expect(paidAfter(days)).toBe(text))
+})
+
+describe("the sums of a period", () => {
+  it("are zero without months", () => {
+    expect(sumReceived([])).toBe(0)
+    expect(sumIncome([])).toEqual({ recurringHt: 0, oneOffHt: 0, totalHt: 0 })
+    expect(sumLate([])).toEqual({ count: 0, owedTtc: 0 })
+  })
+
+  it("add to the millime, without the noise of floating point", () => {
+    expect(sumReceived([{ receivedTtc: 0.1 }, { receivedTtc: 0.2 }])).toBe(0.3)
+    expect(sumReceived([{ receivedTtc: 0.001 }, { receivedTtc: 0.002 }, { receivedTtc: 1200.125 }])).toBe(1200.128)
+    expect(sumIncome([{ recurringHt: 0.1, oneOffHt: 0.7 }, { recurringHt: 0.2, oneOffHt: 0.1 }])).toEqual({
+      recurringHt: 0.3, oneOffHt: 0.8, totalHt: 1.1,
+    })
+    expect(sumLate([{ count: 1, owedTtc: 0.1 }, { count: 2, owedTtc: 0.2 }])).toEqual({ count: 3, owedTtc: 0.3 })
+  })
+
+  it("take off a month with more given back than paid", () => {
+    expect(sumReceived([{ receivedTtc: 100 }, { receivedTtc: -30 }])).toBe(70)
+    expect(sumIncome([{ recurringHt: 100, oneOffHt: -30 }]).totalHt).toBe(70)
+  })
 })

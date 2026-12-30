@@ -3,11 +3,13 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import {
   getAnalyticsCollection,
   getAnalyticsDayPasses,
+  getAnalyticsExpenses,
   getAnalyticsIncome,
   getAnalyticsMembershipMovement,
   getAnalyticsOpenSpace,
   getAnalyticsOpportunities,
   getAnalyticsReceived,
+  getAnalyticsRevenue,
   getAnalyticsRunningCosts,
 } from "@/lib/service"
 import type { CollectionDto, DayPassFiguresDto } from "@/lib/service/HsService"
@@ -23,12 +25,24 @@ export const incomeFigures = cache((from: string, to: string) =>
   loadOrNull("recurring and one-off income", getAnalyticsIncome({ from, to })),
 )
 
+export const incomeByPlanFigures = cache((from: string, to: string) =>
+  loadOrNull("income by source", getAnalyticsRevenue({ from, to, groupBy: "plan" })),
+)
+
+export const chargesByMonthFigures = cache((from: string, to: string) =>
+  loadOrNull("charges by month", getAnalyticsRevenue({ from, to, groupBy: "month" })),
+)
+
 export const collectionFigures = cache((from: string, to: string) =>
   loadOrNull("getting paid", getAnalyticsCollection({ from, to }) as Promise<CollectionDto>),
 )
 
 export const runningCostFigures = cache((from: string, to: string) =>
   loadOrNull("running costs", getAnalyticsRunningCosts({ from, to })),
+)
+
+export const expenseFigures = cache((from: string, to: string) =>
+  loadOrNull("expenses by category", getAnalyticsExpenses({ from, to })),
 )
 
 export const movementFigures = cache((from: string, to: string) =>

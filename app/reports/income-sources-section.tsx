@@ -1,37 +1,39 @@
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
-import { getAnalyticsRevenue } from "@/lib/service"
+import { hasBars } from "./bar-math"
 import { RowBars } from "./bars"
+import { incomeByPlanFigures } from "./figures"
 import { shareText } from "./figures-text"
 import { sourceName } from "./money"
-import { lastSixMonths } from "./report-range"
-import { reportToday } from "./report-today"
-import { SummaryTable } from "./summary-table"
+import { ReportCard } from "./report-card"
+import type { ReportPeriod } from "./report-period"
 
-export async function IncomeSourcesSection() {
-  const { range } = lastSixMonths(await reportToday())
-  const buckets = await loadOrNull("income by source", getAnalyticsRevenue({ ...range, groupBy: "plan" }))
+export async function IncomeSourcesSection({ period: { range } }: Readonly<{ period: ReportPeriod }>) {
+  const buckets = await incomeByPlanFigures(range.from, range.to)
   const sources = buckets?.toSorted((a, b) => b.totalHt - a.totalHt)
   // A source with more given back than charged has no share, and the others still add up to 100%.
   const total = sources?.reduce((sum, { totalHt }) => sum + Math.max(totalHt, 0), 0) ?? 0
 
   return (
-    <SummaryTable
-      title="Where income comes from"
-      subtitle="The last six months together, HT."
-      emptyMessage="No income in the last six months."
-      headers={["Source", "Income HT", "Share", "Charges"]}
+    <ReportCard
+      title="Where the income comes from"
+      subtitle="The whole period together, HT."
+      wide={(sources?.length ?? 0) > 6}
       chart={
-        sources && (
+        sources &&
+        hasBars([{ parts: sources.map(({ totalHt }) => totalHt) }]) && (
           <RowBars rows={sources.map(({ bucket, totalHt }) => ({ id: bucket, label: sourceName(bucket), value: totalHt }))} />
         )
       }
-      rows={sources?.map(({ bucket, totalHt, chargeCount }) => [
-        sourceName(bucket),
-        formatSum(totalHt),
-        shareText(totalHt, total),
-        String(chargeCount),
-      ])}
+      table={{
+        headers: ["Source", "Income HT", "Share", "Charges"],
+        rows: sources?.map(({ bucket, totalHt, chargeCount }) => [
+          sourceName(bucket),
+          formatSum(totalHt),
+          shareText(totalHt, total),
+          String(chargeCount),
+        ]),
+        emptyMessage: "No income in this period.",
+      }}
     />
   )
 }

@@ -1,64 +1,86 @@
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
-import { getAnalyticsExpenses } from "@/lib/service"
+import { hasBars } from "./bar-math"
 import { PairedBars, RowBars } from "./bars"
-import { runningCostFigures } from "./figures"
-import { lastSixMonths, monthsIn, monthYear } from "./report-range"
-import { reportToday } from "./report-today"
-import { byCategory } from "./running-costs"
-import { SummaryTable } from "./summary-table"
+import { expenseFigures, runningCostFigures } from "./figures"
+import { ReportCard } from "./report-card"
+import { duringPeriod, monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
+import { byCategory, sumSpent } from "./running-costs"
 
-/** What came in against what running the space cost, and where that went. */
-export async function RunningCostsSection() {
-  const { range, current, label } = lastSixMonths(await reportToday())
-  const names = monthsIn(range)
-  const [costs, expenses] = await Promise.all([
-    runningCostFigures(range.from, range.to),
-    loadOrNull("expenses by category", getAnalyticsExpenses(range)),
-  ])
-  const months =
+const expensesLink = ({ range }: ReportPeriod) => ({
+  href: `/billing/expenses?${new URLSearchParams({ ...range })}`,
+  label: "Expenses",
+})
+
+export async function CostsByMonthSection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const { range, months, current } = period
+  const costs = await runningCostFigures(range.from, range.to)
+  const moved = costs?.some(({ receivedTtc, spent }) => receivedTtc || spent)
+  const rows =
     costs &&
-    names.map((month) => {
+    (moved ? months : []).map((month) => {
       const { receivedTtc = 0, spent = 0 } = costs.find((row) => row.month === month) ?? {}
       return { month, received: receivedTtc, spent }
     })
-  const categories = expenses && byCategory(expenses, names)
+  const label = shortMonthLabel(period)
+  const longLabel = monthLabel(period)
 
   return (
-    <div className="space-y-10">
-      <SummaryTable
-        title="Received and spent by month"
-        subtitle="Running costs only. Salaries and taxes are not recorded here, so this is not profit."
-        emptyMessage="Nothing received or spent in the last six months."
-        headers={["Month", "Received", "Spent", "Left over"]}
-        chart={
-          months && (
-            <PairedBars
-              legend={["Received", "Spent"]}
-              rows={months.map(({ month, received, spent }) => ({
-                label: monthYear(month),
-                first: received,
-                second: spent,
-                unfinished: month === current,
-              }))}
-            />
-          )
-        }
-        rows={months?.map(({ month, received, spent }) => [
-          label(month),
+    <ReportCard
+      title="Received and spent by month"
+      subtitle="Running costs only. Salaries and taxes are not recorded here, so what is left over still has to pay them."
+      link={expensesLink(period)}
+      figure={costs && formatSum(sumSpent(costs))}
+      figureNote={costs ? `spent ${duringPeriod(period)}` : undefined}
+      chart={
+        rows &&
+        hasBars(rows.map(({ received, spent }) => ({ parts: [received, spent] }))) && (
+          <PairedBars
+            legend={["Received", "Spent"]}
+            rows={rows.map(({ month, received, spent }) => ({
+              label: label(month),
+              longLabel: longLabel(month),
+              first: received,
+              second: spent,
+              unfinished: month === current,
+            }))}
+          />
+        )
+      }
+      table={{
+        headers: ["Month", "Received", "Spent", "Left over"],
+        rows: rows?.map(({ month, received, spent }) => [
+          longLabel(month),
           formatSum(received),
           formatSum(spent),
           formatSum(received - spent),
-        ])}
-      />
-      <SummaryTable
-        title="Where the money goes"
-        subtitle="Expenses by category. The last six months."
-        emptyMessage="No expenses in the last six months."
-        headers={["Category", ...names.map(monthYear), "Total"]}
-        chart={categories && <RowBars rows={categories.map(({ id, name, total }) => ({ id, label: name, value: total }))} />}
-        rows={categories?.map(({ name, perMonth, total }) => [name, ...perMonth.map(formatSum), formatSum(total)])}
-      />
-    </div>
+        ]),
+        emptyMessage: "Nothing received or spent in this period.",
+      }}
+    />
+  )
+}
+
+export async function CostsByCategorySection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const { range, months } = period
+  const expenses = await expenseFigures(range.from, range.to)
+  const categories = expenses && byCategory(expenses, months)
+
+  return (
+    <ReportCard
+      title="Where the money goes"
+      subtitle="Expenses by category."
+      link={expensesLink(period)}
+      figure={categories && formatSum(sumSpent(categories.map(({ total }) => ({ spent: total }))))}
+      figureNote={categories ? `spent ${duringPeriod(period)}` : undefined}
+      chart={
+        categories &&
+        categories.length > 0 && <RowBars rows={categories.map(({ id, name, total }) => ({ id, label: name, value: total }))} />
+      }
+      table={{
+        headers: ["Category", ...months.map(monthLabel(period)), "Total"],
+        rows: categories?.map(({ name, perMonth, total }) => [name, ...perMonth.map(formatSum), formatSum(total)]),
+        emptyMessage: "No expenses in this period.",
+      }}
+    />
   )
 }

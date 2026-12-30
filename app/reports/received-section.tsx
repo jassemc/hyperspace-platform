@@ -1,11 +1,12 @@
 import Link from "next/link"
-import { formatSum } from "@/lib/format"
+import { formatSum, formatTtc } from "@/lib/format"
 import type { ReceivedMonthDto } from "@/lib/service/HsService"
+import { hasBars } from "./bar-math"
 import { MonthBars } from "./bars"
 import { receivedFigures } from "./figures"
-import { lastSixMonths, monthYear } from "./report-range"
-import { reportToday } from "./report-today"
-import { SummaryTable } from "./summary-table"
+import { sumReceived } from "./money"
+import { ReportCard } from "./report-card"
+import { duringPeriod, monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
 
 const amounts = (row: ReceivedMonthDto) => [
   row.cash,
@@ -17,40 +18,49 @@ const amounts = (row: ReceivedMonthDto) => [
   row.withheldTtc,
 ]
 
-export async function ReceivedSection() {
-  const { range, current, label } = lastSixMonths(await reportToday())
+export async function ReceivedSection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const { range, current } = period
   const months = await receivedFigures(range.from, range.to)
   const moved = months && (months.some((row) => amounts(row).some(Boolean)) ? months : [])
+  const label = shortMonthLabel(period)
+  const longLabel = monthLabel(period)
 
   return (
-    <SummaryTable
-      title="Received by month"
-      subtitle="Money that arrived, by the day it was paid, less what was given back. Each way of paying is shown before refunds. Tax withheld by clients is shown apart."
-      emptyMessage="Nothing received in the last six months."
-      headers={["Month", "Cash", "Card", "Check", "Transfer", "Refunded", "Received TTC", "Withheld"]}
+    <ReportCard
+      title="Received"
+      subtitle="Each way of paying is shown before refunds."
+      link={{ href: `/billing/payments?${new URLSearchParams({ ...range })}`, label: "Payments" }}
+      figure={months && formatTtc(sumReceived(months))}
+      figureNote={months ? `received ${duringPeriod(period)}, less refunds` : undefined}
       chart={
-        moved && (
+        moved &&
+        hasBars(moved.map(({ receivedTtc }) => ({ parts: [receivedTtc] }))) && (
           <MonthBars
             legend="Received TTC"
             rows={moved.map(({ month, receivedTtc }) => ({
-              label: monthYear(month),
+              label: label(month),
+              longLabel: longLabel(month),
               value: receivedTtc,
               unfinished: month === current,
             }))}
           />
         )
       }
-      rows={moved?.map((row) => [
-        <Link
-          key="month"
-          href={`/billing/payments?month=${row.month}`}
-          prefetch={false}
-          className="underline underline-offset-3"
-        >
-          {label(row.month)}
-        </Link>,
-        ...amounts(row).map(formatSum),
-      ])}
+      table={{
+        headers: ["Month", "Cash", "Card", "Check", "Transfer", "Refunded", "Received TTC", "Withheld"],
+        rows: moved?.map((row) => [
+          <Link
+            key="month"
+            href={`/billing/payments?month=${row.month}`}
+            prefetch={false}
+            className="underline underline-offset-3"
+          >
+            {longLabel(row.month)}
+          </Link>,
+          ...amounts(row).map(formatSum),
+        ]),
+        emptyMessage: "Nothing received in this period.",
+      }}
     />
   )
 }

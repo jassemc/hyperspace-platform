@@ -59,9 +59,9 @@ export function ReportCard({
     >
       <div className="space-y-4 pb-2.5">
         {subtitle && <p className="-mt-2 text-muted-foreground">{subtitle}</p>}
-        {(figure || figureNote) && (
+        {(figure != null || figureNote) && (
           <div>
-            {figure && <p className="text-[1.75rem] leading-tight font-extrabold tracking-tight tabular-nums">{figure}</p>}
+            {figure != null && <p className="text-[1.75rem] leading-tight font-extrabold tracking-tight tabular-nums">{figure}</p>}
             {figureNote && <p className="text-muted-foreground">{figureNote}</p>}
           </div>
         )}
