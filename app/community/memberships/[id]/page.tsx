@@ -10,6 +10,7 @@ import { businessToday, dayKey, formatHt, formatPriceHt, formatVatRate, priceTtc
 import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
+import { depositHeld } from "../deposit-return"
 import { dueRenewal } from "../membership-dates"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
 import { membershipValue, type MembershipValue } from "../membership-value"
@@ -178,6 +179,7 @@ function PlanTerms({
   timeZone,
 }: Readonly<{ membership: MembershipDto; snapshot: MembershipSnapshot; today: string; timeZone: string }>) {
   const { plan, snapshotAt } = snapshot
+  const held = depositHeld(membership)
   return (
     <RecordSection title="Plan terms">
       <Facts>
@@ -192,6 +194,7 @@ function PlanTerms({
         {plan && (
           <>
             <Fact label="Deposit">{orNone(plan.deposit, formatPriceHt)}</Fact>
+            {held > 0 && <Fact label="Deposit held">{formatHt(held)}</Fact>}
             <Fact label="Setup fee">{orNone(plan.setupFee, formatPriceHt)}</Fact>
             <Fact label="Cancellation notice">{orNone(plan.cancellationDays, (days) => `${days} days`)}</Fact>
           </>

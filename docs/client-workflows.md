@@ -310,7 +310,7 @@ credit behind it.
 | Charge kind | Raised by |
 |---|---|
 | `plan_fee` | membership create, and every renew |
-| `deposit` | membership create, when the plan has one |
+| `deposit` | membership create, when the plan has one; negative when it is given back from the membership |
 | `booking` | booking confirm |
 | `one_off`, `store` | staff, by hand |
 
@@ -347,13 +347,14 @@ totals and payment progress — not for printing.
 the invoice flips to `paid` by itself. Partial payments are fine.
 
 > The printed invoice shows the **paid total only**, never a payment history.
-> Payments can be recorded but not read back — the API has a `POST` for them and
-> no `GET`. Method, date and reference are captured and then invisible, so a
-> client querying what they paid cannot be answered from the app.
+> Payments and refunds are read back in **Billing → Payments**: who paid, when,
+> how much, how and with which reference, for any day or period.
 
 ### Credit notes
 A charge with a **negative** amount is a credit-note line. An invoice built from
-a negative selection *is* a credit note. There is no separate screen.
+a negative selection *is* a credit note. There is no separate screen. Money
+given back for one is recorded with **Record refund** on the credit note; once
+all of it is given back it reads *Refunded*.
 
 ### Voiding
 **Void** requires **zero recorded payments**. It releases the charges back to
@@ -376,8 +377,10 @@ In order, because each step depends on the one before:
 5. **Send the final invoice** — download the PDF and email it. Nothing is sent
    automatically
 6. **Collect** — record the final payment
-7. **Settle the deposit** — refund with a negative `one_off` charge, or keep it.
-   A negative invoice prints as a credit note
+7. **Settle the deposit** — to refund it, open the membership and choose
+   **Give back deposit** (all of it, or a part). That adds a negative `deposit`
+   charge; invoice it to make the credit note, then **Record refund** on the
+   credit note when the money is handed over. Or keep it
 8. **Let the status settle** — it derives to `former` once the membership ends.
    Pin `former` only to close them out early
 
