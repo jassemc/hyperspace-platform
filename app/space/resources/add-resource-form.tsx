@@ -319,11 +319,20 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               {typeName} is not booked by time, so its own hours are not used. Choose “Same as the space” to take them off.
             </p>
           )}
-          {sections.hours === "used" && <RoomRules rules={rules} onChange={setRules} saved={room} byTheHour={type?.bookingMode === "hourly"} />}
           <RoomDates periods={periods} onChange={setPeriods} timeZone={timeZone} />
         </>
       ),
     },
+    // Only what is booked by time has rules for a booking.
+    ...(sections.hours === "used"
+      ? [
+          {
+            value: "rules",
+            label: "Rules",
+            content: <RoomRules rules={rules} onChange={setRules} saved={room} byTheHour={type?.bookingMode === "hourly"} />,
+          },
+        ]
+      : []),
   ]
 
   return (

@@ -11,11 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Archive, ArchiveRestore, Armchair, CalendarPlus, Edit, Loader2, MoreHorizontal } from "lucide-react"
+import { Archive, ArchiveRestore, Armchair, Ban, CalendarPlus, Edit, Loader2, MoreHorizontal } from "lucide-react"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
 import { ArchiveResourceAlert } from "./archive-resource-alert"
 import { setResourceActiveAction } from "./actions"
+import { BlockForm } from "./room-blocks"
 
 interface ResourceRowActionsProps {
   resource: ResourceDto
@@ -62,6 +63,9 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
   const { pending, archive, restore } = useResourceArchive(resource)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [blockOpen, setBlockOpen] = useState(false)
+  // Only what is booked by time can be blocked, on the clock of its location.
+  const timeZone = resource.active && resource.resourceType?.canBook ? resource.today?.timezone : undefined
 
   return (
     <>
@@ -92,6 +96,12 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
               Give to a membership
             </DropdownMenuItem>
           )}
+          {timeZone && (
+            <DropdownMenuItem onSelect={() => setBlockOpen(true)}>
+              <Ban />
+              Block the room
+            </DropdownMenuItem>
+          )}
           {canManage && <DropdownMenuSeparator />}
           {canManage &&
             (resource.active ? (
@@ -118,6 +128,8 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
           if (await archive()) setArchiveOpen(false)
         }}
       />
+
+      {blockOpen && timeZone && <BlockForm room={resource} timeZone={timeZone} onClose={() => setBlockOpen(false)} />}
 
       {assignOpen && (
         <AssignmentFormDialog anchor={{ kind: "resource", resource }} open={assignOpen} onOpenChange={setAssignOpen} />

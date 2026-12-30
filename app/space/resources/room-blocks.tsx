@@ -35,10 +35,10 @@ const PROBLEMS = {
 
 type Room = Pick<ResourceDto, "id" | "name">
 
-/** When the room is out of use, now or later, and the way to change it. */
+/** When the room is out of use, now or later, and the way to change it. A new block starts in the menu of the room. */
 export function RoomBlocks({ room, timeZone }: Readonly<{ room: Room; timeZone: string }>) {
   const [blocks, setBlocks] = useState<RoomBlockDto[] | "failed" | null>(null)
-  const [editing, setEditing] = useState<RoomBlockDto | "new" | null>(null)
+  const [editing, setEditing] = useState<RoomBlockDto | null>(null)
   const [removing, setRemoving] = useState<RoomBlockDto | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -96,13 +96,8 @@ export function RoomBlocks({ room, timeZone }: Readonly<{ room: Room; timeZone: 
           ))}
         </ul>
       )}
-      <Button type="button" variant="outline" size="touch" onClick={() => setEditing("new")}>
-        Block the room
-      </Button>
 
-      {editing && (
-        <BlockForm room={room} block={editing === "new" ? null : editing} timeZone={timeZone} onClose={() => setEditing(null)} />
-      )}
+      {editing && <BlockForm room={room} block={editing} timeZone={timeZone} onClose={() => setEditing(null)} />}
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && !pending && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -123,12 +118,13 @@ export function RoomBlocks({ room, timeZone }: Readonly<{ room: Room; timeZone: 
   )
 }
 
-function BlockForm({
+/** Takes a room out of use for a time, or changes such a block. */
+export function BlockForm({
   room,
   block,
   timeZone,
   onClose,
-}: Readonly<{ room: Room; block: RoomBlockDto | null; timeZone: string; onClose: () => void }>) {
+}: Readonly<{ room: Room; block?: RoomBlockDto; timeZone: string; onClose: () => void }>) {
   const [startsAt, setStartsAt] = useState(block ? toWallClock(block.startsAt, timeZone) : "")
   const [endsAt, setEndsAt] = useState(block ? toWallClock(block.endsAt, timeZone) : "")
   const today = todayIn(timeZone)
