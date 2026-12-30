@@ -2,10 +2,9 @@ import { formatHt, formatTtc } from "@/lib/format"
 import { collectionFigures, incomeFigures } from "./figures"
 import { counted } from "./figures-text"
 import { LATE_INVOICES_HREF, sumLate } from "./money"
+import { NOT_LOADED } from "./now-figures"
 import { NowCard } from "./report-card"
 import type { ReportPeriod } from "./report-period"
-
-const NOT_LOADED = { value: "–", note: "could not be loaded" }
 
 /** As of today: the period is only there to share the two answers with the other cards. */
 export async function MoneyNow({ period: { range } }: Readonly<{ period: ReportPeriod }>) {

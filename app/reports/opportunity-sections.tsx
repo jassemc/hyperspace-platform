@@ -1,80 +1,39 @@
 import { OPPORTUNITY_INTEREST_LABELS } from "@/app/community/opportunities/opportunity-meta"
-import { SectionTitle } from "@/app/today/section"
-import type { OpportunityMonthDto } from "@/lib/service/HsService"
+import { hasBars } from "./bar-math"
 import { PairedBars, RowBars } from "./bars"
 import { opportunityFigures } from "./figures"
-import { capitalised, FIGURES_FAILED, shareText } from "./figures-text"
-import { firstContactAfter, wonAfter } from "./people"
-import { lastSixMonths, monthYear } from "./report-range"
-import { reportToday } from "./report-today"
-import { SummaryTable } from "./summary-table"
+import { capitalised, shareText } from "./figures-text"
+import { firstContact, sumOpportunities, timeToWon } from "./people"
+import { FigureRow, ReportCard } from "./report-card"
+import { monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
 
-const NONE = "No opportunity arrived in the last six months."
+const NONE = "No opportunity arrived in this period."
 
-export async function OpportunitySections() {
-  const { range, current, label } = lastSixMonths(await reportToday())
-  const figures = await opportunityFigures(range.from, range.to)
-
-  return (
-    <div className="space-y-10">
-      <ByMonth months={figures?.months} current={current} label={label} />
-      <Breakdown
-        title="By source"
-        subtitle="How people found us, over the last six months together."
-        name="Source"
-        rows={figures?.bySource.map(({ source, arrived, won }) => ({
-          id: source ?? "",
-          label: source ? capitalised(source) : "Not recorded",
-          arrived,
-          won,
-        }))}
-      />
-      <Breakdown
-        title="What people ask for"
-        subtitle="The last six months together."
-        name="Interest"
-        rows={figures?.byInterest.map(({ interest, arrived, won }) => ({
-          id: interest,
-          label: OPPORTUNITY_INTEREST_LABELS[interest] ?? interest,
-          arrived,
-          won,
-        }))}
-      />
-      <section className="px-4">
-        <SectionTitle as="h3">How fast we answer</SectionTitle>
-        <p className="text-muted-foreground">Opportunities that arrived in the last six months.</p>
-        {figures ? (
-          <div className="space-y-1 pt-2 text-lg font-semibold">
-            <p>{firstContactAfter(figures.hoursToFirstContact, figures.contactedCounted)}</p>
-            <p>{wonAfter(figures.daysToWon, figures.wonCounted)}</p>
-          </div>
-        ) : (
-          <p className="pt-3 text-destructive">{FIGURES_FAILED}</p>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function ByMonth({
-  months,
-  current,
-  label,
-}: Readonly<{ months: OpportunityMonthDto[] | undefined; current: string; label: (month: string) => string }>) {
+export async function ByMonthSection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const { range, current } = period
+  const months = (await opportunityFigures(range.from, range.to))?.months
   const busy = months && (months.some(({ arrived }) => arrived > 0) ? months : [])
+  const total = months && sumOpportunities(months)
+  const label = shortMonthLabel(period)
+  const longLabel = monthLabel(period)
+
   return (
-    <SummaryTable
+    <ReportCard
       title="Opportunities by month"
       subtitle="By the month they arrived, and where they stand today."
-      emptyMessage={NONE}
-      headers={["Month", "Arrived", "Won", "Lost", "Open", "Won share"]}
+      wide
+      link={{ href: "/community/opportunities", label: "Opportunities" }}
+      figure={total && `${total.arrived} arrived`}
+      figureNote={total && `${total.won} won, ${total.lost} lost`}
       chart={
-        busy && (
+        busy &&
+        hasBars(busy.map(({ arrived }) => ({ parts: [arrived] }))) && (
           <PairedBars
             unit="count"
             legend={["Arrived", "Won"]}
             rows={busy.map(({ month, arrived, won }) => ({
-              label: monthYear(month),
+              label: label(month),
+              longLabel: longLabel(month),
               first: arrived,
               second: won,
               unfinished: month === current,
@@ -82,15 +41,77 @@ function ByMonth({
           />
         )
       }
-      rows={busy?.map(({ month, arrived, won, lost, open }) => [
-        label(month),
-        String(arrived),
-        String(won),
-        String(lost),
-        String(open),
-        shareText(won, arrived),
-      ])}
+      table={{
+        headers: ["Month", "Arrived", "Won", "Lost", "Open", "Won share"],
+        rows: busy?.map(({ month, arrived, won, lost, open }) => [
+          longLabel(month),
+          String(arrived),
+          String(won),
+          String(lost),
+          String(open),
+          shareText(won, arrived),
+        ]),
+        emptyMessage: NONE,
+      }}
     />
+  )
+}
+
+export async function BySourceSection({ period: { range } }: Readonly<{ period: ReportPeriod }>) {
+  const figures = await opportunityFigures(range.from, range.to)
+  return (
+    <Breakdown
+      title="By source"
+      subtitle="How people found us, over the whole period together."
+      name="Source"
+      rows={figures?.bySource.map(({ source, arrived, won }) => ({
+        id: source ?? "",
+        label: source ? capitalised(source) : "Not recorded",
+        arrived,
+        won,
+      }))}
+    />
+  )
+}
+
+export async function ByInterestSection({ period: { range } }: Readonly<{ period: ReportPeriod }>) {
+  const figures = await opportunityFigures(range.from, range.to)
+  return (
+    <Breakdown
+      title="What people ask for"
+      subtitle="The whole period together."
+      name="Interest"
+      rows={figures?.byInterest.map(({ interest, arrived, won }) => ({
+        id: interest,
+        label: OPPORTUNITY_INTEREST_LABELS[interest] ?? interest,
+        arrived,
+        won,
+      }))}
+    />
+  )
+}
+
+export async function HowFastSection({ period: { range } }: Readonly<{ period: ReportPeriod }>) {
+  const figures = await opportunityFigures(range.from, range.to)
+  const arrived = figures?.months.some((month) => month.arrived > 0)
+
+  return (
+    <ReportCard
+      title="How fast we answer"
+      subtitle="Opportunities that arrived in this period."
+      wide
+      // There is never a list: only the message that takes the place of the figures.
+      table={arrived ? undefined : { headers: [], rows: figures && [], emptyMessage: NONE }}
+    >
+      {figures && arrived && (
+        <FigureRow
+          figures={[
+            firstContact(figures.hoursToFirstContact, figures.contactedCounted),
+            timeToWon(figures.daysToWon, figures.wonCounted),
+          ]}
+        />
+      )}
+    </ReportCard>
   )
 }
 
@@ -106,13 +127,12 @@ function Breakdown({
   rows: { id: string; label: string; arrived: number; won: number }[] | undefined
 }>) {
   return (
-    <SummaryTable
+    <ReportCard
       title={title}
       subtitle={subtitle}
-      emptyMessage={NONE}
-      headers={[name, "Arrived", "Won", "Won share"]}
       chart={
-        rows && (
+        rows &&
+        hasBars([{ parts: rows.map(({ arrived }) => arrived) }]) && (
           <RowBars
             unit="count"
             rows={rows.map(({ id, label, arrived, won }) => ({
@@ -124,7 +144,11 @@ function Breakdown({
           />
         )
       }
-      rows={rows?.map(({ label, arrived, won }) => [label, String(arrived), String(won), shareText(won, arrived)])}
+      table={{
+        headers: [name, "Arrived", "Won", "Won share"],
+        rows: rows?.map(({ label, arrived, won }) => [label, String(arrived), String(won), shareText(won, arrived)]),
+        emptyMessage: NONE,
+      }}
     />
   )
 }

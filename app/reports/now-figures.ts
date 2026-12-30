@@ -1,0 +1,104 @@
+import type { bookingTotals } from "@/app/booking/bookings/totals"
+import type { memberTotals } from "@/app/community/members/totals"
+import type { membershipTotals } from "@/app/community/memberships/totals"
+import { OPPORTUNITY_STAGE_LABELS, type OpportunityTotals } from "@/app/community/opportunities/opportunity-meta"
+import { formatAmount, formatHt } from "@/lib/format"
+import type { MembershipMovementDto } from "@/lib/service/HsService"
+import { addUp } from "./add-up"
+import { counted, percent } from "./figures-text"
+import type { NowFigure } from "./report-card"
+
+export const NOT_LOADED = { value: "–", note: "could not be loaded" }
+
+/** Unknown is not zero: a figure that did not load is a dash. */
+function figure(label: string, value: number | undefined, note: string): NowFigure {
+  return value === undefined ? { label, ...NOT_LOADED } : { label, value: formatAmount(value), note }
+}
+
+// Each takes null for stats that did not load.
+
+/** `movement` is the running month's, whose end is today. */
+export function peopleNow(
+  members: ReturnType<typeof memberTotals> | null,
+  memberships: ReturnType<typeof membershipTotals> | null,
+  movement: Pick<MembershipMovementDto, "activeAtEnd">[] | null,
+): NowFigure[] {
+  const peopleThisWeek = members?.weeks.at(-1)
+  const membershipsThisWeek = memberships?.weeks.at(-1)
+  const withCompany = members?.withCompany
+  const companyShare = members?.total && withCompany !== undefined ? `, ${percent(withCompany / members.total)} of all people` : ""
+
+  return [
+    figure("People", members?.total, "all time"),
+    figure("New people", peopleThisWeek?.created, "added this week"),
+    figure("Active members", members?.countFor("active"), "right now"),
+    figure("New members", peopleThisWeek?.joined, "first membership started this week"),
+    figure("Leads", members?.countFor("lead"), "right now, an open opportunity and nothing bought yet"),
+    figure("With a company", withCompany, `right now${companyShare}`),
+    figure("Active memberships", movement?.at(-1)?.activeAtEnd, "right now"),
+    figure("New memberships", membershipsThisWeek?.created, "added this week"),
+    figure("Pending", memberships?.countFor("pending"), "memberships not started yet, right now"),
+    figure("Starting", membershipsThisWeek?.starting, "memberships that start this week"),
+    figure("Ended memberships", memberships?.countFor("ended"), "all time"),
+    figure("Memberships", memberships?.total, "all time, day passes not counted"),
+  ]
+}
+
+export function opportunitiesNow(totals: OpportunityTotals | null): NowFigure[] {
+  const thisWeek = totals?.weeks.at(-1)
+  return [
+    figure("Open opportunities", totals?.open, "right now"),
+    figure("Tour or quote", totals?.engaged, "right now, of the open ones"),
+    { label: "Most sit in", ...(totals ? busiestStage(totals) : NOT_LOADED) },
+    {
+      label: "Expected value",
+      ...(totals ? { value: formatHt(addUp([totals.pipelineHt])), note: "right now, of the open ones" } : NOT_LOADED),
+    },
+    figure("New opportunities", thisWeek?.created, "this week"),
+    figure("Won", thisWeek?.won, "this week"),
+    { label: "Win rate", ...(totals ? winRate(totals) : NOT_LOADED) },
+    figure("Opportunities", totals?.total, "all time"),
+  ]
+}
+
+function busiestStage({ busiestOpen }: OpportunityTotals) {
+  return busiestOpen
+    ? {
+        value: OPPORTUNITY_STAGE_LABELS[busiestOpen.stage],
+        note: `right now, ${counted(busiestOpen.count, "opportunity", "opportunities")}`,
+      }
+    : { value: "–", note: "nothing open right now" }
+}
+
+function winRate({ winRate, won, lost }: OpportunityTotals) {
+  return winRate === null
+    ? { value: "–", note: "none won or lost yet" }
+    : { value: `${winRate}%`, note: `all time, ${won} won and ${lost} lost` }
+}
+
+export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): NowFigure[] {
+  const thisWeek = totals?.weeks.at(-1)
+  return [
+    figure("Bookings taken", thisWeek?.created, "this week"),
+    figure("Bookings starting", thisWeek?.starting, "this week"),
+    figure("Bookings", totals?.total, "all time"),
+    { label: "Busiest room", ...(totals ? busiestRoom(totals) : NOT_LOADED) },
+    {
+      label: "Booked value",
+      ...(totals
+        ? { value: formatHt(totals.bookedValueHt), note: "all time, cancelled ones included, 0 when paid with credits" }
+        : NOT_LOADED),
+    },
+    figure("Cancelled", totals?.countFor("cancelled"), "all time"),
+    {
+      label: "Value released",
+      ...(totals ? { value: formatHt(totals.valueFor("cancelled")), note: "all time, from cancelled bookings" } : NOT_LOADED),
+    },
+  ]
+}
+
+function busiestRoom({ busiestResource }: ReturnType<typeof bookingTotals>) {
+  return busiestResource
+    ? { value: busiestResource.name, note: `all time, ${counted(busiestResource.count, "booking")}` }
+    : { value: "–", note: "no room booked yet" }
+}

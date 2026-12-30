@@ -1,85 +1,86 @@
 import Link from "next/link"
-import { formatDayLabel, formatSum } from "@/lib/format"
+import { formatDayLabel, formatHt, formatSum } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import type { DayPassMonthDto, DayPassRegularDto } from "@/lib/service/HsService"
+import { hasBars } from "./bar-math"
 import { MonthBars } from "./bars"
 import { dayPassFigures } from "./figures"
-import { lastSixMonths, monthYear } from "./report-range"
-import { reportToday } from "./report-today"
-import { SummaryTable } from "./summary-table"
+import { sumPasses } from "./people"
+import { ReportCard } from "./report-card"
+import { monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
 
-export async function DayPassesSection() {
-  const { range, current, label } = lastSixMonths(await reportToday())
-  const [figures, timeZone] = await Promise.all([
-    dayPassFigures(range.from, range.to),
-    primaryTimeZone(),
-  ])
+const PASSES_HREF = "/community/passes"
 
-  return (
-    <div className="space-y-10">
-      <ByMonth months={figures?.months} current={current} label={label} />
-      <Regulars people={figures?.regulars} timeZone={timeZone} />
-    </div>
-  )
-}
-
-function ByMonth({
-  months,
-  current,
-  label,
-}: Readonly<{ months: DayPassMonthDto[] | undefined; current: string; label: (month: string) => string }>) {
+export async function DayPassesSection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const { range, current } = period
+  const months = (await dayPassFigures(range.from, range.to))?.months
   const busy = months && (months.some(({ sold }) => sold > 0) ? months : [])
+  const total = months && sumPasses(months)
+  const label = shortMonthLabel(period)
+  const longLabel = monthLabel(period)
+
   return (
-    <SummaryTable
+    <ReportCard
       title="Day passes"
       subtitle="By the day the pass is for. Passes cancelled before their day are not counted."
-      emptyMessage="No day passes in the last six months."
-      headers={["Month", "Sold", "Paid", "Income HT"]}
+      link={{ href: PASSES_HREF, label: "Day passes" }}
+      figure={total && `${total.sold} sold`}
+      figureNote={total && `${total.paid} paid, income ${formatHt(total.incomeHt)}`}
       chart={
-        busy && (
+        busy &&
+        hasBars(busy.map(({ sold }) => ({ parts: [sold] }))) && (
           <MonthBars
             unit="count"
             legend="Sold"
             rows={busy.map(({ month, sold }) => ({
-              label: monthYear(month),
+              label: label(month),
+              longLabel: longLabel(month),
               value: sold,
               unfinished: month === current,
             }))}
           />
         )
       }
-      rows={busy?.map(({ month, sold, paid, incomeHt }) => [
-        <Link key="month" href="/community/passes" prefetch={false} className="underline underline-offset-3">
-          {label(month)}
-        </Link>,
-        String(sold),
-        String(paid),
-        formatSum(incomeHt),
-      ])}
+      table={{
+        headers: ["Month", "Sold", "Paid", "Income HT"],
+        rows: busy?.map(({ month, sold, paid, incomeHt }) => [
+          <Link key="month" href={PASSES_HREF} prefetch={false} className="underline underline-offset-3">
+            {longLabel(month)}
+          </Link>,
+          String(sold),
+          String(paid),
+          formatSum(incomeHt),
+        ]),
+        emptyMessage: "No day passes in this period.",
+      }}
     />
   )
 }
 
-function Regulars({ people, timeZone }: Readonly<{ people: DayPassRegularDto[] | undefined; timeZone: string }>) {
+/** The last 30 days up to today: the period is only there to share the answer with the other card. */
+export async function RegularBuyersSection({ period: { range } }: Readonly<{ period: ReportPeriod }>) {
+  const [figures, timeZone] = await Promise.all([dayPassFigures(range.from, range.to), primaryTimeZone()])
+
   return (
-    <SummaryTable
-      title={people ? `Buying day passes often (${people.length})` : "Buying day passes often"}
-      subtitle="Three or more in the last 30 days and no membership today. At most 20 people are listed."
-      emptyMessage="Nobody bought three day passes in the last 30 days."
-      headers={["Person", "Bought in 30 days", "Paid HT", "Last visit"]}
-      rows={people?.map(({ memberId, memberName, bought, paidHt, lastCheckinAt }) => [
-        <Link
-          key="person"
-          href={`/community/members/${memberId}`}
-          prefetch={false}
-          className="underline underline-offset-3"
-        >
-          {memberName}
-        </Link>,
-        String(bought),
-        formatSum(paidHt),
-        lastCheckinAt ? formatDayLabel(lastCheckinAt, timeZone) : "Never",
-      ])}
+    <ReportCard
+      title="Regular day pass buyers"
+      subtitle="Now. Three or more in the last 30 days and no membership today. At most 20 people are listed."
+      table={{
+        headers: ["Person", "Bought in 30 days", "Paid HT", "Last visit"],
+        rows: figures?.regulars.map(({ memberId, memberName, bought, paidHt, lastCheckinAt }) => [
+          <Link
+            key="person"
+            href={`/community/members/${memberId}`}
+            prefetch={false}
+            className="underline underline-offset-3"
+          >
+            {memberName}
+          </Link>,
+          String(bought),
+          formatSum(paidHt),
+          lastCheckinAt ? formatDayLabel(lastCheckinAt, timeZone) : "Never",
+        ]),
+        emptyMessage: "Nobody bought three day passes in the last 30 days.",
+      }}
     />
   )
 }

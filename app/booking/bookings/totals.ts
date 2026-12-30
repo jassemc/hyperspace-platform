@@ -20,6 +20,7 @@ export function bookingTotals(stats: BookingStatsDto | null) {
     countFor: (status: string) => (stats ? (byStatus.get(status) ?? 0) : undefined),
     valueFor: (status: string) => valueByStatus.get(status) ?? 0,
     total: stats?.total,
+    bookedValueHt: stats?.bookedValueHt,
     busiestResource: busiest ? { name: busiest.name, count: busiest.count } : null,
   }
 }

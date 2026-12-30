@@ -5,18 +5,12 @@ import { PageTitle } from "@/components/page-title"
 import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
 import { BookingCards } from "./booking-cards"
-import { DayPassesSection } from "./day-passes-section"
-import { LeadCards } from "./lead-cards"
-import { MemberCards } from "./member-cards"
-import { MembershipCards } from "./membership-cards"
-import { MembershipSection } from "./membership-section"
 import { MoneyTab } from "./money-tab"
-import { MovementSection } from "./movement-section"
 import { OccupancySection } from "./occupancy-section"
 import { OpenSpaceSection } from "./open-space-section"
-import { OpportunitySections } from "./opportunity-sections"
+import { OpportunitiesTab } from "./opportunities-tab"
+import { PeopleTab } from "./people-tab"
 import { PeriodPicker } from "./period-picker"
-import { QuietMembersSection } from "./quiet-members-section"
 import { ReportNavigation } from "./report-navigation"
 import { activeChoice, readPeriod, readTab, type ReportPeriod, type ReportTab } from "./report-period"
 import { ReportTabs, TabSkeleton } from "./report-tabs"
@@ -24,7 +18,6 @@ import { reportToday } from "./report-today"
 import { RoomTypesSection } from "./room-types-section"
 import { RunningCostsTab } from "./running-costs-tab"
 import { TopRowTiles } from "./top-row-tiles"
-import { TrialDaysSection } from "./trial-days-section"
 
 export const metadata: Metadata = { title: "Reports" }
 
@@ -61,24 +54,9 @@ function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPerio
     case "running-costs":
       return <RunningCostsTab period={period} />
     case "people":
-      return (
-        <>
-          <Block><MemberCards /></Block>
-          <Block title="Memberships"><MembershipCards /></Block>
-          <Block><MovementSection /></Block>
-          <Block><QuietMembersSection /></Block>
-          <Block><MembershipSection /></Block>
-          <Block><TrialDaysSection /></Block>
-          <Block><DayPassesSection /></Block>
-        </>
-      )
+      return <PeopleTab period={period} />
     case "opportunities":
-      return (
-        <>
-          <Block><LeadCards /></Block>
-          <Block><OpportunitySections /></Block>
-        </>
-      )
+      return <OpportunitiesTab period={period} />
     case "space":
       return (
         <>

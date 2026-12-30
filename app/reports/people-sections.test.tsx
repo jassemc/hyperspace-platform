@@ -1,6 +1,7 @@
-import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { LOAD_FAILED } from "@/app/today/section"
+import { memberStats } from "@/app/community/members/stats"
+import { membershipStats } from "@/app/community/memberships/stats"
+import { opportunityStats } from "@/app/community/opportunities/stats"
 import {
   getAnalyticsMemberships,
   getAnalyticsDayPasses,
@@ -10,13 +11,11 @@ import {
   getAnalyticsTrialDays,
 } from "@/lib/service"
 import { MonthBars, PairedBars } from "./bars"
-import { DayPassesSection } from "./day-passes-section"
 import { FIGURES_FAILED } from "./figures-text"
-import { MembershipSection } from "./membership-section"
-import { MovementSection } from "./movement-section"
-import { OpportunitySections } from "./opportunity-sections"
-import { QuietMembersSection } from "./quiet-members-section"
-import { TrialDaysSection } from "./trial-days-section"
+import { OpportunitiesTab } from "./opportunities-tab"
+import { PeopleTab } from "./people-tab"
+import { readPeriod } from "./report-period"
+import { cardsOf, cells } from "./tab-markup"
 
 vi.mock("@/lib/service", () => ({
   getAnalyticsDayPasses: vi.fn(),
@@ -26,6 +25,15 @@ vi.mock("@/lib/service", () => ({
   getAnalyticsQuietMembers: vi.fn(),
   getAnalyticsTrialDays: vi.fn(),
 }))
+vi.mock("@/app/community/members/stats", async () => ({
+  ...(await import("@/app/community/members/totals")),
+  memberStats: vi.fn(),
+}))
+vi.mock("@/app/community/memberships/stats", async () => ({
+  ...(await import("@/app/community/memberships/totals")),
+  membershipStats: vi.fn(),
+}))
+vi.mock("@/app/community/opportunities/stats", () => ({ opportunityStats: vi.fn() }))
 // Drawn as they are, and what the month charts were given can be read.
 vi.mock("./bars", async (importOriginal) => {
   const bars = await importOriginal<typeof import("./bars")>()
@@ -33,249 +41,371 @@ vi.mock("./bars", async (importOriginal) => {
 })
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 
+const TODAY = "2026-10-15"
+const running = readPeriod("2026-09", "2026-10", TODAY)
+const over = readPeriod("2025-01", "2025-12", TODAY)
+
 const answer = (load: unknown, value: unknown) => vi.mocked(load as () => Promise<unknown>).mockResolvedValue(value)
-const html = async (section: () => Promise<React.ReactElement>) => renderToStaticMarkup(await section())
-/** The cells of each table's body, row by row. */
-const tables = (markup: string) =>
-  markup
-    .split("<tbody")
-    .slice(1)
-    .map((table) =>
-      [...table.split("</tbody>")[0].matchAll(/<tr.*?<\/tr>/g)].map(([row]) =>
-        [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) => cell.replace(/<[^>]+>/g, "")),
-      ),
-    )
+const fail = (load: unknown) => vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
+const opener = (Tab: typeof PeopleTab) => async (period = running) => {
+  const cards = await cardsOf(<Tab period={period} />)
+  return (title: string) => {
+    const markup = cards.get(title)
+    if (!markup) throw new Error(`No card "${title}" among ${[...cards.keys()].join(", ")}`)
+    return markup
+  }
+}
+const openPeople = opener(PeopleTab)
+const openOpportunities = opener(OpportunitiesTab)
+const layout = async (tab: React.ReactElement) =>
+  [...(await cardsOf(tab))].map(([title, markup]) => [title, markup.includes("xl:col-span-2") ? "wide" : "half"])
+const chart = (bars: typeof PairedBars | typeof MonthBars, first: string) =>
+  vi.mocked(bars as typeof PairedBars).mock.calls.map(([props]) => props).find(({ legend }) => [legend].flat()[0] === first)
+
+const movementMonth = (month: string, started: number, ended: number, activeAtEnd: number) => ({ month, started, ended, activeAtEnd })
 const quiet = (id: number, figures: object = {}) => ({
   memberId: `m${id}`, memberName: `Person ${id}`, planName: "Full time", lastCheckinAt: null, daysSince: 20, ...figures,
+})
+const trialMonth = (month: string, figures: object = {}) => ({
+  month, requested: 0, requestedCame: 0, came: 0, bought: 0, tookMembership: 0, repeats: 0, stillCounting: false, ...figures,
+})
+const regular = (id: number, figures: object = {}) => ({
+  memberId: `m${id}`, memberName: `Person ${id}`, bought: 3, paidHt: 0, lastCheckinAt: null, ...figures,
 })
 const noOpportunities = {
   months: [{ month: "2026-10", arrived: 0, won: 0, lost: 0, open: 0 }],
   bySource: [], byInterest: [], hoursToFirstContact: null, contactedCounted: 0, daysToWon: null, wonCounted: 0,
 }
 
-const trialMonth = (month: string, figures: object = {}) => ({
-  month, requested: 0, requestedCame: 0, came: 0, bought: 0, tookMembership: 0, repeats: 0, stillCounting: false, ...figures,
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ now: new Date(`${TODAY}T09:00:00Z`), toFake: ["Date"] })
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+  answer(memberStats, { total: 120, withCompany: 80, byStatus: [{ status: "active", count: 57 }], byWeek: [{ week: "2026-10-12", created: 3, joined: 2 }] })
+  answer(membershipStats, { total: 90, byStatus: [], byPlan: [], byBillTo: [], byWeek: [{ week: "2026-10-12", created: 5, starting: 0 }] })
+  answer(opportunityStats, { byStage: [{ stage: "new", count: 4, expectedValue: 240 }], bySource: [], byWeek: [] })
+  answer(getAnalyticsMembershipMovement, [movementMonth("2026-09", 5, 2, 12), movementMonth("2026-10", 1, 3, 11)])
+  answer(getAnalyticsMemberships, {
+    activeByPlan: [{ planName: "Full time", activeCount: 12 }, { planName: "Flex", activeCount: 3 }],
+    expiring: [{ companyName: null, memberName: "Person 1", planName: "Flex", endsAt: "2026-10-31" }],
+    churnByCohort: [{ cohort: "2025-03", started: 8, ended: 2, churnRate: 0.25 }],
+  })
+  answer(getAnalyticsQuietMembers, {
+    total: 2,
+    rows: [quiet(1, { daysSince: 40 }), quiet(2, { lastCheckinAt: "2026-10-05T23:30:00Z" })],
+  })
+  answer(getAnalyticsTrialDays, {
+    linkedSince: "2026-09-04",
+    months: [
+      trialMonth("2026-08", { requested: 8, requestedCame: 5, came: 6, bought: 3, tookMembership: 2, repeats: 1 }),
+      trialMonth("2026-09", { came: 4, stillCounting: true }),
+      trialMonth("2026-10", { requested: 2, stillCounting: true }),
+    ],
+  })
+  answer(getAnalyticsDayPasses, {
+    months: [
+      { month: "2026-09", sold: 14, paid: 11, incomeHt: 352.94 },
+      { month: "2026-10", sold: 2, paid: 0, incomeHt: 50.42 },
+    ],
+    regulars: [regular(1, { bought: 5, paidHt: 105.882, lastCheckinAt: "2026-10-05T23:30:00Z" }), regular(2)],
+  })
+  answer(getAnalyticsOpportunities, {
+    months: [
+      { month: "2026-09", arrived: 4, won: 0, lost: 2, open: 2 },
+      { month: "2026-10", arrived: 19, won: 6, lost: 3, open: 10 },
+    ],
+    bySource: [{ source: "website", arrived: 15, won: 6 }, { source: null, arrived: 4, won: 0 }],
+    byInterest: [{ interest: "free_day", arrived: 19, won: 6 }, { interest: "podcast_studio", arrived: 1, won: 0 }],
+    hoursToFirstContact: 5.2, contactedCounted: 14, daysToWon: 8.8, wonCounted: 6,
+  })
 })
-const inOctober = () => vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z"), toFake: ["Date"] })
-const regular = (id: number, figures: object = {}) => ({
-  memberId: `m${id}`, memberName: `Person ${id}`, bought: 3, paidHt: 0, lastCheckinAt: null, ...figures,
-})
-
-beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.useRealTimers())
 
-describe("memberships started and ended", () => {
-  it("writes the net change of each month", async () => {
-    answer(getAnalyticsMembershipMovement, [
-      { month: "2026-09", started: 5, ended: 2, activeAtEnd: 12 },
-      { month: "2026-10", started: 1, ended: 3, activeAtEnd: 11 },
-    ])
-    expect(tables(await html(MovementSection))).toEqual([
-      [["September 2026", "5", "2", "+3", "12"], ["October 2026", "1", "3", "-2", "11"]],
+describe("the People tab", () => {
+  it("pairs the half cards, so that none is left alone", async () => {
+    expect(await layout(<PeopleTab period={running} />)).toEqual([
+      ["Now", "wide"],
+      ["Active memberships by plan", "half"],
+      ["Memberships ending soon", "half"],
+      ["How many memberships end", "half"],
+      ["Quiet members (2)", "half"],
+      ["Memberships started and ended", "half"],
+      ["Trial days", "half"],
+      ["Day passes", "half"],
+      ["Regular day pass buyers", "half"],
     ])
   })
 
-  it("is empty without bars when there never was a membership", async () => {
-    answer(getAnalyticsMembershipMovement, [{ month: "2026-10", started: 0, ended: 0, activeAtEnd: 0 }])
-    const markup = await html(MovementSection)
-    expect(tables(markup)).toEqual([[["No memberships in the last six months."]]])
-    expect(markup).not.toContain('aria-hidden="true"')
+  it("keeps every card about now as it is when the period is another one", async () => {
+    const before = await openPeople()
+    vi.mocked(getAnalyticsMembershipMovement as unknown as (query: { from: string }) => Promise<unknown>).mockImplementation(
+      async ({ from }) => (from === "2026-10-01" ? [movementMonth("2026-10", 1, 3, 11)] : [movementMonth("2025-01", 9, 0, 9)]),
+    )
+    const after = await openPeople(over)
+    for (const title of [
+      "Now", "Active memberships by plan", "Memberships ending soon", "How many memberships end", "Quiet members (2)", "Regular day pass buyers",
+    ]) {
+      expect(after(title)).toBe(before(title))
+    }
+    expect(after("Memberships started and ended")).toContain(">+9</p>")
   })
-})
 
-describe("quiet members", () => {
-  it("links each person, and writes the day of the last check-in in the space's own zone", async () => {
-    answer(getAnalyticsQuietMembers, {
-      total: 2,
-      rows: [quiet(1, { daysSince: 40 }), quiet(2, { lastCheckinAt: "2026-10-05T23:30:00Z" })],
-    })
-    const markup = await html(QuietMembersSection)
-    expect(markup).toContain("Quiet members (2)")
+  it("asks for the days of the period, and for what is now without them", async () => {
+    await openPeople(over)
+    const range = { from: "2025-01-01", to: "2025-12-31" }
+    expect(getAnalyticsTrialDays).toHaveBeenCalledExactlyOnceWith(range)
+    for (const [query] of vi.mocked(getAnalyticsDayPasses).mock.calls) expect(query).toEqual(range)
+    expect(vi.mocked(getAnalyticsMembershipMovement).mock.calls.map(([query]) => query)).toEqual(
+      expect.arrayContaining([range, { from: "2026-10-01", to: TODAY }]),
+    )
+    expect(getAnalyticsQuietMembers).toHaveBeenCalledExactlyOnceWith({ days: 14 })
+    for (const [query] of vi.mocked(getAnalyticsMemberships).mock.calls) expect(query).toEqual({ expiringWithinDays: 30 })
+    expect(memberStats).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined, undefined)
+    expect(membershipStats).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined, undefined, undefined, "false")
+  })
+
+  it("says Now at the start of each list about now", async () => {
+    const card = await openPeople()
+    for (const title of [
+      "Active memberships by plan", "Memberships ending soon", "How many memberships end", "Quiet members (2)", "Regular day pass buyers",
+    ]) {
+      expect(card(title)).toMatch(/<p[^>]*>Now\. /)
+    }
+  })
+
+  it("draws the active memberships as counts, not money", async () => {
+    const markup = (await openPeople())("Active memberships by plan")
+    expect(cells(markup)).toEqual([["Full time", "12"], ["Flex", "3"]])
+    const [bars] = markup.split("<table")
+    expect([...bars.matchAll(/tabular-nums">([^<]*)</g)].map(([, figure]) => figure)).toEqual(["12", "3"])
+    expect(markup).not.toContain("TND")
+  })
+
+  it("lists who ends soon, and how many memberships of each month ended", async () => {
+    const card = await openPeople()
+    expect(cells(card("Memberships ending soon"))[0].slice(0, 2)).toEqual(["Person 1", "Flex"])
+    expect(cells(card("Memberships ending soon"))[0][2]).toMatch(/^Sat,? 31 Oct 2026$/)
+    expect(cells(card("How many memberships end"))).toEqual([["March 2025", "8", "2", "25%"]])
+  })
+
+  it("links each quiet person, and writes the day of the last check-in in the space's own zone", async () => {
+    const markup = (await openPeople())("Quiet members (2)")
     expect(markup).toContain('href="/community/members/m1"')
     expect(markup).not.toContain("longest away")
-    expect(markup).toContain(
-      "Days count from the last check-in, or from the start of the membership if that is later.",
-    )
-    const [[never, came]] = tables(markup)
+    expect(markup).toContain("Days count from the last check-in, or from the start of the membership if that is later.")
+    const [never, came] = cells(markup)
     expect(never).toEqual(["Person 1", "Full time", "Never", "40"])
     expect(came[2]).toMatch(/^Tue,? 6 Oct 2026$/)
   })
 
   it("says when only the 50 longest away are shown", async () => {
     answer(getAnalyticsQuietMembers, { total: 63, rows: Array.from({ length: 50 }, (_, i) => quiet(i)) })
-    const markup = await html(QuietMembersSection)
-    expect(markup).toContain("Quiet members (63)")
-    expect(markup).toContain("Showing the 50 longest away.")
+    expect((await openPeople())("Quiet members (63)")).toContain("Showing the 50 longest away.")
   })
 
-  it("says so when nobody is quiet", async () => {
-    answer(getAnalyticsQuietMembers, { total: 0, rows: [] })
-    expect(tables(await html(QuietMembersSection))).toEqual([[["No member is quiet right now."]]])
-  })
-})
-
-describe("active memberships by plan", () => {
-  it("draws counts, not money", async () => {
-    answer(getAnalyticsMemberships, {
-      activeByPlan: [{ planName: "Full time", activeCount: 12 }, { planName: "Flex", activeCount: 3 }],
-      expiring: [],
-      churnByCohort: [],
-    })
-    const markup = await html(MembershipSection)
-    const [bars] = markup.split("<table")
-    expect([...bars.matchAll(/tabular-nums">([^<]*)</g)].map(([, figure]) => figure)).toEqual(["12", "3"])
-    expect(markup).not.toContain("TND")
-  })
-})
-
-describe("what becomes of opportunities", () => {
-  it("writes the months, the sources, the interests and the two averages", async () => {
-    answer(getAnalyticsOpportunities, {
-      months: [{ month: "2026-10", arrived: 19, won: 6, lost: 3, open: 10 }],
-      bySource: [{ source: "website", arrived: 15, won: 6 }, { source: null, arrived: 4, won: 0 }],
-      byInterest: [{ interest: "free_day", arrived: 19, won: 6 }, { interest: "podcast_studio", arrived: 1, won: 0 }],
-      hoursToFirstContact: 5.2, contactedCounted: 14, daysToWon: 8.8, wonCounted: 6,
-    })
-    const markup = await html(OpportunitySections)
-    expect(tables(markup)).toEqual([
-      [["October 2026", "19", "6", "3", "10", "32%"]],
-      [["Website", "15", "6", "40%"], ["Not recorded", "4", "0", "0%"]],
-      [["Free trial day", "19", "6", "32%"], ["podcast_studio", "1", "0", "0%"]],
+  it("writes the net change of each month and of the period", async () => {
+    const markup = (await openPeople())("Memberships started and ended")
+    expect(markup).toContain(">+1</p>")
+    expect(markup).toContain(">6 started, 5 ended</p>")
+    expect(cells(markup)).toEqual([
+      ["September 2026", "5", "2", "+3", "12"],
+      ["October 2026, so far", "1", "3", "-2", "11"],
     ])
-    expect(markup).toContain("40% won")
-    expect(markup).not.toContain("TND")
-    expect(markup).toContain("First contact after 5 hours on average (14 opportunities, counted since this was added)")
-    expect(markup).toContain("Won after 9 days on average (6 opportunities)")
   })
 
-  it("is empty in plain words, without bars", async () => {
-    answer(getAnalyticsOpportunities, noOpportunities)
-    const markup = await html(OpportunitySections)
-    const none = [["No opportunity arrived in the last six months."]]
-    expect(tables(markup)).toEqual([none, none, none])
-    expect(markup).not.toContain('aria-hidden="true"')
-    expect(markup).toContain("No opportunity has been answered since this was added.")
-    expect(markup).toContain("No opportunity of the last six months has been won.")
+  it("leaves the table open for months where nothing started or ended", async () => {
+    answer(getAnalyticsMembershipMovement, [movementMonth("2026-10", 0, 0, 7)])
+    const markup = (await openPeople())("Memberships started and ended")
+    expect(cells(markup)).toEqual([["October 2026, so far", "0", "0", "0", "7"]])
+    expect(markup).not.toContain("<details")
   })
-})
 
-describe("trial days", () => {
-  beforeEach(inOctober)
-
-  it("writes each month in the order of the headers, and says which are still counting", async () => {
-    answer(getAnalyticsTrialDays, {
-      linkedSince: "2026-09-04",
-      months: [
-        trialMonth("2026-08", { requested: 8, requestedCame: 5, came: 6, bought: 3, tookMembership: 2, repeats: 1 }),
-        trialMonth("2026-09", { came: 4, stillCounting: true }),
-        trialMonth("2026-10", { requested: 2, stillCounting: true }),
-      ],
-    })
-    const markup = await html(TrialDaysSection)
+  it("writes each month of trial days in the order of the headers, and says which are still counting", async () => {
+    const markup = (await openPeople())("Trial days")
     expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
       "Month", "Asked on the website", "Of those came", "Came on a trial day", "Bought within 30 days", "Took a membership",
       "Second trial days",
     ])
-    expect(tables(markup)).toEqual([
-      [
-        ["August 2026", "8", "5", "6", "3", "2", "1"],
-        ["September 2026, still counting", "0", "0", "4", "0", "0", "0"],
-        ["October 2026, still counting", "2", "0", "0", "0", "0", "0"],
-      ],
+    expect(cells(markup)).toEqual([
+      ["August 2026", "8", "5", "6", "3", "2", "1"],
+      ["September 2026, still counting", "0", "0", "4", "0", "0", "0"],
+      ["October 2026, still counting", "2", "0", "0", "0", "0", "0"],
     ])
-    expect(markup).toContain('aria-hidden="true"')
-    expect(vi.mocked(PairedBars).mock.lastCall?.[0]).toEqual({
+    expect(chart(PairedBars, "Came on a trial day")).toEqual({
       unit: "count",
       legend: ["Came on a trial day", "Bought within 30 days"],
       rows: [
-        { label: "August 2026", first: 6, second: 3, unfinished: false },
-        { label: "September 2026", first: 4, second: 0, unfinished: false },
-        { label: "October 2026", first: 0, second: 0, unfinished: true },
+        { label: "Aug", longLabel: "August 2026", first: 6, second: 3, unfinished: false },
+        { label: "Sep", longLabel: "September 2026", first: 4, second: 0, unfinished: false },
+        { label: "Oct", longLabel: "October 2026, so far", first: 0, second: 0, unfinished: true },
       ],
     })
-    expect(getAnalyticsTrialDays).toHaveBeenCalledWith({ from: "2026-05-01", to: "2026-10-15" })
   })
 
-  const subtitle =
-    "Counted when staff choose Trial day at check-in. A trial checked in as Visitor is missed."
+  const subtitle = "Counted when staff choose Trial day at check-in. A trial checked in as Visitor is missed."
   it.each([
     ["2026-09-04", `>${subtitle} Requests are linked to their trial day since 4 Sept 2026.<`],
     [null, `>${subtitle}<`],
   ])("says since when requests are linked: %s", async (linkedSince, text) => {
     answer(getAnalyticsTrialDays, { linkedSince, months: [trialMonth("2026-10", { came: 1 })] })
-    expect(await html(TrialDaysSection)).toContain(text)
+    expect((await openPeople())("Trial days")).toContain(text)
   })
 
-  it("keeps a month with requests nobody came for", async () => {
+  it("keeps a month with requests nobody came for, with its table open", async () => {
     answer(getAnalyticsTrialDays, { linkedSince: null, months: [trialMonth("2026-08", { requested: 2 })] })
-    expect(tables(await html(TrialDaysSection))).toEqual([[["August 2026", "2", "0", "0", "0", "0", "0"]]])
+    const markup = (await openPeople())("Trial days")
+    expect(cells(markup)).toEqual([["August 2026", "2", "0", "0", "0", "0", "0"]])
+    expect(markup).not.toContain("<details")
   })
 
-  it("is empty without bars", async () => {
-    answer(getAnalyticsTrialDays, { linkedSince: null, months: [trialMonth("2026-10", { stillCounting: true })] })
-    const markup = await html(TrialDaysSection)
-    expect(tables(markup)).toEqual([[["Nobody asked for a trial day or came on one in the last six months."]]])
-    expect(markup).not.toContain('aria-hidden="true"')
-  })
-})
-
-describe("day passes", () => {
-  beforeEach(inOctober)
-
-  it("writes the months, and who keeps buying", async () => {
-    answer(getAnalyticsDayPasses, {
-      months: [
-        { month: "2026-09", sold: 14, paid: 11, incomeHt: 352.94 },
-        { month: "2026-10", sold: 2, paid: 0, incomeHt: 50.42 },
-      ],
-      regulars: [regular(1, { bought: 5, paidHt: 105.882, lastCheckinAt: "2026-10-05T23:30:00Z" }), regular(2)],
-    })
-    const markup = await html(DayPassesSection)
-    const [months, [often, never]] = tables(markup)
-    expect(months).toEqual([
+  it("adds up the day passes of the period", async () => {
+    const markup = (await openPeople())("Day passes")
+    expect(markup).toContain(">16 sold</p>")
+    expect(markup).toContain(">11 paid, income 403.36 TND HT</p>")
+    expect(cells(markup)).toEqual([
       ["September 2026", "14", "11", "352.94 TND"],
       ["October 2026, so far", "2", "0", "50.42 TND"],
     ])
-    expect(vi.mocked(MonthBars).mock.lastCall?.[0]).toEqual({
+    expect(chart(MonthBars, "Sold")).toEqual({
       unit: "count",
       legend: "Sold",
       rows: [
-        { label: "September 2026", value: 14, unfinished: false },
-        { label: "October 2026", value: 2, unfinished: true },
+        { label: "Sep", longLabel: "September 2026", value: 14, unfinished: false },
+        { label: "Oct", longLabel: "October 2026, so far", value: 2, unfinished: true },
       ],
     })
-    expect(markup.match(/href="\/community\/passes"/g)).toHaveLength(2)
-    expect(markup).toContain("Buying day passes often (2)")
+    expect(markup.split("<tbody")[1].match(/href="\/community\/passes"/g)).toHaveLength(2)
+  })
+
+  it("lists who keeps buying day passes", async () => {
+    const markup = (await openPeople())("Regular day pass buyers")
+    expect(markup).toContain("in the last 30 days")
     expect(markup).toContain('href="/community/members/m1"')
+    const [often, never] = cells(markup)
     expect(often.slice(0, 3)).toEqual(["Person 1", "5", "105.882 TND"])
     expect(often[3]).toMatch(/^Tue,? 6 Oct 2026$/)
     expect(never).toEqual(["Person 2", "3", "0 TND", "Never"])
   })
 
-  it("is empty in plain words, without bars", async () => {
+  it("says so when there is nothing to show, without bars or a table", async () => {
+    answer(getAnalyticsMembershipMovement, [movementMonth("2026-10", 0, 0, 0)])
+    answer(getAnalyticsMemberships, { activeByPlan: [], expiring: [], churnByCohort: [] })
+    answer(getAnalyticsQuietMembers, { total: 0, rows: [] })
+    answer(getAnalyticsTrialDays, { linkedSince: null, months: [trialMonth("2026-10", { stillCounting: true })] })
     answer(getAnalyticsDayPasses, { months: [{ month: "2026-10", sold: 0, paid: 0, incomeHt: 0 }], regulars: [] })
-    const markup = await html(DayPassesSection)
-    expect(tables(markup)).toEqual([
-      [["No day passes in the last six months."]],
-      [["Nobody bought three day passes in the last 30 days."]],
-    ])
-    expect(markup).toContain("Buying day passes often (0)")
-    expect(markup).not.toContain('aria-hidden="true"')
+    const card = await openPeople()
+    for (const [title, message] of [
+      ["Active memberships by plan", "No active memberships."],
+      ["Memberships ending soon", "None end in the next 30 days."],
+      ["How many memberships end", "No memberships yet."],
+      ["Quiet members (0)", "No member is quiet right now."],
+      ["Memberships started and ended", "No memberships in this period."],
+      ["Trial days", "Nobody asked for a trial day or came on one in this period."],
+      ["Day passes", "No day passes in this period."],
+      ["Regular day pass buyers", "Nobody bought three day passes in the last 30 days."],
+    ]) {
+      expect(card(title)).toContain(message)
+      expect(card(title)).not.toMatch(/<table|aria-hidden|NaN/)
+    }
+    expect(card("Memberships started and ended")).toContain(">0</p>")
+  })
+
+  it.each([
+    [["Active memberships by plan", "Memberships ending soon", "How many memberships end"], getAnalyticsMemberships],
+    [["Quiet members"], getAnalyticsQuietMembers],
+    [["Memberships started and ended"], getAnalyticsMembershipMovement],
+    [["Trial days"], getAnalyticsTrialDays],
+    [["Day passes", "Regular day pass buyers"], getAnalyticsDayPasses],
+  ])("says that %s could not be loaded, never that it is empty, and keeps the others", async (titles, load) => {
+    fail(load)
+    const cards = await cardsOf(<PeopleTab period={running} />)
+    for (const title of titles) {
+      expect(cards.get(title)).toContain(FIGURES_FAILED)
+      expect(cards.get(title)).not.toMatch(/<table|<p[^>]*font-extrabold/)
+    }
+    expect([...cards.values()].filter((markup) => markup.includes(FIGURES_FAILED))).toHaveLength(titles.length)
+  })
+
+  it("keeps the figures of now that did load", async () => {
+    answer(memberStats, null)
+    fail(getAnalyticsMembershipMovement)
+    const now = (await openPeople())("Now")
+    expect(now.match(/could not be loaded/g)).toHaveLength(7)
+    expect(now).toMatch(/New memberships<\/dt><dd[^>]*>5<\/dd>/)
   })
 })
 
-it.each([
-  ["Trial days", TrialDaysSection, getAnalyticsTrialDays, 1],
-  ["Buying day passes often", DayPassesSection, getAnalyticsDayPasses, 2],
-  ["Memberships started and ended", MovementSection, getAnalyticsMembershipMovement, 1],
-  ["Quiet members", QuietMembersSection, getAnalyticsQuietMembers, 1],
-  ["How fast we answer", OpportunitySections, getAnalyticsOpportunities, 3],
-])("says that %s could not be loaded, never that it is empty", async (title, section, load, blocks) => {
-  vi.spyOn(console, "warn").mockImplementation(() => {})
-  vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
-  const markup = await html(section)
-  expect(markup).toContain(title)
-  expect(markup.split(LOAD_FAILED)).toHaveLength(blocks + 1)
-  expect(markup.includes(FIGURES_FAILED)).toBe(section === OpportunitySections)
-  expect(markup).not.toContain("<table")
+describe("the Opportunities tab", () => {
+  it("leaves no half card alone", async () => {
+    expect(await layout(<OpportunitiesTab period={running} />)).toEqual([
+      ["Now", "wide"],
+      ["Opportunities by month", "wide"],
+      ["By source", "half"],
+      ["What people ask for", "half"],
+      ["How fast we answer", "wide"],
+    ])
+  })
+
+  it("asks for the days of the period only, and keeps Now as it is", async () => {
+    const before = await openOpportunities()
+    vi.mocked(getAnalyticsOpportunities).mockClear()
+    const after = await openOpportunities(over)
+    for (const [query] of vi.mocked(getAnalyticsOpportunities).mock.calls) {
+      expect(query).toEqual({ from: "2025-01-01", to: "2025-12-31" })
+    }
+    expect(after("Now")).toBe(before("Now"))
+    expect(after("Now")).toContain("240 TND HT")
+    expect(opportunityStats).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, undefined)
+  })
+
+  it("adds up the months to the figure of the card", async () => {
+    const markup = (await openOpportunities())("Opportunities by month")
+    const rows = cells(markup)
+    expect(rows).toEqual([
+      ["September 2026", "4", "0", "2", "2", "0%"],
+      ["October 2026, so far", "19", "6", "3", "10", "32%"],
+    ])
+    expect(markup).toContain(`>${rows.reduce((sum, row) => sum + Number(row[1]), 0)} arrived</p>`)
+    expect(markup).toContain(">6 won, 5 lost</p>")
+  })
+
+  it("writes the sources and the interests with their share won", async () => {
+    const card = await openOpportunities()
+    expect(cells(card("By source"))).toEqual([["Website", "15", "6", "40%"], ["Not recorded", "4", "0", "0%"]])
+    expect(card("By source")).toContain("40% won")
+    expect(cells(card("What people ask for"))).toEqual([["Free trial day", "19", "6", "32%"], ["podcast_studio", "1", "0", "0%"]])
+  })
+
+  it("says how fast opportunities are answered and won", async () => {
+    const markup = (await openOpportunities())("How fast we answer")
+    for (const text of [">5 hours<", ">on average, over 14 opportunities, counted since this was added<", ">9 days<", ">on average, over 6 opportunities<"]) {
+      expect(markup).toContain(text)
+    }
+  })
+
+  it("is empty in plain words, without bars or a table", async () => {
+    answer(getAnalyticsOpportunities, noOpportunities)
+    const card = await openOpportunities()
+    for (const title of ["Opportunities by month", "By source", "What people ask for", "How fast we answer"]) {
+      expect(card(title)).toContain("No opportunity arrived in this period.")
+      expect(card(title)).not.toMatch(/<table|aria-hidden|NaN|–/)
+    }
+  })
+
+  it("says that the period could not be loaded, and keeps Now", async () => {
+    fail(getAnalyticsOpportunities)
+    const card = await openOpportunities()
+    for (const title of ["Opportunities by month", "By source", "What people ask for", "How fast we answer"]) {
+      expect(card(title)).toContain(FIGURES_FAILED)
+      expect(card(title)).not.toMatch(/<table|No opportunity|<p[^>]*font-extrabold/)
+    }
+    expect(card("Now")).toContain("240 TND HT")
+  })
+
+  it("puts dashes in Now when its own figures did not load", async () => {
+    answer(opportunityStats, null)
+    const card = await openOpportunities()
+    expect(card("Now").match(/could not be loaded/g)).toHaveLength(8)
+    expect(card("Opportunities by month")).toContain("23 arrived")
+  })
 })

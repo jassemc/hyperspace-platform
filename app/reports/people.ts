@@ -1,4 +1,7 @@
+import type { DayPassMonthDto, MembershipMovementDto, OpportunityMonthDto } from "@/lib/service/HsService"
+import { addUp } from "./add-up"
 import { counted } from "./figures-text"
+import type { NowFigure } from "./report-card"
 
 /** Rounded before the unit is chosen, so it never reads "60 minutes" or "24 hours". */
 export function duration(hours: number | null): string {
@@ -11,12 +14,39 @@ export function duration(hours: number | null): string {
 
 const opportunities = (count: number) => counted(count, "opportunity", "opportunities")
 
-export function firstContactAfter(hours: number | null, contacted: number): string {
-  if (hours === null) return "No opportunity has been answered since this was added."
-  return `First contact after ${duration(hours)} on average (${opportunities(contacted)}, counted since this was added)`
+export function firstContact(hours: number | null, contacted: number): NowFigure {
+  return {
+    label: "First contact after",
+    value: duration(hours),
+    note:
+      hours === null
+        ? "none has been answered since this was added"
+        : `on average, over ${opportunities(contacted)}, counted since this was added`,
+  }
 }
 
-export function wonAfter(days: number | null, won: number): string {
-  if (days === null) return "No opportunity of the last six months has been won."
-  return `Won after ${duration(days * 24)} on average (${opportunities(won)})`
+export function timeToWon(days: number | null, won: number): NowFigure {
+  return {
+    label: "Won after",
+    value: duration(days === null ? null : days * 24),
+    note: days === null ? "none has been won yet" : `on average, over ${opportunities(won)}`,
+  }
 }
+
+export function sumMovement(months: Pick<MembershipMovementDto, "started" | "ended">[]) {
+  const started = addUp(months.map((month) => month.started))
+  const ended = addUp(months.map((month) => month.ended))
+  return { started, ended, net: started - ended }
+}
+
+export const sumOpportunities = (months: Pick<OpportunityMonthDto, "arrived" | "won" | "lost">[]) => ({
+  arrived: addUp(months.map(({ arrived }) => arrived)),
+  won: addUp(months.map(({ won }) => won)),
+  lost: addUp(months.map(({ lost }) => lost)),
+})
+
+export const sumPasses = (months: Pick<DayPassMonthDto, "sold" | "paid" | "incomeHt">[]) => ({
+  sold: addUp(months.map(({ sold }) => sold)),
+  paid: addUp(months.map(({ paid }) => paid)),
+  incomeHt: addUp(months.map(({ incomeHt }) => incomeHt)),
+})
