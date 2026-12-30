@@ -14,7 +14,7 @@ import type { LocationDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { checkInAction } from "./actions"
-import { FreeVisits, useVisitHistory } from "./visit-hints"
+import { FreeVisits, FullNow, useSeats, useVisitHistory } from "./visit-hints"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
 const PROBLEMS: Record<string, string> = {
@@ -81,6 +81,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const earlier = when === "earlier"
   const wrong = earlier ? visitProblem({ from, to }, now) : null
   const history = useVisitHistory(member?.id)
+  const seats = useSeats(now.slice(0, 10), askLocation ? locationId : undefined)
   const again = againFor !== "" && againFor === member?.id
   const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
   const missing = chooseFirst([
@@ -181,6 +182,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
       {member && (
         <FreeVisits history={history} trial={basis === "trial"} again={again} onAgain={(next) => setAgainFor(next ? member.id : "")} />
       )}
+      {!earlier && <FullNow seats={seats} />}
     </FormDialog>
   )
 }

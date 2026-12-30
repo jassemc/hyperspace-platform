@@ -4,8 +4,9 @@ import { useEffect, useState } from "react"
 import { CheckField } from "@/components/form/fields"
 import { Notice } from "@/components/form/notice"
 import { formatDate } from "@/lib/format"
-import { getVisitHistory } from "@/lib/service"
-import type { VisitHistoryDto } from "@/lib/service/HsService"
+import { getSeats, getVisitHistory } from "@/lib/service"
+import type { SeatsDto, VisitHistoryDto } from "@/lib/service/HsService"
+import { fullNow } from "./seats"
 
 /** Undefined while it loads, null when it could not be read. */
 function useAnswer<T>(key: string | null, load: () => Promise<T>): T | null | undefined {
@@ -30,6 +31,10 @@ function useAnswer<T>(key: string | null, load: () => Promise<T>): T | null | un
 
 export const useVisitHistory = (memberId: string | undefined) =>
   useAnswer<VisitHistoryDto>(memberId ?? null, () => getVisitHistory({ memberId: memberId ?? "" }))
+
+/** `day` is the first day somebody would come. */
+export const useSeats = (day: string, locationId?: string) =>
+  useAnswer<SeatsDto>(day && `${day} ${locationId ?? ""}`, () => getSeats({ from: day, locationId: locationId || undefined }))
 
 const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`)
 
@@ -63,4 +68,10 @@ export function FreeVisits({
       </CheckField>
     </div>
   )
+}
+
+/** Said when every seat of the open space is taken right now. */
+export function FullNow({ seats }: Readonly<{ seats: SeatsDto | null | undefined }>) {
+  const text = seats && fullNow(seats)
+  return text ? <Notice>{text} You can still check them in.</Notice> : null
 }

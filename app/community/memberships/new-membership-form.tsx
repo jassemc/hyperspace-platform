@@ -17,6 +17,9 @@ import { businessToday, formatPriceHt } from "@/lib/format"
 import { getListMembers, getListPlans } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction } from "./actions"
+import { fullForPlan } from "@/app/booking/checkins/seats"
+import { useSeats } from "@/app/booking/checkins/visit-hints"
+import { Notice } from "@/components/form/notice"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
 import { openEnd, runs } from "./membership-dates"
@@ -98,6 +101,8 @@ export function NewMembershipForm({
       })
     : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
+  const seats = useSeats(startsAt)
+  const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"
   const credits = useCreditBookings(
     customer && memberId && plan && startsAt
@@ -171,6 +176,8 @@ export function NewMembershipForm({
               startsAt={startsAt}
             />
           )}
+
+          {full && <Notice>{full} You can still sell it.</Notice>}
 
           <div className="grid gap-5 sm:grid-cols-2">
             <DayField label="First day" name="startsAt" value={startsAt} onChange={changeStart} />
