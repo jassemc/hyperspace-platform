@@ -5,19 +5,21 @@ import { CustomerPicker, openingCustomer } from "@/components/form/customer-pick
 import { Choices, Field, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
+import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
+import { Notice } from "@/components/form/notice"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { DateTimeField } from "@/components/pickers/date-time-field"
-import type { ActionState } from "@/lib/action-state"
 import { getListLocations } from "@/lib/service"
 import type { LocationDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
-import { checkInAction } from "./actions"
+import { checkInAction, type CheckInState } from "./actions"
 import { FreeVisits, FullNow, useSeats, useVisitHistory } from "./visit-hints"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
 const PROBLEMS: Record<string, string> = {
+  member_email_taken: EMAIL_TAKEN,
   already_checked_in: "They are already checked in. Check them out first.",
   outside_opening_hours:
     "The space is closed at that time and their plan does not cover it. Choose Visitor or Trial day to let them in anyway.",
@@ -47,14 +49,14 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
   const [when, setWhen] = useState<"now" | "earlier">("now")
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
-  const [basis, setBasis] = useState(defaultBasis)
+  const [chosenBasis, setBasis] = useState(defaultBasis)
   // Whom the tick for another trial day was for.
   const [againFor, setAgainFor] = useState("")
   const [locations, setLocations] = useState<LocationDto[]>([])
   const [locationsFailed, setLocationsFailed] = useState(false)
   const [locationId, setLocationId] = useState("")
 
-  const { save, pending, error } = useFormSave<ActionState>({
+  const { save, pending, error, state } = useFormSave<CheckInState>({
     action: checkInAction,
     done: member ? `${member.title} is checked in` : "Checked in",
     problems: PROBLEMS,
@@ -82,7 +84,10 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
   const now = toWallClock(new Date().toISOString(), timeZone)
   const earlier = when === "earlier"
   const wrong = earlier ? visitProblem({ from, to }, now) : null
-  const history = useVisitHistory(member?.id)
+  // Somebody new holds no plan and no credits, and has no visits to look up.
+  const isNew = Boolean(member?.person)
+  const basis = isNew && chosenBasis === "plan" ? "trial" : chosenBasis
+  const history = useVisitHistory(isNew ? undefined : member?.id)
   const seats = useSeats(now.slice(0, 10), askLocation ? locationId : undefined)
   const again = againFor !== "" && againFor === member?.id
   const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
@@ -102,12 +107,13 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
         <SaveBlock
           label={earlier && to ? "Record visit" : "Check in"}
           pending={pending}
-          missing={missing ?? wrong?.from ?? wrong?.to ?? (secondTrial ? "Tick that they get another trial day, or choose something else." : null)}
+          missing={missing ?? newPersonGap(member?.person) ?? wrong?.from ?? wrong?.to ?? (secondTrial ? "Tick that they get another trial day, or choose something else." : null)}
           error={error}
         />
       }
     >
-      <CustomerPicker only="member" value={member} onChange={setMember} />
+      <CustomerPicker only="member" addNew value={member} onChange={setMember} />
+      {isNew && error && state.onRecord && <Notice>They are on record under People now, but not checked in yet.</Notice>}
 
       {askLocation && (
         <SelectField name="locationId" label="Location" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
@@ -175,13 +181,14 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
         value={basis}
         onChange={setBasis}
         options={[
-          { value: "plan", label: "Their plan", detail: "Or a half-day credit" },
+          ...(isNew ? [] : [{ value: "plan" as const, label: "Their plan", detail: "Or a half-day credit" }]),
           { value: "visitor", label: "Visitor", detail: "Takes nothing from a plan" },
           { value: "trial", label: "Trial day", detail: "Takes nothing from a plan" },
         ]}
-        className="sm:grid-cols-3"
+        className={isNew ? "sm:grid-cols-2" : "sm:grid-cols-3"}
       />
-      {member && (
+      {isNew && <Notice warn={false}>This visit is free. If they pay for the day, use “Sell a pass” on the Check-ins page instead.</Notice>}
+      {member && !isNew && (
         <FreeVisits history={history} trial={basis === "trial"} again={again} onAgain={(next) => setAgainFor(next ? member.id : "")} />
       )}
       {!earlier && <FullNow seats={seats} />}
