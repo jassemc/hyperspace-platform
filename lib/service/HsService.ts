@@ -2685,7 +2685,7 @@ export interface MembershipDto {
    */
   nextRenewalAt?: string | null;
   /**
-   * Deposit still held, HT in dinars: charged less given back with
+   * Deposit still held, HT in dinars: paid (on a paid invoice) less given back with
    * `POST /memberships/:id/deposit-return`. Only on `GET /memberships/:id`.
    * @example 900
    */
