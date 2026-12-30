@@ -7,7 +7,8 @@ import { pageResult } from "@/lib/search-params"
 import type { CheckinDto, EntitlementUsed } from "@/lib/service/HsService"
 import { dayHours } from "./day-hours"
 import { HoursChart } from "./hours-chart"
-import { LOAD_FAILED, SectionTitle } from "./section"
+import { RecordSection } from "@/components/record/record-section"
+import { LOAD_FAILED } from "./section"
 import { loadDay, loadOccupancy, loadOpenCheckins } from "./today-data"
 import { dayMonth } from "./waiting"
 
@@ -26,10 +27,9 @@ export async function InTheSpace() {
 
   if (!page) {
     return (
-      <section id="in-the-space">
-        <SectionTitle>In the space</SectionTitle>
-        <p className="pt-3 text-destructive">{LOAD_FAILED}</p>
-      </section>
+      <RecordSection id="in-the-space" title="In the space">
+        <p className="py-2 text-destructive">{LOAD_FAILED}</p>
+      </RecordSection>
     )
   }
 
@@ -43,16 +43,15 @@ export async function InTheSpace() {
       : `${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
 
   return (
-    <section id="in-the-space">
-      <SectionTitle>
-        {total === 0
-          ? "Nobody is in the space"
-          : `${total} ${total === 1 ? "person" : "people"} in the space`}
-        {seats > 0 && ` · ${seatWords(seats)}`}
-      </SectionTitle>
+    <RecordSection
+      id="in-the-space"
+      title={`${total === 0 ? "Nobody is in the space" : `${total} ${total === 1 ? "person" : "people"} in the space`}${
+        seats > 0 ? ` · ${seatWords(seats)}` : ""
+      }`}
+    >
       {hours.length > 0 && <HoursChart hours={hours} seats={seats} />}
-      {!buckets && <p className="pt-3 text-destructive">Could not load how full it was today. Reload to try again.</p>}
-      <ul className="pt-2.5">
+      {!buckets && <p className="py-2 text-destructive">Could not load how full it was today. Reload to try again.</p>}
+      <ul>
         {people.map((checkin) => {
           const name = checkin.member?.fullName || "Unknown person"
           return (
@@ -80,6 +79,6 @@ export async function InTheSpace() {
           )
         })}
       </ul>
-    </section>
+    </RecordSection>
   )
 }

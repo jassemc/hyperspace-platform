@@ -9,6 +9,7 @@ import { AlsoWaiting } from "./also-waiting"
 import { ExpectedToday } from "./expected-today"
 import { Tomorrow } from "./tomorrow"
 import { WaitingForms } from "./waiting-actions"
+import { RecordCards } from "@/components/record/record-section"
 
 export const metadata: Metadata = { title: "Today" }
 
@@ -38,22 +39,22 @@ export default function TodayPage() {
             <Money />
           </Suspense>
         </div>
-        <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-6 md:px-8">
-          <div className="min-w-0 flex-[3_1_26rem] max-md:order-last max-md:basis-full">
-            <WaitingForms>
+        <div className="flex flex-wrap items-start gap-4 px-4 pt-8 pb-6 md:px-8">
+          <WaitingForms>
+            <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:order-last max-md:basis-full">
               <Suspense fallback={<ListSkeleton />}>
                 <AlsoWaiting />
               </Suspense>
-            </WaitingForms>
-          </div>
-          <div className="min-w-0 flex-[2_1_19rem] space-y-9 max-md:basis-full">
+            </RecordCards>
+          </WaitingForms>
+          <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
             <Suspense fallback={<ListSkeleton />}>
               <ExpectedToday />
             </Suspense>
             <Suspense fallback={<ListSkeleton />}>
               <InTheSpace />
             </Suspense>
-          </div>
+          </RecordCards>
         </div>
       </div>
       <Suspense fallback={null}>

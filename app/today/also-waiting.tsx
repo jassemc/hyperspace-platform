@@ -8,7 +8,8 @@ import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { Button } from "@/components/ui/button"
 import { formatHt, formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
 import type { InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
-import { LOAD_FAILED, SectionTitle } from "./section"
+import { Nothing, RecordSection } from "@/components/record/record-section"
+import { LOAD_FAILED } from "./section"
 import { loadDay, loadWaiting } from "./today-data"
 import { dayMonth, daysLate, endingSoon, quietFor, thenPlan } from "./waiting"
 import { CreateInvoice, MarkContacted, RecordPayment, Renew } from "./waiting-actions"
@@ -17,10 +18,9 @@ export async function AlsoWaiting() {
   const [{ date: today }, waiting] = await Promise.all([loadDay(), loadWaiting()])
 
   return (
-    <section id="waiting">
-      <SectionTitle>Also waiting for you</SectionTitle>
-      {waiting ? <Groups waiting={waiting} today={today} /> : <p className="pt-3 text-destructive">{LOAD_FAILED}</p>}
-    </section>
+    <RecordSection id="waiting" title="Also waiting for you">
+      {waiting ? <Groups waiting={waiting} today={today} /> : <p className="py-2 text-destructive">{LOAD_FAILED}</p>}
+    </RecordSection>
   )
 }
 
@@ -31,7 +31,7 @@ function Groups({ waiting, today }: Readonly<{ waiting: WaitingDto; today: strin
 
   return (
     <>
-      {clear && <p className="pt-3">Nothing else is waiting.</p>}
+      {clear && <Nothing>Nothing else is waiting.</Nothing>}
       <Group title="New opportunities" group={newOpportunities} href="/community/opportunities?status=new">
         {newOpportunities.rows.map((lead) => (
           <Row
@@ -137,7 +137,7 @@ function Group({
 }: Readonly<{ title: string; group: { total: number; rows: unknown[] }; href: string; children: ReactNode }>) {
   if (total === 0) return null
   return (
-    <div className="pt-4">
+    <div className="pt-2 not-first:pt-4">
       <h3 className="text-[0.9375rem] font-semibold text-muted-foreground">
         {title} ({total})
       </h3>

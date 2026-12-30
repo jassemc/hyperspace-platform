@@ -5,7 +5,8 @@ import { PersonHexagon } from "@/components/hexagon"
 import type { ExpectedPersonDto } from "@/lib/service/HsService"
 import { reasonText } from "./expected"
 import { CheckIn, ExpectedForms, MarkArrived, OpenBooking } from "./expected-actions"
-import { LOAD_FAILED, SectionTitle } from "./section"
+import { Nothing, RecordSection } from "@/components/record/record-section"
+import { LOAD_FAILED } from "./section"
 import { loadDay, loadExpected } from "./today-data"
 
 export async function ExpectedToday() {
@@ -13,18 +14,17 @@ export async function ExpectedToday() {
   const people = expected?.people
 
   return (
-    <section id="expected">
-      <SectionTitle>Expected today{people && people.length > 0 && ` · ${people.length}`}</SectionTitle>
+    <RecordSection id="expected" title={people && people.length > 0 ? `Expected today · ${people.length}` : "Expected today"}>
       <ExpectedForms timeZone={timeZone} version={expected}>
-        {!people && <p className="pt-3 text-destructive">{LOAD_FAILED}</p>}
-        {people?.length === 0 && <p className="pt-3">Nobody else is expected today.</p>}
-        <ul className="pt-1">
+        {!people && <p className="py-2 text-destructive">{LOAD_FAILED}</p>}
+        {people?.length === 0 && <Nothing>Nobody else is expected today.</Nothing>}
+        <ul>
           {people?.map((person) => (
             <Person key={person.key} person={person} timeZone={timeZone} />
           ))}
         </ul>
       </ExpectedForms>
-    </section>
+    </RecordSection>
   )
 }
 
