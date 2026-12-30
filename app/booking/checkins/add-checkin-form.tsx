@@ -14,6 +14,7 @@ import type { LocationDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { checkInAction } from "./actions"
+import { FreeVisits, useVisitHistory } from "./visit-hints"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
 const PROBLEMS: Record<string, string> = {
@@ -45,6 +46,8 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
   const [basis, setBasis] = useState<"plan" | "visitor" | "trial">("plan")
+  // Whom the tick for another trial day was for.
+  const [againFor, setAgainFor] = useState("")
   const [locations, setLocations] = useState<LocationDto[]>([])
   const [locationsFailed, setLocationsFailed] = useState(false)
   const [locationId, setLocationId] = useState("")
@@ -77,6 +80,9 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const now = toWallClock(new Date().toISOString(), timeZone)
   const earlier = when === "earlier"
   const wrong = earlier ? visitProblem({ from, to }, now) : null
+  const history = useVisitHistory(member?.id)
+  const again = againFor !== "" && againFor === member?.id
+  const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
   const missing = chooseFirst([
     !member && "a member",
     askLocation && !locationId && "a location",
@@ -93,7 +99,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
         <SaveBlock
           label={earlier && to ? "Record visit" : "Check in"}
           pending={pending}
-          missing={missing ?? wrong?.from ?? wrong?.to ?? null}
+          missing={missing ?? wrong?.from ?? wrong?.to ?? (secondTrial ? "Tick that they get another trial day, or choose something else." : null)}
           error={error}
         />
       }
@@ -172,6 +178,9 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
         ]}
         className="sm:grid-cols-3"
       />
+      {member && (
+        <FreeVisits history={history} trial={basis === "trial"} again={again} onAgain={(next) => setAgainFor(next ? member.id : "")} />
+      )}
     </FormDialog>
   )
 }
