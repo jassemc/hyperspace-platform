@@ -28,6 +28,7 @@ export async function CostsByMonthSection({ period }: Readonly<{ period: ReportP
     <ReportCard
       title="Received and spent by month"
       subtitle="Running costs only. Salaries and taxes are not recorded here, so what is left over still has to pay them."
+      wide
       link={expensesLink(period)}
       figure={costs && formatSum(sumSpent(costs))}
       figureNote={costs ? `spent ${duringPeriod(period)}` : undefined}
@@ -69,6 +70,7 @@ export async function CostsByCategorySection({ period }: Readonly<{ period: Repo
     <ReportCard
       title="Where the money goes"
       subtitle="Expenses by category."
+      wide
       link={expensesLink(period)}
       figure={categories && formatSum(sumSpent(categories.map(({ total }) => ({ spent: total }))))}
       figureNote={categories ? `spent ${duringPeriod(period)}` : undefined}

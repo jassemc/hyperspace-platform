@@ -29,6 +29,10 @@ beforeEach(() => {
 })
 
 describe("the Running costs tab", () => {
+  it("gives both cards the whole width", async () => {
+    for (const markup of Object.values(await open())) expect(markup).toContain("xl:col-span-2")
+  })
+
   it("shows what was spent over the period, by month and by category", async () => {
     const { byMonth, byCategory } = await open()
     expect(cells(byMonth)).toEqual([

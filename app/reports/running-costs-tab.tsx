@@ -7,8 +7,8 @@ import { CostsByCategorySection, CostsByMonthSection } from "./running-costs-sec
 export function RunningCostsTab({ period }: Readonly<{ period: ReportPeriod }>) {
   return (
     <ReportCards>
-      <Suspense fallback={<CardSkeleton />}><CostsByMonthSection period={period} /></Suspense>
-      <Suspense fallback={<CardSkeleton />}><CostsByCategorySection period={period} /></Suspense>
+      <Suspense fallback={<CardSkeleton wide />}><CostsByMonthSection period={period} /></Suspense>
+      <Suspense fallback={<CardSkeleton wide />}><CostsByCategorySection period={period} /></Suspense>
     </ReportCards>
   )
 }

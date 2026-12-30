@@ -58,15 +58,16 @@ beforeEach(() => {
 })
 
 describe("the Money tab", () => {
-  it("shows its cards in the order of the design", async () => {
-    expect([...(await cardsOf(<MoneyTab period={running} />)).keys()]).toEqual([
-      "Now",
-      "Late invoices by age",
-      "Received",
-      "Recurring and one-off income",
-      "Where the income comes from",
-      "Days to pay",
-      "Charges by month",
+  it("pairs the half cards, so that none is left alone before a wide one", async () => {
+    const cards = await cardsOf(<MoneyTab period={running} />)
+    expect([...cards].map(([title, markup]) => [title, markup.includes("xl:col-span-2") ? "wide" : "half"])).toEqual([
+      ["Now", "wide"],
+      ["Received", "half"],
+      ["Recurring and one-off income", "half"],
+      ["Late invoices by age", "half"],
+      ["Days to pay", "half"],
+      ["Where the income comes from", "wide"],
+      ["Charges by month", "wide"],
     ])
   })
 
@@ -152,12 +153,6 @@ describe("the Money tab", () => {
       ["Room bookings", "100 TND", "25%", "2"],
       ["One-off charges", "-50 TND", "0%", "2"],
     ])
-    expect(markup).not.toContain("xl:col-span-2")
-  })
-
-  it("gives the sources the whole width when there are more than six", async () => {
-    revenue(Array.from({ length: 7 }, (_, i) => bucket(`Plan ${i}`, 10)), [])
-    expect((await open())("Where the income comes from")).toContain("xl:col-span-2")
   })
 
   it("says how long the invoices paid in the period took", async () => {
@@ -212,6 +207,15 @@ describe("the Money tab", () => {
     expect(card("Now")).toContain("could not be loaded")
     expect(card("Received")).toContain("69.9 TND TTC")
     expect(card("Received")).not.toContain(FIGURES_FAILED)
+  })
+
+  it("still says what is late now when the income cannot be loaded", async () => {
+    fail(getAnalyticsIncome)
+    const now = (await open())("Now")
+    expect(now).toMatch(/Recurring income<\/dt><dd[^>]*>–<\/dd><dd[^>]*>could not be loaded<\/dd>/)
+    expect(now).toContain("476.75 TND TTC")
+    expect(now).toContain("4 invoices")
+    expect(now.match(/could not be loaded/g)).toHaveLength(1)
   })
 
   it.each([

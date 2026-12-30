@@ -17,7 +17,7 @@ export async function IncomeSourcesSection({ period: { range } }: Readonly<{ per
     <ReportCard
       title="Where the income comes from"
       subtitle="The whole period together, HT."
-      wide={(sources?.length ?? 0) > 6}
+      wide
       chart={
         sources &&
         hasBars([{ parts: sources.map(({ totalHt }) => totalHt) }]) && (

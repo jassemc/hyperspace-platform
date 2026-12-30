@@ -13,6 +13,7 @@ export async function RevenueSection({ period }: Readonly<{ period: ReportPeriod
     <ReportCard
       title="Charges by month"
       subtitle="By the month they were made, whether or not they are invoiced or paid. Deposits are left out."
+      wide
       link={{ href: "/billing/charges", label: "Charges" }}
       table={{
         headers: ["Month", "Total HT", "VAT", "Total TTC", "Charges"],
