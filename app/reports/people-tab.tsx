@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import { memberStats, memberTotals } from "@/app/community/members/stats"
 import { membershipStats, membershipTotals } from "@/app/community/memberships/stats"
 import { DayPassesSection, RegularBuyersSection } from "./day-passes-section"
-import { movementFigures } from "./figures"
+import { membershipFigures, movementFigures } from "./figures"
 import { ActiveByPlanSection, EndedByStartSection, EndingSoonSection } from "./membership-section"
 import { MovementSection } from "./movement-section"
 import { peopleNow } from "./now-figures"
@@ -32,10 +32,20 @@ export function PeopleTab({ period }: Readonly<{ period: ReportPeriod }>) {
 
 async function PeopleNow() {
   const thisMonth = wholeMonths(await reportToday(), 1)
-  const [members, memberships, movement] = await Promise.all([
+  const [members, memberships, movement, figures] = await Promise.all([
     memberStats(undefined, undefined, undefined, undefined),
     membershipStats(undefined, undefined, undefined, undefined, undefined, "false"),
     movementFigures(thisMonth.from, thisMonth.to),
+    membershipFigures(),
   ])
-  return <NowCard figures={peopleNow(members && memberTotals(members), memberships && membershipTotals(memberships), movement)} />
+  return (
+    <NowCard
+      groups={peopleNow(
+        members && memberTotals(members),
+        memberships && membershipTotals(memberships),
+        movement,
+        figures && figures.expiring,
+      )}
+    />
+  )
 }

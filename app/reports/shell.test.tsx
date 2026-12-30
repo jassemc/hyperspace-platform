@@ -208,6 +208,17 @@ describe("figures", () => {
     expect(markup).toContain("90 TND")
   })
 
+  it("puts each group of Now under its own heading", () => {
+    const [late, quiet] = figures
+    const markup = renderToStaticMarkup(
+      <NowCard groups={[{ title: "Money", figures: [late] }, { title: "People", figures: [quiet] }]} />,
+    )
+    expect(markup).toContain("As of today, whatever the period.")
+    expect(markup).toMatch(/<h3[^>]*>Money<\/h3><dl.*Late invoices.*<\/dl>.*<h3[^>]*>People<\/h3><dl.*Quiet members.*<\/dl>/)
+    expect(markup.match(/<dl/g)).toHaveLength(2)
+    expect(renderToStaticMarkup(<NowCard figures={figures} />)).not.toContain("<h3")
+  })
+
   it("links a figure only when it leads somewhere", () => {
     const markup = renderToStaticMarkup(<FigureRow figures={figures} />)
     expect(markup.match(/<a /g)).toHaveLength(1)

@@ -173,6 +173,13 @@ describe("the People tab", () => {
     }
   })
 
+  it("counts in Now those the list of ending memberships names", async () => {
+    const card = await openPeople()
+    expect(card("Now")).toMatch(/Ending in 30 days<\/dt><dd[^>]*>1<\/dd>/)
+    expect(cells(card("Memberships ending soon"))).toHaveLength(1)
+    expect(card("How many memberships end")).toContain("Day passes are not counted.")
+  })
+
   it("draws the active memberships as counts, not money", async () => {
     const markup = (await openPeople())("Active memberships by plan")
     expect(cells(markup)).toEqual([["Full time", "12"], ["Flex", "3"]])
@@ -329,8 +336,10 @@ describe("the People tab", () => {
   it("keeps the figures of now that did load", async () => {
     answer(memberStats, null)
     fail(getAnalyticsMembershipMovement)
+    fail(getAnalyticsMemberships)
     const now = (await openPeople())("Now")
-    expect(now.match(/could not be loaded/g)).toHaveLength(7)
+    expect(now.match(/could not be loaded/g)).toHaveLength(8)
+    expect(now).toMatch(/Ending in 30 days<\/dt><dd[^>]*>–<\/dd><dd[^>]*>could not be loaded/)
     expect(now).toMatch(/New memberships<\/dt><dd[^>]*>5<\/dd>/)
   })
 })

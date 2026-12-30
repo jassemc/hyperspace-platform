@@ -5,8 +5,9 @@ import { membershipTotals } from "@/app/community/memberships/totals"
 import { opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 import type { BookingStatsDto, MembershipStatsDto, MemberStatsDto, OpportunityStatsDto } from "@/lib/service/HsService"
 import { bookingsNow, opportunitiesNow, peopleNow } from "./now-figures"
-import type { NowFigure } from "./report-card"
+import type { FigureGroup, NowFigure } from "./report-card"
 
+const flat = (groups: FigureGroup[]) => groups.flatMap(({ figures }) => figures)
 const lines = (figures: NowFigure[]) => figures.map(({ label, value, note }) => [label, value, note])
 const missing = (figures: NowFigure[]) => lines(figures).map(([label]) => [label, "–", "could not be loaded"])
 
@@ -23,6 +24,7 @@ const memberships = membershipTotals({
   byPlan: [{ planId: "p1", name: "Full time", count: 12 }],
   byWeek: [{ week: "2026-10-05", created: 8, starting: 8 }, { week: "2026-10-12", created: 5, starting: 0 }],
 } as unknown as MembershipStatsDto)
+const ending = [{}, {}]
 const movement = [{ month: "2026-10", started: 3, ended: 1, activeAtEnd: 27 }]
 
 const opportunityStats = (stages: Record<string, [count: number, value: number]>) =>
@@ -43,8 +45,15 @@ const bookingStats = (rooms: { name: string; count: number }[]) =>
   } as unknown as BookingStatsDto)
 
 describe("peopleNow", () => {
+  it("keeps people and memberships apart", () => {
+    expect(peopleNow(members, memberships, movement, ending).map(({ title, figures }) => [title, figures.length])).toEqual([
+      ["People", 6],
+      ["Memberships", 8],
+    ])
+  })
+
   it("keeps every figure of the old people and membership cards, and says what each covers", () => {
-    expect(lines(peopleNow(members, memberships, movement))).toEqual([
+    expect(lines(flat(peopleNow(members, memberships, movement, ending)))).toEqual([
       ["People", "1,200", "all time"],
       ["New people", "3", "added this week"],
       ["Active members", "57", "right now"],
@@ -55,6 +64,8 @@ describe("peopleNow", () => {
       ["New memberships", "5", "added this week"],
       ["Pending", "4", "memberships not started yet, right now"],
       ["Starting", "0", "memberships that start this week"],
+      ["Ending in 30 days", "2", "right now, in the next 30 days"],
+      ["Most held plan", "Full time", "all time, 12 memberships"],
       ["Ended memberships", "58", "all time"],
       ["Memberships", "90", "all time, day passes not counted"],
     ])
@@ -62,17 +73,30 @@ describe("peopleNow", () => {
 
   it("gives no share of nobody", () => {
     const nobody = memberTotals({ total: 0, withCompany: 0, byStatus: [], byWeek: [] })
-    expect(lines(peopleNow(nobody, memberships, movement))[5]).toEqual(["With a company", "0", "right now"])
+    expect(lines(flat(peopleNow(nobody, memberships, movement, ending)))[5]).toEqual(["With a company", "0", "right now"])
   })
 
+  it("has no most held plan before the first membership, and none ending is a zero", () => {
+    const none = membershipTotals({ total: 0, byStatus: [], byBillTo: [], byPlan: [], byWeek: [] })
+    const figures = lines(flat(peopleNow(members, none, movement, [])))
+    expect(figures).toContainEqual(["Most held plan", "–", "no memberships yet"])
+    expect(figures).toContainEqual(["Ending in 30 days", "0", "right now, in the next 30 days"])
+  })
+
+  const failed = (...loaded: Parameters<typeof peopleNow>) =>
+    lines(flat(peopleNow(...loaded))).filter(([, , note]) => note === "could not be loaded").map(([label]) => label)
+
   it("puts a dash for the stats that did not load, and keeps the others", () => {
-    const all = lines(peopleNow(members, memberships, movement))
-    expect(lines(peopleNow(null, memberships, movement)).slice(6)).toEqual(all.slice(6))
-    expect(lines(peopleNow(null, memberships, movement)).slice(0, 6)).toEqual(missing(peopleNow(null, null, null)).slice(0, 6))
-    const [active, ...others] = lines(peopleNow(members, memberships, null)).slice(6)
-    expect(active).toEqual(["Active memberships", "–", "could not be loaded"])
-    expect(others).toEqual(all.slice(7))
-    expect(lines(peopleNow(null, null, null))).toEqual(missing(peopleNow(members, memberships, movement)))
+    expect(failed(members, memberships, movement, ending)).toEqual([])
+    expect(failed(null, memberships, movement, ending)).toEqual([
+      "People", "New people", "Active members", "New members", "Leads", "With a company",
+    ])
+    expect(failed(members, null, movement, ending)).toEqual([
+      "New memberships", "Pending", "Starting", "Most held plan", "Ended memberships", "Memberships",
+    ])
+    expect(failed(members, memberships, null, ending)).toEqual(["Active memberships"])
+    expect(failed(members, memberships, movement, null)).toEqual(["Ending in 30 days"])
+    expect(lines(flat(peopleNow(null, null, null, null)))).toEqual(missing(flat(peopleNow(members, memberships, movement, ending))))
   })
 })
 

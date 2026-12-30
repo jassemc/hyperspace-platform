@@ -1,19 +1,12 @@
-import { cache } from "react"
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDayLabel } from "@/lib/format"
-import { getAnalyticsMemberships } from "@/lib/service"
-import type { MembershipAnalyticsDto } from "@/lib/service/HsService"
 import { hasBars } from "./bar-math"
 import { RowBars } from "./bars"
+import { membershipFigures } from "./figures"
 import { percent } from "./figures-text"
 import { ReportCard } from "./report-card"
 import { monthYear } from "./report-range"
 
 // The three cards of one answer, all as of today: none takes the period.
-
-const membershipFigures = cache(() =>
-  loadOrNull("membership figures", getAnalyticsMemberships({ expiringWithinDays: 30 }) as Promise<MembershipAnalyticsDto>),
-)
 
 export async function ActiveByPlanSection() {
   const plans = (await membershipFigures())?.activeByPlan
@@ -71,7 +64,7 @@ export async function EndedByStartSection() {
   return (
     <ReportCard
       title="How many memberships end"
-      subtitle="Now. Every membership, grouped by the month it started."
+      subtitle="Now. Every membership, grouped by the month it started. Day passes are not counted."
       table={{
         headers: ["Started in", "Started", "Ended since", "Share"],
         rows: cohorts?.map(({ cohort, started, ended, churnRate }) => [

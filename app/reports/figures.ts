@@ -6,13 +6,14 @@ import {
   getAnalyticsExpenses,
   getAnalyticsIncome,
   getAnalyticsMembershipMovement,
+  getAnalyticsMemberships,
   getAnalyticsOpenSpace,
   getAnalyticsOpportunities,
   getAnalyticsReceived,
   getAnalyticsRevenue,
   getAnalyticsRunningCosts,
 } from "@/lib/service"
-import type { CollectionDto, DayPassFiguresDto } from "@/lib/service/HsService"
+import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto } from "@/lib/service/HsService"
 
 // Read by more than one block: each is asked for once a visit and period.
 // The two dates stay apart, because `cache` compares an object by identity.
@@ -47,6 +48,11 @@ export const expenseFigures = cache((from: string, to: string) =>
 
 export const movementFigures = cache((from: string, to: string) =>
   loadOrNull("memberships started and ended", getAnalyticsMembershipMovement({ from, to })),
+)
+
+/** As of today, so it takes no period. */
+export const membershipFigures = cache(() =>
+  loadOrNull("membership figures", getAnalyticsMemberships({ expiringWithinDays: 30 }) as Promise<MembershipAnalyticsDto>),
 )
 
 export const dayPassFigures = cache((from: string, to: string) =>

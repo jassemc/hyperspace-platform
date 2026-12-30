@@ -6,7 +6,7 @@ import { formatAmount, formatHt } from "@/lib/format"
 import type { MembershipMovementDto } from "@/lib/service/HsService"
 import { addUp } from "./add-up"
 import { counted, percent } from "./figures-text"
-import type { NowFigure } from "./report-card"
+import type { FigureGroup, NowFigure } from "./report-card"
 
 export const NOT_LOADED = { value: "–", note: "could not be loaded" }
 
@@ -17,31 +17,51 @@ function figure(label: string, value: number | undefined, note: string): NowFigu
 
 // Each takes null for stats that did not load.
 
-/** `movement` is the running month's, whose end is today. */
+/** `movement` is the running month's, whose end is today; `ending` are the memberships that end in the next 30 days. */
 export function peopleNow(
   members: ReturnType<typeof memberTotals> | null,
   memberships: ReturnType<typeof membershipTotals> | null,
   movement: Pick<MembershipMovementDto, "activeAtEnd">[] | null,
-): NowFigure[] {
+  ending: unknown[] | null,
+): FigureGroup[] {
   const peopleThisWeek = members?.weeks.at(-1)
   const membershipsThisWeek = memberships?.weeks.at(-1)
   const withCompany = members?.withCompany
   const companyShare = members?.total && withCompany !== undefined ? `, ${percent(withCompany / members.total)} of all people` : ""
 
   return [
-    figure("People", members?.total, "all time"),
-    figure("New people", peopleThisWeek?.created, "added this week"),
-    figure("Active members", members?.countFor("active"), "right now"),
-    figure("New members", peopleThisWeek?.joined, "first membership started this week"),
-    figure("Leads", members?.countFor("lead"), "right now, an open opportunity and nothing bought yet"),
-    figure("With a company", withCompany, `right now${companyShare}`),
-    figure("Active memberships", movement?.at(-1)?.activeAtEnd, "right now"),
-    figure("New memberships", membershipsThisWeek?.created, "added this week"),
-    figure("Pending", memberships?.countFor("pending"), "memberships not started yet, right now"),
-    figure("Starting", membershipsThisWeek?.starting, "memberships that start this week"),
-    figure("Ended memberships", memberships?.countFor("ended"), "all time"),
-    figure("Memberships", memberships?.total, "all time, day passes not counted"),
+    {
+      title: "People",
+      figures: [
+        figure("People", members?.total, "all time"),
+        figure("New people", peopleThisWeek?.created, "added this week"),
+        figure("Active members", members?.countFor("active"), "right now"),
+        figure("New members", peopleThisWeek?.joined, "first membership started this week"),
+        figure("Leads", members?.countFor("lead"), "right now, an open opportunity and nothing bought yet"),
+        figure("With a company", withCompany, `right now${companyShare}`),
+      ],
+    },
+    {
+      title: "Memberships",
+      figures: [
+        figure("Active memberships", movement?.at(-1)?.activeAtEnd, "right now"),
+        figure("New memberships", membershipsThisWeek?.created, "added this week"),
+        figure("Pending", memberships?.countFor("pending"), "memberships not started yet, right now"),
+        figure("Starting", membershipsThisWeek?.starting, "memberships that start this week"),
+        figure("Ending in 30 days", ending?.length, "right now, in the next 30 days"),
+        { label: "Most held plan", ...(memberships ? mostHeldPlan(memberships) : NOT_LOADED) },
+        figure("Ended memberships", memberships?.countFor("ended"), "all time"),
+        figure("Memberships", memberships?.total, "all time, day passes not counted"),
+      ],
+    },
   ]
+}
+
+/** Of all time, so not always the first of the active ones. */
+function mostHeldPlan({ topPlan }: ReturnType<typeof membershipTotals>) {
+  return topPlan
+    ? { value: topPlan.name, note: `all time, ${counted(topPlan.count, "membership")}` }
+    : { value: "–", note: "no memberships yet" }
 }
 
 export function opportunitiesNow(totals: OpportunityTotals | null): NowFigure[] {

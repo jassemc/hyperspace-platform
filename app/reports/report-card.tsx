@@ -124,11 +124,22 @@ export interface NowFigure {
   href?: string
 }
 
-/** Figures that have no past: they stay the same whatever period is chosen. */
-export function NowCard({ figures }: Readonly<{ figures: NowFigure[] }>) {
+export interface FigureGroup {
+  title: string
+  figures: NowFigure[]
+}
+
+/** Figures that have no past: they stay the same whatever period is chosen. Many of them are easier to read in groups. */
+export function NowCard({ figures, groups }: Readonly<{ figures?: NowFigure[]; groups?: FigureGroup[] }>) {
   return (
     <ReportCard title="Now" subtitle="As of today, whatever the period." wide>
-      <FigureRow figures={figures} />
+      {figures && <FigureRow figures={figures} />}
+      {groups?.map((group) => (
+        <div key={group.title} className="space-y-3 not-first:pt-2">
+          <h3 className="text-lg leading-tight font-bold">{group.title}</h3>
+          <FigureRow figures={group.figures} />
+        </div>
+      ))}
     </ReportCard>
   )
 }
