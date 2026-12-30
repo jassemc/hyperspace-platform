@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LOAD_FAILED } from "@/app/today/section"
 import { getAnalyticsOpenSpace, getAnalyticsRoomTypes } from "@/lib/service"
 import { FIGURES_FAILED } from "./figures-text"
@@ -31,12 +31,14 @@ const roomType = (name: string, figures: object = {}) => ({
 })
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.useRealTimers())
 
 describe("open space by weekday and hour", () => {
   it("writes every average under its hour, on the open weekdays only", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z") })
     answer(getAnalyticsOpenSpace, openSpace())
     const markup = await html(OpenSpaceSection)
-    expect(getAnalyticsOpenSpace).toHaveBeenCalledWith({ weeks: 4 })
+    expect(getAnalyticsOpenSpace).toHaveBeenCalledWith({ from: "2026-09-18", to: "2026-10-15" })
     expect([...markup.matchAll(/<th[^>]*scope="col"[^>]*>(.*?)<\/th>/g)].map(([, hour]) => hour)).toEqual([
       "Day", "09:00", "10:00", "11:00",
     ])
@@ -76,12 +78,13 @@ describe("open space by weekday and hour", () => {
 
 describe("rooms by type", () => {
   it("writes the hours, the share and the income of each type", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T09:00:00Z") })
     answer(getAnalyticsRoomTypes, [
       roomType("Meeting Room", { blockedHours: 12, paidHours: 41.5, creditHours: 10, freeHours: 3.5, incomeHt: 830 }),
       roomType("Office", { rooms: 2, bookableHours: 0 }),
     ])
     const markup = await html(RoomTypesSection)
-    expect(getAnalyticsRoomTypes).toHaveBeenCalledWith({ days: 30 })
+    expect(getAnalyticsRoomTypes).toHaveBeenCalledWith({ from: "2026-09-16", to: "2026-10-15" })
     expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
       "Type", "Rooms", "Booked hours", "Bookable hours", "Share used", "Paid", "Credits", "Free", "Income HT",
     ])

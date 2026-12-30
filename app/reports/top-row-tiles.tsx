@@ -3,6 +3,7 @@ import { moneyPeriods } from "@/app/today/money-periods"
 import { expenseStats, paymentStats } from "@/lib/cached-stats"
 import { cn } from "@/lib/utils"
 import { incomeFigures, movementFigures, openSpaceFigures, opportunityFigures } from "./figures"
+import { lastDays, lastSixMonths } from "./report-range"
 import { reportToday } from "./report-today"
 import { monthSoFar, topRow } from "./top-row"
 
@@ -10,16 +11,19 @@ const FILLS = ["bg-foreground text-background", "bg-secondary", "bg-tint", "bg-s
 
 /** This month so far. Money comes from where Today's tiles take it, so both show the same. */
 export async function TopRowTiles() {
-  const { soFar, before, beforeLabel } = moneyPeriods(await reportToday())
+  const today = await reportToday()
+  const { soFar, before, beforeLabel } = moneyPeriods(today)
+  const { range } = lastSixMonths(today)
+  const fourWeeks = lastDays(today, 28)
   const [received, receivedBefore, spent, spentBefore, income, movement, openSpace, opportunities] = await Promise.all([
     paymentStats(soFar.from, soFar.to),
     paymentStats(before.from, before.to),
     expenseStats(soFar.from, soFar.to),
     expenseStats(before.from, before.to),
-    incomeFigures(),
-    movementFigures(),
-    openSpaceFigures(),
-    opportunityFigures(),
+    incomeFigures(range.from, range.to),
+    movementFigures(range.from, range.to),
+    openSpaceFigures(fourWeeks.from, fourWeeks.to),
+    opportunityFigures(range.from, range.to),
   ])
 
   const figures = topRow({

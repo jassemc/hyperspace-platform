@@ -1,28 +1,48 @@
 import { cache } from "react"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import {
+  getAnalyticsCollection,
+  getAnalyticsDayPasses,
   getAnalyticsIncome,
   getAnalyticsMembershipMovement,
   getAnalyticsOpenSpace,
   getAnalyticsOpportunities,
+  getAnalyticsReceived,
+  getAnalyticsRunningCosts,
 } from "@/lib/service"
-import { lastSixMonths } from "./report-range"
-import { reportToday } from "./report-today"
+import type { CollectionDto, DayPassFiguresDto } from "@/lib/service/HsService"
 
-// Read by the top row and by a block further down: each is asked for once a visit.
+// Read by more than one block: each is asked for once a visit and period.
+// The two dates stay apart, because `cache` compares an object by identity.
 
-const sixMonths = async () => lastSixMonths(await reportToday()).range
-
-export const incomeFigures = cache(async () =>
-  loadOrNull("recurring and one-off income", getAnalyticsIncome(await sixMonths())),
+export const receivedFigures = cache((from: string, to: string) =>
+  loadOrNull("money received by month", getAnalyticsReceived({ from, to })),
 )
 
-export const movementFigures = cache(async () =>
-  loadOrNull("memberships started and ended", getAnalyticsMembershipMovement(await sixMonths())),
+export const incomeFigures = cache((from: string, to: string) =>
+  loadOrNull("recurring and one-off income", getAnalyticsIncome({ from, to })),
 )
 
-export const opportunityFigures = cache(async () =>
-  loadOrNull("what becomes of opportunities", getAnalyticsOpportunities(await sixMonths())),
+export const collectionFigures = cache((from: string, to: string) =>
+  loadOrNull("getting paid", getAnalyticsCollection({ from, to }) as Promise<CollectionDto>),
 )
 
-export const openSpaceFigures = cache(() => loadOrNull("the open space by hour", getAnalyticsOpenSpace({ weeks: 4 })))
+export const runningCostFigures = cache((from: string, to: string) =>
+  loadOrNull("running costs", getAnalyticsRunningCosts({ from, to })),
+)
+
+export const movementFigures = cache((from: string, to: string) =>
+  loadOrNull("memberships started and ended", getAnalyticsMembershipMovement({ from, to })),
+)
+
+export const dayPassFigures = cache((from: string, to: string) =>
+  loadOrNull("day passes by month", getAnalyticsDayPasses({ from, to }) as Promise<DayPassFiguresDto>),
+)
+
+export const opportunityFigures = cache((from: string, to: string) =>
+  loadOrNull("what becomes of opportunities", getAnalyticsOpportunities({ from, to })),
+)
+
+export const openSpaceFigures = cache((from: string, to: string) =>
+  loadOrNull("the open space by hour", getAnalyticsOpenSpace({ from, to })),
+)

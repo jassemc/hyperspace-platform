@@ -6,8 +6,8 @@ import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
 export async function MovementSection() {
-  const { current, label } = lastSixMonths(await reportToday())
-  const months = await movementFigures()
+  const { range, current, label } = lastSixMonths(await reportToday())
+  const months = await movementFigures(range.from, range.to)
   const moved =
     months && (months.some(({ started, ended, activeAtEnd }) => started || ended || activeAtEnd) ? months : [])
 

@@ -5265,11 +5265,11 @@ export interface OpenSpaceDto {
    */
   daysAtAllSeats: number;
   /**
-   * The last 30 open days before today; fewer when the location opened less in a year.
-   * @example 30
+   * Days of the range the location opened, from its first check-in ever up to yesterday.
+   * @example 22
    */
   openDaysCounted: number;
-  /** The weekday with the most people over `hours`; null when nobody came. */
+  /** The weekday with the most people over `hours`, on average; null when nobody came. */
   busiestWeekday: Weekday | null;
   /**
    * The fullest hour of this month, today included, over `seats`, at most 1; null without seats.
@@ -5294,7 +5294,7 @@ export interface RoomTypeFiguresDto {
    */
   rooms: number;
   /**
-   * Hours the rooms were open for booking, already less `blockedHours`.
+   * Hours the rooms were open for booking since they were created, less `blockedHours`.
    * @example 238
    */
   bookableHours: number;
@@ -7129,22 +7129,32 @@ export interface AnalyticsOpportunitiesParams {
 
 export interface AnalyticsOpenSpaceParams {
   /**
-   * Weeks the averages cover, ending yesterday.
-   * @min 1
-   * @max 12
-   * @default 4
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
    */
-  weeks?: number;
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
 }
 
 export interface AnalyticsRoomTypesParams {
   /**
-   * Days covered, ending yesterday.
-   * @min 1
-   * @max 90
-   * @default 30
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
    */
-  days?: number;
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
 }
 
 export interface AnalyticsTrialDaysParams {
@@ -12162,7 +12172,7 @@ export namespace Api {
   }
 
   /**
-   * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days stop at yesterday. A holiday counts in the averages like any other day, but is not an open day.
+   * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days cover the range from the first check-in ever up to yesterday; without such a day they are zeros. A holiday counts in the averages like any other day, but is not an open day. `seats`, `seatsSoldToday` and `peakShareThisMonth` are as of today, whatever the range.
    * @tags Analytics
    * @name AnalyticsOpenSpace
    * @summary When the open space fills up (admin)
@@ -12180,12 +12190,17 @@ export namespace Api {
     export type RequestParams = {};
     export type RequestQuery = {
       /**
-       * Weeks the averages cover, ending yesterday.
-       * @min 1
-       * @max 12
-       * @default 4
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
        */
-      weeks?: number;
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -12193,7 +12208,7 @@ export namespace Api {
   }
 
   /**
-   * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
+   * @description Confirmed and no-show bookings of the range, up to yesterday; a range that starts later gives zeros. The bookable and blocked hours of a room count from the day it was created. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
    * @tags Analytics
    * @name AnalyticsRoomTypes
    * @summary How the rooms that can be booked are used, by type (admin)
@@ -12211,12 +12226,17 @@ export namespace Api {
     export type RequestParams = {};
     export type RequestQuery = {
       /**
-       * Days covered, ending yesterday.
-       * @min 1
-       * @max 90
-       * @default 30
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
        */
-      days?: number;
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -17414,7 +17434,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days stop at yesterday. A holiday counts in the averages like any other day, but is not an open day.
+     * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days cover the range from the first check-in ever up to yesterday; without such a day they are zeros. A holiday counts in the averages like any other day, but is not an open day. `seats`, `seatsSoldToday` and `peakShareThisMonth` are as of today, whatever the range.
      *
      * @tags Analytics
      * @name AnalyticsOpenSpace
@@ -17440,7 +17460,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
+     * @description Confirmed and no-show bookings of the range, up to yesterday; a range that starts later gives zeros. The bookable and blocked hours of a room count from the day it was created. A room booked by the day counts its open hours, not its nights. Every booking counts its own hours, so a no-show and the booking that took over its slot count both, as their income does. A booking partly in the range gives its hours inside it; its income counts in full when it starts in the range, else not at all.
      *
      * @tags Analytics
      * @name AnalyticsRoomTypes

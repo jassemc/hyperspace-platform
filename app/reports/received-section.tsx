@@ -1,9 +1,8 @@
 import Link from "next/link"
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
-import { getAnalyticsReceived } from "@/lib/service"
 import type { ReceivedMonthDto } from "@/lib/service/HsService"
 import { MonthBars } from "./bars"
+import { receivedFigures } from "./figures"
 import { lastSixMonths, monthYear } from "./report-range"
 import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
@@ -20,7 +19,7 @@ const amounts = (row: ReceivedMonthDto) => [
 
 export async function ReceivedSection() {
   const { range, current, label } = lastSixMonths(await reportToday())
-  const months = await loadOrNull("money received by month", getAnalyticsReceived(range))
+  const months = await receivedFigures(range.from, range.to)
   const moved = months && (months.some((row) => amounts(row).some(Boolean)) ? months : [])
 
   return (

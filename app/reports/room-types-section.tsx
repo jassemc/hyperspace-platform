@@ -2,13 +2,15 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
 import { getAnalyticsRoomTypes } from "@/lib/service"
 import { SplitRowBars } from "./bars"
+import { lastDays } from "./report-range"
+import { reportToday } from "./report-today"
 import { bookedHours, hours, usedShare } from "./space"
 import { SummaryTable } from "./summary-table"
 
 const DAYS = 30
 
 export async function RoomTypesSection() {
-  const types = await loadOrNull("how the rooms are used", getAnalyticsRoomTypes({ days: DAYS }))
+  const types = await loadOrNull("how the rooms are used", getAnalyticsRoomTypes(lastDays(await reportToday(), DAYS)))
 
   return (
     <SummaryTable

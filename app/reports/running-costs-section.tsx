@@ -1,7 +1,8 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
-import { getAnalyticsExpenses, getAnalyticsRunningCosts } from "@/lib/service"
+import { getAnalyticsExpenses } from "@/lib/service"
 import { PairedBars, RowBars } from "./bars"
+import { runningCostFigures } from "./figures"
 import { lastSixMonths, monthsIn, monthYear } from "./report-range"
 import { reportToday } from "./report-today"
 import { byCategory } from "./running-costs"
@@ -12,7 +13,7 @@ export async function RunningCostsSection() {
   const { range, current, label } = lastSixMonths(await reportToday())
   const names = monthsIn(range)
   const [costs, expenses] = await Promise.all([
-    loadOrNull("running costs", getAnalyticsRunningCosts(range)),
+    runningCostFigures(range.from, range.to),
     loadOrNull("expenses by category", getAnalyticsExpenses(range)),
   ])
   const months =

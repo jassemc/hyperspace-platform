@@ -3,10 +3,13 @@ import type { OpenSpaceDto } from "@/lib/service/HsService"
 import { openSpaceFigures } from "./figures"
 import { FIGURES_FAILED } from "./figures-text"
 import { HourGrid } from "./hour-grid"
+import { lastDays } from "./report-range"
+import { reportToday } from "./report-today"
 import { allSeatsTaken } from "./space"
 
 export async function OpenSpaceSection() {
-  const space = await openSpaceFigures()
+  const { from, to } = lastDays(await reportToday(), 28)
+  const space = await openSpaceFigures(from, to)
   const visited = space?.days.some(({ average }) => average.some((people) => people > 0)) ?? false
 
   return (

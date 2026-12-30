@@ -12,8 +12,8 @@ import { SummaryTable } from "./summary-table"
 const NONE = "No opportunity arrived in the last six months."
 
 export async function OpportunitySections() {
-  const { current, label } = lastSixMonths(await reportToday())
-  const figures = await opportunityFigures()
+  const { range, current, label } = lastSixMonths(await reportToday())
+  const figures = await opportunityFigures(range.from, range.to)
 
   return (
     <div className="space-y-10">

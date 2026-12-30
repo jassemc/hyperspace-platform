@@ -1,8 +1,7 @@
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatSum } from "@/lib/format"
-import { getAnalyticsCollection } from "@/lib/service"
-import type { CollectionDto, LateInvoicesDto } from "@/lib/service/HsService"
+import type { LateInvoicesDto } from "@/lib/service/HsService"
 import { RowBars } from "./bars"
+import { collectionFigures } from "./figures"
 import { paidAfter } from "./money"
 import { lastSixMonths } from "./report-range"
 import { reportToday } from "./report-today"
@@ -16,7 +15,7 @@ const LATE_BY: Record<LateInvoicesDto["age"], string> = {
 
 export async function CollectionSection() {
   const { range } = lastSixMonths(await reportToday())
-  const collection = await loadOrNull("getting paid", getAnalyticsCollection(range) as Promise<CollectionDto>)
+  const collection = await collectionFigures(range.from, range.to)
   const late = collection && (collection.late.some(({ count }) => count > 0) ? collection.late : [])
 
   return (

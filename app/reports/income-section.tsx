@@ -7,8 +7,8 @@ import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
 
 export async function IncomeSection() {
-  const { current, label } = lastSixMonths(await reportToday())
-  const income = await incomeFigures()
+  const { range, current, label } = lastSixMonths(await reportToday())
+  const income = await incomeFigures(range.from, range.to)
   const months = income && (income.months.some(({ recurringHt, oneOffHt }) => recurringHt || oneOffHt) ? income.months : [])
 
   return (

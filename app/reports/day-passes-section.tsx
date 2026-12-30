@@ -1,10 +1,9 @@
 import Link from "next/link"
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDayLabel, formatSum } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import { getAnalyticsDayPasses } from "@/lib/service"
-import type { DayPassFiguresDto, DayPassMonthDto, DayPassRegularDto } from "@/lib/service/HsService"
+import type { DayPassMonthDto, DayPassRegularDto } from "@/lib/service/HsService"
 import { MonthBars } from "./bars"
+import { dayPassFigures } from "./figures"
 import { lastSixMonths, monthYear } from "./report-range"
 import { reportToday } from "./report-today"
 import { SummaryTable } from "./summary-table"
@@ -12,7 +11,7 @@ import { SummaryTable } from "./summary-table"
 export async function DayPassesSection() {
   const { range, current, label } = lastSixMonths(await reportToday())
   const [figures, timeZone] = await Promise.all([
-    loadOrNull("day passes by month", getAnalyticsDayPasses(range) as Promise<DayPassFiguresDto>),
+    dayPassFigures(range.from, range.to),
     primaryTimeZone(),
   ])
 
