@@ -85,7 +85,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const again = againFor !== "" && againFor === member?.id
   const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
   const missing = chooseFirst([
-    !member && "a member",
+    !member && "a person",
     askLocation && !locationId && "a location",
     earlier && !from && "when they arrived",
   ])

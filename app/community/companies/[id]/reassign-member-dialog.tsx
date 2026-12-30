@@ -30,8 +30,8 @@ function ReassignForm({ onOpenChange, member, currentCompanyId, detach, onDone }
   const [company, setCompany] = useState<Customer | null>(null)
   const { save, pending, error } = useFormSave<ActionState>({
     action: reassignMemberAction,
-    done: detach ? "Member taken out of the company" : "Member moved",
-    fallback: "The member could not be moved.",
+    done: detach ? "Person taken out of the company" : "Person moved",
+    fallback: "The person could not be moved.",
     onClose: () => {
       router.refresh()
       onDone()
@@ -50,7 +50,7 @@ function ReassignForm({ onOpenChange, member, currentCompanyId, detach, onDone }
       }}
       aside={
         <SaveBlock
-          label={detach ? "Take out" : "Move member"}
+          label={detach ? "Take out" : "Move person"}
           pending={pending}
           missing={same ? "They already belong to this company." : chooseFirst([!detach && !company && "a company"])}
           error={error}
@@ -62,7 +62,7 @@ function ReassignForm({ onOpenChange, member, currentCompanyId, detach, onDone }
       {detach ? (
         <p>
           <input type="hidden" name="detach" value="on" />
-          They stay a member, without a company. Nothing else about them changes.
+          They stay on record, without a company. Nothing else about them changes.
         </p>
       ) : (
         <CustomerPicker only="company" value={company} onChange={setCompany} />

@@ -79,7 +79,7 @@ export async function createMemberAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to create member")
+    return problem(error, "The person could not be added.")
   }
 }
 
@@ -90,7 +90,7 @@ export async function updateMemberAction(
   try {
     const id = formData.get("id") as string
     if (!id) {
-      return { success: false, error: "Member id is required" }
+      return { success: false, error: "The person is missing. Reload the page." }
     }
 
     const data = {
@@ -115,7 +115,7 @@ export async function updateMemberAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to update member")
+    return problem(error, "The person could not be saved.")
   }
 }
 
@@ -130,7 +130,7 @@ export async function updateMemberStatusAction(
   try {
     const id = formData.get("id") as string
     if (!id) {
-      return { success: false, error: "Member id is required" }
+      return { success: false, error: "The person is missing. Reload the page." }
     }
 
     const status = text(formData, "status") as MemberStatusUpdate | undefined

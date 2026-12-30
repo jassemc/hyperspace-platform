@@ -34,7 +34,7 @@ export async function checkInAction(
 ): Promise<ActionState> {
   try {
     const memberId = text(formData, "memberId")
-    if (!memberId) return { success: false, error: "Select a member" }
+    if (!memberId) return { success: false, error: "Choose a person" }
 
     const force = text(formData, "force")
 

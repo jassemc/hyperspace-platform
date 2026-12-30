@@ -76,7 +76,7 @@ export async function createMembershipAction(
 
     if (!planId) return { success: false, error: "Select a plan" }
     if (!startsAt) return { success: false, error: "Start date is required" }
-    if (!customer) return { success: false, error: "Select a member or a company" }
+    if (!customer) return { success: false, error: "Choose a person or a company" }
 
     const data: CreateMembershipDto = {
       ...customer,

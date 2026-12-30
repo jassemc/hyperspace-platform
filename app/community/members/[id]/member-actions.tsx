@@ -73,7 +73,7 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
           <UserCog />
           Set status
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => copyText(member.id, "The member ID")}>
+        <DropdownMenuItem onSelect={() => copyText(member.id, "The ID")}>
           <Copy />
           Copy ID
         </DropdownMenuItem>

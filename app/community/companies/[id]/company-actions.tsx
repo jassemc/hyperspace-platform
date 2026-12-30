@@ -34,7 +34,7 @@ export function CompanyActions({ company }: Readonly<{ company: CompanyDto }>) {
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setOpen("member")}>
           <UserPlus />
-          Add member
+          Add person
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setOpen("membership")}>
           <IdCard />

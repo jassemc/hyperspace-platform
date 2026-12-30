@@ -50,7 +50,7 @@ export const createColumns = ({ onEdit, actions, hideCompany = false }: ColumnsP
   {
     id: "name",
     accessorKey: "fullName",
-    header: "Member",
+    header: "Person",
     meta: { stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => {
       const member = row.original

@@ -21,15 +21,15 @@ function newCustomer(person: NewPerson): Customer {
 
 /** The customer whose page the form was opened from. */
 export function openingCustomer(from: { memberId?: string; companyId?: string; name?: string }): Customer | null {
-  if (from.memberId) return { id: from.memberId, kind: "member", title: from.name || "This member", detail: "Member" }
+  if (from.memberId) return { id: from.memberId, kind: "member", title: from.name || "This person", detail: "Person" }
   if (from.companyId) return { id: from.companyId, kind: "company", title: from.name || "This company", detail: "Company" }
   return null
 }
 
 const KINDS = {
   person: { label: "Person", placeholder: "Name, phone or email", plural: "people", add: "" },
-  both: { label: "Customer", placeholder: "Name of a member or company", plural: "members and companies", add: "New customers are added under Community first." },
-  member: { label: "Member", placeholder: "Name of a member", plural: "members", add: "New members are added under Community first." },
+  both: { label: "Customer", placeholder: "Name of a person or company", plural: "people and companies", add: "New customers are added under Community first." },
+  member: { label: "Person", placeholder: "Name of a person", plural: "people", add: "New people are added under Community first." },
   company: { label: "Company", placeholder: "Name of a company", plural: "companies", add: "New companies are added under Community first." },
 }
 
@@ -82,7 +82,7 @@ export function CustomerPicker({
   const customers = settled?.result?.customers ?? []
 
   // Not while people could not be searched: they may be on record.
-  const offerNew = addNew && settled?.result && !settled.result.failed.includes("members")
+  const offerNew = addNew && settled?.result && !settled.result.failed.includes("people")
   const options: PickerOption[] = offerNew ? [...customers, { id: NEW, title: `Add “${wanted}” as a new person`, detail: "" }] : customers
 
   const message = () => {

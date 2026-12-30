@@ -70,7 +70,7 @@ export const createColumns = ({
             {value}
           </RowLink>
           <span className="text-xs text-muted-foreground">
-            {membership.companyId ? "Company" : "Member"}
+            {membership.companyId ? "Company" : "Person"}
           </span>
         </div>
       )

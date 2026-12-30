@@ -20,7 +20,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
   const page = { limit: 5, offset: 0 }
   return runSearch(q, [
     {
-      label: "Members",
+      label: "People",
       load: async (term) => ({
         hits: pageResult<MemberDto>(await getListMembers({ ...page, sort: "ASC", q: term })).results.map(
           (member) => ({

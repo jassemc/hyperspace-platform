@@ -11,7 +11,7 @@ export default function CheckinsPage({ searchParams }: Readonly<ListPageProps>) 
       title="Check-ins"
       action={
         <>
-          <ListSearch placeholder="Find a member" className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none" />
+          <ListSearch placeholder="Find a person" className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none" />
           <SellPassButton />
           <AddCheckinButton />
         </>

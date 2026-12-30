@@ -33,7 +33,7 @@ export default async function MemberDetailsPage({
     loadRecord("member", getMember(id) as Promise<MemberDetailsDto>),
     primaryTimeZone(),
   ]);
-  if (!member) return <RecordFailed what="member" />;
+  if (!member) return <RecordFailed what="person" />;
 
   return (
     <div className="w-full">

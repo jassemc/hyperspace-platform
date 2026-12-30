@@ -33,9 +33,9 @@ export async function createInvoiceAction(
     const memberId = text(formData, "memberId")
     const companyId = text(formData, "companyId")
 
-    if (!memberId && !companyId) return { success: false, error: "Select a member or a company" }
+    if (!memberId && !companyId) return { success: false, error: "Choose a person or a company" }
     if (memberId && companyId) {
-      return { success: false, error: "An invoice is billed to a member or a company, not both" }
+      return { success: false, error: "An invoice is billed to a person or a company, not both" }
     }
 
     const chargeIds = formData.getAll("chargeIds").map(String).filter(Boolean)

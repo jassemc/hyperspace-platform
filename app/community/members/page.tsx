@@ -7,10 +7,10 @@ import { MemberTableSection } from "./table-section"
 export default function CommunityMembersPage({ searchParams }: Readonly<ListPageProps>) {
   return (
     <ListPage
-      title="Members"
+      title="People"
       action={
         <>
-          <ListSearch placeholder="Find a member" className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none" />
+          <ListSearch placeholder="Find a person" className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none" />
           <AddMemberButton />
         </>
       }

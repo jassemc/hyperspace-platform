@@ -24,7 +24,7 @@ const SEGMENT_OPTIONS: { value: MemberSegment; label: string }[] = [
 const PROBLEMS: Record<string, string> = {
   member_company_role_requires_company: "Only someone with a company can get its invoices or be its contact. Choose the company first.",
   company_not_found: "That company no longer exists. Choose another one.",
-  member_not_found: "This member no longer exists.",
+  member_not_found: "This person no longer exists.",
   member_email_taken: EMAIL_TAKEN,
 }
 
@@ -56,9 +56,9 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
   )
   const { save, pending, error } = useFormSave<ActionState>({
     action: member ? updateMemberAction : createMemberAction,
-    done: member ? "Member saved" : "Member added",
+    done: member ? "Person saved" : "Person added",
     problems: PROBLEMS,
-    fallback: "The member could not be saved.",
+    fallback: "The person could not be saved.",
     onClose,
   })
 
@@ -115,7 +115,7 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
   return (
     <FormDialog
       tabs={tabs}
-      title={member ? "Edit member" : "New member"}
+      title={member ? "Edit person" : "New person"}
       onClose={onClose}
       onSubmit={save}
       aside={
@@ -129,7 +129,7 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
               { label: "Company", value: company?.title, empty: "On their own" },
             ]}
           />
-          <SaveBlock label={member ? "Save changes" : "Add member"} pending={pending} error={error} />
+          <SaveBlock label={member ? "Save changes" : "Add person"} pending={pending} error={error} />
         </>
       }
     >

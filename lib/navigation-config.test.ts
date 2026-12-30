@@ -8,7 +8,7 @@ describe("navigation", () => {
   it("lists what the spec names, in order", () => {
     expect(navigation.map((group) => [group.title, group.items.map((item) => item.title)])).toEqual([
       [undefined, ["Today", "Reports"]],
-      ["Operations", ["Bookings", "Check-ins", "Opportunities", "Members", "Companies", "Memberships"]],
+      ["Operations", ["Bookings", "Check-ins", "Opportunities", "People", "Companies", "Memberships"]],
       [
         "Billing",
         ["Invoices", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],

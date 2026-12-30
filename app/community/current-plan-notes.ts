@@ -11,6 +11,6 @@ export function currentPlanNotes(
     status === "pending" && `From ${formatDate(startsAt)}`,
     endsAt && `Until ${formatDate(endsAt)}`,
     // On its own row the holder goes without saying.
-    heldBy !== row && (heldBy === "company" ? "Through the company" : "Held by a member"),
+    heldBy !== row && (heldBy === "company" ? "Through the company" : "Held by one person"),
   ].filter(Boolean) as string[]
 }

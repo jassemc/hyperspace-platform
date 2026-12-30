@@ -70,7 +70,7 @@ export function MemberHeader({ member, timeZone }: Readonly<{ member: MemberDeta
           </HeaderFact>
         )
       )}
-      <HeaderFact icon={CalendarPlus} label="Member record">
+      <HeaderFact icon={CalendarPlus} label="Record">
         Added {day(member.createdAt)}
       </HeaderFact>
     </RecordHeader>

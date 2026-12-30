@@ -44,7 +44,7 @@ export const navigation: NavGroup[] = [
       { title: "Bookings", url: "/booking/bookings" },
       { title: "Check-ins", url: "/booking/checkins" },
       { title: "Opportunities", url: "/community/opportunities" },
-      { title: "Members", url: "/community/members" },
+      { title: "People", url: "/community/members" },
       { title: "Companies", url: "/community/companies" },
       { title: "Memberships", url: "/community/memberships" },
     ],
@@ -84,7 +84,7 @@ export const navigation: NavGroup[] = [
 export const phoneTabs: NavItem[] = [
   { title: "Today", url: "/today" },
   { title: "Bookings", url: "/booking/bookings" },
-  { title: "Members", url: "/community/members" },
+  { title: "People", url: "/community/members" },
 ]
 
 /** The entry a page belongs to: its own list, or the list it was opened from. */

@@ -19,14 +19,14 @@ export async function MemberCards() {
       cards={[
         {
           // The series plots what the figure counts: members added, by week.
-          label: "New members",
+          label: "New people",
           value: figure(thisWeek?.created),
           unit: "this week",
           icon: UsersIcon,
           delta: totals.changeIn("created"),
           series: totals.weeks.map((entry) => entry.created),
           seriesLabels: weekLabels(totals.weeks),
-          footer: `${figure(totals.total)} members in total`,
+          footer: `${figure(totals.total)} people in total`,
         },
         {
           // The headline is the snapshot; the trend behind it is the week
@@ -61,7 +61,7 @@ export async function MemberCards() {
           footer:
             withCompanyShare === undefined
               ? "Attached to a company"
-              : `${withCompanyShare}% of all members`,
+              : `${withCompanyShare}% of all people`,
         },
       ]}
     />

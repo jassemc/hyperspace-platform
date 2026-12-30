@@ -20,7 +20,7 @@ export function AttachMemberButton({ companyId }: Readonly<{ companyId: string }
     <>
       <Button size="touch" onClick={() => setIsOpen(true)}>
         <UserPlus aria-hidden />
-        Add member
+        Add person
       </Button>
       {isOpen && <AttachMemberForm companyId={companyId} onClose={() => setIsOpen(false)} />}
     </>
@@ -36,8 +36,8 @@ export function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: s
   const wanted = term.trim()
   const { save, pending, error } = useFormSave<ActionState>({
     action: attachMemberAction,
-    done: "Member added to the company",
-    fallback: "The member could not be added.",
+    done: "Person added to the company",
+    fallback: "The person could not be added.",
     onClose: () => {
       router.refresh()
       onClose()
@@ -69,16 +69,16 @@ export function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: s
   return (
     <FormDialog
       small
-      title="Add a member to this company"
+      title="Add a person to this company"
       description="Only people without a company are listed. To move someone from another company, open that company."
       onClose={onClose}
       onSubmit={save}
-      aside={<SaveBlock label="Add member" pending={pending} missing={chooseFirst([!chosen && "a member"])} error={error} />}
+      aside={<SaveBlock label="Add person" pending={pending} missing={chooseFirst([!chosen && "a person"])} error={error} />}
     >
       <input type="hidden" name="companyId" value={companyId} />
       <input type="hidden" name="memberId" value={chosen?.id ?? ""} />
       <SearchPicker
-        label="Member"
+        label="Person"
         placeholder="Name, email or phone"
         chosen={chosen}
         onChoose={(option) => {

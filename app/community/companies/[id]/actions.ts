@@ -51,13 +51,13 @@ export async function attachMemberAction(
     const memberId = text(formData, "memberId")
 
     if (!companyId) return { success: false, error: "The company is missing. Reload the page." }
-    if (!memberId) return { success: false, error: "Choose a member." }
+    if (!memberId) return { success: false, error: "Choose a person." }
 
     await updateMemberCompany(memberId, { companyId })
     revalidateCompany(companyId)
     return { success: true }
   } catch (error) {
-    return problem(error, "The member could not be added.")
+    return problem(error, "The person could not be added.")
   }
 }
 
@@ -76,7 +76,7 @@ export async function reassignMemberAction(
     const currentCompanyId = text(formData, "currentCompanyId")
     const detach = formData.get("detach") === "on"
 
-    if (!memberId) return { success: false, error: "The member is missing. Reload the page." }
+    if (!memberId) return { success: false, error: "The person is missing. Reload the page." }
     if (!detach && !targetCompanyId) {
       return { success: false, error: "Choose a company." }
     }
@@ -89,7 +89,7 @@ export async function reassignMemberAction(
     if (targetCompanyId) revalidateCompany(targetCompanyId)
     return { success: true }
   } catch (error) {
-    return problem(error, "The member could not be moved.")
+    return problem(error, "The person could not be moved.")
   }
 }
 

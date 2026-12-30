@@ -37,7 +37,7 @@ export function MembershipHeader({
     >
       {/* A seat the company pays for one of its people names them both. */}
       {member && (
-        <HeaderFact icon={CircleUser} label="Member">
+        <HeaderFact icon={CircleUser} label="Person">
           <CustomerLink href={memberPath(member.id)}>{member.fullName}</CustomerLink>
           {!company && billed}
         </HeaderFact>
