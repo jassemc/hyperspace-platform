@@ -60,6 +60,7 @@ describe("what an invoice offers", () => {
     expect(canVoid({ ...creditNote, refunded: 20 })).toBe(false)
     expect(canVoid({ ...invoice, status: "paid" })).toBe(false)
     expect(canVoid({ ...invoice, status: "void" })).toBe(false)
+    expect(canVoid({ ...invoice, status: "draft" })).toBe(false)
   })
 })
 

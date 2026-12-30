@@ -16,9 +16,11 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { canRecordRefund, invoiceStatusLabel, isCreditNote, owedBack } from "../credit-note"
+import { invoiceStatusLabel, isCreditNote, owedBack } from "../credit-note"
+import { autoRenewalTag, invoiceActions, invoiceTitle } from "../invoice-actions"
 import { INVOICE_STATUS_TONES } from "../invoice-status"
 import { leftToPay } from "../left-to-pay"
+import { DraftButtons } from "./draft-buttons"
 import { RefundButton } from "./refund-button"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
@@ -54,6 +56,8 @@ export default async function InvoicePage({
     const outstanding = creditNote ? (invoice.status === "sent" ? owedBack(invoice) : 0) : leftToPay(invoice)
     const withholdings = invoice.withholdings ?? []
     const withheld = withholdings.reduce((sum, { amount }) => sum + amount, 0)
+    const offered = invoiceActions(invoice)
+    const renewalTag = autoRenewalTag(invoice)
 
     return (
         <div className="w-full py-6">
@@ -71,17 +75,20 @@ export default async function InvoicePage({
                  * browser handles the download.
                  */}
                 <div className="flex flex-wrap items-center justify-end gap-3">
-                    {canRecordRefund(invoice) && (
+                    {offered.includes("issue") && <DraftButtons draft={{ id: invoice.id, autoRenewal: invoice.autoRenewal }} />}
+                    {offered.includes("refund") && (
                         <RefundButton
                             creditNote={{ id: invoice.id, label: invoice.number ?? "this credit note", owed: owedBack(invoice) }}
                         />
                     )}
-                    <Button asChild>
-                        <a href={`/api/invoices/${invoice.id}/download`}>
-                            <Download className="mr-2 h-4 w-4" />
-                            Download PDF
-                        </a>
-                    </Button>
+                    {offered.includes("download") && (
+                        <Button asChild>
+                            <a href={`/api/invoices/${invoice.id}/download`}>
+                                <Download className="mr-2 h-4 w-4" />
+                                Download PDF
+                            </a>
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -89,19 +96,22 @@ export default async function InvoicePage({
                 <section className="rounded-md border p-6">
                     <div className="flex flex-wrap items-start justify-between gap-6">
                         <div>
-                            <h1 className="font-mono text-2xl font-semibold">{invoice.number}</h1>
+                            <h1 className="font-mono text-2xl font-semibold">{invoiceTitle(invoice)}</h1>
                             <p className="pt-1 text-sm text-muted-foreground">
                                 {creditNote ? "Credit note for" : "Billed to"} {billedTo}
                             </p>
                         </div>
-                        <StatusTag tone={INVOICE_STATUS_TONES[invoice.status] ?? "off"}>
-                            {invoiceStatusLabel(invoice)}
-                        </StatusTag>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            {renewalTag && <StatusTag tone="plain">{renewalTag}</StatusTag>}
+                            <StatusTag tone={INVOICE_STATUS_TONES[invoice.status] ?? "off"}>
+                                {invoiceStatusLabel(invoice)}
+                            </StatusTag>
+                        </div>
                     </div>
 
                     <dl className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">
                         <div>
-                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">Issued</dt>
+                            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{offered.includes("issue") ? "Prepared" : "Issued"}</dt>
                             <dd className="pt-0.5">{formatDate(invoice.issuedAt)}</dd>
                         </div>
                         <div>

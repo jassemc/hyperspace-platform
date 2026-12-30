@@ -9,6 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { formatDate, formatPriceHt, formatTtc, todayInTunis } from "@/lib/format"
 import { canRecordRefund, invoiceStatusTag, isCreditNote, owedBack } from "./credit-note"
+import { autoRenewalTag, invoiceTitle } from "./invoice-actions"
 import { leftToPay } from "./left-to-pay"
 import { InvoiceRowMenu } from "./invoice-row-menu"
 
@@ -27,14 +28,17 @@ export const createColumns = ({
     accessorKey: "number",
     header: "Number",
     meta: { stacked: "col-start-1 row-start-1 min-w-0" },
-    cell: ({ row }) => (
-      <RowLink
-        href={`/billing/invoices/${row.original.id}`}
-        className="text-base"
-      >
-        {row.original.number ?? "Draft invoice"}
-      </RowLink>
-    ),
+    cell: ({ row }) => {
+      const renewalTag = autoRenewalTag(row.original)
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <RowLink href={`/billing/invoices/${row.original.id}`} className="text-base">
+            {invoiceTitle(row.original)}
+          </RowLink>
+          {renewalTag && <StatusTag tone="plain" className="px-2 text-xs">{renewalTag}</StatusTag>}
+        </div>
+      )
+    },
   },
   {
     id: "billedTo",

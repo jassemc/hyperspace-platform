@@ -24,9 +24,9 @@ export const canRecordPayment = (invoice: Money): boolean =>
 export const canRecordRefund = (invoice: Money): boolean =>
   invoice.status === "sent" && isCreditNote(invoice) && owedBack(invoice) > 0
 
-/** A credit note with a refund on it stays: the money has left the till. */
+/** Only an issued invoice is voided; a draft is discarded. A credit note with a refund on it stays: the money has left the till. */
 export const canVoid = ({ status, refunded }: Pick<InvoiceDto, "status" | "refunded">): boolean =>
-  status !== "void" && status !== "paid" && !(refunded > 0)
+  status === "sent" && !(refunded > 0)
 
 /** The status in a word. The API calls a credit note given back in full "paid". */
 export const invoiceStatusLabel = (invoice: Pick<InvoiceDto, "status" | "totalTtc">): string =>

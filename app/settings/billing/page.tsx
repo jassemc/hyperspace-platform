@@ -7,6 +7,7 @@ import { formatPriceHt, formatVatRate } from "@/lib/format"
 import { getBusinessSettings } from "@/lib/service"
 import type { BusinessSettingsDto } from "@/lib/service/HsService"
 import { EditBillingButton } from "./billing-form"
+import { AUTO_RENEW_WORDS, autoRenewStanding } from "./auto-renewal"
 import { exampleNumber } from "./invoice-number"
 
 export default async function BillingSettingsPage() {
@@ -19,7 +20,7 @@ export default async function BillingSettingsPage() {
     <div className="w-full pt-6 pb-8">
       <ListHeader title="Billing">{canManage && settings && <EditBillingButton settings={settings} />}</ListHeader>
       <p className="max-w-prose px-4 pb-6 text-muted-foreground">
-        What new invoices and new prices start with.
+        What new invoices and new prices start with, and whether memberships renew by themselves.
         {!canManage && " Only an administrator can change it."}
       </p>
       {settings ? <Details settings={settings} /> : <p className="mx-4 border-t py-6 text-destructive">{LOAD_FAILED}</p>}
@@ -42,6 +43,12 @@ function Details({ settings }: Readonly<{ settings: BusinessSettingsDto }>) {
           <Facts>
             <Fact label="Days to pay">{daysToPay(paymentDays)}</Fact>
           </Facts>
+        </RecordSection>
+        <RecordSection title="Memberships">
+          <Facts>
+            <Fact label="Renew memberships automatically">{autoRenewStanding(settings)}</Fact>
+          </Facts>
+          <p className="max-w-prose py-2.5 text-sm text-muted-foreground">{AUTO_RENEW_WORDS.join(" ")}</p>
         </RecordSection>
         <RecordSection title="Invoice numbers">
           <Facts>

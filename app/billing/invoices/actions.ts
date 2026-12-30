@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
+import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { mayBeSaved } from "./payment-problem"
 import { asEnum } from "@/lib/search-params"
 import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, PaymentMethod } from "@/lib/service/HsService"
@@ -117,6 +117,35 @@ export async function recordRefundAction(prevState: RefundState, formData: FormD
     return { success: true, settled }
   } catch (error) {
     return { ...problem(error, "The refund could not be recorded."), unsure: mayBeSaved(error) }
+  }
+}
+
+/** `number` is the one the invoice got. */
+export type IssuedState = ActionState & { number?: string | null }
+
+export async function issueInvoiceAction(prevState: IssuedState, formData: FormData): Promise<IssuedState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The draft could not be issued. Reload and try again." }
+
+    const { number } = await issueInvoice(id)
+    revalidate()
+    return { success: true, number }
+  } catch (error) {
+    return problem(error, "The draft could not be issued.")
+  }
+}
+
+export async function discardDraftAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The draft could not be discarded. Reload and try again." }
+
+    await deleteDraftInvoice(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The draft could not be discarded.")
   }
 }
 

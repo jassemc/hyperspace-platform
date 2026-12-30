@@ -127,6 +127,17 @@ The `plan_fee` charge is already waiting in **Billing → Charges** (filter
 at the cycle's end) and writes the next `plan_fee` charge. Cycles are anchored to
 `startsAt`. Recurring plans only.
 
+**Or let the system do it.** An admin ticks **Renew memberships automatically**
+in **Settings → Billing**. From that day, every hour, each recurring membership
+whose next cycle has started is renewed exactly as the button would, one cycle
+at a time, and its new charges are put on a **draft invoice** (tagged *Automatic
+renewal*) for staff to check and issue. See [Drafts](#drafts).
+
+Cycles that were already due before the switch was turned on are **not** billed
+by it. They stay in the renewals-due lists: renew those by hand. Switching it
+off and on again starts from the new day. The **Renew** button works the same
+either way.
+
 ### 6. Close it
 **Cancel** on the membership row. This sets `cancelledAt = today` and computes
 `endsAt` from the **snapshot's** notice period — not from today's catalog, and
@@ -309,7 +320,7 @@ credit behind it.
 
 | Charge kind | Raised by |
 |---|---|
-| `plan_fee` | membership create, and every renew |
+| `plan_fee` | membership create, and every renew (by the button or the automatic renewal) |
 | `deposit` | membership create, when the plan has one; negative when it is given back from the membership |
 | `booking` | booking confirm |
 | `one_off`, `store` | staff, by hand |
@@ -321,8 +332,23 @@ charges, set a due date.
 On save the system claims those charges race-safely, freezes HT/VAT/TTC (VAT
 rounded per line) and draws the next sequential number `HS-YYYY-NNNN`.
 
-**Invoices are born issued** — status `sent`, not draft. There is no draft stage
-to review in.
+**Invoices you add are born issued** — status `sent`, not draft. There is no
+draft stage to review in.
+
+### Drafts
+In the app, only the automatic renewal prepares drafts. They wait under **Billing →
+Invoices → Draft** (the tab shows how many), with no number and no PDF yet.
+On the row menu or the draft's own page, admin and staff can:
+
+- **Issue invoice** — it gets its number and today's date and becomes `sent`;
+  from then on it cannot be changed. Refused while the seller details (legal
+  name, tax number, address) are missing in **Settings → Business**.
+- **Discard draft** — the draft is gone and its lines go back to the uninvoiced
+  charges. The renewal itself stays, and is not billed a second time: invoice
+  those charges with **Add Invoice**.
+
+A draft takes no payment and cannot be voided. An invoice that came from the
+automatic renewal keeps its *Automatic renewal* tag after it is issued.
 
 ### Sending it to the client
 
@@ -427,6 +453,8 @@ is what you want for accounting and for winning them back.
 - **Moving a member between companies clears their billing and contact roles.**
 - **You cannot hand-write a `plan_fee`.** If one is missing, the membership was
   not created or renewed through the proper flow.
+- **Automatic renewal does not issue or send anything.** It prepares a draft;
+  somebody still has to issue it. A zero-sum cycle gets no draft at all.
 - **Nothing is emailed automatically.** Downloading the PDF and sending it is a
   manual step.
 - **Payment history is not readable.** Only the paid total comes back, so keep
