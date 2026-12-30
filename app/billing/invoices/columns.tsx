@@ -66,7 +66,7 @@ export const createColumns = ({
       const invoice = row.original
       return (
         <div className="flex flex-col">
-          <span>{formatDate(invoice.issuedAt)}</span>
+          <span>{formatDate(invoice.issuedAt ?? invoice.createdAt)}</span>
           <span className="text-xs text-muted-foreground">due {formatDate(invoice.dueAt)}</span>
         </div>
       )

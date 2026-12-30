@@ -2102,8 +2102,11 @@ export interface InvoiceDto {
    * @example "HS-2026-0042"
    */
   number: string | null;
-  /** @example "2026-07-12" */
-  issuedAt: string;
+  /**
+   * The day the number was drawn; null on a draft.
+   * @example "2026-07-12"
+   */
+  issuedAt: string | null;
   /** @example "2026-07-12" */
   dueAt: string;
   status: InvoiceStatus;
@@ -5350,15 +5353,15 @@ export interface ListLocationsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5369,15 +5372,15 @@ export interface ListCompaniesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** Exact-match name filter (OfficeRnD-style); use `q` for fuzzy search. */
   name?: string;
   /**
@@ -5424,15 +5427,15 @@ export interface ListMembersParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   companyId?: string;
   /**
@@ -5491,15 +5494,15 @@ export interface ListPlansParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** Admin-only filter; ignored for other roles. */
   status?: PlanStatus;
   kind?: PlanKind;
@@ -5513,15 +5516,15 @@ export interface ListPlanCategoriesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5532,15 +5535,15 @@ export interface ListResourceTypesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5551,15 +5554,15 @@ export interface ListResourcesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   locationId?: string;
   /** @format uuid */
@@ -5581,15 +5584,15 @@ export interface ListResourceRatesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   resourceTypeId?: string;
   /** The search term to filter results. */
@@ -5602,15 +5605,15 @@ export interface ListAmenitiesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5621,15 +5624,15 @@ export interface ListExtrasParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5640,15 +5643,15 @@ export interface ListDiscountsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   kind?: DiscountKind;
   status?: DiscountStatus;
   /**
@@ -5664,15 +5667,15 @@ export interface ListChargesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   memberId?: string;
   /**
@@ -5700,15 +5703,15 @@ export interface ListInvoicesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   status?: InvoiceStatus;
   /** @format uuid */
   memberId?: string;
@@ -5726,15 +5729,15 @@ export interface ListPaymentsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /**
    * First day listed, `YYYY-MM-DD` in Tunis time.
    * @format date
@@ -5790,15 +5793,15 @@ export interface ListCreditsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   membershipId?: string;
   /**
@@ -5858,15 +5861,15 @@ export interface ListMembershipsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** Filters on the DERIVED status via date conditions. */
   status?: MembershipStatus;
   /** @format uuid */
@@ -5928,15 +5931,15 @@ export interface ListAssignmentsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   resourceId?: string;
   /** @format uuid */
@@ -5956,15 +5959,15 @@ export interface ListCheckinsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @example "2026-07-01T00:00:00Z" */
   from?: string;
   /** @example "2026-07-31T23:59:59Z" */
@@ -5994,15 +5997,15 @@ export interface ListBookingsParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** @format uuid */
   resourceId?: string;
   /** @example "2026-07-01T00:00:00Z" */
@@ -6125,15 +6128,15 @@ export interface ListOpportunitiesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /**
    * Exact match on the free-text source; the options come from stats.
    * @example "website"
@@ -6200,15 +6203,15 @@ export interface ListExpensesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /**
    * First day listed, in Tunis time.
    * @format date
@@ -6251,15 +6254,15 @@ export interface ListExpenseCategoriesParams {
    * @default 0
    * @example 0
    */
-  offset: number;
+  offset?: number;
   /**
    * The number of items to retrieve per page.
    * @default 10
    * @example 10
    */
-  limit: number;
+  limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
-  sort: Sort;
+  sort?: Sort;
   /** The search term to filter results. */
   q?: string;
 }
@@ -6423,15 +6426,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -6591,15 +6594,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** Exact-match name filter (OfficeRnD-style); use `q` for fuzzy search. */
       name?: string;
       /**
@@ -6770,15 +6773,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       companyId?: string;
       /**
@@ -7016,15 +7019,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** Admin-only filter; ignored for other roles. */
       status?: PlanStatus;
       kind?: PlanKind;
@@ -7169,15 +7172,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -7293,15 +7296,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -7416,15 +7419,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       locationId?: string;
       /** @format uuid */
@@ -7630,15 +7633,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       resourceTypeId?: string;
       /** The search term to filter results. */
@@ -7757,15 +7760,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -7880,15 +7883,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -8002,15 +8005,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       kind?: DiscountKind;
       status?: DiscountStatus;
       /**
@@ -8159,15 +8162,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       memberId?: string;
       /**
@@ -8269,15 +8272,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       status?: InvoiceStatus;
       /** @format uuid */
       memberId?: string;
@@ -8381,6 +8384,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -8553,15 +8557,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /**
        * First day listed, `YYYY-MM-DD` in Tunis time.
        * @format date
@@ -8684,15 +8688,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       membershipId?: string;
       /**
@@ -8906,15 +8910,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** Filters on the DERIVED status via date conditions. */
       status?: MembershipStatus;
       /** @format uuid */
@@ -9260,15 +9264,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       resourceId?: string;
       /** @format uuid */
@@ -9445,15 +9449,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @example "2026-07-01T00:00:00Z" */
       from?: string;
       /** @example "2026-07-31T23:59:59Z" */
@@ -9559,15 +9563,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** @format uuid */
       resourceId?: string;
       /** @example "2026-07-01T00:00:00Z" */
@@ -10216,15 +10220,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /**
        * Exact match on the free-text source; the options come from stats.
        * @example "website"
@@ -10459,15 +10463,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /**
        * First day listed, in Tunis time.
        * @format date
@@ -10632,15 +10636,15 @@ export namespace Api {
        * @default 0
        * @example 0
        */
-      offset: number;
+      offset?: number;
       /**
        * The number of items to retrieve per page.
        * @default 10
        * @example 10
        */
-      limit: number;
+      limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
-      sort: Sort;
+      sort?: Sort;
       /** The search term to filter results. */
       q?: string;
     };
@@ -13466,6 +13470,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
