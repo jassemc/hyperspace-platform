@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dayLine } from "./day-line"
+import { confirmedBookings, dayLine } from "./day-line"
 
 const TUNIS = "Africa/Tunis" // UTC+1
 const NOW = Date.parse("2026-12-29T09:00:00Z")
@@ -34,6 +34,16 @@ describe("dayLine", () => {
 
   it("says there are no bookings", () => {
     expect(line({ bookings: [] })[1]).toBe("No bookings today")
+  })
+
+  it("neither counts nor names a request that is not answered yet", () => {
+    const block = (time: string, waiting: boolean) => ({ startMs: Date.parse(booking(time).startsAt), waiting })
+    const rooms = [
+      { name: "Studio", blocks: [block("10:00", true)] },
+      { name: "Meeting room", blocks: [block("13:00", false), block("12:00", true)] },
+    ]
+
+    expect(line({ bookings: confirmedBookings({ rooms }) })[1]).toBe("1 booking today, next 14:00 Meeting room")
   })
 
   it("leaves out a part that could not be loaded", () => {

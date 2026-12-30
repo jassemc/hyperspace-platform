@@ -1,5 +1,10 @@
 import { formatTimeOfDay } from "@/lib/format"
 import { seats as seatWords } from "@/components/booking/calendar/seats"
+import type { BoardBlock } from "./board"
+
+interface BookedRooms {
+  rooms: { name: string; blocks: Pick<BoardBlock, "startMs" | "waiting">[] }[]
+}
 
 interface DayInput {
   people: number | null
@@ -8,6 +13,14 @@ interface DayInput {
   expected: number | null
   waiting: number | null
 }
+
+/** The board also draws requests: those count as waiting, not as bookings. */
+export const confirmedBookings = ({ rooms }: BookedRooms): NonNullable<DayInput["bookings"]> =>
+  rooms.flatMap(({ name, blocks }) =>
+    blocks
+      .filter((block) => !block.waiting)
+      .map((block) => ({ startsAt: new Date(block.startMs).toISOString(), room: name })),
+  )
 
 /** How the day stands, a part for each thing that could be loaded, in the order of the sections. */
 export function dayLine({ people, seats, bookings, expected, waiting }: DayInput, nowMs: number, timeZone: string): string[] {

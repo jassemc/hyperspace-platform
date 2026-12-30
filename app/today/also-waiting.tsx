@@ -31,7 +31,7 @@ function Groups({ waiting, today }: Readonly<{ waiting: WaitingDto; today: strin
 
   return (
     <>
-      {clear && <p className="pt-3">Nothing else is waiting. New opportunities, charges to invoice, late invoices and renewals appear here.</p>}
+      {clear && <p className="pt-3">Nothing else is waiting.</p>}
       <Group title="New opportunities" group={newOpportunities} href="/community/opportunities?status=new">
         {newOpportunities.rows.map((lead) => (
           <Row

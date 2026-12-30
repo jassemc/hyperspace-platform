@@ -89,7 +89,7 @@ export function MarkArrived({ bookingId, name }: Readonly<{ bookingId: string; n
     })
 
   return (
-    <Button {...action} disabled={pending} onClick={mark} aria-label={`Mark ${name} arrived`}>
+    <Button {...action} disabled={pending} onClick={mark} aria-label={`Mark arrived: ${name}`}>
       Mark arrived
     </Button>
   )

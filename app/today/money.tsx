@@ -15,7 +15,7 @@ export async function Money() {
   const periods = moneyPeriods(businessToday(await primaryTimeZone()))
 
   return (
-    <section className="px-4 pt-8 md:px-8">
+    <section className="px-4 pt-8 max-md:pb-6 md:px-8">
       <SectionTitle>Money in {periods.month}</SectionTitle>
       <Suspense fallback={<Skeleton className="mt-3 h-28 w-full max-xl:h-56 max-md:h-105" />}>
         <Figures periods={periods} />

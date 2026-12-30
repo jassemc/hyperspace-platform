@@ -81,6 +81,26 @@ describe("the money on Today", () => {
   })
 })
 
+describe("the money on Today, when no clear answer came back", () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  const PAID = ACTIONS.filter(([name]) => name === "pay" || name === "refund")
+
+  it.each(PAID)("is read again after %s, which may be saved", async (_, action, data) => {
+    failWith(new TypeError("fetch failed"))
+
+    expect(await action({}, data)).toMatchObject({ success: false, unsure: true })
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([["stats:payments"], ["stats:invoices"], ["stats:charges"]])
+  })
+
+  it.each(PAID)("is kept after %s was refused", async (_, action, data) => {
+    failWith(new HttpError("Invoice is void", 409, { type: "invoice_void", detail: "Invoice is void" }))
+
+    expect(await action({}, data)).toMatchObject({ success: false, unsure: false })
+    expect(revalidateTag).not.toHaveBeenCalled()
+  })
+})
+
 describe("a draft invoice", () => {
   beforeEach(() => vi.clearAllMocks())
 

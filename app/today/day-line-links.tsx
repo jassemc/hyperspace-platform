@@ -1,7 +1,7 @@
 import { pageResult } from "@/lib/search-params"
 import type { CheckinDto, WaitingDto } from "@/lib/service/HsService"
 import { buildBoard } from "./board"
-import { dayLine } from "./day-line"
+import { confirmedBookings, dayLine } from "./day-line"
 import { loadCalendar, loadDay, loadExpected, loadOccupancy, loadOpenCheckins, loadRequests, loadWaiting } from "./today-data"
 
 const waitingTotal = (waiting: WaitingDto) =>
@@ -31,11 +31,7 @@ export async function DayLine() {
   const input = {
     people: checkins ? pageResult<CheckinDto>(checkins).total : null,
     seats: occupancy?.[0]?.capacity ?? null,
-    bookings:
-      calendar &&
-      buildBoard(calendar, date).rooms.flatMap(({ name, blocks }) =>
-        blocks.map((block) => ({ startsAt: new Date(block.startMs).toISOString(), room: name })),
-      ),
+    bookings: calendar && confirmedBookings(buildBoard(calendar, date)),
     expected: expected ? expected.people.length : null,
     waiting: requests && waiting ? requests.length + waitingTotal(waiting) : null,
   }
