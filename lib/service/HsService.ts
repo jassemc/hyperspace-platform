@@ -4944,6 +4944,96 @@ export interface RevenueBucketDto {
   chargeCount: number;
 }
 
+export interface ReceivedMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Paid in cash, TTC in dinars, before refunds; the same for the other methods.
+   * @example 1200
+   */
+  cash: number;
+  /** @example 150 */
+  card: number;
+  /** @example 0 */
+  check: number;
+  /** @example 800 */
+  virement: number;
+  /**
+   * Refunds given back in the month, above zero, whatever the method.
+   * @example 50
+   */
+  refundedTtc: number;
+  /**
+   * The four methods less `refundedTtc`; below zero when more was given back.
+   * @example 2100
+   */
+  receivedTtc: number;
+  /**
+   * Tax withheld by clients: settles invoices, but is not in `receivedTtc`.
+   * @example 17.85
+   */
+  withheldTtc: number;
+}
+
+export interface IncomeMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Fees of plans that renew, less their discounts, HT in dinars.
+   * @example 5400
+   */
+  recurringHt: number;
+  /**
+   * Every other charge except deposits, HT in dinars.
+   * @example 730
+   */
+  oneOffHt: number;
+}
+
+export interface IncomeDto {
+  /**
+   * What the memberships active today bring in per month, HT in dinars.
+   * @example 5400
+   */
+  recurringNowHt: number;
+  /**
+   * How many memberships `recurringNowHt` counts.
+   * @example 21
+   */
+  activeRecurring: number;
+  months: Array<IncomeMonthDto>;
+}
+
+export interface LateInvoicesDto {
+  /**
+   * Days past the due date of the invoice.
+   * @example "1-30"
+   */
+  age: "1-30" | "31-60" | "61+";
+  /** @example 3 */
+  count: number;
+  /**
+   * Still to collect on them, TTC in dinars, payments deducted.
+   * @example 386.75
+   */
+  owedTtc: number;
+}
+
+export interface CollectionDto {
+  /**
+   * Days from issue to the payment that completed the invoice, one decimal; null when none was.
+   * @example 12.4
+   */
+  averageDaysToPay: number | null;
+  /**
+   * How many invoices were completed in the range.
+   * @example 38
+   */
+  invoicesCounted: number;
+  /** Late today, whatever the range: always the three ages, youngest first. */
+  late: Array<LateInvoicesDto>;
+}
+
 export interface RunningCostsMonthDto {
   /** @example "2026-12" */
   month: string;
@@ -5024,6 +5114,307 @@ export interface MembershipAnalyticsDto {
   activeByPlan: Array<ActiveByPlanDto>;
   expiring: Array<ExpiringMembershipDto>;
   churnByCohort: Array<ChurnCohortDto>;
+}
+
+export interface MembershipMovementDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Memberships whose first day is in the month; one still to start is not counted yet.
+   * @example 4
+   */
+  started: number;
+  /**
+   * Memberships whose last day is in the month and has passed; a pause is not an end.
+   * @example 1
+   */
+  ended: number;
+  /**
+   * Active on the last day of the month, today for the current one; paused ones are not.
+   * @example 27
+   */
+  activeAtEnd: number;
+}
+
+export interface QuietMemberDto {
+  /** @format uuid */
+  memberId: string;
+  /** @example "Dali May" */
+  memberName: string;
+  /**
+   * The plan they come with; with several, the one they have had longest.
+   * @example "Full time"
+   */
+  planName: string;
+  /**
+   * Null when they never came.
+   * @format date-time
+   */
+  lastCheckinAt: string | null;
+  /**
+   * Days since the last visit, or since the membership started when that is later.
+   * @example 21
+   */
+  daysSince: number;
+}
+
+export interface QuietMembersDto {
+  /**
+   * Everybody who is quiet, also those past the 50 rows.
+   * @example 6
+   */
+  total: number;
+  /** Longest away first, 50 at most. */
+  rows: Array<QuietMemberDto>;
+}
+
+export interface OpportunityMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Opportunities created in the month; the next three say where they stand today.
+   * @example 12
+   */
+  arrived: number;
+  /** @example 4 */
+  won: number;
+  /** @example 3 */
+  lost: number;
+  /**
+   * Every stage but won and lost.
+   * @example 5
+   */
+  open: number;
+}
+
+export interface SourceFiguresDto {
+  /**
+   * Null for the opportunities without a source.
+   * @example "website"
+   */
+  source: string | null;
+  /** @example 20 */
+  arrived: number;
+  /** @example 6 */
+  won: number;
+}
+
+export interface InterestFiguresDto {
+  interest: OpportunityInterest;
+  /** @example 9 */
+  arrived: number;
+  /** @example 2 */
+  won: number;
+}
+
+export interface OpportunityFiguresDto {
+  months: Array<OpportunityMonthDto>;
+  /** Over the whole range, largest `arrived` first. */
+  bySource: Array<SourceFiguresDto>;
+  /** Over the whole range, largest `arrived` first; only what somebody asked for. */
+  byInterest: Array<InterestFiguresDto>;
+  /**
+   * Hours from arrival to the first stage change, one decimal; null when none is known.
+   * @example 5.5
+   */
+  hoursToFirstContact: number | null;
+  /**
+   * How many opportunities `hoursToFirstContact` averages.
+   * @example 14
+   */
+  contactedCounted: number;
+  /**
+   * Days from arrival to won, one decimal; null when none was won.
+   * @example 8.2
+   */
+  daysToWon: number | null;
+  /**
+   * How many opportunities `daysToWon` averages.
+   * @example 6
+   */
+  wonCounted: number;
+}
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export interface OpenSpaceDayDto {
+  weekday: Weekday;
+  /**
+   * People there in each of `hours`, on average, one decimal; a day with nobody counts as 0.
+   * @example [1.3,2.5,4]
+   */
+  average: Array<number>;
+}
+
+export interface OpenSpaceDto {
+  /**
+   * Hot-desk seats of today, used for past days too.
+   * @example 9
+   */
+  seats: number;
+  /**
+   * Tunis clock hours, from the earliest opening of the week to the latest closing.
+   * @example [9,10,11]
+   */
+  hours: Array<number>;
+  /** Monday first; a weekday the location never opens is left out. */
+  days: Array<OpenSpaceDayDto>;
+  /**
+   * Of `openDaysCounted`, those with an hour that had as many people as seats.
+   * @example 4
+   */
+  daysAtAllSeats: number;
+  /**
+   * The last 30 open days before today; fewer when the location opened less in a year.
+   * @example 30
+   */
+  openDaysCounted: number;
+  /** The weekday with the most people over `hours`; null when nobody came. */
+  busiestWeekday: Weekday | null;
+  /**
+   * The fullest hour of this month, today included, over `seats`: 0.71 is 71%; null without seats.
+   * @example 0.71
+   */
+  peakShareThisMonth: number | null;
+  /**
+   * `held` of GET /attendance/seats, for today.
+   * @example 7
+   */
+  seatsSoldToday: number;
+}
+
+export interface RoomTypeFiguresDto {
+  /** @format uuid */
+  resourceTypeId: string;
+  /** @example "Meeting Room" */
+  name: string;
+  /**
+   * Active rooms that are not hidden.
+   * @example 1
+   */
+  rooms: number;
+  /**
+   * Hours the rooms were open for booking, already less `blockedHours`.
+   * @example 238
+   */
+  bookableHours: number;
+  /**
+   * Open hours the rooms were out of use.
+   * @example 2
+   */
+  blockedHours: number;
+  /** @example 41.5 */
+  paidHours: number;
+  /**
+   * Covered by credits in full; one paid in part is in `paidHours`.
+   * @example 12
+   */
+  creditHours: number;
+  /** @example 3 */
+  freeHours: number;
+  /**
+   * Room price of the bookings, HT in dinars, without extras.
+   * @example 830
+   */
+  incomeHt: number;
+}
+
+export interface TrialMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Requests for a free day created in the month.
+   * @example 8
+   */
+  requested: number;
+  /**
+   * Those of `requested` a trial day is linked to, whenever it was given.
+   * @example 5
+   */
+  requestedCame: number;
+  /**
+   * People whose first trial day is in the month.
+   * @example 6
+   */
+  came: number;
+  /**
+   * Those of `came` with a membership or a day pass that starts within 30 days.
+   * @example 3
+   */
+  bought: number;
+  /**
+   * Those of `bought` with one that is not a day pass.
+   * @example 2
+   */
+  tookMembership: number;
+  /**
+   * Trial days given to somebody who had one on an earlier day.
+   * @example 1
+   */
+  repeats: number;
+  /**
+   * The current and the previous month: people can still buy within their 30 days.
+   * @example true
+   */
+  stillCounting: boolean;
+}
+
+export interface TrialDaysDto {
+  /**
+   * Day of the oldest trial day linked to a request; null when none is.
+   * @format date
+   * @example "2026-12-30"
+   */
+  linkedSince: string | null;
+  months: Array<TrialMonthDto>;
+}
+
+export interface DayPassMonthDto {
+  /** @example "2026-12" */
+  month: string;
+  /**
+   * Day passes for a day of the month.
+   * @example 14
+   */
+  sold: number;
+  /**
+   * Those of `sold` with nothing left to pay, `dayPass.payment` of GET /memberships.
+   * @example 11
+   */
+  paid: number;
+  /**
+   * Price of all `sold` less discounts, paid or not, HT in dinars.
+   * @example 352.94
+   */
+  incomeHt: number;
+}
+
+export interface DayPassRegularDto {
+  /** @format uuid */
+  memberId: string;
+  /** @example "Dali May" */
+  memberName: string;
+  /**
+   * Day passes in the last 30 days, today included.
+   * @example 5
+   */
+  bought: number;
+  /**
+   * Price of those of `bought` that are paid, less discounts, HT in dinars.
+   * @example 105.882
+   */
+  paidHt: number;
+  /**
+   * Null when they never came.
+   * @format date-time
+   */
+  lastCheckinAt: string | null;
+}
+
+export interface DayPassFiguresDto {
+  months: Array<DayPassMonthDto>;
+  /** Three or more in the last 30 days and no membership today; most first, 20 at most. */
+  regulars: Array<DayPassRegularDto>;
 }
 
 export type ExpectedReasonKind = "booking" | "trial_request" | "membership_start" | "day_pass";
@@ -6612,6 +7003,51 @@ export interface AnalyticsRevenueParams {
   groupBy?: "month" | "plan";
 }
 
+export interface AnalyticsReceivedParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsIncomeParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsCollectionParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
 export interface AnalyticsRunningCostsParams {
   /**
    * First day counted, `YYYY-MM-DD` in Tunis time.
@@ -6649,6 +7085,96 @@ export interface AnalyticsMembershipsParams {
    * @default 30
    */
   expiringWithinDays?: number;
+}
+
+export interface AnalyticsMembershipMovementParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsQuietMembersParams {
+  /**
+   * How many days without a visit make somebody quiet.
+   * @min 1
+   * @max 365
+   * @default 14
+   */
+  days?: number;
+}
+
+export interface AnalyticsOpportunitiesParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsOpenSpaceParams {
+  /**
+   * Weeks the averages cover, ending yesterday.
+   * @min 1
+   * @max 12
+   * @default 4
+   */
+  weeks?: number;
+}
+
+export interface AnalyticsRoomTypesParams {
+  /**
+   * Days covered, ending yesterday.
+   * @min 1
+   * @max 90
+   * @default 30
+   */
+  days?: number;
+}
+
+export interface AnalyticsTrialDaysParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface AnalyticsDayPassesParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
 }
 
 export interface GetExpectedTodayParams {
@@ -11293,7 +11819,7 @@ export namespace Api {
   }
 
   /**
-   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
+   * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by the name their plan has today; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
    * @tags Analytics
    * @name AnalyticsRevenue
    * @summary Revenue by month or plan (accrual over charges)
@@ -11320,6 +11846,114 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = RevenueBucketDto;
+  }
+
+  /**
+   * @description Payments by payment date, refunds by their own date, in Tunis time. `receivedTtc` is the figure of GET /payments/stats. One row per month of the range, zeros included.
+   * @tags Analytics
+   * @name AnalyticsReceived
+   * @summary Money received by month and method (admin)
+   * @request GET:/api/v1/analytics/received
+   * @secure
+   * @response `200` `(ReceivedMonthDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<ReceivedMonthDto>`
+   */
+  export namespace AnalyticsReceived {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ReceivedMonthDto;
+  }
+
+  /**
+   * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range. `months` are the charges by the month they were written in, HT, without deposits.
+   * @tags Analytics
+   * @name AnalyticsIncome
+   * @summary Recurring against one-off income (admin)
+   * @request GET:/api/v1/analytics/income
+   * @secure
+   * @response `200` `(IncomeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `IncomeDto`
+   */
+  export namespace AnalyticsIncome {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = IncomeDto;
+  }
+
+  /**
+   * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
+   * @tags Analytics
+   * @name AnalyticsCollection
+   * @summary Days clients take to pay, and late invoices by age (admin)
+   * @request GET:/api/v1/analytics/collection
+   * @secure
+   * @response `200` `(CollectionDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CollectionDto`
+   */
+  export namespace AnalyticsCollection {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CollectionDto;
   }
 
   /**
@@ -11422,6 +12056,243 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipAnalyticsDto;
+  }
+
+  /**
+   * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range.
+   * @tags Analytics
+   * @name AnalyticsMembershipMovement
+   * @summary Memberships started and ended, by month (admin)
+   * @request GET:/api/v1/analytics/membership-movement
+   * @secure
+   * @response `200` `(MembershipMovementDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<MembershipMovementDto>`
+   */
+  export namespace AnalyticsMembershipMovement {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipMovementDto;
+  }
+
+  /**
+   * @description People an active membership covers, their own or their company’s, without a check-in for `days` days, counted from the start of the membership when that is later. Only plans with access, a desk or half-days count; day passes do not.
+   * @tags Analytics
+   * @name AnalyticsQuietMembers
+   * @summary Members who stopped coming (admin)
+   * @request GET:/api/v1/analytics/quiet-members
+   * @secure
+   * @response `200` `(QuietMembersDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `QuietMembersDto`
+   */
+  export namespace AnalyticsQuietMembers {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * How many days without a visit make somebody quiet.
+       * @min 1
+       * @max 365
+       * @default 14
+       */
+      days?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = QuietMembersDto;
+  }
+
+  /**
+   * @description Everything covers the opportunities created in the range, counted where they stand today. The time to a first contact runs until the stage first left `new`; it is not known for opportunities recorded in a later stage, nor for those answered before this was recorded, and `contactedCounted` leaves them out. One row in `months` per month of the range.
+   * @tags Analytics
+   * @name AnalyticsOpportunities
+   * @summary Opportunities by month, source and interest (admin)
+   * @request GET:/api/v1/analytics/opportunities
+   * @secure
+   * @response `200` `(OpportunityFiguresDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `OpportunityFiguresDto`
+   */
+  export namespace AnalyticsOpportunities {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = OpportunityFiguresDto;
+  }
+
+  /**
+   * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days stop at yesterday. A holiday counts in the averages like any other day, but is not an open day.
+   * @tags Analytics
+   * @name AnalyticsOpenSpace
+   * @summary When the open space fills up (admin)
+   * @request GET:/api/v1/analytics/open-space
+   * @secure
+   * @response `200` `(OpenSpaceDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `OpenSpaceDto`
+   */
+  export namespace AnalyticsOpenSpace {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Weeks the averages cover, ending yesterday.
+       * @min 1
+       * @max 12
+       * @default 4
+       */
+      weeks?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = OpenSpaceDto;
+  }
+
+  /**
+   * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. A booking that is partly in the range gives its hours inside it and its whole price.
+   * @tags Analytics
+   * @name AnalyticsRoomTypes
+   * @summary How the rooms that can be booked are used, by type (admin)
+   * @request GET:/api/v1/analytics/room-types
+   * @secure
+   * @response `200` `(RoomTypeFiguresDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<RoomTypeFiguresDto>`
+   */
+  export namespace AnalyticsRoomTypes {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Days covered, ending yesterday.
+       * @min 1
+       * @max 90
+       * @default 30
+       */
+      days?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = RoomTypeFiguresDto;
+  }
+
+  /**
+   * @description A trial day is a check-in staff recorded as one. `came`, `bought` and `tookMembership` follow people from their first trial day; the 30 days start on that day, and a membership of their company counts as theirs. Trial days from before `linkedSince` are not linked to a request, so `requestedCame` misses them. One row per month of the range.
+   * @tags Analytics
+   * @name AnalyticsTrialDays
+   * @summary What trial days lead to, by month (admin)
+   * @request GET:/api/v1/analytics/trial-days
+   * @secure
+   * @response `200` `(TrialDaysDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `TrialDaysDto`
+   */
+  export namespace AnalyticsTrialDays {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TrialDaysDto;
+  }
+
+  /**
+   * @description `months` counts by the day a pass is for, the rows of GET /memberships?dayPass=true without those cancelled before their day. `regulars` is as of today, whatever the range; a membership of their company takes somebody off it.
+   * @tags Analytics
+   * @name AnalyticsDayPasses
+   * @summary Day passes by month, and who keeps buying them (admin)
+   * @request GET:/api/v1/analytics/day-passes
+   * @secure
+   * @response `200` `(DayPassFiguresDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DayPassFiguresDto`
+   */
+  export namespace AnalyticsDayPasses {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = DayPassFiguresDto;
   }
 
   /**
@@ -16283,7 +17154,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by their snapshot plan name; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
+     * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by the name their plan has today; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
      *
      * @tags Analytics
      * @name AnalyticsRevenue
@@ -16301,6 +17172,84 @@ export class HsService<SecurityDataType extends unknown> {
     analyticsRevenue: (query: AnalyticsRevenueParams, params: RequestParams = {}) =>
       this.http.request<RevenueBucketDto, ResponseErrorDto | Array<RevenueBucketDto>>({
         path: `/api/v1/analytics/revenue`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Payments by payment date, refunds by their own date, in Tunis time. `receivedTtc` is the figure of GET /payments/stats. One row per month of the range, zeros included.
+     *
+     * @tags Analytics
+     * @name AnalyticsReceived
+     * @summary Money received by month and method (admin)
+     * @request GET:/api/v1/analytics/received
+     * @secure
+     * @response `200` `(ReceivedMonthDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<ReceivedMonthDto>`
+     */
+    analyticsReceived: (query: AnalyticsReceivedParams, params: RequestParams = {}) =>
+      this.http.request<ReceivedMonthDto, ResponseErrorDto | Array<ReceivedMonthDto>>({
+        path: `/api/v1/analytics/received`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range. `months` are the charges by the month they were written in, HT, without deposits.
+     *
+     * @tags Analytics
+     * @name AnalyticsIncome
+     * @summary Recurring against one-off income (admin)
+     * @request GET:/api/v1/analytics/income
+     * @secure
+     * @response `200` `(IncomeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `IncomeDto`
+     */
+    analyticsIncome: (query: AnalyticsIncomeParams, params: RequestParams = {}) =>
+      this.http.request<IncomeDto, ResponseErrorDto | IncomeDto>({
+        path: `/api/v1/analytics/income`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
+     *
+     * @tags Analytics
+     * @name AnalyticsCollection
+     * @summary Days clients take to pay, and late invoices by age (admin)
+     * @request GET:/api/v1/analytics/collection
+     * @secure
+     * @response `200` `(CollectionDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CollectionDto`
+     */
+    analyticsCollection: (query: AnalyticsCollectionParams, params: RequestParams = {}) =>
+      this.http.request<CollectionDto, ResponseErrorDto | CollectionDto>({
+        path: `/api/v1/analytics/collection`,
         method: "GET",
         query: query,
         secure: true,
@@ -16379,6 +17328,188 @@ export class HsService<SecurityDataType extends unknown> {
     analyticsMemberships: (query: AnalyticsMembershipsParams, params: RequestParams = {}) =>
       this.http.request<MembershipAnalyticsDto, ResponseErrorDto | MembershipAnalyticsDto>({
         path: `/api/v1/analytics/memberships`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Day passes are left out, a company membership counts once, and a change of plan is neither a start nor an end. One cancelled before it began is in no column. One ending on the last day of a month is in both `ended` and `activeAtEnd`. `activeAtEnd` of the current month is as of today, the `active` count of GET /memberships/stats?dayPass=false. One row per month of the range.
+     *
+     * @tags Analytics
+     * @name AnalyticsMembershipMovement
+     * @summary Memberships started and ended, by month (admin)
+     * @request GET:/api/v1/analytics/membership-movement
+     * @secure
+     * @response `200` `(MembershipMovementDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<MembershipMovementDto>`
+     */
+    analyticsMembershipMovement: (query: AnalyticsMembershipMovementParams, params: RequestParams = {}) =>
+      this.http.request<MembershipMovementDto, ResponseErrorDto | Array<MembershipMovementDto>>({
+        path: `/api/v1/analytics/membership-movement`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description People an active membership covers, their own or their company’s, without a check-in for `days` days, counted from the start of the membership when that is later. Only plans with access, a desk or half-days count; day passes do not.
+     *
+     * @tags Analytics
+     * @name AnalyticsQuietMembers
+     * @summary Members who stopped coming (admin)
+     * @request GET:/api/v1/analytics/quiet-members
+     * @secure
+     * @response `200` `(QuietMembersDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `QuietMembersDto`
+     */
+    analyticsQuietMembers: (query: AnalyticsQuietMembersParams, params: RequestParams = {}) =>
+      this.http.request<QuietMembersDto, ResponseErrorDto | QuietMembersDto>({
+        path: `/api/v1/analytics/quiet-members`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Everything covers the opportunities created in the range, counted where they stand today. The time to a first contact runs until the stage first left `new`; it is not known for opportunities recorded in a later stage, nor for those answered before this was recorded, and `contactedCounted` leaves them out. One row in `months` per month of the range.
+     *
+     * @tags Analytics
+     * @name AnalyticsOpportunities
+     * @summary Opportunities by month, source and interest (admin)
+     * @request GET:/api/v1/analytics/opportunities
+     * @secure
+     * @response `200` `(OpportunityFiguresDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `OpportunityFiguresDto`
+     */
+    analyticsOpportunities: (query: AnalyticsOpportunitiesParams, params: RequestParams = {}) =>
+      this.http.request<OpportunityFiguresDto, ResponseErrorDto | OpportunityFiguresDto>({
+        path: `/api/v1/analytics/opportunities`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Everybody checked in during an hour counts, whatever they came for, as in GET /analytics/occupancy. The averages and the full days stop at yesterday. A holiday counts in the averages like any other day, but is not an open day.
+     *
+     * @tags Analytics
+     * @name AnalyticsOpenSpace
+     * @summary When the open space fills up (admin)
+     * @request GET:/api/v1/analytics/open-space
+     * @secure
+     * @response `200` `(OpenSpaceDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `OpenSpaceDto`
+     */
+    analyticsOpenSpace: (query: AnalyticsOpenSpaceParams, params: RequestParams = {}) =>
+      this.http.request<OpenSpaceDto, ResponseErrorDto | OpenSpaceDto>({
+        path: `/api/v1/analytics/open-space`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Confirmed and no-show bookings of the last `days` days, up to yesterday. A room booked by the day counts its open hours, not its nights. A booking that is partly in the range gives its hours inside it and its whole price.
+     *
+     * @tags Analytics
+     * @name AnalyticsRoomTypes
+     * @summary How the rooms that can be booked are used, by type (admin)
+     * @request GET:/api/v1/analytics/room-types
+     * @secure
+     * @response `200` `(RoomTypeFiguresDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<RoomTypeFiguresDto>`
+     */
+    analyticsRoomTypes: (query: AnalyticsRoomTypesParams, params: RequestParams = {}) =>
+      this.http.request<RoomTypeFiguresDto, ResponseErrorDto | Array<RoomTypeFiguresDto>>({
+        path: `/api/v1/analytics/room-types`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description A trial day is a check-in staff recorded as one. `came`, `bought` and `tookMembership` follow people from their first trial day; the 30 days start on that day, and a membership of their company counts as theirs. Trial days from before `linkedSince` are not linked to a request, so `requestedCame` misses them. One row per month of the range.
+     *
+     * @tags Analytics
+     * @name AnalyticsTrialDays
+     * @summary What trial days lead to, by month (admin)
+     * @request GET:/api/v1/analytics/trial-days
+     * @secure
+     * @response `200` `(TrialDaysDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `TrialDaysDto`
+     */
+    analyticsTrialDays: (query: AnalyticsTrialDaysParams, params: RequestParams = {}) =>
+      this.http.request<TrialDaysDto, ResponseErrorDto | TrialDaysDto>({
+        path: `/api/v1/analytics/trial-days`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `months` counts by the day a pass is for, the rows of GET /memberships?dayPass=true without those cancelled before their day. `regulars` is as of today, whatever the range; a membership of their company takes somebody off it.
+     *
+     * @tags Analytics
+     * @name AnalyticsDayPasses
+     * @summary Day passes by month, and who keeps buying them (admin)
+     * @request GET:/api/v1/analytics/day-passes
+     * @secure
+     * @response `200` `(DayPassFiguresDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DayPassFiguresDto`
+     */
+    analyticsDayPasses: (query: AnalyticsDayPassesParams, params: RequestParams = {}) =>
+      this.http.request<DayPassFiguresDto, ResponseErrorDto | DayPassFiguresDto>({
+        path: `/api/v1/analytics/day-passes`,
         method: "GET",
         query: query,
         secure: true,

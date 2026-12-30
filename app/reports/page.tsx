@@ -1,17 +1,23 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { Suspense, type ReactNode } from "react"
 import { SectionTitle } from "@/app/today/section"
 import { PageTitle } from "@/components/page-title"
 import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
+import { businessToday } from "@/lib/format"
+import { primaryTimeZone } from "@/lib/locations"
 import { BookingCards } from "./booking-cards"
 import { LeadCards } from "./lead-cards"
 import { MemberCards } from "./member-cards"
 import { MembershipCards } from "./membership-cards"
 import { MembershipSection } from "./membership-section"
 import { OccupancySection } from "./occupancy-section"
+import { Part } from "./part"
+import { monthYear } from "./report-range"
 import { RevenueSection } from "./revenue-section"
 import { RunningCostsSection } from "./running-costs-section"
+import { TopRowTiles } from "./top-row-tiles"
 
 export const metadata: Metadata = { title: "Reports" }
 
@@ -21,12 +27,23 @@ const Loading = () => (
   </div>
 )
 
-function Cards({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+const PARTS = {
+  money: "Money",
+  "running-costs": "Running costs",
+  people: "People",
+  opportunities: "Opportunities",
+  space: "Space",
+}
+
+/** Cards need a name of their own only where their part holds more than one row of them. */
+function Cards({ title, children }: Readonly<{ title?: string; children: ReactNode }>) {
   return (
     <section>
-      <div className="px-4 pb-3">
-        <SectionTitle>{title}</SectionTitle>
-      </div>
+      {title && (
+        <div className="px-4 pb-3">
+          <SectionTitle>{title}</SectionTitle>
+        </div>
+      )}
       <Suspense fallback={<Loading />}>{children}</Suspense>
     </section>
   )
@@ -37,35 +54,67 @@ export default async function ReportsPage() {
 
   return (
     <div className="w-full py-6">
-      <div className="px-4 pt-4 pb-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-4 pt-4 pb-10">
         <PageTitle>Reports</PageTitle>
+        {role === "admin" && (
+          <Suspense fallback={null}>
+            <ThisMonth />
+          </Suspense>
+        )}
       </div>
       {role === "admin" ? (
-        <div className="space-y-10">
-          <Suspense fallback={<Loading />}>
-            <RevenueSection />
-          </Suspense>
-          <Suspense fallback={<Loading />}>
-            <RunningCostsSection />
-          </Suspense>
-          <Cards title="Bookings">
-            <BookingCards />
-          </Cards>
-          <Cards title="Opportunities">
-            <LeadCards />
-          </Cards>
-          <Cards title="People">
-            <MemberCards />
-          </Cards>
-          <Cards title="Memberships">
-            <MembershipCards />
-          </Cards>
-          <Suspense fallback={<Loading />}>
-            <MembershipSection />
-          </Suspense>
-          <Suspense fallback={<Loading />}>
-            <OccupancySection />
-          </Suspense>
+        <div className="space-y-14">
+          <div className="space-y-5 px-4">
+            <Suspense fallback={<Skeleton className="h-87 w-full sm:h-57 min-[68.75rem]:h-38" />}>
+              <TopRowTiles />
+            </Suspense>
+            <nav aria-label="Parts of this page">
+              <ul className="flex flex-wrap gap-x-2 gap-y-1">
+                {Object.entries(PARTS).map(([id, title], index) => (
+                  <li key={id} className="flex gap-x-2">
+                    {index > 0 && <span aria-hidden="true">·</span>}
+                    <Link href={`#${id}`} prefetch={false} className="underline underline-offset-3">
+                      {title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+          <Part id="money" title={PARTS.money}>
+            <Suspense fallback={<Loading />}>
+              <RevenueSection />
+            </Suspense>
+          </Part>
+          <Part id="running-costs" title={PARTS["running-costs"]}>
+            <Suspense fallback={<Loading />}>
+              <RunningCostsSection />
+            </Suspense>
+          </Part>
+          <Part id="people" title={PARTS.people}>
+            <Cards>
+              <MemberCards />
+            </Cards>
+            <Cards title="Memberships">
+              <MembershipCards />
+            </Cards>
+            <Suspense fallback={<Loading />}>
+              <MembershipSection />
+            </Suspense>
+          </Part>
+          <Part id="opportunities" title={PARTS.opportunities}>
+            <Cards>
+              <LeadCards />
+            </Cards>
+          </Part>
+          <Part id="space" title={PARTS.space}>
+            <Cards title="Bookings">
+              <BookingCards />
+            </Cards>
+            <Suspense fallback={<Loading />}>
+              <OccupancySection />
+            </Suspense>
+          </Part>
         </div>
       ) : (
         <p className="max-w-prose px-4 text-lg">
@@ -76,4 +125,9 @@ export default async function ReportsPage() {
       )}
     </div>
   )
+}
+
+async function ThisMonth() {
+  const month = businessToday(await primaryTimeZone()).slice(0, 7)
+  return <p className="text-lg text-muted-foreground">{monthYear(month)} so far</p>
 }

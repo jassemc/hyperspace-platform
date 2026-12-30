@@ -1,10 +1,33 @@
 "use client"
 
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Rectangle,
+  XAxis,
+  YAxis,
+  type BarShapeProps,
+  type XAxisTickContentProps,
+} from "recharts"
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatSum } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { barHeights, chartRows, hasBars, shares, type ChartRow, type MonthRow } from "./bar-math"
 
-/** Hidden from screen readers, like every chart here: the table under it says the same. */
+const COLOURS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]
+const FILLS = ["bg-chart-1", "bg-chart-2", "bg-chart-3"]
+const KEYS = ["p0", "p1", "p2"] as const
+
+/** Two bars for each month, side by side. */
 export function PairedBars({
   rows,
   legend,
@@ -12,71 +35,195 @@ export function PairedBars({
   rows: { label: string; first: number; second: number; unfinished?: boolean }[]
   legend: [string, string]
 }>) {
-  const top = Math.max(...rows.flatMap(({ first, second }) => [first, second]))
-  if (top <= 0) return null
   return (
-    <div aria-hidden="true" className="max-w-3xl pb-6">
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {legend.map((name, index) => (
-          <li key={name} className="flex items-center gap-2">
-            <span className={cn("size-3 rounded-sm", FILLS[index])} />
-            {name}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 border-b pb-0.5 text-xs text-muted-foreground tabular-nums">{formatSum(top)}</p>
-      <div className="flex h-40 border-b border-input">
-        {rows.map(({ label, first, second }) => (
-          <Tooltip key={label}>
-            <TooltipTrigger asChild>
-              <div className="flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 px-1 hover:bg-secondary">
-                {[first, second].map((value, index) => (
-                  <div
-                    key={legend[index]}
-                    className={cn("w-full max-w-6 rounded-t", FILLS[index], value > 0 && "min-h-0.5")}
-                    style={{ height: `${(Math.max(value, 0) / top) * 100}%` }}
-                  />
-                ))}
-              </div>
-            </TooltipTrigger>
-            <TooltipContent className="text-sm tabular-nums">
-              <span className="block font-bold">{label}</span>
-              <span className="block">{legend[0]}: {formatSum(first)}</span>
-              <span className="block">{legend[1]}: {formatSum(second)}</span>
-            </TooltipContent>
-          </Tooltip>
-        ))}
-      </div>
-      <div className="flex pt-1 text-xs text-muted-foreground">
-        {rows.map(({ label, unfinished }) => (
-          <span key={label} className={cn("min-w-0 flex-1 text-center", unfinished && "font-bold text-foreground")}>
-            {label.slice(0, 3)}
-            {unfinished && <span className="block font-normal">so far</span>}
-          </span>
-        ))}
-      </div>
+    <MonthChart
+      rows={rows.map(({ label, first, second, unfinished }) => ({ label, parts: [first, second], unfinished }))}
+      legend={legend}
+    />
+  )
+}
+
+/** One bar for each month. */
+export function MonthBars({
+  rows,
+  legend,
+}: Readonly<{ rows: { label: string; value: number; unfinished?: boolean }[]; legend: string }>) {
+  return (
+    <MonthChart rows={rows.map(({ label, value, unfinished }) => ({ label, parts: [value], unfinished }))} legend={[legend]} />
+  )
+}
+
+/** One bar for each month, its two or three parts on top of each other. */
+export function StackedBars({ rows, legend }: Readonly<{ rows: MonthRow[]; legend: string[] }>) {
+  return <MonthChart rows={rows} legend={legend} stacked />
+}
+
+/** Hidden from screen readers, like every chart here: the table under it says the same. */
+function MonthChart({ rows, legend, stacked = false }: Readonly<{ rows: MonthRow[]; legend: string[]; stacked?: boolean }>) {
+  if (!hasBars(rows)) return null
+  const data = chartRows(rows)
+  const keys = KEYS.slice(0, legend.length)
+  const config: ChartConfig = Object.fromEntries(
+    keys.map((key, index) => [key, { label: legend[index], color: COLOURS[index] }]),
+  )
+
+  return (
+    <div aria-hidden="true" className="pb-6">
+      {/* The bars get 160 px of this; the legend and the month names take the rest. */}
+      <ChartContainer config={config} className="aspect-auto h-58.5 w-full">
+        <BarChart accessibilityLayer={false} data={data} margin={{ top: 6, right: 0, bottom: 0, left: 0 }} barGap={2}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" height={36} interval={0} tickLine={false} tick={(props) => <MonthTick {...props} rows={data} />} />
+          <YAxis width="auto" tickCount={4} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={formatSum} />
+          <ChartTooltip
+            isAnimationActive={false}
+            itemSorter="dataKey"
+            content={
+              <ChartTooltipContent
+                className="text-sm"
+                labelFormatter={(_, [item]) => rows[data.indexOf(item?.payload)]?.label}
+                formatter={(_value, _name, item) => {
+                  const part = keys.findIndex((key) => key === item.dataKey)
+                  // A figure below zero has no bar, but it is still said.
+                  const figure = rows[data.indexOf(item.payload)]?.parts[part] ?? 0
+                  return (
+                    <>
+                      <span className={cn("size-2.5 shrink-0 rounded-xs", FILLS[part])} />
+                      {legend[part]}
+                      <span className="ml-auto font-medium tabular-nums">{formatSum(figure)}</span>
+                    </>
+                  )
+                }}
+              />
+            }
+          />
+          <ChartLegend
+            verticalAlign="top"
+            align="left"
+            itemSorter="dataKey"
+            content={<ChartLegendContent className="flex-wrap justify-start gap-x-5 gap-y-1 text-sm" />}
+          />
+          {keys.map((key, index) => (
+            <Bar
+              key={key}
+              dataKey={key}
+              name={legend[index]}
+              fill={`var(--color-${key})`}
+              stackId={stacked ? "month" : undefined}
+              barSize={stacked || keys.length === 1 ? 32 : 18}
+              isAnimationActive={false}
+              shape={(props: BarShapeProps) => <MonthBar {...props} above={stacked ? keys.slice(index + 1) : []} />}
+            />
+          ))}
+        </BarChart>
+      </ChartContainer>
     </div>
   )
 }
 
-const FILLS = ["bg-chart-1", "bg-chart-3"]
+/** Round at the top, unless another part of the same bar sits on it. */
+function MonthBar({ above, ...bar }: BarShapeProps & { above: readonly (typeof KEYS)[number][] }) {
+  const row = bar.payload as ChartRow
+  const covered = above.some((key) => (row[key] ?? 0) > 0)
+  return (
+    <Rectangle
+      x={bar.x}
+      y={bar.y}
+      width={bar.width}
+      height={bar.height}
+      fill={bar.fill}
+      fillOpacity={row.unfinished ? 0.5 : 1}
+      radius={covered ? 0 : [4, 4, 0, 0]}
+    />
+  )
+}
 
-/** One bar for each row, with its figure at the end. */
-export function RowBars({ rows }: Readonly<{ rows: { id: string; label: string; value: number }[] }>) {
-  const top = Math.max(...rows.map(({ value }) => value))
-  if (!(top > 0)) return null
+function MonthTick({ x, y, payload, rows }: XAxisTickContentProps & { rows: ChartRow[] }) {
+  const unfinished = rows[payload.index]?.unfinished
+  return (
+    <text x={x} y={y} textAnchor="middle" className="fill-muted-foreground">
+      <tspan x={x} dy="0.71em" className={cn(unfinished && "fill-foreground font-bold")}>
+        {payload.value}
+      </tspan>
+      {unfinished && (
+        <tspan x={x} dy="1.25em">
+          so far
+        </tspan>
+      )}
+    </text>
+  )
+}
+
+/** One bar for each row, with its figure at the end. `max` is what a full bar stands for, the largest row unless given. */
+export function RowBars({
+  rows,
+  max,
+}: Readonly<{ rows: { id: string; label: string; value: number; note?: string }[]; max?: number }>) {
+  const values = rows.map(({ value }) => value)
+  if (!hasBars([{ parts: values }])) return null
+  const widths = max === undefined ? barHeights(values) : shares(values, max)
   return (
     <ul aria-hidden="true" className="grid max-w-3xl grid-cols-[fit-content(10rem)_1fr] gap-x-3 gap-y-2 pb-6 text-sm">
-      {rows.map(({ id, label, value }) => (
+      {rows.map(({ id, label, value, note }, index) => (
         <li key={id} className="col-span-2 grid grid-cols-subgrid items-center">
           <span className="wrap-anywhere">{label}</span>
           {/* The figure takes its room first, so the longest bar cannot push it off a phone. */}
           <span className="flex items-center gap-2 pr-28">
-            <span className="h-5 min-w-0.5 shrink-0 rounded-r bg-chart-1" style={{ width: `${(value / top) * 100}%` }} />
-            <span className="shrink-0 tabular-nums">{formatSum(value)}</span>
+            <span className="h-5 min-w-0.5 shrink-0 rounded-r bg-chart-1" style={{ width: `${widths[index]}%` }} />
+            <span className="shrink-0 tabular-nums">
+              {formatSum(value)}
+              {note && <span className="block text-xs text-muted-foreground">{note}</span>}
+            </span>
           </span>
         </li>
       ))}
     </ul>
+  )
+}
+
+/** One bar for each row, filled by its parts as shares of the row's own total. */
+export function SplitRowBars({
+  rows,
+  legend,
+}: Readonly<{ rows: { id: string; label: string; parts: number[]; total: number }[]; legend: string[] }>) {
+  if (!hasBars(rows)) return null
+  return (
+    <div aria-hidden="true" className="max-w-3xl pb-6 text-sm">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-3">
+        {legend.map((name, index) => (
+          <li key={name} className="flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-xs", FILLS[index])} />
+            {name}
+          </li>
+        ))}
+      </ul>
+      <ul className="grid grid-cols-[fit-content(10rem)_1fr] gap-x-3 gap-y-2">
+        {rows.map(({ id, label, parts, total }) => {
+          const widths = shares(parts, total)
+          return (
+            <li key={id} className="col-span-2 grid grid-cols-subgrid items-center">
+              <span className="wrap-anywhere">{label}</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="flex h-5 overflow-hidden rounded-r bg-secondary">
+                    {widths.map((width, index) => (
+                      <span key={legend[index]} className={FILLS[index]} style={{ width: `${width}%` }} />
+                    ))}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="text-sm tabular-nums">
+                  <span className="block font-bold">{label}</span>
+                  {widths.map((width, index) => (
+                    <span key={legend[index]} className="block">
+                      {legend[index]}: {Math.round(width)}%
+                    </span>
+                  ))}
+                </TooltipContent>
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

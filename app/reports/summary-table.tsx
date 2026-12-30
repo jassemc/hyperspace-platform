@@ -22,7 +22,7 @@ interface SummaryTableProps {
 
 /**
  * The table is the report: the API returns small series and breakdowns that
- * read fine as one. A chart over it is plain bars, without a charting dependency.
+ * read fine as one. A chart over it, from bars.tsx, is hidden from screen readers.
  */
 export function SummaryTable({
     title,
