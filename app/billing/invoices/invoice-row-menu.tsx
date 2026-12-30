@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Ban, Banknote, Download, FileCheck, Trash2, Undo2 } from "lucide-react"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { VoidInvoiceAlert } from "./void-invoice-alert"
 import { owedBack } from "./credit-note"
@@ -14,11 +15,11 @@ import { RecordPaymentDialog } from "./record-payment-dialog"
 import { RecordRefundDialog } from "./record-refund-dialog"
 
 /** A click on the row opens the invoice, so the menu does not offer it. */
-export function InvoiceRowMenu({ invoice }: Readonly<{ invoice: InvoiceDto }>) {
+export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto; role: StaffRole | null }>) {
   const [open, setOpen] = useState<InvoiceAction | null>(null)
   const label = invoice.number ?? "this draft invoice"
   const outstanding = leftToPay(invoice)
-  const offered = invoiceActions(invoice)
+  const offered = invoiceActions(invoice, role)
   const toggle = (action: InvoiceAction) => (next: boolean) => setOpen(next ? action : null)
 
   return (

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { DataTable } from "@/components/data-table"
+import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { createColumns } from "./columns"
 import { INVOICE_STATUS_TABS, type InvoiceTab } from "./invoice-status"
@@ -15,6 +16,8 @@ interface InvoiceTableProps {
   /** For the status buttons, when known. */
   counts?: Partial<Record<InvoiceTab, number>>
   allCount?: number
+  /** Who is looking: only an administrator is offered Void. */
+  role: StaffRole | null
 }
 
 export function InvoiceTable({
@@ -23,9 +26,10 @@ export function InvoiceTable({
   hideCustomer = false,
   counts,
   allCount,
+  role,
 }: Readonly<InvoiceTableProps>) {
   const router = useRouter()
-  const columns = createColumns({ hideCustomer })
+  const columns = createColumns({ hideCustomer, role })
 
   return (
     <DataTable

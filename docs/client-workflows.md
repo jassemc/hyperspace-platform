@@ -383,7 +383,8 @@ given back for one is recorded with **Record refund** on the credit note; once
 all of it is given back it reads *Refunded*.
 
 ### Voiding
-**Void** requires **zero recorded payments**. It releases the charges back to
+**Void** is for **admins only** — staff are not offered it — and requires
+**zero recorded payments**. It releases the charges back to
 uninvoiced so they can be re-invoiced. If money has been taken, issue a credit
 note instead.
 
@@ -434,7 +435,7 @@ is what you want for accounting and for winning them back.
 | Group plans for the website | Settings → Catalog → Plan categories | sales sections the public catalog filters by |
 | Put a photo on a resource | Space → Resources → edit | `PUT /resources/{id}/image`, uploads immediately |
 | Take payment | Invoice row → Record payment | auto-flips to `paid` at full TTC |
-| Undo a bill | Invoice row → Void | needs zero payments |
+| Undo a bill | Invoice row → Void | admins only; needs zero payments |
 | Retire a resource | Space → Resources → Archive | `active: false` — reversible, no hard delete |
 | End the relationship | Membership row → Cancel | notice period from the snapshot |
 

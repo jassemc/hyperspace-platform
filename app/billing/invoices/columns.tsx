@@ -6,6 +6,7 @@ import { NoValue } from "@/components/stacked-label"
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { ColumnDef } from "@tanstack/react-table"
+import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { formatDate, formatPriceHt, formatTtc, todayInTunis } from "@/lib/format"
 import { canRecordRefund, invoiceStatusTag, isCreditNote, owedBack } from "./credit-note"
@@ -16,10 +17,13 @@ import { InvoiceRowMenu } from "./invoice-row-menu"
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
+  /** Decides what a row's menu offers. */
+  role: StaffRole | null
 }
 
 export const createColumns = ({
   hideCustomer = false,
+  role,
 }: ColumnsProps): ColumnDef<InvoiceDto>[] => {
   // Stacked, the customer takes the second line and moves the rest down.
   const [second, third] = hideCustomer ? ["row-start-2", "row-start-3"] : ["row-start-3", "row-start-4"]
@@ -117,7 +121,7 @@ export const createColumns = ({
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
-    cell: ({ row }) => <InvoiceRowMenu invoice={row.original} />,
+    cell: ({ row }) => <InvoiceRowMenu invoice={row.original} role={role} />,
   },
   ]
   return columns.filter((column) => !(hideCustomer && column.id === "billedTo"))

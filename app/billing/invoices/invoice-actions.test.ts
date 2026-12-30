@@ -13,23 +13,39 @@ const creditNote = { status: "sent", totalTtc: -47.6, paid: 0, refunded: 0 } as 
 
 describe("what an invoice offers", () => {
   it("is to issue or discard a draft, and nothing else: it has no PDF yet", () => {
-    expect(invoiceActions({ ...invoice, status: "draft" })).toEqual(["issue", "discard"])
-    expect(invoiceActions({ ...creditNote, status: "draft" })).toEqual(["issue", "discard"])
+    expect(invoiceActions({ ...invoice, status: "draft" }, "admin")).toEqual(["issue", "discard"])
+    expect(invoiceActions({ ...creditNote, status: "draft" }, "admin")).toEqual(["issue", "discard"])
   })
 
   it("is a payment or a void on an issued invoice, never issue or discard", () => {
-    expect(invoiceActions(invoice)).toEqual(["pay", "download", "void"])
-    expect(invoiceActions({ ...invoice, paid: 100 })).toEqual(["pay", "download", "void"])
+    expect(invoiceActions(invoice, "admin")).toEqual(["pay", "download", "void"])
+    expect(invoiceActions({ ...invoice, paid: 100 }, "admin")).toEqual(["pay", "download", "void"])
   })
 
   it("is a refund on an issued credit note, and a void until money went back", () => {
-    expect(invoiceActions(creditNote)).toEqual(["refund", "download", "void"])
-    expect(invoiceActions({ ...creditNote, refunded: 20 })).toEqual(["refund", "download"])
+    expect(invoiceActions(creditNote, "admin")).toEqual(["refund", "download", "void"])
+    expect(invoiceActions({ ...creditNote, refunded: 20 }, "admin")).toEqual(["refund", "download"])
   })
 
   it("is only the PDF on a paid or a void invoice", () => {
-    expect(invoiceActions({ ...invoice, status: "paid", paid: 238 })).toEqual(["download"])
-    expect(invoiceActions({ ...invoice, status: "void" })).toEqual(["download"])
+    expect(invoiceActions({ ...invoice, status: "paid", paid: 238 }, "admin")).toEqual(["download"])
+    expect(invoiceActions({ ...invoice, status: "void" }, "admin")).toEqual(["download"])
+  })
+})
+
+describe("voiding", () => {
+  it("is offered to an administrator only, as the API allows", () => {
+    expect(invoiceActions(invoice, "admin")).toContain("void")
+    expect(invoiceActions(invoice, "staff")).toEqual(["pay", "download"])
+    expect(invoiceActions(creditNote, "staff")).toEqual(["refund", "download"])
+  })
+
+  it("is not offered when the role could not be read", () => {
+    expect(invoiceActions(invoice, null)).not.toContain("void")
+  })
+
+  it("leaves staff everything else: a draft is theirs to issue or discard", () => {
+    expect(invoiceActions({ ...invoice, status: "draft" }, "staff")).toEqual(["issue", "discard"])
   })
 })
 

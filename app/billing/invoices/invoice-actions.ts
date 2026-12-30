@@ -1,3 +1,4 @@
+import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { canRecordPayment, canRecordRefund, canVoid } from "./credit-note"
 
@@ -8,14 +9,16 @@ type Standing = Pick<InvoiceDto, "status" | "totalTtc" | "paid" | "refunded">
 /**
  * What can be done with an invoice, for its menu in a list and for its own page.
  * A draft has no number yet: it is issued or discarded, and nothing else. It has no PDF either.
+ * The API lets only an administrator void, so nobody else is offered it; a role that
+ * could not be read counts as staff.
  */
-export function invoiceActions(invoice: Standing): InvoiceAction[] {
+export function invoiceActions(invoice: Standing, role: StaffRole | null): InvoiceAction[] {
   if (invoice.status === "draft") return ["issue", "discard"]
   const offered: InvoiceAction[] = []
   if (canRecordPayment(invoice)) offered.push("pay")
   if (canRecordRefund(invoice)) offered.push("refund")
   offered.push("download")
-  if (canVoid(invoice)) offered.push("void")
+  if (role === "admin" && canVoid(invoice)) offered.push("void")
   return offered
 }
 

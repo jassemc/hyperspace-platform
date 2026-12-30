@@ -6,6 +6,7 @@ import { ArrowLeft, Download } from "lucide-react"
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, MemberDto } from "@/lib/service/HsService"
 import { apiString } from "@/lib/api-value"
+import { currentRole } from "@/lib/auth/role"
 import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import {
@@ -56,7 +57,7 @@ export default async function InvoicePage({
     const outstanding = creditNote ? (invoice.status === "sent" ? owedBack(invoice) : 0) : leftToPay(invoice)
     const withholdings = invoice.withholdings ?? []
     const withheld = withholdings.reduce((sum, { amount }) => sum + amount, 0)
-    const offered = invoiceActions(invoice)
+    const offered = invoiceActions(invoice, await currentRole())
     const renewalTag = autoRenewalTag(invoice)
 
     return (
