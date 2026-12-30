@@ -4,12 +4,13 @@ import { cn } from "@/lib/utils"
 
 /** A titled part of a details page. `aside` sits at the far end of the title. */
 export function RecordSection({
+  id,
   title,
   aside,
   children,
-}: Readonly<{ title: string; aside?: ReactNode; children: ReactNode }>) {
+}: Readonly<{ id?: string; title: string; aside?: ReactNode; children: ReactNode }>) {
   return (
-    <section data-slot="record-section">
+    <section id={id} data-slot="record-section">
       <div data-slot="record-title" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-[1.375rem] leading-tight font-extrabold tracking-tight">{title}</h2>
         {aside}

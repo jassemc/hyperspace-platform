@@ -2,6 +2,9 @@ import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import type { RequestParams } from "@hscowork/service-generator/runtime"
 import { getAccessToken } from "@/lib/auth/session"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
+import { getChargeStats, getExpenseStats, getInvoiceStats, getPaymentStats } from "@/lib/service"
+import type { ChargeStatsDto, ExpenseStatsDto, InvoiceStatsDto, PaymentStatsDto } from "@/lib/service/HsService"
 
 /** Five minutes: the safety net for writes the actions never see (website onboarding, backend jobs). */
 export const STATS_TTL_SECONDS = 300
@@ -36,3 +39,25 @@ export function cachedStats<Args extends (string | undefined)[], Result>(
     }
   })
 }
+
+// The money on Today, which refreshes itself every minute.
+
+export const paymentStats = cachedStats<[from: string, to: string], PaymentStatsDto>(
+  STATS_CACHE_TAGS.payments,
+  async (params, from, to) => (await getPaymentStats({ from, to }, params)) as PaymentStatsDto,
+)
+
+export const invoiceStats = cachedStats<[], InvoiceStatsDto>(
+  STATS_CACHE_TAGS.invoices,
+  async (params) => (await getInvoiceStats(params)) as InvoiceStatsDto,
+)
+
+export const chargeStats = cachedStats<[], ChargeStatsDto>(
+  STATS_CACHE_TAGS.charges,
+  async (params) => (await getChargeStats(params)) as ChargeStatsDto,
+)
+
+export const expenseStats = cachedStats<[from: string, to: string], ExpenseStatsDto>(
+  STATS_CACHE_TAGS.expenses,
+  async (params, from, to) => (await getExpenseStats({ from, to }, params)) as ExpenseStatsDto,
+)

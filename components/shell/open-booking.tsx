@@ -4,10 +4,14 @@ import { useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { PanelPending, PanelSheet } from "@/components/beside/panel-sheet"
 import { useRecord } from "@/components/beside/use-record"
+import { Skeleton } from "@/components/ui/skeleton"
 import { loadBooking } from "@/app/booking/bookings/use-selected-booking"
 import type { BookingDto } from "@/lib/service/HsService"
 
-const BookingPanel = dynamic(() => import("@/app/booking/bookings/booking-panel").then((m) => m.BookingPanel))
+/** Waits inside the sheet: a wait that hides the sheet breaks its focus, and the "⋯" menu then closes at once. */
+const BookingPanel = dynamic(() => import("@/app/booking/bookings/booking-panel").then((m) => m.BookingPanel), {
+  loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+})
 
 /** Opens a booking over whatever page you are on. */
 export function useOpenBooking({

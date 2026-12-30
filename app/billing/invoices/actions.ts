@@ -1,6 +1,7 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
@@ -27,6 +28,21 @@ function revalidate() {
   revalidatePath("/community/memberships/[id]", "page")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
+  revalidateMoney()
+}
+
+/** The money on Today. */
+function revalidateMoney() {
+  revalidateTag(STATS_CACHE_TAGS.payments)
+  revalidateTag(STATS_CACHE_TAGS.invoices)
+  revalidateTag(STATS_CACHE_TAGS.charges)
+}
+
+/** Whether it may be saved all the same: then the money on Today may have changed too. */
+function unsureAfter(error: unknown): boolean {
+  const unsure = mayBeSaved(error)
+  if (unsure) revalidateMoney()
+  return unsure
 }
 
 /** `dueAt` is the date it got, which the form may not have known. */
@@ -91,7 +107,7 @@ export async function recordPaymentAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return { ...problem(error, "Failed to record payment"), unsure: mayBeSaved(error) }
+    return { ...problem(error, "Failed to record payment"), unsure: unsureAfter(error) }
   }
 }
 
@@ -119,7 +135,7 @@ export async function recordRefundAction(prevState: RefundState, formData: FormD
     revalidate()
     return { success: true, settled }
   } catch (error) {
-    return { ...problem(error, "The refund could not be recorded."), unsure: mayBeSaved(error) }
+    return { ...problem(error, "The refund could not be recorded."), unsure: unsureAfter(error) }
   }
 }
 

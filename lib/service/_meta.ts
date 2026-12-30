@@ -1918,6 +1918,32 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "getExpectedToday",
+      path: "/api/v1/today/expected",
+      functionName: "getExpectedToday",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "GetExpectedTodayParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ExpectedTodayDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getWaiting",
+      path: "/api/v1/today/waiting",
+      functionName: "getWaiting",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(WaitingDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "publicListPlans",
       path: "/api/v1/public/plans",
       functionName: "getPublicListPlans",

@@ -1,6 +1,7 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { type ActionState, problem, text } from "@/lib/action-state"
 import { createExpense, deleteExpense, updateExpense } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
@@ -18,6 +19,7 @@ function revalidate() {
   revalidatePath("/billing/expenses")
   revalidatePath("/today")
   revalidatePath("/reports")
+  revalidateTag(STATS_CACHE_TAGS.expenses)
 }
 
 function fields(formData: FormData) {

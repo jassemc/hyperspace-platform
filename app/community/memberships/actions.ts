@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
@@ -48,6 +49,8 @@ function revalidate() {
   // Member/company status derive from memberships.
   revalidateTag("stats:members")
   revalidateTag("stats:companies")
+  // A sale, a renewal or a deposit given back adds charges.
+  revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
 /** What decides which credits a sale brings. */

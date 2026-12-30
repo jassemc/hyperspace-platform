@@ -1,17 +1,15 @@
 import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
 import { PersonHexagon } from "@/components/hexagon"
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { rangeFor } from "@/components/booking/calendar/types"
-import { businessToday, dayKey, formatTimeOfDay } from "@/lib/format"
-import { primaryLocation } from "@/lib/locations"
+import { seats as seatWords } from "@/components/booking/calendar/seats"
+import { dayKey, formatTimeOfDay } from "@/lib/format"
 import { pageResult } from "@/lib/search-params"
-import { getListCheckins, getOccupancy } from "@/lib/service"
-import type { CheckinDto, EntitlementUsed, OccupancyBucketDto } from "@/lib/service/HsService"
-import { DEFAULT_TIMEZONE } from "@/lib/timezone"
+import type { CheckinDto, EntitlementUsed } from "@/lib/service/HsService"
 import { dayHours } from "./day-hours"
 import { HoursChart } from "./hours-chart"
-import { LOAD_FAILED, SectionTitle } from "./section"
+import { RecordSection } from "@/components/record/record-section"
+import { LOAD_FAILED } from "./section"
+import { loadDay, loadOccupancy, loadOpenCheckins } from "./today-data"
 import { dayMonth } from "./waiting"
 
 const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
@@ -25,47 +23,35 @@ const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const
 
 export async function InTheSpace() {
-  const location = await primaryLocation()
-  const timeZone = location?.timezone ?? DEFAULT_TIMEZONE
-  const date = businessToday(timeZone)
-  const [page, buckets] = await Promise.all([
-    loadOrNull("check-ins", getListCheckins({ limit: 100, offset: 0, sort: "DESC", open: true })),
-    // Documented as one hour, but it answers with all of them, oldest first.
-    loadOrNull(
-      "people by hour",
-      getOccupancy({ ...rangeFor({ view: "day", date }, timeZone), granularity: "hour", locationId: location?.id }) as Promise<unknown> as Promise<
-        OccupancyBucketDto[]
-      >,
-    ),
-  ])
+  const [{ location, timeZone, date }, page, buckets] = await Promise.all([loadDay(), loadOpenCheckins(), loadOccupancy()])
 
   if (!page) {
     return (
-      <section>
-        <SectionTitle>In the space</SectionTitle>
-        <p className="pt-3 text-destructive">{LOAD_FAILED}</p>
-      </section>
+      <RecordSection id="in-the-space" title="In the space">
+        <p className="py-2 text-destructive">{LOAD_FAILED}</p>
+      </RecordSection>
     )
   }
 
   const { results: people, total } = pageResult<CheckinDto>(page)
   const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
   const hours = dayHours(buckets ?? [], { date, timeZone, windows: location?.openingHours?.[weekday] ?? [] }, Date.now())
+  const seats = buckets?.[0]?.capacity ?? 0
   const since = (at: string) =>
     dayKey(at, timeZone) === date
       ? formatTimeOfDay(at, timeZone)
       : `${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
 
   return (
-    <section>
-      <SectionTitle>
-        {total === 0
-          ? "Nobody is in the space"
-          : `${total} ${total === 1 ? "person" : "people"} in the space`}
-      </SectionTitle>
-      {hours.length > 0 && <HoursChart hours={hours} seats={buckets?.[0]?.capacity ?? 0} />}
-      {!buckets && <p className="pt-3 text-destructive">Could not load how full it was today. Reload to try again.</p>}
-      <ul className="pt-2.5">
+    <RecordSection
+      id="in-the-space"
+      title={`${total === 0 ? "Nobody is in the space" : `${total} ${total === 1 ? "person" : "people"} in the space`}${
+        seats > 0 ? ` · ${seatWords(seats)}` : ""
+      }`}
+    >
+      {hours.length > 0 && <HoursChart hours={hours} seats={seats} />}
+      {!buckets && <p className="py-2 text-destructive">Could not load how full it was today. Reload to try again.</p>}
+      <ul>
         {people.map((checkin) => {
           const name = checkin.member?.fullName || "Unknown person"
           return (
@@ -78,12 +64,21 @@ export async function InTheSpace() {
                 <div className="text-muted-foreground">
                   {ENTITLEMENT_LABELS[checkin.entitlementUsed]}, since {since(checkin.checkedInAt)}
                 </div>
+                {checkin.overdueInvoiceId && (
+                  <Link
+                    href={`/billing/invoices/${checkin.overdueInvoiceId}`}
+                    prefetch={false}
+                    className="font-semibold text-destructive underline underline-offset-3"
+                  >
+                    invoice overdue
+                  </Link>
+                )}
               </div>
               <CheckoutButton visit={{ id: checkin.id, checkedInAt: checkin.checkedInAt, memberName: name }} />
             </li>
           )
         })}
       </ul>
-    </section>
+    </RecordSection>
   )
 }

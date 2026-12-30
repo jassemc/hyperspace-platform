@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { num, problem, text, type ActionState } from "@/lib/action-state"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
@@ -44,6 +45,7 @@ export async function createChargeAction(
     // Member and company status consider charges.
     revalidateTag("stats:members")
     revalidateTag("stats:companies")
+    revalidateTag(STATS_CACHE_TAGS.charges)
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to create charge")

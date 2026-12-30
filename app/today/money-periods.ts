@@ -12,6 +12,7 @@ export function moneyPeriods(today: string) {
 
   return {
     month: monthName(first),
+    today: { from: today, to: today },
     soFar: { from: day(first), to: today },
     before: {
       from: day(firstBefore),

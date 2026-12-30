@@ -1,6 +1,7 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
+import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { checkIn, checkOut, getCheckoutTerms, updateCheckin } from "@/lib/service"
 import { primaryTimeZone } from "@/lib/locations"
@@ -27,6 +28,8 @@ function revalidate() {
   revalidatePath("/booking/checkins")
   revalidatePath("/community/passes")
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
+  // A visit can be charged.
+  revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
 export async function checkInAction(

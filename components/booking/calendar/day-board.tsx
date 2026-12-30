@@ -6,11 +6,14 @@ import type { Board, BoardBlock } from "@/app/today/board"
 import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { CLOSURE_GROUND } from "./closure-ground"
+import { seats } from "./seats"
 import { bookingAt, startAt, type CalendarRoom, type Span } from "./calendar-day"
 
 /** Wide enough for a customer's name in an hour; past this the board scrolls. */
 const HOUR_PX = 88
 const LABEL_PX = 128
+/** Too narrow for the time and "unpaid" side by side. */
+const ROOM_FOR_BOTH = 90 * 60_000
 /** Too narrow for the usual margins. */
 const SHORT = 45 * 60_000
 /** Stays in view while a long day scrolls under it. */
@@ -27,6 +30,7 @@ export function DayBoard<Room extends BoardRoom>({
   onOpen,
   onBook,
   wanted,
+  marksUnpaid,
 }: Readonly<{
   board: Omit<Board, "rooms"> & { rooms: Room[] }
   now: number
@@ -37,6 +41,8 @@ export function DayBoard<Room extends BoardRoom>({
   onBook?: (room: Room, time: Span) => void
   /** Offers this time only, in place of every free one. */
   wanted?: Span | null
+  /** Says which bookings are still to be paid. */
+  marksUnpaid?: boolean
 }>) {
   const { timeZone, startMs, endMs, hours } = board
   const share = (ms: number) => ((ms - startMs) / (endMs - startMs)) * 100
@@ -161,7 +167,9 @@ export function DayBoard<Room extends BoardRoom>({
               )}
               {room.blocks.map((block) => {
                 const time = `${at(block.startMs)} to ${at(block.endMs)}`
-                const label = `${block.name}, ${block.waiting ? "waiting, " : block.arrived ? "arrived, " : ""}${time}`
+                const unpaid = marksUnpaid && block.unpaid
+                const short = block.endMs - block.startMs < SHORT
+                const label = `${block.name}, ${unpaid ? "unpaid, " : ""}${block.waiting ? "waiting, " : block.arrived ? "arrived, " : ""}${time}`
                 return (
                   <button
                     key={block.id}
@@ -173,7 +181,7 @@ export function DayBoard<Room extends BoardRoom>({
                     onClick={() => onOpen(block)}
                     className={cn(
                       "absolute top-1 h-13 cursor-pointer overflow-hidden rounded-md py-1 text-left text-foreground focus-visible:outline-3 focus-visible:outline-white",
-                      block.endMs - block.startMs < SHORT ? "px-1 text-sm" : "px-2 text-[0.9375rem]",
+                      short ? "px-1 text-sm" : "px-2 text-[0.9375rem]",
                       "leading-tight",
                       blockGround(block, now),
                       block.id === currentId && "shadow-[0_0_0_3px_#0f172a]",
@@ -184,7 +192,10 @@ export function DayBoard<Room extends BoardRoom>({
                       {block.arrived && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" strokeWidth={3} />}
                       <span className="truncate">{block.name}</span>
                     </span>
-                    <span className="block truncate">{block.waiting ? "Waiting" : at(block.startMs)}</span>
+                    {/* Half an hour has no room for "unpaid" in the usual size and margins. */}
+                    <span className={cn("block", short && unpaid && !block.waiting ? "-mx-1 text-center text-xs" : "truncate")}>
+                      {secondLine(block, unpaid, at)}
+                    </span>
                   </button>
                 )
               })}
@@ -196,7 +207,12 @@ export function DayBoard<Room extends BoardRoom>({
   )
 }
 
-export const seats = (count: number) => `${count} ${count === 1 ? "seat" : "seats"}`
+/** When it starts, and whether it is still to be paid. */
+function secondLine(block: BoardBlock, unpaid: boolean | undefined, at: (ms: number) => string) {
+  if (block.waiting) return "Waiting"
+  if (!unpaid) return at(block.startMs)
+  return block.endMs - block.startMs < ROOM_FOR_BOTH ? "unpaid" : `${at(block.startMs)} unpaid`
+}
 
 /** Yellow waits for an answer, pale is over, white is still to come. */
 export const blockGround = (block: Pick<BoardBlock, "waiting" | "endMs">, now: number) =>

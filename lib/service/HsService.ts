@@ -3110,6 +3110,11 @@ export interface CheckinDto {
    */
   member?: CheckinMemberDto | null;
   /**
+   * A late invoice of this person or their employer; filled on lists, null elsewhere.
+   * @format uuid
+   */
+  overdueInvoiceId: string | null;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -3508,6 +3513,11 @@ export interface CalendarBlockDto {
    * @format date-time
    */
   arrivedAt: string | null;
+  /**
+   * TTC in dinars still to be paid, as on the booking list (DECISIONS #181).
+   * @example 35.7
+   */
+  unpaidTtc: number;
 }
 
 export interface CalendarClosureDto {
@@ -5016,6 +5026,129 @@ export interface MembershipAnalyticsDto {
   churnByCohort: Array<ChurnCohortDto>;
 }
 
+export type ExpectedReasonKind = "booking" | "trial_request" | "membership_start" | "day_pass";
+
+export interface ExpectedReasonDto {
+  kind: ExpectedReasonKind;
+  /**
+   * Room name for a booking, plan name for a membership or day pass, empty for a trial request.
+   * @example "Meeting room"
+   */
+  label: string;
+  /** @format uuid */
+  bookingId: string | null;
+  /** @format date-time */
+  startsAt: string | null;
+  /** @format date-time */
+  endsAt: string | null;
+  /**
+   * What is still to be paid for the booking, TTC in dinars; 0 for every other kind.
+   * @example 35.7
+   */
+  unpaidTtc: number;
+  /** @format uuid */
+  opportunityId: string | null;
+  /** @format uuid */
+  membershipId: string | null;
+  /**
+   * False only for a day pass whose invoice is not paid yet.
+   * @example true
+   */
+  paid: boolean;
+}
+
+/** Null when there is nothing to check in. */
+export type ExpectedCheckIn = "plan" | "trial";
+
+export interface ExpectedPersonDto {
+  /** The member id, or `company:<companyId>:<bookingId>` without a person. */
+  key: string;
+  /** @format uuid */
+  memberId: string | null;
+  /** @example "Amira" */
+  name: string;
+  reasons: Array<ExpectedReasonDto>;
+  /** Null when there is nothing to check in. */
+  checkIn: ExpectedCheckIn | null;
+}
+
+export interface TomorrowDto {
+  /** @example 3 */
+  bookings: number;
+  /** @format date-time */
+  firstStartsAt: string | null;
+  /** @example 1 */
+  membershipsStarting: number;
+  /** @example 2 */
+  dayPasses: number;
+  /** @example 0 */
+  trialRequests: number;
+  /** @example false */
+  closed: boolean;
+}
+
+export interface ExpectedTodayDto {
+  /** @example "2026-07-13" */
+  date: string;
+  people: Array<ExpectedPersonDto>;
+  tomorrow: TomorrowDto;
+}
+
+export interface OpportunityGroupDto {
+  /** @example 7 */
+  total: number;
+  rows: Array<OpportunityDto>;
+}
+
+export interface CustomerChargesDto {
+  kind: PaymentCustomerKind;
+  /** @format uuid */
+  id: string;
+  /** @example "Amira" */
+  name: string;
+  /**
+   * Charges to bill: discount lines lower the total but are not counted.
+   * @example 2
+   */
+  count: number;
+  /** @example 120.5 */
+  totalHt: number;
+  /**
+   * When the oldest of them was made.
+   * @format date-time
+   */
+  since: string;
+}
+
+export interface CustomerChargesGroupDto {
+  /** @example 7 */
+  total: number;
+  rows: Array<CustomerChargesDto>;
+}
+
+export interface InvoiceGroupDto {
+  /** @example 7 */
+  total: number;
+  rows: Array<InvoiceDto>;
+}
+
+export interface MembershipGroupDto {
+  /** @example 7 */
+  total: number;
+  rows: Array<MembershipDto>;
+}
+
+export interface WaitingDto {
+  newOpportunities: OpportunityGroupDto;
+  followUp: OpportunityGroupDto;
+  readyToInvoice: CustomerChargesGroupDto;
+  invoicesToIssue: InvoiceGroupDto;
+  overdueInvoices: InvoiceGroupDto;
+  toRenew: MembershipGroupDto;
+  startingThisWeek: MembershipGroupDto;
+  endingSoon: MembershipGroupDto;
+}
+
 export interface PublicPlanCategoryDto {
   /** @example "domiciliation" */
   slug: string;
@@ -6516,6 +6649,14 @@ export interface AnalyticsMembershipsParams {
    * @default 30
    */
   expiringWithinDays?: number;
+}
+
+export interface GetExpectedTodayParams {
+  /**
+   * The business date; today when omitted.
+   * @example "2026-07-13"
+   */
+  date?: string;
 }
 
 export interface PublicListPlansParams {
@@ -11281,6 +11422,58 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipAnalyticsDto;
+  }
+
+  /**
+   * @description Staff/admin only. Room bookings not marked arrived, trial-day requests, memberships starting and day passes; all but bookings leave once the person has checked in that day.
+   * @tags Today
+   * @name GetExpectedToday
+   * @summary Who is expected on a day, and what comes the day after
+   * @request GET:/api/v1/today/expected
+   * @secure
+   * @response `200` `(ExpectedTodayDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ExpectedTodayDto`
+   */
+  export namespace GetExpectedToday {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The business date; today when omitted.
+       * @example "2026-07-13"
+       */
+      date?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpectedTodayDto;
+  }
+
+  /**
+   * @description Staff/admin only. Opportunities, charges to invoice, invoices and memberships; each group has its total and at most five rows, shaped as the matching list returns them.
+   * @tags Today
+   * @name GetWaiting
+   * @summary Everything waiting for staff, in eight groups
+   * @request GET:/api/v1/today/waiting
+   * @secure
+   * @response `200` `(WaitingDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `WaitingDto`
+   */
+  export namespace GetWaiting {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = WaitingDto;
   }
 
   /**
@@ -16188,6 +16381,57 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/analytics/memberships`,
         method: "GET",
         query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Room bookings not marked arrived, trial-day requests, memberships starting and day passes; all but bookings leave once the person has checked in that day.
+     *
+     * @tags Today
+     * @name GetExpectedToday
+     * @summary Who is expected on a day, and what comes the day after
+     * @request GET:/api/v1/today/expected
+     * @secure
+     * @response `200` `(ExpectedTodayDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ExpectedTodayDto`
+     */
+    getExpectedToday: (query: GetExpectedTodayParams, params: RequestParams = {}) =>
+      this.http.request<ExpectedTodayDto, ResponseErrorDto | ExpectedTodayDto>({
+        path: `/api/v1/today/expected`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Opportunities, charges to invoice, invoices and memberships; each group has its total and at most five rows, shaped as the matching list returns them.
+     *
+     * @tags Today
+     * @name GetWaiting
+     * @summary Everything waiting for staff, in eight groups
+     * @request GET:/api/v1/today/waiting
+     * @secure
+     * @response `200` `(WaitingDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `WaitingDto`
+     */
+    getWaiting: (params: RequestParams = {}) =>
+      this.http.request<WaitingDto, ResponseErrorDto | WaitingDto>({
+        path: `/api/v1/today/waiting`,
+        method: "GET",
         secure: true,
         format: "json",
         ...params,

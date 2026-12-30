@@ -48,6 +48,7 @@ import type {
   GetBookingCalendarParams,
   GetBookingStatsParams,
   GetCreditBalancesParams,
+  GetExpectedTodayParams,
   GetOccupancyParams,
   GetResourceAvailabilityParams,
   GetSeatsParams,
@@ -701,6 +702,14 @@ export async function getAnalyticsExpenses(query: AnalyticsExpensesParams, param
 
 export async function getAnalyticsMemberships(query: AnalyticsMembershipsParams, params?: RequestParams) {
   return hsService.api.analyticsMemberships(query, params);
+}
+
+export async function getExpectedToday(query: GetExpectedTodayParams, params?: RequestParams) {
+  return hsService.api.getExpectedToday(query, params);
+}
+
+export async function getWaiting(params?: RequestParams) {
+  return hsService.api.getWaiting(params);
 }
 
 export async function getPublicListPlans(query: PublicListPlansParams, params?: RequestParams) {

@@ -6,7 +6,10 @@ import { InTheSpace } from "./in-the-space"
 import { RoomsToday } from "./rooms-today"
 import { Money } from "./money"
 import { AlsoWaiting } from "./also-waiting"
+import { ExpectedToday } from "./expected-today"
+import { Tomorrow } from "./tomorrow"
 import { WaitingForms } from "./waiting-actions"
+import { RecordCards } from "@/components/record/record-section"
 
 export const metadata: Metadata = { title: "Today" }
 
@@ -28,24 +31,35 @@ export default function TodayPage() {
       <Suspense fallback={<div className="h-96 bg-primary" />}>
         <RoomsToday />
       </Suspense>
-      {/* Empty until the role is known: staff must not see figures come and go. */}
-      <Suspense fallback={null}>
-        <Money />
-      </Suspense>
-      <div className="flex flex-wrap gap-x-13 gap-y-9 px-4 pt-8 pb-11 md:px-8">
-        <div className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
-          <WaitingForms>
-            <Suspense fallback={<ListSkeleton />}>
-              <AlsoWaiting />
-            </Suspense>
-          </WaitingForms>
-        </div>
-        <div className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
-          <Suspense fallback={<ListSkeleton />}>
-            <InTheSpace />
+      {/* A phone shows the people first, then what is waiting, then the money. */}
+      <div className="flex flex-col">
+        <div className="max-md:order-last">
+          {/* Empty until the role is known: staff must not see figures come and go. */}
+          <Suspense fallback={null}>
+            <Money />
           </Suspense>
         </div>
+        <div className="flex flex-wrap items-start gap-4 px-4 pt-8 pb-6 md:px-8">
+          <WaitingForms>
+            <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:order-last max-md:basis-full">
+              <Suspense fallback={<ListSkeleton />}>
+                <AlsoWaiting />
+              </Suspense>
+            </RecordCards>
+          </WaitingForms>
+          <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
+            <Suspense fallback={<ListSkeleton />}>
+              <ExpectedToday />
+            </Suspense>
+            <Suspense fallback={<ListSkeleton />}>
+              <InTheSpace />
+            </Suspense>
+          </RecordCards>
+        </div>
       </div>
+      <Suspense fallback={null}>
+        <Tomorrow />
+      </Suspense>
     </>
   )
 }

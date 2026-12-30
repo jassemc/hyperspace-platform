@@ -3,7 +3,8 @@ import { formatTimeOfDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { CLOSURE_GROUND } from "./closure-ground"
 import { bookingAt, type CalendarDay, type CalendarRoom, type Span } from "./calendar-day"
-import { blockGround, seats } from "./day-board"
+import { blockGround } from "./day-board"
+import { seats } from "./seats"
 
 const row = "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-left focus-visible:outline-3 focus-visible:outline-white"
 
