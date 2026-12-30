@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { freeFrom, nextFreeDay, openTimes, timeProblem } from "./open-times"
+import { freeFrom, nextFreeDay, openTimes, timeProblem, timeWarning } from "./open-times"
 
 const days = [
   { date: "2027-01-04", windows: [{ open: "09:00", close: "12:00" }, { open: "14:15", close: "16:00" }] },
@@ -95,5 +95,25 @@ describe("nextFreeDay", () => {
   it("never sends anyone back to a day that is over", () => {
     expect(nextFreeDay(free, "2027-01", "2027-01-06", "2027-01-04")).toBe("2027-01-06")
     expect(nextFreeDay(new Map([["2027-01-02", 4]]), "2027-01", "2027-01-06", "2027-01-04")).toBeNull()
+  })
+})
+
+describe("timeWarning", () => {
+  const gaps = [{ startsAt: "2027-01-04T11:00:00Z", endsAt: "2027-01-04T11:30:00Z" }]
+  const on = (start: string, end: string, day = "2027-01-04") =>
+    timeWarning({ gaps, maxAdvanceDays: 7 }, { startsAt: `${day}T${start}`, endsAt: `${day}T${end}` }, "Africa/Tunis", "2026-12-28")
+
+  it("tells of a time inside the gap, in the hours of the location", () => {
+    expect(on("12:00", "13:00")).toMatch(/between two bookings/)
+    expect(on("12:30", "13:30")).toBeNull()
+    expect(on("11:00", "12:00")).toBeNull()
+  })
+  it("tells of a day further ahead than the limit, not of the last one", () => {
+    expect(on("09:00", "10:00")).toBeNull()
+    expect(on("09:00", "10:00", "2027-01-05")).toMatch(/further ahead than the 7 days/)
+  })
+  it("says nothing without rules, or before a time is chosen", () => {
+    expect(timeWarning({}, { startsAt: "2030-01-04T09:00", endsAt: "2030-01-04T10:00" }, "UTC", "2026-12-28")).toBeNull()
+    expect(timeWarning({ gaps, maxAdvanceDays: 7 }, null, "UTC", "2026-12-28")).toBeNull()
   })
 })

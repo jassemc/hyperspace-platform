@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
 import { openRoomAction } from "./panel-data"
 import { RoomBlocks } from "./room-blocks"
-import { bookingLength, freeTimes, priceTiles } from "./room-facts"
+import { bookingLength, daysAhead, duration, freeTimes, hoursBefore, priceTiles } from "./room-facts"
 import { statusLook } from "./resource-status"
 import { AmenityTags, RoomStatus } from "./room-parts"
 
@@ -245,6 +245,11 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
   const rules = [
     ...(room.bookingTimes ? weekLines(room.bookingTimes) : []).map(({ days, hours }) => ({ id: days, label: days, value: hours })),
     ...(length ? [{ id: "length", label: "One booking", value: length }] : []),
+    ...(room.minNoticeHours ? [{ id: "notice", label: "Book at least", value: `${hoursBefore(room.minNoticeHours)} before` }] : []),
+    ...(room.maxAdvanceDays ? [{ id: "ahead", label: "Book at most", value: `${daysAhead(room.maxAdvanceDays)} ahead` }] : []),
+    ...(room.bookingGapMin && resourceType?.bookingMode === "hourly"
+      ? [{ id: "gap", label: "Between two bookings", value: duration(room.bookingGapMin) }]
+      : []),
     {
       id: "cancel",
       label: "Members can cancel",

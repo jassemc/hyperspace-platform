@@ -20,7 +20,7 @@ import { RangeCalendar } from "@/components/pickers/range-calendar"
 import { cn } from "@/lib/utils"
 import { DayTimeline } from "./day-timeline"
 import { durationLabel, FreeTimes } from "./free-times"
-import { freeFrom, nextFreeDay, timeProblem } from "./open-times"
+import { freeFrom, nextFreeDay, timeProblem, timeWarning } from "./open-times"
 import { draftDurationMinutes, moveToDay, type SlotDraft } from "./slot-draft"
 import { TypedTimes } from "./typed-times"
 import { monthOf, useMonthAvailability } from "./use-month-availability"
@@ -262,6 +262,7 @@ export function BookingSlotPicker({
 
   const shownDay = date?.startsWith(month) ? date : null
   const problem = timeProblem(availability, value, timeZone)
+  const warning = problem ? null : timeWarning(availability, value, timeZone, today)
   const closedOn = (day: string) => availability?.days.find((entry) => entry.date === day)?.windows.length === 0
   const otherZone = Intl.DateTimeFormat().resolvedOptions().timeZone !== timeZone
 
@@ -298,8 +299,8 @@ export function BookingSlotPicker({
           />
         )}
         {/* Always there, so that it is announced. */}
-        <p role="status" className={problem ? "font-semibold text-destructive" : "sr-only"}>
-          {problem}
+        <p role="status" className={problem ? "font-semibold text-destructive" : warning ? "font-semibold" : "sr-only"}>
+          {problem ?? warning}
         </p>
         {failed && <p className="text-muted-foreground">The free times could not be loaded, so a time that is taken is not marked.</p>}
 

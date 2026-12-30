@@ -11,6 +11,6 @@ describe("rulesProblem", () => {
     // Compared as numbers: as text "90" comes after "120".
     ["90", "120", false],
   ])("shortest %s and longest %s", (shortest, longest, wrong) => {
-    expect(rulesProblem({ shortest, longest, cancel: "0" }) !== null).toBe(wrong)
+    expect(rulesProblem({ shortest, longest }) !== null).toBe(wrong)
   })
 })
