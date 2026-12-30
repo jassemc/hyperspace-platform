@@ -59,13 +59,13 @@ export const createColumns = ({ onEdit }: ColumnsProps): ColumnDef<CompanyDto>[]
   },
   {
     accessorKey: "memberCount",
-    header: "Members",
+    header: "People",
     meta: { stacked: "col-start-1 row-start-4" },
     cell: ({ row }) => {
       const { memberCount } = row.original
       // Zero says something here; an older API that sends none does not.
       if (memberCount === undefined) return <NoValue />
-      return <span className="tabular-nums"><StackedLabel>Members</StackedLabel>{memberCount}</span>
+      return <span className="tabular-nums"><StackedLabel>People</StackedLabel>{memberCount}</span>
     },
   },
   {

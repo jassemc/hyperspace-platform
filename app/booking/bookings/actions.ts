@@ -128,10 +128,10 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
   // neither, so the form has to as well. Neither was reachable through
   // the "walk-in" option, which always 422'd.
   if (memberId && companyId) {
-    return { error: "A booking belongs to a member or a company, not both" }
+    return { error: "A booking belongs to a person or a company, not both" }
   }
   if (!memberId && !companyId && !newPerson) {
-    return { error: "Select a member or a company" }
+    return { error: "Choose a person or a company" }
   }
   const isFree = formData.get("isFree") === "on"
   const freeReason = text(formData, "freeReason")

@@ -1,0 +1,20 @@
+import { loadPage } from "@/lib/load-page"
+import { asEnum, firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
+import { getListMemberships } from "@/lib/service"
+import type { MembershipDto } from "@/lib/service/HsService"
+import { membershipStats } from "../memberships/stats"
+import { PassTable } from "./pass-table"
+import { PASS_STATUS_TABS } from "./pass-words"
+
+export async function PassTableSection({ searchParams }: Readonly<{ searchParams?: SearchParamsInput }>) {
+  const params = await resolveSearchParams(searchParams)
+  const { limit, offset, q } = pageQuery(params)
+  const status = asEnum(firstParam(params.status), PASS_STATUS_TABS.map(({ value }) => value))
+
+  const [{ results, total }, stats] = await Promise.all([
+    loadPage<MembershipDto>("day passes", getListMemberships({ limit, offset, sort: "DESC", q, status, dayPass: true })),
+    membershipStats(q, undefined, undefined, undefined, undefined, "true"),
+  ])
+
+  return <PassTable data={results} totalCount={total} stats={stats} />
+}

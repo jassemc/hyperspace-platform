@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { checkIn, checkOut } from "@/lib/service"
+import { checkIn, checkOut, getCheckoutTerms, updateCheckin } from "@/lib/service"
+import { primaryTimeZone } from "@/lib/locations"
 import { problem, text, type ActionState } from "@/lib/action-state"
 import type { CreateCheckinDto } from "@/lib/service/HsService"
+import type { LeavingTerms } from "./leaving"
 
 type ForceKind = NonNullable<CreateCheckinDto["force"]>
 const FORCE_KINDS: ForceKind[] = ["visitor", "trial"]
@@ -20,13 +22,20 @@ function instant(formData: FormData, field: string): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
 
+function revalidate() {
+  revalidatePath("/today")
+  revalidatePath("/booking/checkins")
+  revalidatePath("/community/passes")
+  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
+}
+
 export async function checkInAction(
   prevState: ActionState,
   formData: FormData
 ): Promise<ActionState> {
   try {
     const memberId = text(formData, "memberId")
-    if (!memberId) return { success: false, error: "Select a member" }
+    if (!memberId) return { success: false, error: "Choose a person" }
 
     const force = text(formData, "force")
 
@@ -44,9 +53,7 @@ export async function checkInAction(
     }
 
     await checkIn(data)
-    revalidatePath("/today")
-    revalidatePath("/booking/checkins")
-    revalidatePath(MEMBER_ROUTE_PATTERN, "page")
+    revalidate()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to check in")
@@ -61,12 +68,40 @@ export async function checkOutAction(
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Check-in ID is required" }
 
-    await checkOut(id)
-    revalidatePath("/today")
-    revalidatePath("/booking/checkins")
-    revalidatePath(MEMBER_ROUTE_PATTERN, "page")
+    // Without a time they leave now.
+    await checkOut(id, { checkedOutAt: instant(formData, "checkedOutAt") })
+    revalidate()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to check out")
+  }
+}
+
+/** Another time for a visit that is over. */
+export async function correctVisitAction(
+  prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    const checkedOutAt = instant(formData, "checkedOutAt")
+    if (!id || !checkedOutAt) return { success: false, error: "Choose when they left" }
+
+    await updateCheckin(id, { checkedOutAt })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to correct the visit")
+  }
+}
+
+/** What leaving costs a visit, asked before it is saved. Null when it could not be read. */
+export async function leavingTermsAction(id: string): Promise<LeavingTerms | null> {
+  try {
+    const [terms, timeZone] = await Promise.all([getCheckoutTerms(id), primaryTimeZone()])
+    return { ...terms, timeZone }
+  } catch (error) {
+    console.error("Failed to read what a visit costs", error)
+    return null
   }
 }

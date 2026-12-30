@@ -10,6 +10,8 @@ import type {
   AnalyticsRunningCostsParams,
   BookingQuoteRequestDto,
   CancelBookingDto,
+  ChangePlanDto,
+  CheckOutDto,
   CompanyStatsParams,
   ConfirmBookingDto,
   CoverableBookingsQueryDto,
@@ -48,6 +50,8 @@ import type {
   GetCreditBalancesParams,
   GetOccupancyParams,
   GetResourceAvailabilityParams,
+  GetSeatsParams,
+  GetVisitHistoryParams,
   GrantCreditDto,
   ListAmenitiesParams,
   ListAssignmentsParams,
@@ -90,6 +94,7 @@ import type {
   UpdateAmenityDto,
   UpdateBookingDto,
   UpdateBusinessSettingsDto,
+  UpdateCheckinDto,
   UpdateCompanyDto,
   UpdateCreditDto,
   UpdateDiscountDto,
@@ -442,6 +447,18 @@ export async function updateMembership(id: string, data: UpdateMembershipDto, pa
   return hsService.api.updateMembership(id, data, params);
 }
 
+export async function changeMembershipPlan(id: string, data: ChangePlanDto, params?: RequestParams) {
+  return hsService.api.changeMembershipPlan(id, data, params);
+}
+
+export async function dropMembershipPlanChange(id: string, params?: RequestParams) {
+  return hsService.api.dropMembershipPlanChange(id, params);
+}
+
+export async function previewMembershipPlanChange(id: string, data: ChangePlanDto, params?: RequestParams) {
+  return hsService.api.previewMembershipPlanChange(id, data, params);
+}
+
 export async function cancelMembership(id: string, params?: RequestParams) {
   return hsService.api.cancelMembership(id, params);
 }
@@ -494,12 +511,28 @@ export async function getListCheckins(query: ListCheckinsParams, params?: Reques
   return hsService.api.listCheckins(query, params);
 }
 
-export async function checkOut(id: string, params?: RequestParams) {
-  return hsService.api.checkOut(id, params);
+export async function checkOut(id: string, data: CheckOutDto, params?: RequestParams) {
+  return hsService.api.checkOut(id, data, params);
+}
+
+export async function getVisitHistory(query: GetVisitHistoryParams, params?: RequestParams) {
+  return hsService.api.getVisitHistory(query, params);
+}
+
+export async function getCheckoutTerms(id: string, params?: RequestParams) {
+  return hsService.api.getCheckoutTerms(id, params);
+}
+
+export async function updateCheckin(id: string, data: UpdateCheckinDto, params?: RequestParams) {
+  return hsService.api.updateCheckin(id, data, params);
 }
 
 export async function getOccupancy(query: GetOccupancyParams, params?: RequestParams) {
   return hsService.api.getOccupancy(query, params);
+}
+
+export async function getSeats(query: GetSeatsParams, params?: RequestParams) {
+  return hsService.api.getSeats(query, params);
 }
 
 export async function getListBookings(query: ListBookingsParams, params?: RequestParams) {

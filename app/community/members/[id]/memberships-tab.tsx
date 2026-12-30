@@ -30,14 +30,14 @@ export async function MembershipsTab({
   const status = asEnum<MembershipStatus>(firstParam(params.status), MEMBERSHIP_STATUS_VALUES)
 
   const [response, stats] = await Promise.all([
-    getListMemberships({ limit, offset, sort: "DESC", q, status, memberId: member.id }).catch(
+    getListMemberships({ limit, offset, sort: "DESC", q, status, memberId: member.id, dayPass: false }).catch(
       (error) => {
         escalateAuthError(error)
         console.warn("Failed to load member memberships", error)
         return null
       }
     ),
-    getMembershipStats({ memberId: member.id, q }).catch(() => null),
+    getMembershipStats({ memberId: member.id, q, dayPass: false }).catch(() => null),
   ])
   const { results, total } = response
     ? pageResult<MembershipDto>(response)

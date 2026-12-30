@@ -8,14 +8,14 @@ import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { DateTimeField } from "@/components/pickers/date-time-field"
-import { everyMinutes } from "@/components/pickers/day-time"
 import type { ActionState } from "@/lib/action-state"
 import { getListLocations } from "@/lib/service"
 import type { LocationDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { checkInAction } from "./actions"
-import { visitInstant, visitProblem } from "./visit-window"
+import { FreeVisits, FullNow, useSeats, useVisitHistory } from "./visit-hints"
+import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
 const PROBLEMS: Record<string, string> = {
   already_checked_in: "They are already checked in. Check them out first.",
@@ -26,9 +26,6 @@ const PROBLEMS: Record<string, string> = {
   no_entitlement_or_credits:
     "No plan and no half-day credit covers this visit. Sell them a membership first, or choose Visitor or Trial day.",
 }
-
-/** Finer than a booking: people arrive when they arrive. */
-const TIMES = everyMinutes(15)
 
 interface AddCheckinFormProps {
   /** Opened from a member's page: it starts on them. */
@@ -49,6 +46,8 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
   const [basis, setBasis] = useState<"plan" | "visitor" | "trial">("plan")
+  // Whom the tick for another trial day was for.
+  const [againFor, setAgainFor] = useState("")
   const [locations, setLocations] = useState<LocationDto[]>([])
   const [locationsFailed, setLocationsFailed] = useState(false)
   const [locationId, setLocationId] = useState("")
@@ -81,8 +80,12 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
   const now = toWallClock(new Date().toISOString(), timeZone)
   const earlier = when === "earlier"
   const wrong = earlier ? visitProblem({ from, to }, now) : null
+  const history = useVisitHistory(member?.id)
+  const seats = useSeats(now.slice(0, 10), askLocation ? locationId : undefined)
+  const again = againFor !== "" && againFor === member?.id
+  const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
   const missing = chooseFirst([
-    !member && "a member",
+    !member && "a person",
     askLocation && !locationId && "a location",
     earlier && !from && "when they arrived",
   ])
@@ -97,7 +100,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
         <SaveBlock
           label={earlier && to ? "Record visit" : "Check in"}
           pending={pending}
-          missing={missing ?? wrong?.from ?? wrong?.to ?? null}
+          missing={missing ?? wrong?.from ?? wrong?.to ?? (secondTrial ? "Tick that they get another trial day, or choose something else." : null)}
           error={error}
         />
       }
@@ -143,7 +146,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
               onChange={setFrom}
               until={now}
               today={now.slice(0, 10)}
-              times={TIMES}
+              times={VISIT_TIMES}
             />
           </Field>
           <Field id="to" label="Left" problem={wrong?.to} hint="Leave it empty if they are still here.">
@@ -155,7 +158,7 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
               onChange={setTo}
               after={from}
               today={now.slice(0, 10)}
-              times={TIMES}
+              times={VISIT_TIMES}
               clearable
             />
           </Field>
@@ -176,6 +179,10 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName }: Readonly<A
         ]}
         className="sm:grid-cols-3"
       />
+      {member && (
+        <FreeVisits history={history} trial={basis === "trial"} again={again} onAgain={(next) => setAgainFor(next ? member.id : "")} />
+      )}
+      {!earlier && <FullNow seats={seats} />}
     </FormDialog>
   )
 }

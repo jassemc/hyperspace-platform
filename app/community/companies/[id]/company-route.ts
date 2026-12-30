@@ -12,7 +12,7 @@ export type CompanyTab = (typeof COMPANY_TABS)[number]
 
 export const COMPANY_TAB_LABELS: Record<CompanyTab, string> = {
   overview: "Overview",
-  members: "Members",
+  members: "People",
   memberships: "Memberships",
   bookings: "Bookings",
   credits: "Credits",

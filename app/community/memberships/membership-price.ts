@@ -20,6 +20,9 @@ export interface MembershipPrice {
 const round3 = (value: number) => Math.round(value * 1000) / 1000
 const vatOf = (line: { amountHt: number; vatRate: number }) => round3((line.amountHt * line.vatRate) / 100)
 
+/** An agreed amount; empty, or not a number, keeps the plan's own. */
+export const agreedAmount = (typed: string) => (typed.trim() === "" || !Number.isFinite(Number(typed)) ? undefined : Number(typed))
+
 /** A preview: the server works out the real charges, line by line as here. */
 export function membershipPrice(
   plan: PlanDto,

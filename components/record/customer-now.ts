@@ -23,7 +23,7 @@ export async function currentPlan(
     "current plan",
     Promise.all(
       (["active", "paused", "pending"] as const).map((status) =>
-        getListMemberships({ limit: 1, offset: 0, sort: "DESC", status, ...customer }),
+        getListMemberships({ limit: 1, offset: 0, sort: "DESC", status, dayPass: "memberId" in customer ? false : undefined, ...customer }),
       ),
     ),
   )

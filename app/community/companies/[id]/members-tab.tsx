@@ -22,7 +22,7 @@ export async function MembersTab({
 
   const [{ results, total }, stats] = await Promise.all([
     loadPage<MemberDto>(
-      "company members",
+      "people of the company",
       getListMembers({ limit, offset, sort: "DESC", companyId, q, status, createdFrom, createdTo }),
     ),
     memberStats(q, companyId, createdFrom, createdTo),
@@ -30,7 +30,7 @@ export async function MembersTab({
 
   return (
     <div className="w-full">
-      <TabHeader title="Members" search="Find a member">
+      <TabHeader title="People" search="Find a person">
         <AttachMemberButton companyId={companyId} />
       </TabHeader>
       <CompanyMembersTable

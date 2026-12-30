@@ -20,9 +20,9 @@ export async function createChargeAction(
     if (!kind || !CREATABLE_CHARGE_KINDS.includes(kind)) {
       return { success: false, error: "Select a charge kind that can be raised manually" }
     }
-    if (!memberId && !companyId) return { success: false, error: "Select a member or a company" }
+    if (!memberId && !companyId) return { success: false, error: "Choose a person or a company" }
     if (memberId && companyId) {
-      return { success: false, error: "A charge belongs to a member or a company, not both" }
+      return { success: false, error: "A charge belongs to a person or a company, not both" }
     }
 
     const data: CreateChargeDto = {

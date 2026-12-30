@@ -10,7 +10,7 @@ import { updateMemberStatusAction } from "./actions"
 export type MemberMutationKind = "status"
 
 function messageFor(result: ActionState, fallback: string): string {
-  if (result.problemType === "member_not_found") return "This member no longer exists."
+  if (result.problemType === "member_not_found") return "This person no longer exists."
   return result.error ?? fallback
 }
 
@@ -22,7 +22,7 @@ function messageFor(result: ActionState, fallback: string): string {
 export function useMemberMutations(member: MemberDto) {
   const router = useRouter()
   const [pending, setPending] = useState<MemberMutationKind | null>(null)
-  const label = member.fullName || "This member"
+  const label = member.fullName || "This person"
 
   const setStatus = async (choice: MemberStatusUpdate): Promise<boolean> => {
     setPending("status")

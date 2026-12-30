@@ -35,7 +35,7 @@ export function seedCustomer(
   companies: CompanyDto[] = []
 ): Customer | null {
   if (booking) {
-    if (booking.member) return { id: booking.member.id, kind: "member", title: booking.member.fullName, detail: "Member" }
+    if (booking.member) return { id: booking.member.id, kind: "member", title: booking.member.fullName, detail: "Person" }
     if (booking.company) return { id: booking.company.id, kind: "company", title: booking.company.name, detail: "Company" }
     return null
   }

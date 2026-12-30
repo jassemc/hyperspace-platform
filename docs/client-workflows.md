@@ -14,9 +14,9 @@ often try to do by hand and cannot.
 
 | Thing | What it is |
 |---|---|
-| **Member** | A person. Every client starts as one, even a lead. `kindHint` defaults to `lead`. |
-| **Company** | An employer. Members attach to it; it can hold memberships and invoices itself. |
-| **Opportunity** | A line in the sales pipeline, always attached to a member. |
+| **Person** | Anyone on record (`members` in the API). Every client starts as one, even a lead; "member" is only for somebody with a membership. `kindHint` defaults to `lead`. |
+| **Company** | An employer. People attach to it; it can hold memberships and invoices itself. |
+| **Opportunity** | A line in the sales pipeline, always attached to a person. |
 | **Plan** | A catalog offer: price, cycle, benefits, extras. |
 | **Membership** | A signed contract. Freezes a *snapshot* of the plan at signature. |
 | **Assignment** | A resource reserved for a membership over a date range (desk, office). |
@@ -68,7 +68,7 @@ no plan attached, for staff to qualify.
 
 ### Door 2 — staff (walk-in, phone, referral)
 
-Staff create the member directly in **Community → Members**, then usually an
+Staff create the member directly in **Community → People**, then usually an
 opportunity in **Community → Opportunities** to track the conversation.
 
 ---
@@ -78,7 +78,7 @@ opportunity in **Community → Opportunities** to track the conversation.
 Every offer runs through the same five stages. What differs is stages 3 and 5.
 
 ```
-1. Member exists            Community → Members
+1. Member exists            Community → People
 2. Opportunity tracks it    Community → Opportunities   new → contacted → tour → quote → won/lost
 3. The offer is delivered   ← differs per scenario
 4. Money is collected       Billing → Charges → Invoices
@@ -96,7 +96,7 @@ The plain membership: access to the space, no reserved desk.
 you talk. Mark **won** when they sign.
 
 ### 2. Sign them up
-**Community → Memberships → Add Membership**
+**Community → Peoplehips → Add Membership**
 
 - Customer: **Member** (or **Company** — see Scenario G)
 - Plan: the coworking plan
@@ -249,21 +249,27 @@ contract, so the membership *is* the deliverable.
 
 # Scenario F — Drop-in / day pass
 
-Someone walks in for a day. No plan, no contract.
+Someone walks in for a day.
 
-1. Create the member in **Community → Members** (`kindHint` = `visitor`)
-2. Check them in with **force = Visitor**
-3. Raise a **one-off** charge in **Billing → Charges → Add Charge**
+**Sell a pass** (on **Booking → Check-ins**, or in the menu of a person's page)
+does all of it with one save: it adds the person if they are new, sells the
+pass from today, invoices it, records the payment and checks them in.
 
-Two things to know about that charge:
+- A pass is a plan sold once whose half-day credits last one day. Occasional is
+  for weeks, so it is sold as a membership
+- It is good on the day it is sold only
+- Day passes have their own page, **Community → Day passes**, and their own
+  section on a person's page. They are not listed under Memberships, and
+  whoever only bought one is a **Drop-in**, not a member
+- When a step after the sale fails, the form says which one. Do that step by
+  hand and do not sell the pass again
 
-- Only `one_off` and `store` can be created by hand. `plan_fee`, `booking` and
-  `deposit` are flow-generated and the form does not offer them
-- Setting **planId** derives the amount, description, VAT and accounting code
-  from a one-off catalog plan — the "add a fee from a plan" shortcut. Any of it
-  can still be overridden
+Half-day credits follow the visit: one up to 13:00 and one after it. A check-out
+past 13:00 asks first, and the time of a finished visit can be corrected.
 
-Their status derives to `drop-in` on its own.
+Someone who only looks around, or tries the space, is checked in as **Visitor**
+or **Trial day**. Neither takes a credit. The form shows how often they came for
+free, and asks before a second trial day.
 
 ---
 
@@ -284,7 +290,7 @@ company **clears both roles**, deliberately, because the roles belong to the
 company and are never carried across.
 
 ### 3. The membership goes on the company
-**Community → Memberships → Add Membership** → Customer type **Company**.
+**Community → Peoplehips → Add Membership** → Customer type **Company**.
 
 A membership belongs to a member **or** a company, never both.
 
@@ -421,9 +427,9 @@ is what you want for accounting and for winning them back.
 
 | I want to… | Screen | What happens underneath |
 |---|---|---|
-| Log a new lead | Community → Members | `kindHint = lead` |
+| Log a new lead | Community → People | `kindHint = lead` |
 | Track a sales conversation | Community → Opportunities | stage `new → … → won/lost` |
-| Sign someone up | Community → Memberships | snapshot + credits + `plan_fee` + `deposit` |
+| Sign someone up | Community → Peoplehips | snapshot + credits + `plan_fee` + `deposit` |
 | Reserve a desk or office | Booking → Assignments | overlap rejected by the database |
 | Book a meeting room | Booking → Bookings | credits first, then rate |
 | Price it before committing | *Check availability & price* | `POST /bookings/validate`, writes nothing |

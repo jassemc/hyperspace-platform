@@ -28,6 +28,6 @@ describe("currentPlanNotes", () => {
   it("says that it is paused, and who holds it when that is not the row", () => {
     expect(currentPlanNotes(plan({ status: "paused" }), "member")).toEqual(["Paused"])
     expect(currentPlanNotes(plan({ heldBy: "company" }), "member")).toEqual(["Through the company"])
-    expect(currentPlanNotes(plan(), "company")).toEqual(["Held by a member"])
+    expect(currentPlanNotes(plan(), "company")).toEqual(["Held by one person"])
   })
 })

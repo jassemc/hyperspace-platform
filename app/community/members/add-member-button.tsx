@@ -12,7 +12,7 @@ export function AddMemberButton() {
     <>
       <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
         <Plus />
-        New member
+        New person
       </Button>
       {isDrawerOpen && (
         <MemberFormDialog

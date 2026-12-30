@@ -99,7 +99,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
           <input type="hidden" name="resourceId" value={anchor.resource.id} />
           <ListPicker
             label="Membership"
-            placeholder="Name of a member, company or plan"
+            placeholder="Name of a person, company or plan"
             name="membershipId"
             options={membershipOptions}
             failed={memberships.failed}

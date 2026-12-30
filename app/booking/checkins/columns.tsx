@@ -43,12 +43,12 @@ export const createColumns = ({
     // 100 — showed as "Unknown".
     accessorFn: (checkin) => checkin.member?.fullName ?? "",
     meta: { stacked: "col-start-1 row-start-1 min-w-0" },
-    header: "Member",
+    header: "Person",
     cell: ({ row }) => {
       const { memberId, member } = row.original
       return (
         <RowLink href={memberPath(memberId)} className="text-base">
-          {member?.fullName || "Unknown member"}
+          {member?.fullName || "Unknown person"}
         </RowLink>
       )
     },
@@ -113,14 +113,7 @@ export const createColumns = ({
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const checkin = row.original
-      // Only an open interval can be closed.
-      if (checkin.checkedOutAt) return null
-      return (
-        <CheckoutButton
-          checkinId={checkin.id}
-          memberName={checkin.member?.fullName || "Member"}
-        />
-      )
+      return <CheckoutButton visit={{ ...checkin, memberName: checkin.member?.fullName || "this person" }} />
     },
   },
   ]

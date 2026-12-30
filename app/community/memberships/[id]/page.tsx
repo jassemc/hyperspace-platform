@@ -53,6 +53,12 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           {membership.nextRenewalAt && (
             <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
           )}
+          {membership.plannedChange && (
+            <p>
+              Then {membership.plannedChange.planName}, {formatPriceHt(membership.plannedChange.cycleNetHt)}{" "}
+              {cycleWords(membership.plannedChange.cycleMonths)}
+            </p>
+          )}
         </BandItem>
         {balances ? (
           <CreditItems credits={creditsLeft(balances.memberships, [membership])} today={today} timeZone={timeZone} />

@@ -4,7 +4,7 @@ import { weekLabels } from "@/lib/stats"
 import { membershipStats, membershipTotals } from "@/app/community/memberships/stats"
 
 export async function MembershipCards() {
-  const stats = await membershipStats(undefined, undefined, undefined, undefined, undefined)
+  const stats = await membershipStats(undefined, undefined, undefined, undefined, undefined, "false")
 
   const totals = membershipTotals(stats)
   const figure = (value: number | undefined) => (value === undefined ? "–" : value)

@@ -129,7 +129,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
             <p className="font-bold">{sold?.name ?? "No plan yet"}</p>
             <p className="text-sm text-muted-foreground">
               {[
-                `For ${opportunity.member?.fullName ?? "an unknown member"}`,
+                `For ${opportunity.member?.fullName ?? "an unknown person"}`,
                 asked.length > 0 && `with ${asked.map(({ name }) => name).join(", ")}`,
               ]
                 .filter(Boolean)
@@ -230,7 +230,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
         <>
           <SummaryFacts
             facts={[
-              { label: "Member", value: opportunity.member?.fullName, empty: "Unknown" },
+              { label: "Person", value: opportunity.member?.fullName, empty: "Unknown" },
               { label: "Plan", value: sold?.name, empty: "None yet" },
               { label: "Runs", value: runs(startsAt, endsAt, once) },
             ]}

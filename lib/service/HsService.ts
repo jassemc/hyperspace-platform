@@ -543,7 +543,7 @@ export type MemberSegment =
   | "other";
 
 /**
- * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+ * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
  * open opportunities; with none, the company's `drop-in`, else `contact`.
  */
 export type MemberStatus = "lead" | "drop-in" | "pending" | "active" | "former" | "contact";
@@ -571,7 +571,7 @@ export interface MemberDto {
   isContactPerson: boolean;
   segment?: MemberSegment | null;
   /**
-   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+   * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
    * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
@@ -614,8 +614,8 @@ export interface MemberWeekStatsDto {
    */
   created: number;
   /**
-   * Members whose FIRST own membership starts that week (by starts_at). A
-   * company-billed membership is not theirs, so company-only cover never counts.
+   * Members whose FIRST own membership starts that week (by starts_at). Day passes and
+   * company-billed memberships do not count.
    * @example 2
    */
   joined: number;
@@ -2636,6 +2636,30 @@ export interface MembershipResourceDto {
   endsAt: string | null;
 }
 
+export interface PlannedPlanChangeDto {
+  /** @format uuid */
+  planId: string;
+  /** @example "Full Time" */
+  planName: string;
+  /**
+   * Plan and extras less the discount, per cycle, HT in dinars.
+   * @example 300
+   */
+  cycleNetHt: number;
+  /** @example 1 */
+  cycleMonths: number;
+}
+
+export type DayPassPayment = "not_invoiced" | "open" | "paid";
+
+export interface DayPassDto {
+  /** @example 2 */
+  halfDays: number;
+  /** @example 1 */
+  halfDaysUsed: number;
+  payment: DayPassPayment;
+}
+
 export interface MembershipDto {
   /**
    * Unique identifier
@@ -2695,6 +2719,10 @@ export interface MembershipDto {
   depositHeldHt?: number;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
+  /** The plan it moves to at `nextRenewalAt`; null when none is planned (DECISIONS #225). */
+  plannedChange?: PlannedPlanChangeDto | null;
+  /** Set on a day pass, null on a membership; absent from write responses. */
+  dayPass?: DayPassDto | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -2788,6 +2816,104 @@ export interface UpdateMembershipDto {
    * @example "2027-01-31"
    */
   endsAt?: string | null;
+}
+
+export type PlanChangeStart = "now" | "next_renewal";
+
+export interface MembershipQuoteLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+}
+
+export interface PlanChangeCreditsDto {
+  /** @example "meeting_room_hours" */
+  creditType: string;
+  /**
+   * What the new plan gives for the cycle.
+   * @example 20
+   */
+  granted: number;
+  /**
+   * Plan credits already used in this cycle, which count against the new ones.
+   * @example 4
+   */
+  used: number;
+  /**
+   * Left to use; never below zero.
+   * @example 16
+   */
+  available: number;
+}
+
+export interface PlanChangeDto {
+  startsFrom: PlanChangeStart;
+  /**
+   * First day of the first cycle on the new plan.
+   * @example "2026-09-01"
+   */
+  effectiveFrom: string;
+  /** @example "Full Time" */
+  planName: string;
+  /**
+   * The new plan for one whole cycle, HT in dinars.
+   * @example 300
+   */
+  cycleNetHt: number;
+  /**
+   * Of this cycle, already on an issued invoice, HT; 0 when nothing is, or at the next renewal.
+   * @example 200
+   */
+  invoicedHt: number;
+  /**
+   * The new charges. On an invoiced cycle only the difference, negative when the new plan costs
+   * less; at the next renewal what that renewal will charge.
+   */
+  lines: Array<MembershipQuoteLineDto>;
+  /**
+   * Sum of `lines`, HT in dinars.
+   * @example 100
+   */
+  totalHt: number;
+  /** Only for a change that counts now; empty at the next renewal. */
+  credits: Array<PlanChangeCreditsDto>;
+}
+
+export interface ChangePlanDto {
+  /** @format uuid */
+  planId: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Overrides the plan price for this membership only; null/omitted = plan price.
+   * VAT, deposit and extras are unaffected.
+   * @example 180
+   */
+  priceHt?: number;
+  /**
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
+   * @example 100
+   */
+  deposit?: number;
+  /**
+   * Plan discount to apply on every cycle (spec §5.2).
+   * @format uuid
+   */
+  discountId?: string;
+  startsFrom: PlanChangeStart;
 }
 
 export interface MembershipPauseDto {
@@ -2974,6 +3100,11 @@ export interface CheckinDto {
   method: CheckinMethod;
   entitlementUsed: EntitlementUsed;
   /**
+   * The request a trial day answers; null on other visits.
+   * @format uuid
+   */
+  opportunityId?: string | null;
+  /**
    * Who is on site, resolved server-side so no separate member lookup is
    * needed (#85). Mirrors BookingDto.member.
    */
@@ -3023,6 +3154,43 @@ export interface CreateCheckinDto {
   checkedOutAt?: string;
 }
 
+export interface CheckOutDto {
+  /**
+   * Staff-only. When they left; defaults to now.
+   * @example "2026-07-13T12:30:00Z"
+   */
+  checkedOutAt?: string;
+}
+
+export interface VisitHistoryDto {
+  /** @example 3 */
+  visitorVisits: number;
+  /** @example 1 */
+  trialDays: number;
+  /** @format date-time */
+  lastTrialAt: string | null;
+}
+
+export interface CheckoutTermsDto {
+  /**
+   * Leaving after this uses the second half-day; null when it costs nothing more.
+   * @format date-time
+   */
+  secondHalfDayFrom: string | null;
+  /** The day already paid it; leaving earlier gives it back. */
+  secondHalfDaySpent: boolean;
+  /** False when no credit is left to pay it with. */
+  creditAvailable: boolean;
+}
+
+export interface UpdateCheckinDto {
+  /**
+   * When a finished visit really ended.
+   * @example "2026-07-13T12:30:00Z"
+   */
+  checkedOutAt: string;
+}
+
 export interface OccupancyBucketDto {
   /** @format date-time */
   bucket: string;
@@ -3046,6 +3214,21 @@ export interface OccupancyBucketDto {
    * @example 31
    */
   totalCheckins?: number;
+}
+
+export interface SeatsDto {
+  /** @example 9 */
+  capacity: number;
+  /**
+   * Check-ins open right now.
+   * @example 7
+   */
+  present: number;
+  /**
+   * Memberships with daily access and no desk or room of their own, on that day.
+   * @example 5
+   */
+  held: number;
 }
 
 export interface BookingResourceDto {
@@ -4138,6 +4321,13 @@ export interface MemberMembershipsSummaryDto {
   items: Array<MembershipDto>;
 }
 
+export interface MemberDayPassesSummaryDto {
+  /** @example 2 */
+  total: number;
+  /** Newest five by creation. */
+  items: Array<MembershipDto>;
+}
+
 export interface MemberBookingsSummaryDto {
   /**
    * Every booking, past and cancelled ones too.
@@ -4236,7 +4426,7 @@ export interface MemberDetailsDto {
   isContactPerson: boolean;
   segment?: MemberSegment | null;
   /**
-   * DERIVED, never stored: a `former`/`contact` pin, then memberships, one-off charges,
+   * DERIVED, never stored: a `former`/`contact` pin, then memberships, day passes and one-off charges,
    * open opportunities; with none, the company's `drop-in`, else `contact`.
    */
   status: MemberStatus;
@@ -4248,6 +4438,7 @@ export interface MemberDetailsDto {
   /** Lists only: the plans that run or start later, by start (DECISIONS #178). */
   currentPlans?: Array<CurrentPlanDto>;
   memberships: MemberMembershipsSummaryDto;
+  dayPasses: MemberDayPassesSummaryDto;
   bookings: MemberBookingsSummaryDto;
   checkins: MemberCheckinsSummaryDto;
   credits: MemberCreditsSummaryDto;
@@ -4374,24 +4565,6 @@ export interface OnboardLeadDto {
    * POST /memberships/coverable-bookings. Omitted or empty covers none.
    */
   creditBookingIds?: Array<string>;
-}
-
-export interface MembershipQuoteLineDto {
-  kind: ChargeKind;
-  /** @example "Private Office — cycle 1 (2026-09-08)" */
-  description: string;
-  /**
-   * HT dinars; negative on `discount` lines.
-   * @example 900
-   */
-  amountHt: number;
-  /** @example 19 */
-  vatRate: number;
-  /**
-   * On a discount line and on the fee line it reduces (#55); null elsewhere.
-   * @example "LAUNCH20"
-   */
-  discountCode?: string | null;
 }
 
 export interface MembershipQuoteDto {
@@ -5893,6 +6066,8 @@ export interface ListMembershipsParams {
   expiringBefore?: string;
   /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
   renewalDue?: boolean;
+  /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+  dayPass?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -5907,6 +6082,8 @@ export interface MembershipStatsParams {
   expiringBefore?: string;
   /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
   renewalDue?: boolean;
+  /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+  dayPass?: boolean;
   /** @format uuid */
   planId?: string;
   /**
@@ -5980,6 +6157,11 @@ export interface ListCheckinsParams {
   q?: string;
 }
 
+export interface GetVisitHistoryParams {
+  /** @format uuid */
+  memberId: string;
+}
+
 export interface GetOccupancyParams {
   /** @example "2026-07-13T00:00:00Z" */
   from: string;
@@ -5987,6 +6169,16 @@ export interface GetOccupancyParams {
   to: string;
   /** @default "hour" */
   granularity?: "hour" | "day";
+  /** @format uuid */
+  locationId?: string;
+}
+
+export interface GetSeatsParams {
+  /**
+   * First day to look at; today when omitted.
+   * @example "2026-07-13"
+   */
+  from?: string;
   /** @format uuid */
   locationId?: string;
 }
@@ -6747,7 +6939,7 @@ export namespace Api {
   }
 
   /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then day passes and one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  * @tags Members
  * @name ListMembers
  * @summary List members
@@ -8942,6 +9134,8 @@ export namespace Api {
       expiringBefore?: string;
       /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
       renewalDue?: boolean;
+      /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+      dayPass?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -9003,6 +9197,8 @@ export namespace Api {
       expiringBefore?: string;
       /** `true` keeps active memberships whose next cycle has started and is not billed yet. */
       renewalDue?: boolean;
+      /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
+      dayPass?: boolean;
       /** @format uuid */
       planId?: string;
       /**
@@ -9075,6 +9271,86 @@ export namespace Api {
     export type RequestBody = UpdateMembershipDto;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipDto;
+  }
+
+  /**
+   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+   * @tags Memberships
+   * @name ChangeMembershipPlan
+   * @summary Move a membership to another plan
+   * @request POST:/api/v1/memberships/{id}/plan-change
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace ChangeMembershipPlan {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
+  }
+
+  /**
+   * @description Does nothing when none is planned.
+   * @tags Memberships
+   * @name DropMembershipPlanChange
+   * @summary Drop the change planned for the next renewal
+   * @request DELETE:/api/v1/memberships/{id}/plan-change
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DropMembershipPlanChange {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
+  }
+
+  /**
+   * @description The same answer and refusals as the change. Saves nothing.
+   * @tags Memberships
+   * @name PreviewMembershipPlanChange
+   * @summary What a change of plan would do
+   * @request POST:/api/v1/memberships/{id}/plan-change/preview
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace PreviewMembershipPlanChange {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
   }
 
   /**
@@ -9478,7 +9754,7 @@ export namespace Api {
   }
 
   /**
-   * No description
+   * @description Staff may set `checkedOutAt`. A visit paid with a half-day credit that began before 13:00 and ends after it spends a second credit; when none is left the visit still closes and nothing is spent.
    * @tags Attendance
    * @name CheckOut
    * @summary Check out (close the presence interval)
@@ -9486,10 +9762,10 @@ export namespace Api {
    * @secure
    * @response `200` `(CheckinDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
-   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
    * @response `404` `(ResponseErrorDto)` Not Found
    * @response `409` `(ResponseErrorDto)` Conflict
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `CheckinDto`
@@ -9499,7 +9775,86 @@ export namespace Api {
       id: string;
     };
     export type RequestQuery = {};
+    export type RequestBody = CheckOutDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = CheckinDto;
+  }
+
+  /**
+   * @description Staff/admin only. Visitor and trial-day check-ins so far. Nothing is refused on them: staff decide about a second trial day.
+   * @tags Attendance
+   * @name GetVisitHistory
+   * @summary How often somebody came for free
+   * @request GET:/api/v1/checkins/history
+   * @secure
+   * @response `200` `(VisitHistoryDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `VisitHistoryDto`
+   */
+  export namespace GetVisitHistory {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      memberId: string;
+    };
     export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VisitHistoryDto;
+  }
+
+  /**
+   * @description Staff/admin only. Says from when leaving uses a second half-day credit, and whether one is left.
+   * @tags Attendance
+   * @name GetCheckoutTerms
+   * @summary What the leaving time costs a visit
+   * @request GET:/api/v1/checkins/{id}/checkout-terms
+   * @secure
+   * @response `200` `(CheckoutTermsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CheckoutTermsDto`
+   */
+  export namespace GetCheckoutTerms {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CheckoutTermsDto;
+  }
+
+  /**
+   * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+   * @tags Attendance
+   * @name UpdateCheckin
+   * @summary Correct when a finished visit ended
+   * @request PATCH:/api/v1/checkins/{id}
+   * @secure
+   * @response `200` `(CheckinDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CheckinDto`
+   */
+  export namespace UpdateCheckin {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateCheckinDto;
     export type RequestHeaders = {};
     export type ResponseBody = CheckinDto;
   }
@@ -9534,6 +9889,37 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = OccupancyBucketDto;
+  }
+
+  /**
+   * @description People checked in now, and memberships holding a daily seat on the given day, against the open-space capacity. A warning for staff: no check-in or sale is refused on it.
+   * @tags Attendance
+   * @name GetSeats
+   * @summary Open-space seats, taken and sold
+   * @request GET:/api/v1/attendance/seats
+   * @secure
+   * @response `200` `(SeatsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `SeatsDto`
+   */
+  export namespace GetSeats {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day to look at; today when omitted.
+       * @example "2026-07-13"
+       */
+      from?: string;
+      /** @format uuid */
+      locationId?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SeatsDto;
   }
 
   /**
@@ -11970,7 +12356,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
+ * @description Paginated list. `q` fuzzy-matches name/email/phone; `email` is exact-match; filter by `companyId` and creation time with `createdFrom`/`createdTo` (ISO instants, upper bound exclusive). The `status` field on each result is derived on read, never stored: a manual `statusOverride` pin (set via PUT /members/:id/status) wins, otherwise it derives from memberships, then day passes and one-off charges, then open opportunities; with none of them, `drop-in` at a drop-in company, otherwise `contact`. `status` can also be used as a filter — since it is derived rather than a column, matching candidates are resolved before paging, so `totalItems` is always the exact count of matches, never a post-page approximation.
  *
  * @tags Members
  * @name ListMembers
@@ -14016,6 +14402,89 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+     *
+     * @tags Memberships
+     * @name ChangeMembershipPlan
+     * @summary Move a membership to another plan
+     * @request POST:/api/v1/memberships/{id}/plan-change
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    changeMembershipPlan: (id: string, data: ChangePlanDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/plan-change`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Does nothing when none is planned.
+     *
+     * @tags Memberships
+     * @name DropMembershipPlanChange
+     * @summary Drop the change planned for the next renewal
+     * @request DELETE:/api/v1/memberships/{id}/plan-change
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    dropMembershipPlanChange: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/memberships/${id}/plan-change`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description The same answer and refusals as the change. Saves nothing.
+     *
+     * @tags Memberships
+     * @name PreviewMembershipPlanChange
+     * @summary What a change of plan would do
+     * @request POST:/api/v1/memberships/{id}/plan-change/preview
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    previewMembershipPlanChange: (id: string, data: ChangePlanDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/plan-change/preview`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes.
      *
      * @tags Memberships
@@ -14394,7 +14863,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * No description
+     * @description Staff may set `checkedOutAt`. A visit paid with a half-day credit that began before 13:00 and ends after it spends a second credit; when none is left the visit still closes and nothing is spent.
      *
      * @tags Attendance
      * @name CheckOut
@@ -14403,19 +14872,102 @@ export class HsService<SecurityDataType extends unknown> {
      * @secure
      * @response `200` `(CheckinDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
-     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
      * @response `404` `(ResponseErrorDto)` Not Found
      * @response `409` `(ResponseErrorDto)` Conflict
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `CheckinDto`
      */
-    checkOut: (id: string, params: RequestParams = {}) =>
+    checkOut: (id: string, data: CheckOutDto, params: RequestParams = {}) =>
       this.http.request<CheckinDto, ResponseErrorDto | CheckinDto>({
         path: `/api/v1/checkins/${id}/checkout`,
         method: "POST",
+        body: data,
         secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Visitor and trial-day check-ins so far. Nothing is refused on them: staff decide about a second trial day.
+     *
+     * @tags Attendance
+     * @name GetVisitHistory
+     * @summary How often somebody came for free
+     * @request GET:/api/v1/checkins/history
+     * @secure
+     * @response `200` `(VisitHistoryDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `VisitHistoryDto`
+     */
+    getVisitHistory: (query: GetVisitHistoryParams, params: RequestParams = {}) =>
+      this.http.request<VisitHistoryDto, ResponseErrorDto | VisitHistoryDto>({
+        path: `/api/v1/checkins/history`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Says from when leaving uses a second half-day credit, and whether one is left.
+     *
+     * @tags Attendance
+     * @name GetCheckoutTerms
+     * @summary What the leaving time costs a visit
+     * @request GET:/api/v1/checkins/{id}/checkout-terms
+     * @secure
+     * @response `200` `(CheckoutTermsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CheckoutTermsDto`
+     */
+    getCheckoutTerms: (id: string, params: RequestParams = {}) =>
+      this.http.request<CheckoutTermsDto, ResponseErrorDto | CheckoutTermsDto>({
+        path: `/api/v1/checkins/${id}/checkout-terms`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+     *
+     * @tags Attendance
+     * @name UpdateCheckin
+     * @summary Correct when a finished visit ended
+     * @request PATCH:/api/v1/checkins/{id}
+     * @secure
+     * @response `200` `(CheckinDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CheckinDto`
+     */
+    updateCheckin: (id: string, data: UpdateCheckinDto, params: RequestParams = {}) =>
+      this.http.request<CheckinDto, ResponseErrorDto | CheckinDto>({
+        path: `/api/v1/checkins/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),
@@ -14439,6 +14991,32 @@ export class HsService<SecurityDataType extends unknown> {
     getOccupancy: (query: GetOccupancyParams, params: RequestParams = {}) =>
       this.http.request<OccupancyBucketDto, ResponseErrorDto | Array<OccupancyBucketDto>>({
         path: `/api/v1/attendance/occupancy`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description People checked in now, and memberships holding a daily seat on the given day, against the open-space capacity. A warning for staff: no check-in or sale is refused on it.
+     *
+     * @tags Attendance
+     * @name GetSeats
+     * @summary Open-space seats, taken and sold
+     * @request GET:/api/v1/attendance/seats
+     * @secure
+     * @response `200` `(SeatsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `SeatsDto`
+     */
+    getSeats: (query: GetSeatsParams, params: RequestParams = {}) =>
+      this.http.request<SeatsDto, ResponseErrorDto | SeatsDto>({
+        path: `/api/v1/attendance/seats`,
         method: "GET",
         query: query,
         secure: true,

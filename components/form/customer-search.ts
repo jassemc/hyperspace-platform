@@ -20,7 +20,7 @@ export async function personWithAction(contact: "phone" | "email", value: string
   const found = pageResult<MemberDto>(await getListMembers({ ...PAGE, ...(contact === "email" ? { email: value } : { q: value }) })).results
   const member = contact === "email" ? found[0] : found.find(({ phone }) => samePhone(phone, value))
   return member
-    ? { id: member.id, kind: "member", title: member.fullName, detail: ["Member", member.company?.name || member.email || member.phone].filter(Boolean).join(", ") }
+    ? { id: member.id, kind: "member", title: member.fullName, detail: ["Person", member.company?.name || member.email || member.phone].filter(Boolean).join(", ") }
     : null
 }
 
@@ -28,7 +28,7 @@ export async function personWithAction(contact: "phone" | "email", value: string
 export async function customerSearchAction(q: string, only?: "member" | "company"): Promise<CustomerSearch> {
   const all: SearchSource[] = [
     {
-      label: "Members",
+      label: "People",
       load: async (term) => ({
         hits: pageResult<MemberDto>(await getListMembers({ ...PAGE, q: term })).results.map((member) => ({
           id: member.id,
@@ -50,15 +50,15 @@ export async function customerSearchAction(q: string, only?: "member" | "company
       }),
     },
   ]
-  const sources = only ? all.filter(({ label }) => label === (only === "member" ? "Members" : "Companies")) : all
+  const sources = only ? all.filter(({ label }) => label === (only === "member" ? "People" : "Companies")) : all
   const groups = await runSearch(q, sources)
   return {
     customers: groups.flatMap(({ label, hits }) =>
       (hits ?? []).map(({ id, title, detail }) => ({
         id,
-        kind: label === "Members" ? ("member" as const) : ("company" as const),
+        kind: label === "People" ? ("member" as const) : ("company" as const),
         title,
-        detail: [label === "Members" ? "Member" : "Company", detail].filter(Boolean).join(", "),
+        detail: [label === "People" ? "Person" : "Company", detail].filter(Boolean).join(", "),
       }))
     ),
     failed: groups.filter(({ hits }) => hits === null).map(({ label }) => label.toLowerCase()),

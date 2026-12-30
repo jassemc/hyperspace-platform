@@ -67,7 +67,7 @@ export async function InTheSpace() {
       {!buckets && <p className="pt-3 text-destructive">Could not load how full it was today. Reload to try again.</p>}
       <ul className="pt-2.5">
         {people.map((checkin) => {
-          const name = checkin.member?.fullName || "Unknown member"
+          const name = checkin.member?.fullName || "Unknown person"
           return (
             <li key={checkin.id} className="flex items-center gap-3.5 py-2">
               <PersonHexagon name={name} />
@@ -79,7 +79,7 @@ export async function InTheSpace() {
                   {ENTITLEMENT_LABELS[checkin.entitlementUsed]}, since {since(checkin.checkedInAt)}
                 </div>
               </div>
-              <CheckoutButton checkinId={checkin.id} memberName={name} />
+              <CheckoutButton visit={{ id: checkin.id, checkedInAt: checkin.checkedInAt, memberName: name }} />
             </li>
           )
         })}
