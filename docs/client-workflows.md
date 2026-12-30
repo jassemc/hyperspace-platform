@@ -238,21 +238,24 @@ contract, so the membership *is* the deliverable.
 
 # Scenario F — Drop-in / day pass
 
-Someone walks in for a day. No plan, no contract.
+Someone walks in for a day.
 
-1. Create the member in **Community → Members** (`kindHint` = `visitor`)
-2. Check them in with **force = Visitor**
-3. Raise a **one-off** charge in **Billing → Charges → Add Charge**
+**Sell a pass** (on **Booking → Check-ins**, or in the menu of a person's page)
+does all of it with one save: it adds the person if they are new, sells the
+pass from today, invoices it, records the payment and checks them in.
 
-Two things to know about that charge:
+- Passes are the plans sold once that carry half-day credits, such as Day pass
+  and Occasional
+- A day pass is good on the day it is sold only
+- When a step after the sale fails, the form says which one. Do that step by
+  hand and do not sell the pass again
 
-- Only `one_off` and `store` can be created by hand. `plan_fee`, `booking` and
-  `deposit` are flow-generated and the form does not offer them
-- Setting **planId** derives the amount, description, VAT and accounting code
-  from a one-off catalog plan — the "add a fee from a plan" shortcut. Any of it
-  can still be overridden
+Half-day credits follow the visit: one up to 13:00 and one after it. A check-out
+past 13:00 asks first, and the time of a finished visit can be corrected.
 
-Their status derives to `drop-in` on its own.
+Someone who only looks around, or tries the space, is checked in as **Visitor**
+or **Trial day**. Neither takes a credit. The form shows how often they came for
+free, and asks before a second trial day.
 
 ---
 

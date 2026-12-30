@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import dynamic from "next/dynamic"
-import { CalendarPlus, Copy, Edit, IdCard, LogIn, LogOut, Receipt, UserCog } from "lucide-react"
+import { CalendarPlus, Copy, Edit, IdCard, LogIn, LogOut, Receipt, Ticket, UserCog } from "lucide-react"
 import { useLeaving } from "@/app/booking/checkins/checkout-button"
 import { useBookingForm } from "@/components/shell/booking-form"
 import { RecordMenu } from "@/components/record/record-menu"
@@ -15,6 +15,7 @@ import { useMemberMutations } from "../use-member-mutations"
 const AddCheckinForm = dynamic(() =>
   import("@/app/booking/checkins/add-checkin-form").then((m) => m.AddCheckinForm),
 )
+const SellPassForm = dynamic(() => import("@/app/community/passes/sell-pass-form").then((m) => m.SellPassForm))
 const AddChargeForm = dynamic(() =>
   import("@/app/billing/charges/add-charge-form").then((m) => m.AddChargeForm),
 )
@@ -26,7 +27,7 @@ const MembershipFormDialog = dynamic(() =>
 
 /** Everything the desk does for one member, without leaving their page. */
 export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>) {
-  const [open, setOpen] = useState<"check-in" | "membership" | "charge" | "edit" | "status" | null>(null)
+  const [open, setOpen] = useState<"check-in" | "pass" | "membership" | "charge" | "edit" | "status" | null>(null)
   const close = () => setOpen(null)
   const { pending, setStatus } = useMemberMutations(member)
   const { onSite } = member.checkins
@@ -51,6 +52,10 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
             Check in
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={() => setOpen("pass")}>
+          <Ticket />
+          Sell a pass
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setOpen("membership")}>
           <IdCard />
           Add membership
@@ -79,6 +84,7 @@ export function MemberActions({ member }: Readonly<{ member: MemberDetailsDto }>
       {open === "check-in" && (
         <AddCheckinForm isOpen onClose={close} defaultMemberId={member.id} defaultMemberName={member.fullName} />
       )}
+      {open === "pass" && <SellPassForm onClose={close} defaultMemberId={member.id} defaultMemberName={member.fullName} />}
       {open === "membership" && (
         <MembershipFormDialog
           isOpen
