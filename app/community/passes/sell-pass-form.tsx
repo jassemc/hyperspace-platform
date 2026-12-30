@@ -51,15 +51,23 @@ export function SellPassForm({
   const seats = useSeats(today)
   const stampDuty = useStampDuty()
   const memberId = buyer?.kind === "member" ? buyer.id : undefined
-  const { save, pending, error, state } = useFormSave<SaleState>({
-    action: sellPassAction,
+  // Kept here, and closed below, without waiting for the save to settle: it waits for the
+  // page behind the form to be redrawn, and on a person's page that could take for ever.
+  const [sold, setSold] = useState<SaleState["sold"]>()
+  const { save, pending, error } = useFormSave<SaleState>({
+    action: async (previous, data) => {
+      const next = await sellPassAction(previous, data)
+      setSold(next.sold)
+      if (next.success) onClose()
+      return next
+    },
     done: `${pass?.name ?? "Pass"} sold to ${buyer?.title ?? "them"}`,
     problems: PROBLEMS,
     fallback: "The pass could not be sold.",
     onClose,
   })
 
-  if (state.sold) {
+  if (sold) {
     return (
       <FormDialog
         small
@@ -69,13 +77,13 @@ export function SellPassForm({
         onSubmit={onClose}
         aside={
           <Button asChild size="touch" className="w-full">
-            <Link href={memberPath(state.sold.memberId)} prefetch={false} onClick={onClose}>
+            <Link href={memberPath(sold.memberId)} prefetch={false} onClick={onClose}>
               Open their page
             </Link>
           </Button>
         }
       >
-        {state.sold.unfinished.map((left) => (
+        {sold.unfinished.map((left) => (
           <Notice key={left.step}>{unfinishedText(left)}</Notice>
         ))}
       </FormDialog>
@@ -87,7 +95,7 @@ export function SellPassForm({
     : items === null
       ? "Loading the passes…"
       : passes.length === 0
-        ? "No pass is on sale. Passes are plans sold once, under Billing."
+        ? "No day pass is on sale. It is a plan sold once whose half-days last 1 day."
         : null
   const charges = pass ? passCharges(pass) : []
 

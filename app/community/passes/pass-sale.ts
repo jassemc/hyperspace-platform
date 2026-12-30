@@ -1,9 +1,11 @@
-import { openSpaceUse } from "@/app/booking/checkins/seats"
 import type { PlanDto } from "@/lib/service/HsService"
 
-/** Plans sold once that let somebody sit in the open space, the cheapest first: a day pass before a pack. */
-export const passesOf = (plans: PlanDto[]) =>
-  plans.filter((plan) => plan.kind === "one_off" && openSpaceUse(plan) === "visit").toSorted((a, b) => a.priceHt - b.priceHt)
+/** Good on the day it is sold only. A pack to use over weeks, such as Occasional, counts as a membership. */
+export const isDayPass = ({ kind, benefits }: Pick<PlanDto, "kind" | "benefits">) =>
+  kind === "one_off" && benefits.some(({ benefitType, expiresAfterDays }) => benefitType === "half_day" && expiresAfterDays === 1)
+
+/** The day passes on sale, the cheapest first. */
+export const passesOf = (plans: PlanDto[]) => plans.filter(isDayPass).toSorted((a, b) => a.priceHt - b.priceHt)
 
 /** The charges a sale makes, as the API will write them, to say what to pay before it is saved. */
 export function passCharges({ priceHt, setupFee, deposit, vatRate }: Pick<PlanDto, "priceHt" | "setupFee" | "deposit" | "vatRate">) {
