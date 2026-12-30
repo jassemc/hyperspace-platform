@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   activeChoice,
+  fitMonths,
   MAX_MONTHS,
   monthLabel,
   periodInWords,
@@ -145,6 +146,28 @@ describe("month labels", () => {
   it("adds the year to a short name only when there are two", () => {
     expect(shortMonthLabel(readPeriod("2026-01", "2026-12", today))("2026-01")).toBe("Jan")
     expect(shortMonthLabel(readPeriod("2025-11", "2026-02", today))("2026-01")).toBe("Jan 26")
+  })
+
+  it("writes every short name in three letters, September too", () => {
+    expect(shortMonthLabel(readPeriod("2026-01", "2026-12", today))("2026-09")).toBe("Sep")
+    expect(shortMonthLabel(readPeriod("2025-09", "2026-02", today))("2025-09")).toBe("Sep 25")
+  })
+})
+
+describe("fitMonths", () => {
+  it("leaves months that can be shown as they are", () => {
+    expect(fitMonths({ from: "2026-02", to: "2026-05" }, "from")).toEqual({ from: "2026-02", to: "2026-05" })
+    expect(fitMonths({ from: "2024-01", to: "2026-12" }, "to")).toEqual({ from: "2024-01", to: "2026-12" })
+  })
+
+  it("moves the other end when the start would come after the end", () => {
+    expect(fitMonths({ from: "2026-08", to: "2026-05" }, "from")).toEqual({ from: "2026-08", to: "2026-08" })
+    expect(fitMonths({ from: "2026-08", to: "2026-05" }, "to")).toEqual({ from: "2026-05", to: "2026-05" })
+  })
+
+  it("moves the other end when the months would be more than the longest period", () => {
+    expect(fitMonths({ from: "2023-01", to: "2026-12" }, "from")).toEqual({ from: "2023-01", to: "2025-12" })
+    expect(fitMonths({ from: "2023-01", to: "2026-12" }, "to")).toEqual({ from: "2024-01", to: "2026-12" })
   })
 })
 

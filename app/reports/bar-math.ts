@@ -3,7 +3,10 @@ import { formatAmount, formatSum } from "@/lib/format"
 export type Unit = "money" | "count"
 
 export interface MonthRow {
+  /** As the axis writes it. */
   label: string
+  /** As the tooltip writes it. Without one, `label` is a long name, cut to three letters for the axis. */
+  longLabel?: string
   parts: number[]
   /** The month still running. */
   unfinished?: boolean
@@ -21,16 +24,21 @@ export interface ChartRow {
 
 /** What Recharts is given: short month names, and no bar below zero. */
 export function chartRows(rows: MonthRow[]): ChartRow[] {
-  return rows.map(({ label, parts, unfinished = false }, index) => {
+  return rows.map(({ label, longLabel, parts, unfinished = false }, index) => {
     const [p0 = 0, ...others] = parts.map((part) => Math.max(part, 0))
     return {
       index,
-      label: label.slice(0, 3),
+      label: longLabel ? label : label.slice(0, 3),
       unfinished,
       p0,
       ...Object.fromEntries(others.map((part, place) => [`p${place + 1}`, part])),
     }
   })
+}
+
+/** One in how many months has its name on the axis. */
+export function tickEvery(count: number): number {
+  return count > 12 ? 3 : 1
 }
 
 /** The pixels a bar has at least, so a tiny figure next to a large one is still seen. None for zero. */

@@ -14,8 +14,9 @@ const FIGURES = {
   won: 6,
   arrived: 19,
 }
+const PERIOD = { fromMonth: "2026-01", toMonth: "2026-12" }
 const tile = (label: string, changes: Partial<Parameters<typeof topRow>[0]>) =>
-  topRow({ ...FIGURES, ...changes }).find((figure) => figure.label === label)
+  topRow({ ...FIGURES, ...changes }, PERIOD).find((figure) => figure.label === label)
 
 describe("monthSoFar", () => {
   const movement = [
@@ -54,21 +55,21 @@ describe("monthSoFar", () => {
 
 describe("topRow", () => {
   it("writes the six figures", () => {
-    expect(topRow(FIGURES)).toEqual([
-      { label: "Received", value: "8,420 TND TTC", note: "7,900 TND by 28 November", href: "#money" },
-      { label: "Spent", value: "1,310 TND", note: "1,180 TND by 28 November", href: "#running-costs" },
-      { label: "Recurring income", value: "6,150 TND HT", note: "a month", href: "#money" },
-      { label: "Memberships", value: "27 active", note: "+3 this month", href: "#people" },
-      { label: "Open space", value: "71% full", note: "at the busiest this month", href: "#space" },
-      { label: "Opportunities", value: "6 won of 19", note: "arrived this month", href: "#opportunities" },
+    expect(topRow(FIGURES, PERIOD)).toEqual([
+      { label: "Received", value: "8,420 TND TTC", note: "7,900 TND by 28 November", href: "/reports?tab=money&from=2026-01&to=2026-12" },
+      { label: "Spent", value: "1,310 TND", note: "1,180 TND by 28 November", href: "/reports?tab=running-costs&from=2026-01&to=2026-12" },
+      { label: "Recurring income", value: "6,150 TND HT", note: "a month", href: "/reports?tab=money&from=2026-01&to=2026-12" },
+      { label: "Memberships", value: "27 active", note: "+3 this month", href: "/reports?tab=people&from=2026-01&to=2026-12" },
+      { label: "Open space", value: "71% full", note: "at the busiest this month", href: "/reports?tab=space&from=2026-01&to=2026-12" },
+      { label: "Opportunities", value: "6 won of 19", note: "arrived this month", href: "/reports?tab=opportunities&from=2026-01&to=2026-12" },
     ])
   })
 
   it("shows a dash for a figure that could not be loaded, and keeps the others", () => {
-    const row = topRow({ ...FIGURES, received: null })
+    const row = topRow({ ...FIGURES, received: null }, PERIOD)
 
-    expect(row[0]).toEqual({ label: "Received", value: "–", note: "could not be loaded", href: "#money" })
-    expect(row.slice(1)).toEqual(topRow(FIGURES).slice(1))
+    expect(row[0]).toEqual({ label: "Received", value: "–", note: "could not be loaded", href: "/reports?tab=money&from=2026-01&to=2026-12" })
+    expect(row.slice(1)).toEqual(topRow(FIGURES, PERIOD).slice(1))
   })
 
   it("shows six dashes when nothing could be loaded", () => {
@@ -86,7 +87,7 @@ describe("topRow", () => {
       arrived: null,
     }
 
-    expect(topRow(nothing).map(({ value, note }) => [value, note])).toEqual(
+    expect(topRow(nothing, PERIOD).map(({ value, note }) => [value, note])).toEqual(
       Array.from({ length: 6 }, () => ["–", "could not be loaded"]),
     )
   })

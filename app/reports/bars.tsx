@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/chart"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { barHeights, chartRows, figureText, hasBars, leastHeight, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
+import { barHeights, chartRows, figureText, hasBars, leastHeight, shares, tickEvery, type ChartRow, type MonthRow, type Unit } from "./bar-math"
 
 const COLOURS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]
 const FILLS = ["bg-chart-1", "bg-chart-2", "bg-chart-3"]
@@ -32,13 +32,13 @@ export function PairedBars({
   legend,
   unit,
 }: Readonly<{
-  rows: { label: string; first: number; second: number; unfinished?: boolean }[]
+  rows: (Omit<MonthRow, "parts"> & { first: number; second: number })[]
   legend: [string, string]
   unit?: Unit
 }>) {
   return (
     <MonthChart
-      rows={rows.map(({ label, first, second, unfinished }) => ({ label, parts: [first, second], unfinished }))}
+      rows={rows.map(({ first, second, ...month }) => ({ ...month, parts: [first, second] }))}
       legend={legend}
       unit={unit}
     />
@@ -50,10 +50,10 @@ export function MonthBars({
   rows,
   legend,
   unit,
-}: Readonly<{ rows: { label: string; value: number; unfinished?: boolean }[]; legend: string; unit?: Unit }>) {
+}: Readonly<{ rows: (Omit<MonthRow, "parts"> & { value: number })[]; legend: string; unit?: Unit }>) {
   return (
     <MonthChart
-      rows={rows.map(({ label, value, unfinished }) => ({ label, parts: [value], unfinished }))}
+      rows={rows.map(({ value, ...month }) => ({ ...month, parts: [value] }))}
       legend={[legend]}
       unit={unit}
     />
@@ -74,18 +74,26 @@ function MonthChart({
 }: Readonly<{ rows: MonthRow[]; legend: string[]; unit?: Unit; stacked?: boolean }>) {
   if (!hasBars(rows)) return null
   const data = chartRows(rows)
+  const every = tickEvery(rows.length)
+  const long = rows.length > 6
   const keys = KEYS.slice(0, legend.length)
   const config: ChartConfig = Object.fromEntries(
     keys.map((key, index) => [key, { label: legend[index], color: COLOURS[index] }]),
   )
 
   return (
-    <div aria-hidden="true" className="pb-6">
+    <div aria-hidden="true" className="@container pb-6">
       {/* The bars get 160 px of this; the legend and the month names take the rest. */}
       <ChartContainer config={config} className="aspect-auto h-58.5 w-full">
-        <BarChart accessibilityLayer={false} data={data} margin={{ top: 6, right: 0, bottom: 0, left: 0 }} barGap={2}>
+        <BarChart accessibilityLayer={false} data={data} margin={{ top: 6, right: long ? 14 : 0, bottom: 0, left: 0 }} barGap={2}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="label" height={36} interval={0} tickLine={false} tick={(props) => <MonthTick {...props} rows={data} />} />
+          <XAxis
+            dataKey="label"
+            height={36}
+            interval={every - 1}
+            tickLine={false}
+            tick={(props) => <MonthTick {...props} rows={data} every={every} />}
+          />
           <YAxis
             width="auto"
             tickCount={4}
@@ -101,7 +109,10 @@ function MonthChart({
             content={
               <ChartTooltipContent
                 className="text-sm"
-                labelFormatter={(_, [item]) => rows[item?.payload?.index]?.label}
+                labelFormatter={(_, [item]) => {
+                  const row = rows[item?.payload?.index]
+                  return row?.longLabel ?? row?.label
+                }}
                 formatter={(_value, _name, item) => {
                   const part = keys.findIndex((key) => key === item.dataKey)
                   // A figure below zero has no bar, but it is still said.
@@ -160,16 +171,26 @@ function MonthBar({ above, ...bar }: BarShapeProps & { above: readonly (typeof K
   )
 }
 
-function MonthTick({ x, y, payload, rows }: XAxisTickContentProps & { rows: ChartRow[] }) {
+/** The year goes under the month: side by side, the names of a long period run into each other. */
+function MonthTick({ x, y, payload, rows, every }: XAxisTickContentProps & { rows: ChartRow[]; every: number }) {
   const unfinished = rows[payload.index]?.unfinished
+  const [month, year] = String(payload.value).split(" ")
+  const under = unfinished ? "so far" : year
+  // A phone has no room for more than eight names, so every other one goes.
+  const spare = rows.length / every > 8 && every > 1 && (payload.index / every) % 2 === 1
   return (
-    <text x={x} y={y} textAnchor="middle" className="fill-muted-foreground">
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      className={cn("fill-muted-foreground", rows.length > 6 && "@max-sm:text-[0.625rem]", spare && "@max-sm:hidden")}
+    >
       <tspan x={x} dy="0.71em" className={cn(unfinished && "fill-foreground font-bold")}>
-        {payload.value}
+        {month}
       </tspan>
-      {unfinished && (
+      {under && (
         <tspan x={x} dy="1.25em">
-          so far
+          {under}
         </tspan>
       )}
     </text>

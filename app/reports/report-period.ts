@@ -31,20 +31,34 @@ export type QuickChoice = "this-year" | "last-year" | "last-6" | "last-12"
 
 type Param = string | string[] | undefined
 
-const QUICK_CHOICES: QuickChoice[] = ["this-year", "last-year", "last-6", "last-12"]
+export const QUICK_CHOICES: QuickChoice[] = ["this-year", "last-year", "last-6", "last-12"]
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 
 const first = (value: Param) => (Array.isArray(value) ? value[0] : value)
 
-const yearOf = (month: string) => Number(month.slice(0, 4))
+export const yearOf = (month: string) => Number(month.slice(0, 4))
 
 function lastDayOf(month: string): string {
   const [year, number] = month.split("-").map(Number)
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
 }
 
+function monthsLater(month: string, count: number): string {
+  return new Date(Date.UTC(yearOf(month), Number(month.slice(5)) - 1 + count, 1)).toISOString().slice(0, 7)
+}
+
 function monthsCounted(from: string, to: string): number {
   return (yearOf(to) - yearOf(from)) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1
+}
+
+/**
+ * Months that can be shown: when the end just chosen would leave the other one before it,
+ * or too far away, the other one moves.
+ */
+export function fitMonths({ from, to }: { from: string; to: string }, chosen: "from" | "to"): { from: string; to: string } {
+  if (from > to) return chosen === "from" ? { from, to: from } : { from: to, to }
+  if (monthsCounted(from, to) <= MAX_MONTHS) return { from, to }
+  return chosen === "from" ? { from, to: monthsLater(from, MAX_MONTHS - 1) } : { from: monthsLater(to, 1 - MAX_MONTHS), to }
 }
 
 export function readTab(value: Param): ReportTab {
@@ -119,12 +133,11 @@ export function monthLabel({ current }: ReportPeriod): (month: string) => string
 
 /** For a chart's axis: "Jan", or "Jan 26" when the period touches two years. */
 export function shortMonthLabel({ fromMonth, toMonth }: ReportPeriod): (month: string) => string {
-  const format = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    month: "short",
-    year: yearOf(fromMonth) === yearOf(toMonth) ? undefined : "2-digit",
-  })
-  return (month) => format.format(new Date(`${month}-01T00:00:00Z`))
+  const oneYear = yearOf(fromMonth) === yearOf(toMonth)
+  return (month) => {
+    const name = monthName(month).slice(0, 3)
+    return oneYear ? name : `${name} ${month.slice(2, 4)}`
+  }
 }
 
 export function reportHref(tab: ReportTab, { fromMonth, toMonth }: Pick<ReportPeriod, "fromMonth" | "toMonth">): string {

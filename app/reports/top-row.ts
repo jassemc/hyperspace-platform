@@ -1,6 +1,7 @@
 import { formatHt, formatSum, formatTtc } from "@/lib/format"
 import type { IncomeDto, MembershipMovementDto, OpenSpaceDto, OpportunityFiguresDto } from "@/lib/service/HsService"
 import { percent, signed } from "./figures-text"
+import { reportHref, type ReportPeriod, type ReportTab } from "./report-period"
 
 /** Null for what could not be loaded. */
 export interface TopRowInput {
@@ -53,8 +54,9 @@ export function monthSoFar({ income, movement, opportunities, openSpace }: Loade
   }
 }
 
-/** How this month is going, in six figures. */
-export function topRow(input: TopRowInput): TopFigure[] {
+/** How this month is going, in six figures. Each opens its tab, on the period already chosen. */
+export function topRow(input: TopRowInput, period: Pick<ReportPeriod, "fromMonth" | "toMonth">): TopFigure[] {
+  const tab = (name: ReportTab) => reportHref(name, period)
   const { received, spent, recurringNowHt, active, net, peakShare, won, arrived } = input
   const before = (amount: number | null) =>
     amount === null ? "last month could not be loaded" : `${formatSum(amount)} ${input.beforeLabel}`
@@ -62,28 +64,28 @@ export function topRow(input: TopRowInput): TopFigure[] {
   return [
     {
       label: "Received",
-      href: "#money",
+      href: tab("money"),
       ...(received === null ? NOT_LOADED : { value: formatTtc(received), note: before(input.receivedBefore) }),
     },
     {
       label: "Spent",
-      href: "#running-costs",
+      href: tab("running-costs"),
       ...(spent === null ? NOT_LOADED : { value: formatSum(spent), note: before(input.spentBefore) }),
     },
     {
       label: "Recurring income",
-      href: "#money",
+      href: tab("money"),
       ...(recurringNowHt === null ? NOT_LOADED : { value: formatHt(recurringNowHt), note: "a month" }),
     },
     {
       label: "Memberships",
-      href: "#people",
+      href: tab("people"),
       ...(active === null || net === null ? NOT_LOADED : { value: `${active} active`, note: `${signed(net)} this month` }),
     },
-    { label: "Open space", href: "#space", ...openSpace(peakShare, input.noSeats) },
+    { label: "Open space", href: tab("space"), ...openSpace(peakShare, input.noSeats) },
     {
       label: "Opportunities",
-      href: "#opportunities",
+      href: tab("opportunities"),
       ...(won === null || arrived === null ? NOT_LOADED : { value: `${won} won of ${arrived}`, note: "arrived this month" }),
     },
   ]

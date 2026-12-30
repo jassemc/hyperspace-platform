@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { barHeights, chartRows, leastHeight, figureText, hasBars, shares } from "./bar-math"
+import { barHeights, chartRows, leastHeight, figureText, hasBars, shares, tickEvery } from "./bar-math"
 
 describe("barHeights", () => {
   it("scales to the largest", () => expect(barHeights([50, 100, 0])).toEqual([50, 100, 0]))
@@ -23,6 +23,21 @@ describe("chartRows", () => {
       { index: 0, label: "Nov", unfinished: false, p0: 300, p1: 0 },
       { index: 1, label: "Dec", unfinished: true, p0: 120, p1: 40 },
     ]))
+})
+
+describe("chartRows over a chosen period", () => {
+  it("keeps a label written for the axis when the month has a long one too", () =>
+    expect(chartRows([{ label: "Jan 26", longLabel: "January 2026", parts: [1] }])[0].label).toBe("Jan 26"))
+})
+
+describe("tickEvery", () => {
+  it.each([
+    [1, 1],
+    [6, 1],
+    [12, 1],
+    [13, 3],
+    [36, 3],
+  ])("for %d months names one in %d", (count, every) => expect(tickEvery(count)).toBe(every))
 })
 
 describe("leastHeight", () => {

@@ -7,10 +7,11 @@ export function RecordSection({
   id,
   title,
   aside,
+  className,
   children,
-}: Readonly<{ id?: string; title: string; aside?: ReactNode; children: ReactNode }>) {
+}: Readonly<{ id?: string; title: string; aside?: ReactNode; className?: string; children: ReactNode }>) {
   return (
-    <section id={id} data-slot="record-section">
+    <section id={id} data-slot="record-section" className={className}>
       <div data-slot="record-title" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-[1.375rem] leading-tight font-extrabold tracking-tight">{title}</h2>
         {aside}

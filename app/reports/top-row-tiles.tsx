@@ -3,6 +3,7 @@ import { moneyPeriods } from "@/app/today/money-periods"
 import { expenseStats, paymentStats } from "@/lib/cached-stats"
 import { cn } from "@/lib/utils"
 import { incomeFigures, movementFigures, openSpaceFigures, opportunityFigures } from "./figures"
+import type { ReportPeriod } from "./report-period"
 import { lastDays, lastSixMonths } from "./report-range"
 import { reportToday } from "./report-today"
 import { monthSoFar, topRow } from "./top-row"
@@ -10,7 +11,7 @@ import { monthSoFar, topRow } from "./top-row"
 const FILLS = ["bg-foreground text-background", "bg-secondary", "bg-tint", "bg-secondary", "bg-tint", "bg-secondary"]
 
 /** This month so far. Money comes from where Today's tiles take it, so both show the same. */
-export async function TopRowTiles() {
+export async function TopRowTiles({ period }: Readonly<{ period: ReportPeriod }>) {
   const today = await reportToday()
   const { soFar, before, beforeLabel } = moneyPeriods(today)
   const { range } = lastSixMonths(today)
@@ -26,14 +27,17 @@ export async function TopRowTiles() {
     opportunityFigures(range.from, range.to),
   ])
 
-  const figures = topRow({
-    received: received?.receivedTtc ?? null,
-    receivedBefore: receivedBefore?.receivedTtc ?? null,
-    spent: spent?.spent ?? null,
-    spentBefore: spentBefore?.spent ?? null,
-    beforeLabel,
-    ...monthSoFar({ income, movement, opportunities, openSpace }),
-  })
+  const figures = topRow(
+    {
+      received: received?.receivedTtc ?? null,
+      receivedBefore: receivedBefore?.receivedTtc ?? null,
+      spent: spent?.spent ?? null,
+      spentBefore: spentBefore?.spent ?? null,
+      beforeLabel,
+      ...monthSoFar({ income, movement, opportunities, openSpace }),
+    },
+    period,
+  )
 
   return (
     <ul className="grid grid-cols-2 gap-0.75 overflow-hidden rounded-lg sm:grid-cols-3 min-[68.75rem]:grid-cols-6">
