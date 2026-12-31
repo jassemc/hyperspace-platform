@@ -23,8 +23,8 @@ export function firstContact(hours: number | null, contacted: number): NowFigure
     value: duration(hours),
     note:
       hours === null
-        ? "none has been answered since this was added"
-        : `on average, over ${opportunities(contacted)}, counted since this was added`,
+        ? "none answered yet"
+        : `over ${opportunities(contacted)}`,
   }
 }
 
@@ -32,7 +32,7 @@ export function timeToWon(days: number | null, won: number): NowFigure {
   return {
     label: "Won after",
     value: duration(days === null ? null : days * 24),
-    note: days === null ? "none has been won yet" : `on average, over ${opportunities(won)}`,
+    note: days === null ? "none won yet" : `over ${opportunities(won)}`,
   }
 }
 

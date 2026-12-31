@@ -23,6 +23,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -68,6 +71,14 @@
     }
   }
 }
+/* Fine upright lines, for the small meters: drawn in the text colour, or cut out of a background. */
+@utility ticks {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+}
+@utility tick-mask {
+  mask-image: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 6px);
+}
+
 :root {
   --radius: 0.5rem;
   --background: #ffffff;
@@ -93,6 +104,10 @@
   --chart-3: #6f97f1;
   --chart-4: #475569;
   --chart-5: #a9c3f8;
+  /* Figures side by side in a chart: told apart by everyone, colour blind or not. */
+  --series-1: #2563eb;
+  --series-2: #d97706;
+  --series-3: #0d9488;
   /* Waiting for staff, and the current time. Nothing else is yellow. */
   --waiting: #fde68a;
   /* Hexagons, and the fill behind a confirmed status. */

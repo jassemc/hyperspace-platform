@@ -8,6 +8,7 @@ import { useMembershipMutations } from "@/app/community/memberships/use-membersh
 import { Button } from "@/components/ui/button"
 import type { CustomerChargesDto, MembershipDto } from "@/lib/service/HsService"
 import type { InvoiceToPay } from "@/app/billing/invoices/record-payment-dialog"
+import { rowAction } from "./today-row"
 
 const AddInvoiceForm = dynamic(() =>
   import("@/app/billing/invoices/add-invoice-form").then((m) => m.AddInvoiceForm),
@@ -17,13 +18,11 @@ const RecordPaymentDialog = dynamic(() =>
   import("@/app/billing/invoices/record-payment-dialog").then((m) => m.RecordPaymentDialog),
 )
 
-const action = { variant: "outline", size: "touch", className: "max-md:flex-1" } as const
-
 export function MarkContacted({ id, name }: Readonly<{ id: string; name: string }>) {
   const { pending, moveTo } = useOpportunityStage({ id, name })
 
   return (
-    <Button {...action} disabled={pending} onClick={() => moveTo("contacted")} aria-label={`Mark ${name} contacted`}>
+    <Button {...rowAction} disabled={pending} onClick={() => moveTo("contacted")} aria-label={`Mark ${name} contacted`}>
       Mark contacted
     </Button>
   )
@@ -35,7 +34,7 @@ export function Renew({ membership }: Readonly<{ membership: MembershipDto }>) {
 
   return (
     <>
-      <Button {...action} onClick={() => setOpen(true)} aria-label={`Renew ${label}`}>
+      <Button {...rowAction} onClick={() => setOpen(true)} aria-label={`Renew ${label}`}>
         Renew
       </Button>
       <RenewMembershipAlert
@@ -82,7 +81,7 @@ export function WaitingForms({ children }: Readonly<{ children: ReactNode }>) {
 export function CreateInvoice({ customer }: Readonly<{ customer: CustomerChargesDto }>) {
   const open = useContext(OpenForm)
   return (
-    <Button {...action} onClick={() => open.invoice(customer)} aria-label={`Create invoice for ${customer.name}`}>
+    <Button {...rowAction} onClick={() => open.invoice(customer)} aria-label={`Create invoice for ${customer.name}`}>
       Create invoice
     </Button>
   )
@@ -91,7 +90,7 @@ export function CreateInvoice({ customer }: Readonly<{ customer: CustomerCharges
 export function RecordPayment({ invoice, customer }: Readonly<{ invoice: InvoiceToPay; customer: string }>) {
   const open = useContext(OpenForm)
   return (
-    <Button {...action} onClick={() => open.payment(invoice)} aria-label={`Record payment from ${customer}, ${invoice.label}`}>
+    <Button {...rowAction} onClick={() => open.payment(invoice)} aria-label={`Record payment from ${customer}, ${invoice.label}`}>
       Record payment
     </Button>
   )

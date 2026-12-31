@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { axisName, barHeights, chartRows, leastHeight, figureText, hasBars, shares } from "./bar-math"
+import { axisFigure, axisName, axisScale, barHeights, chartRows, leastHeight, figureText, hasBars, isDaily, shares } from "./bar-math"
 
 describe("barHeights", () => {
   it("scales to the largest", () => expect(barHeights([50, 100, 0])).toEqual([50, 100, 0]))
@@ -53,6 +53,41 @@ describe("leastHeight", () => {
     const rows = chartRows([{ label: "November", parts: [9000, 0.5] }, { label: "December", parts: [9000, 0] }, { label: "January", parts: [9000, -4] }])
     expect([0, 1, 2, 3].map((index) => leastHeight(rows[index], "p1"))).toEqual([2, 0, 0, 0])
   })
+})
+
+describe("isDaily", () => {
+  it("knows days by their number, and months by their name", () => {
+    expect(isDaily([{ label: "1" }, { label: "31" }])).toBe(true)
+    expect(isDaily([{ label: "Jan 26" }])).toBe(false)
+    expect(isDaily([])).toBe(false)
+  })
+})
+
+describe("axisScale", () => {
+  it("ends on a round number above the largest", () => {
+    expect(axisScale([0, 3179.3])).toEqual({ ticks: [0, 1000, 2000, 3000, 4000], domain: [0, 4000] })
+    expect(axisScale([0, 1930])).toEqual({ ticks: [0, 500, 1000, 1500, 2000], domain: [0, 2000] })
+  })
+
+  it("leaves only the room needed below zero", () => {
+    const { ticks, domain } = axisScale([-40, 3139])
+    expect(ticks).toEqual([0, 1000, 2000, 3000, 4000])
+    expect(domain).toEqual([expect.closeTo(-46), 4000])
+    expect(axisScale([-2600, 3000]).ticks).toEqual([-2000, 0, 2000, 4000])
+  })
+
+  it("counts in whole numbers, and has a scale for nothing at all", () => {
+    expect(axisScale([0, 1], true).ticks).toEqual([0, 1])
+    expect(axisScale([0, 6], true).ticks).toEqual([0, 2, 4, 6])
+    expect(axisScale([], true)).toEqual({ ticks: [0], domain: [0, 0] })
+  })
+})
+
+describe("axisFigure", () => {
+  it.each([[0, 2000, "0"], [1500, 2000, "1,500"], [-500, 2000, "-500"], [5000, 15000, "5K"], [12500, 15000, "12.5K"]])(
+    "writes %d on an axis up to %d as %s",
+    (value, largest, text) => expect(axisFigure(value, largest)).toBe(text),
+  )
 })
 
 describe("hasBars", () => {

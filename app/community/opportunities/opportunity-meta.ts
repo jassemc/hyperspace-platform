@@ -135,6 +135,8 @@ export function valueTiles({ planFee, extras, discountHt, discountCode, total }:
 
 /** Won is money made, lost is money gone; neither is still in play. */
 const CLOSED_STAGES: OpportunityStage[] = ["won", "lost"]
+/** In the order a lead goes through them. */
+export const OPEN_STAGES: OpportunityStage[] = ["new", "contacted", "tour", "quote"]
 
 export interface OpportunityTotals {
     total: number

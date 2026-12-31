@@ -48,39 +48,41 @@ describe("peopleNow", () => {
   it("keeps people and memberships apart", () => {
     expect(peopleNow(members, memberships, movement, ending).map(({ title, figures }) => [title, figures.length])).toEqual([
       ["People", 6],
-      ["Memberships", 8],
+      ["Memberships", 5],
     ])
   })
 
-  it("keeps every figure of the old people and membership cards, and says what each covers", () => {
+  it("writes every figure of people and memberships", () => {
     expect(lines(flat(peopleNow(members, memberships, movement, ending)))).toEqual([
-      ["People", "1,200", "all time"],
-      ["New people", "3", "added this week"],
-      ["Active members", "57", "right now"],
-      ["New members", "2", "first membership started this week"],
-      ["Leads", "9", "right now, an open opportunity and nothing bought yet"],
-      ["With a company", "800", "right now, 67% of all people"],
-      ["Active memberships", "27", "right now"],
-      ["New memberships", "5", "added this week"],
-      ["Pending", "4", "memberships not started yet, right now"],
-      ["Starting", "0", "memberships that start this week"],
-      ["Ending in 30 days", "2", "right now, in the next 30 days"],
-      ["Most held plan", "Full time", "all time, 12 memberships"],
-      ["Ended memberships", "58", "all time"],
-      ["Memberships", "90", "all time, day passes not counted"],
+      ["People", "1,200", undefined],
+      ["New people", "3", "this week"],
+      ["Active members", "57", undefined],
+      ["New members", "2", "this week"],
+      ["Leads", "9", undefined],
+      ["With a company", "800", undefined],
+      ["Active memberships", "27", undefined],
+      ["New memberships", "5", "this week"],
+      ["Starting", "0", "this week"],
+      ["Not started yet", "4", undefined],
+      ["Ending in 30 days", "2", undefined],
     ])
+  })
+
+  it("draws each figure: a trend, the weeks, or its share", () => {
+    const sparks = Object.fromEntries(flat(peopleNow(members, memberships, movement, ending)).map(({ label, spark }) => [label, spark]))
+    expect(sparks["People"]).toEqual({ kind: "line", values: [1190, 1197, 1200] })
+    expect(sparks["New people"]).toEqual({ kind: "bars", values: [7, 3] })
+    expect(sparks["Active members"]).toEqual({ kind: "gauge", share: 57 / 1200, ends: { whole: "1,200 people" } })
+    expect(sparks["Ending in 30 days"]).toEqual({ kind: "gauge", share: 2 / 27, ends: { whole: "27 active memberships" } })
   })
 
   it("gives no share of nobody", () => {
     const nobody = memberTotals({ total: 0, withCompany: 0, byStatus: [], byWeek: [] })
-    expect(lines(flat(peopleNow(nobody, memberships, movement, ending)))[5]).toEqual(["With a company", "0", "right now"])
+    expect(flat(peopleNow(nobody, memberships, movement, ending))[5]).toMatchObject({ value: "0", spark: { kind: "gauge", share: 0 } })
   })
 
-  it("has no most held plan before the first membership, and none ending is a zero", () => {
-    const none = membershipTotals({ total: 0, byStatus: [], byBillTo: [], byPlan: [], byWeek: [] })
-    const figures = lines(flat(peopleNow(members, none, movement, [])))
-    expect(figures).toContainEqual(["Most held plan", "–", "no memberships yet"])
-    expect(figures).toContainEqual(["Ending in 30 days", "0", "right now, in the next 30 days"])
+  it("writes a zero when none is ending", () => {
+    expect(lines(flat(peopleNow(members, memberships, movement, [])))).toContainEqual(["Ending in 30 days", "0", undefined])
   })
 
   const failed = (...loaded: Parameters<typeof peopleNow>) =>
@@ -92,7 +94,7 @@ describe("peopleNow", () => {
       "People", "New people", "Active members", "New members", "Leads", "With a company",
     ])
     expect(failed(members, null, movement, ending)).toEqual([
-      "New memberships", "Pending", "Starting", "Most held plan", "Ended memberships", "Memberships",
+      "New memberships", "Starting", "Not started yet",
     ])
     expect(failed(members, memberships, null, ending)).toEqual(["Active memberships"])
     expect(failed(members, memberships, movement, null)).toEqual(["Ending in 30 days"])
@@ -103,23 +105,27 @@ describe("peopleNow", () => {
 describe("opportunitiesNow", () => {
   const stages = { new: [2, 100], contacted: [0, 0], tour: [1, 50.1], quote: [3, 200.2], won: [6, 999], lost: [9, 999] } as Record<string, [number, number]>
 
-  it("keeps every figure of the old lead cards, and says what each covers", () => {
+  it("writes every figure of the opportunities", () => {
     expect(lines(opportunitiesNow(opportunityTotals(opportunityStats(stages))))).toEqual([
-      ["Open opportunities", "6", "right now"],
-      ["Tour or quote", "4", "right now, of the open ones"],
-      ["Most sit in", "Quote", "right now, 3 opportunities"],
-      ["Expected value", "350.3 TND HT", "right now, of the open ones"],
+      ["Open opportunities", "6", undefined],
+      ["Tour or quote", "4", undefined],
+      ["Expected value", "350.3 TND HT", undefined],
       ["New opportunities", "4", "this week"],
       ["Won", "1", "this week"],
-      ["Win rate", "40%", "all time, 6 won and 9 lost"],
-      ["Opportunities", "21", "all time"],
+      ["Win rate", "40%", undefined],
     ])
   })
 
-  it("has no stage and no rate before there is anything to count", () => {
+  it("says what is at the ends of the meters", () => {
+    const ends = opportunitiesNow(opportunityTotals(opportunityStats(stages))).map(({ spark }) => spark?.kind === "gauge" && spark.ends)
+    expect(ends[1]).toEqual({ whole: "6 open opportunities" })
+    expect(ends[2]).toEqual({ part: "250.3 TND at a tour or quote" })
+    expect(ends[5]).toEqual({ part: "6 won", whole: "9 lost" })
+  })
+
+  it("has no rate before one is won or lost", () => {
     const figures = lines(opportunitiesNow(opportunityTotals(opportunityStats({ won: [0, 0], lost: [0, 0] }))))
-    expect(figures[2]).toEqual(["Most sit in", "–", "nothing open right now"])
-    expect(figures[6]).toEqual(["Win rate", "–", "none won or lost yet"])
+    expect(figures[5]).toEqual(["Win rate", "–", "none won or lost yet"])
   })
 
   it("puts a dash, never a zero, when the stats did not load", () => {
@@ -129,12 +135,12 @@ describe("opportunitiesNow", () => {
 
 describe("fullestHourNow", () => {
   it.each([
-    [{ seats: 9, peakShareThisMonth: 0.714 }, "71%", "of the hot desks, this month so far"],
-    [{ seats: 9, peakShareThisMonth: 0 }, "0%", "of the hot desks, this month so far"],
+    [{ seats: 9, peakShareThisMonth: 0.714 }, "71%", "of the hot desks"],
+    [{ seats: 9, peakShareThisMonth: 0 }, "0%", "of the hot desks"],
     [{ seats: 0, peakShareThisMonth: null }, "–", "no hot desks"],
     [null, "–", "could not be loaded"],
   ])("writes %o as %s", (space, value, note) =>
-    expect(fullestHourNow(space)).toEqual({ label: "Fullest hour this month", value, note }))
+    expect(fullestHourNow(space)).toMatchObject({ label: "Fullest hour this month", value, note }))
 })
 
 describe("spaceNow", () => {
@@ -152,16 +158,21 @@ describe("spaceNow", () => {
 })
 
 describe("bookingsNow", () => {
-  it("keeps every figure of the old booking cards, and says what each covers", () => {
+  it("writes every figure of the bookings", () => {
     expect(lines(bookingsNow(bookingStats([{ name: "Alpha Room", count: 9 }, { name: "Beta", count: 2 }])))).toEqual([
       ["Bookings taken", "6", "this week"],
       ["Bookings starting", "8", "this week"],
       ["Bookings", "42", "all time"],
-      ["Busiest room", "Alpha Room", "all time, 9 bookings"],
-      ["Booked value", "1,240.5 TND HT", "all time, cancelled ones included, 0 when paid with credits"],
+      ["Busiest room", "Alpha Room", undefined],
+      ["Booked value", "1,240.5 TND HT", "all time, with cancelled ones"],
       ["Cancelled", "5", "all time"],
-      ["Value released", "180 TND HT", "all time, from cancelled bookings"],
     ])
+  })
+
+  it("holds the busiest room and the cancelled ones against all bookings", () => {
+    const figures = bookingsNow(bookingStats([{ name: "Alpha Room", count: 9 }]))
+    expect(figures[3].spark).toEqual({ kind: "gauge", share: 9 / 42, ends: { part: "9 bookings", whole: "42 in all" } })
+    expect(figures[5].spark).toEqual({ kind: "gauge", share: 5 / 42, ends: { whole: "42 bookings" } })
   })
 
   it("says so when no room was ever booked", () => {

@@ -16,7 +16,7 @@ export interface DetailTab<T extends string> {
 }
 
 /** Same quiet pill as the status tabs above every table (data-table.tsx). */
-function TabCount({ value, active }: Readonly<{ value?: number; active: boolean }>) {
+export function TabCount({ value, active }: Readonly<{ value?: number; active: boolean }>) {
   if (typeof value !== "number") return null
   return (
     <span

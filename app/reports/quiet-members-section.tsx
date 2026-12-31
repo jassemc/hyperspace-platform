@@ -12,7 +12,8 @@ export async function QuietMembersSection() {
   return (
     <ReportCard
       title={quiet ? `Quiet members (${quiet.total})` : "Quiet members"}
-      subtitle={`Now. An active membership and no check-in for ${QUIET_DAYS} days or more. Days count from the last check-in, or from the start of the membership if that is later.${cut}`}
+      subtitle={`No visit for ${QUIET_DAYS} days or more.${cut}`}
+      now
       table={{
         headers: ["Person", "Plan", "Last check-in", "Days"],
         rows: quiet?.rows.map(({ memberId, memberName, planName, lastCheckinAt, daysSince }) => [

@@ -31,11 +31,11 @@ export function PeopleTab({ period }: Readonly<{ period: ReportPeriod }>) {
 }
 
 async function PeopleNow() {
-  const thisMonth = wholeMonths(await reportToday(), 1)
+  const lastYear = wholeMonths(await reportToday(), 12)
   const [members, memberships, movement, figures] = await Promise.all([
     memberStats(undefined, undefined, undefined, undefined),
     membershipStats(undefined, undefined, undefined, undefined, undefined, "false"),
-    movementFigures(thisMonth.from, thisMonth.to),
+    movementFigures(lastYear.from, lastYear.to),
     membershipFigures(),
   ])
   return (

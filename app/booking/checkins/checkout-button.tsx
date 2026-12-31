@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import dynamic from "next/dynamic"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -48,7 +48,10 @@ export function useLeaving(visit: Visit | null) {
   return { pending, start, form }
 }
 
-export function CheckoutButton({ visit }: Readonly<{ visit: Visit }>) {
+export function CheckoutButton({
+  visit,
+  look,
+}: Readonly<{ visit: Visit; look?: Pick<ComponentProps<typeof Button>, "variant" | "size" | "className"> }>) {
   const { pending, start, form } = useLeaving(visit)
   const over = Boolean(visit.checkedOutAt)
 
@@ -57,6 +60,7 @@ export function CheckoutButton({ visit }: Readonly<{ visit: Visit }>) {
       <Button
         variant={over ? "ghost" : "outline"}
         size="touch"
+        {...look}
         disabled={pending}
         onClick={start}
         aria-label={over ? `Correct the time ${visit.memberName} left` : `Check out ${visit.memberName}`}

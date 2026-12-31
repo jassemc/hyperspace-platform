@@ -1,14 +1,17 @@
 "use client"
 
 import { Fragment, useId, useState } from "react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useReportNavigation } from "./report-navigation"
-import { activeChoice, fitMonths, periodInWords, QUICK_CHOICES, quickChoice, readPeriod, yearOf, type QuickChoice } from "./report-period"
+import { activeChoice, fitMonths, monthBeside, periodInWords, QUICK_CHOICES, quickChoice, readPeriod, yearOf, type QuickChoice } from "./report-period"
 import { monthYear } from "./report-range"
 
 const CHOICE_LABELS: Record<QuickChoice, string> = {
+  "this-month": "This month",
+  "last-month": "Last month",
   "this-year": "This year",
   "last-year": "Last year",
   "last-6": "Last 6 months",
@@ -46,7 +49,11 @@ export function PeriodPicker({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <p className="text-muted-foreground md:text-lg">{periodInWords(period)}</p>
+      <div className="flex items-center gap-1">
+        {period.daily && <MonthStep label="Month before" month={monthBeside(period, -1)} onShow={show} />}
+        <p className="text-muted-foreground md:text-lg">{periodInWords(period)}</p>
+        {period.daily && <MonthStep label="Month after" month={monthBeside(period, 1)} onShow={show} />}
+      </div>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button variant="outline" size="touch">
@@ -77,6 +84,27 @@ export function PeriodPicker({
         </PopoverContent>
       </Popover>
     </div>
+  )
+}
+
+/** Goes from one month to the one beside it. */
+function MonthStep({
+  label,
+  month,
+  onShow,
+}: Readonly<{ label: string; month: string | null; onShow: (months: Months) => void }>) {
+  const Icon = label === "Month before" ? ChevronLeft : ChevronRight
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-11"
+      aria-label={label}
+      disabled={!month}
+      onClick={() => month && onShow({ from: month, to: month })}
+    >
+      <Icon className="size-5" />
+    </Button>
   )
 }
 
