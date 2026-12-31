@@ -1,24 +1,30 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
+import { canBeGiven, formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { getDiscount, getListDiscounts } from "@/lib/service"
-import type { DiscountDto, MembershipDto } from "@/lib/service/HsService"
+import type { DiscountDto, DiscountKind, MembershipDto } from "@/lib/service/HsService"
 
-/** The plan discounts in use now, and the membership's own one if it left that list. */
+// 100 is the API's page cap.
+const listed = async (kind: DiscountKind) =>
+  ((await getListDiscounts({ limit: 100, offset: 0, sort: "ASC", status: "active", kind })).results ?? []) as DiscountDto[]
+
+/**
+ * The discounts in use now, those for the plan before those for rooms. Given the membership
+ * that is edited: those for the plan only, and its own one if it left that list.
+ */
 export function usePlanDiscounts(membership?: MembershipDto | null) {
   const [discounts, setDiscounts] = useState<DiscountDto[]>([])
   const [own, setOwn] = useState<DiscountDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const ownId = membership?.discountId ?? null
+  const withRooms = !membership
 
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      // 100 is the API's page cap.
-      const page = await getListDiscounts({ limit: 100, offset: 0, sort: "ASC", status: "active", kind: "plan" })
-      const list = (page.results ?? []) as DiscountDto[]
+      const list = (await Promise.all([listed("plan"), ...(withRooms ? [listed("resource_rate")] : [])])).flat()
       if (cancelled) return
       setDiscounts(list)
       if (!ownId || list.some(({ id }) => id === ownId)) return
@@ -34,10 +40,9 @@ export function usePlanDiscounts(membership?: MembershipDto | null) {
     return () => {
       cancelled = true
     }
-  }, [ownId])
+  }, [ownId, withRooms])
 
-  const forPlan = (planId: string | undefined) =>
-    discounts.filter((discount) => isInWindow(discount) && (discount.appliesToAll || (planId !== undefined && discount.planIds.includes(planId))))
+  const forPlan = (planId: string | undefined, soldOnce = false) => discounts.filter((discount) => canBeGiven(discount, planId, soldOnce))
 
   /**
    * An option for the membership's own discount when the plan no longer offers

@@ -2,10 +2,12 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
+import { postedDiscounts } from "@/components/form/chosen-discounts"
 import { postedPerson } from "@/components/form/new-person"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import { postedBookings } from "../memberships/credit-booking-options"
+import { withDiscountWords } from "../memberships/membership-problems"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import type {
@@ -190,8 +192,7 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
       opportunityId,
       startsAt,
       endsAt: text(formData, "endsAt"),
-      // null is no discount; left out, the API would use the code on the opportunity.
-      discountCode: text(formData, "discountCode") ?? null,
+      discounts: postedDiscounts(formData),
       creditBookingIds: postedBookings(formData),
     })) as OnboardingResultDto
 
@@ -202,14 +203,14 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
     revalidateTag(STATS_CACHE_TAGS.charges)
     return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
-    return problem(error, "The membership could not be created.")
+    return withDiscountWords(problem(error, "The membership could not be created."))
   }
 }
 
 /**
  * The convert form's live price (backend #56): what converting this
- * lead would charge, with the code as the form has it now. A
- * refusal (unknown or ineligible code, closed lead) comes back as text,
+ * lead would charge, with the discounts as the form has them now. A
+ * refusal (a discount that cannot be used, closed lead) comes back as text,
  * not a thrown error — a thrown server-action error reaches the browser
  * stripped of its message in production, and the reason is the point.
  */
@@ -219,8 +220,8 @@ export async function quoteOnboardingAction(
   try {
     return { quote: (await quoteOnboarding(input)) as MembershipQuoteDto }
   } catch (error) {
-    // The bare RFC 9457 detail ("Discount code "X" does not exist"), not
+    // The bare RFC 9457 detail, or our own words for a discount, not
     // the client's "Status Code 422: …" message.
-    return { error: problem(error, "The price could not be worked out.").error }
+    return { error: withDiscountWords(problem(error, "The price could not be worked out.")).error }
   }
 }

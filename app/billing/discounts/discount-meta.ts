@@ -24,6 +24,20 @@ export function isInWindow(
   return (!d.validFrom || d.validFrom <= today) && (!d.validUntil || d.validUntil >= today)
 }
 
+/** Whether a membership on this plan can be given it now. One for rooms goes with any plan. */
+export function canBeGiven(
+  d: Pick<DiscountDto, "status" | "kind" | "appliesToAll" | "planIds" | "freeCount" | "validFrom" | "validUntil">,
+  planId: string | undefined,
+  /** A plan sold once has no month to count free time from. */
+  soldOnce: boolean,
+  today = todayInTunis()
+): boolean {
+  if (d.status !== "active" || !isInWindow(d, today)) return false
+  if (d.kind !== "plan") return true
+  if (soldOnce && d.freeCount) return false
+  return d.appliesToAll || (planId !== undefined && d.planIds.includes(planId))
+}
+
 /** When it can be given, in words. */
 export function validity({ validFrom, validUntil }: Pick<DiscountDto, "validFrom" | "validUntil">): string {
   if (validFrom && validUntil) return `${formatCalendarDate(validFrom)} to ${formatCalendarDate(validUntil)}`

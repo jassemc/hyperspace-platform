@@ -40,11 +40,13 @@ import { billSale } from "@/app/billing/bill-sale"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { REFUND_METHODS } from "@/app/billing/invoices/payment-methods"
 import type { Unfinished } from "@/app/billing/sale-steps"
+import { postedDiscounts } from "@/components/form/chosen-discounts"
 import type { SaleDocument } from "@/components/form/document"
 import { asEnum } from "@/lib/search-params"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
 import { membershipCustomer, payerOf } from "./membership-customer"
+import { withDiscountWords } from "./membership-problems"
 
 
 function revalidate() {
@@ -124,7 +126,7 @@ export async function createMembershipAction(
       deposit: num(formData, "deposit"),
       setupFee: num(formData, "setupFee"),
       extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
-      discountId: text(formData, "discountId"),
+      discounts: postedDiscounts(formData),
       creditBookingIds: postedBookings(formData),
       wonOpportunityIds: textList(formData, "wonOpportunityIds"),
     }
@@ -136,7 +138,7 @@ export async function createMembershipAction(
     return unfinished.length === 0 ? { success: true } : { success: false, made: { ...payer, unfinished } }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
-    return { ...problem(error, "Failed to create membership"), ...(mayBeSaved(error) && { error: unsure }) }
+    return { ...withDiscountWords(problem(error, "Failed to create membership")), ...(mayBeSaved(error) && { error: unsure }) }
   }
 }
 
@@ -166,7 +168,7 @@ export async function updateMembershipAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return problem(error, "Failed to update membership")
+    return withDiscountWords(problem(error, "Failed to update membership"))
   }
 }
 
@@ -263,7 +265,7 @@ export async function quoteMembershipAction(input: QuoteMembershipDto): Promise<
   try {
     return { quote: (await quoteMembership(input)) as MembershipQuoteDto }
   } catch (error) {
-    return { error: problem(error, "The price could not be worked out.").error }
+    return { error: withDiscountWords(problem(error, "The price could not be worked out.")).error }
   }
 }
 
@@ -273,7 +275,7 @@ async function previewed(answer: Promise<PlanChangeDto>): Promise<PlanChangeStat
   try {
     return { success: true, change: await answer }
   } catch (error) {
-    return problem(error, "The change could not be worked out. Try again.")
+    return withDiscountWords(problem(error, "The change could not be worked out. Try again."))
   }
 }
 
@@ -285,7 +287,7 @@ async function changed(answer: Promise<PlanChangeDto>, fallback: string): Promis
     revalidatePath("/billing/invoices")
     return { success: true, change }
   } catch (error) {
-    return problem(error, fallback)
+    return withDiscountWords(problem(error, fallback))
   }
 }
 

@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipQuoteDto } from "@/lib/service/HsService"
-import { formatSum, formatTtc } from "@/lib/format"
+import { formatHt, formatSum, formatTtc } from "@/lib/format"
 import { firstBill, quotePrice, saleTotals } from "./quote-price"
 
-const line = (kind: "plan_fee" | "discount", amountHt: number, vat: number) => ({ kind, description: kind, amountHt, vatRate: 19, vat, discountCode: null })
+const line = (kind: "plan_fee" | "discount", amountHt: number, vat: number, discountCode: string | null = null) => ({ kind, description: kind, amountHt, vatRate: 19, vat, discountCode })
 
 const quote = (over: Partial<MembershipQuoteDto> = {}) =>
   ({
     planName: "Full time",
-    discount: null,
+    discounts: [],
     lines: [line("plan_fee", 160, 30.4), line("plan_fee", 30, 5.7)],
     cycleListHt: 190,
     cycleDiscountHt: 0,
     cycleNetHt: 190,
+    usualNetHt: 190,
     depositHt: 0,
     setupFeeHt: 0,
     dueAtCreationHt: 190,
@@ -40,20 +41,28 @@ describe("quotePrice", () => {
     expect([price.first, price.firstTotal]).toEqual([formatSum(226.1), 226.1])
   })
 
-  it("shows the discount the quote took off, under its code", () => {
+  it("shows each discount the quote took off, under its code", () => {
     const discounted = quote({
-      discount: { code: "10LOYALTY" } as MembershipQuoteDto["discount"],
-      lines: [line("plan_fee", 160, 30.4), line("discount", -16, -3.04)],
-      cycleDiscountHt: -16,
-      cycleVat: 27.36,
-      cycleTtc: 171.36,
+      lines: [line("plan_fee", 400, 76, "STUDENT"), line("discount", -80, -15.2, "STUDENT"), line("discount", -74.667, -14.187, "FREEWEEK")],
+      cycleDiscountHt: -154.667,
+      cycleNetHt: 245.333,
+      usualNetHt: 320,
+      cycleVat: 46.613,
+      cycleTtc: 291.946,
     })
+    const price = quotePrice(discounted, [])
 
-    expect(quotePrice(discounted, []).lines).toEqual([
-      { label: "Plan", amount: formatSum(160) },
-      { label: "Discount 10LOYALTY", amount: formatSum(-16) },
-      { label: "VAT", amount: formatSum(27.36) },
+    expect(price.lines).toEqual([
+      { label: "Plan", amount: formatSum(400) },
+      { label: "Discount STUDENT", amount: formatSum(-80) },
+      { label: "Discount FREEWEEK", amount: formatSum(-74.667) },
+      { label: "VAT", amount: formatSum(46.613) },
     ])
+    expect(price.usual).toEqual({ label: "Then every time", amount: formatHt(320) })
+  })
+
+  it("says what is paid later only when it differs", () => {
+    expect(quotePrice(quote(), []).usual).toBeNull()
   })
 
   it("lists what is paid one time with VAT, and leaves out what is zero", () => {

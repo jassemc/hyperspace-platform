@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
+import { canBeGiven, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 const today = "2027-01-10"
 const active = { status: "active" as const, validFrom: null, validUntil: null }
@@ -20,6 +20,24 @@ it("says when it can be given", () => {
   expect(validity(active)).toBe("Any time")
   expect(validity({ validFrom: "2027-01-11", validUntil: "2027-02-01" })).toBe("11 Jan 2027 to 1 Feb 2027")
   expect(validity({ validFrom: null, validUntil: "2027-02-01" })).toBe("Until 1 Feb 2027")
+})
+
+describe("canBeGiven", () => {
+  const always = { ...active, kind: "plan" as const, appliesToAll: true, planIds: [], freeCount: null }
+  it("takes those for the plan that are in use now", () => {
+    expect(canBeGiven(always, "p-1", false, today)).toBe(true)
+    expect(canBeGiven({ ...always, appliesToAll: false, planIds: ["p-1"] }, "p-1", false, today)).toBe(true)
+    expect(canBeGiven({ ...always, appliesToAll: false, planIds: ["p-2"] }, "p-1", false, today)).toBe(false)
+    expect(canBeGiven({ ...always, status: "archived" }, "p-1", false, today)).toBe(false)
+    expect(canBeGiven({ ...always, validUntil: "2027-01-09" }, "p-1", false, today)).toBe(false)
+  })
+  it("has no free time for a plan sold once", () => {
+    expect(canBeGiven({ ...always, freeCount: 1 }, "p-1", true, today)).toBe(false)
+    expect(canBeGiven({ ...always, freeCount: 1 }, "p-1", false, today)).toBe(true)
+  })
+  it("takes one for rooms with any plan", () => {
+    expect(canBeGiven({ ...always, kind: "resource_rate", appliesToAll: false }, "p-1", true, today)).toBe(true)
+  })
 })
 
 describe("formatDiscountValue", () => {

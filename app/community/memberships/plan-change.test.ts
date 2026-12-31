@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
-import type { MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
-import { planChangeBill, planChangeBlocker, planChangeCredits } from "./plan-change"
+import { formatHt, formatSum } from "@/lib/format"
+import type { MembershipDiscountDto, MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
+import { heldDiscounts, keptBeside, planChangeBill, planChangeBlocker, planChangeCredits } from "./plan-change"
 
 const change = (over: Partial<PlanChangeDto>): PlanChangeDto =>
   ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, invoicedHt: 0, totalHt: 300, lines: [], credits: [], ...over }) as PlanChangeDto
-const line = (kind: string, amountHt: number) => ({ kind, amountHt }) as PlanChangeDto["lines"][number]
+const line = (kind: string, amountHt: number, discountCode: string | null = null) => ({ kind, amountHt, discountCode }) as PlanChangeDto["lines"][number]
 const labels = (bill: ReturnType<typeof planChangeBill>) => bill.lines.map(({ label }) => label)
 
 describe("planChangeBill", () => {
@@ -20,6 +21,33 @@ describe("planChangeBill", () => {
 
     expect(bill.totalLabel).toBe("To give back, HT")
     expect(bill.total).not.toMatch(/[-−]/)
+  })
+
+  it("has a line for each discount of the bill, and the usual price when that differs", () => {
+    const lines = [line("plan_fee", 200, "STUDENT"), line("plan_fee", 100), line("discount", -40, "STUDENT"), line("discount", -37.333, "FREEWEEK")]
+    const bill = planChangeBill(change({ cycleNetHt: 260, totalHt: 222.667, lines }))
+
+    expect(bill.lines).toEqual([
+      { label: "Big", amount: formatSum(300) },
+      { label: "Discount STUDENT", amount: formatSum(-40) },
+      { label: "Discount FREEWEEK", amount: formatSum(-37.333) },
+    ])
+    expect(bill.then).toEqual({ label: "Then every time", amount: formatHt(260) })
+  })
+
+  it("adds up on an invoiced period too, where the lines are only the difference", () => {
+    const lines = [line("plan_fee", 100), line("discount", -56, "FREEWEEK")]
+    const bill = planChangeBill(change({ cycleNetHt: 240, invoicedHt: 140, totalHt: 44, lines }))
+
+    expect(bill.lines).toEqual([
+      { label: "Big", amount: formatSum(184) },
+      { label: "Already invoiced", amount: formatSum(-140) },
+    ])
+    expect(bill.then).toEqual({ label: "Then every time", amount: formatHt(240) })
+  })
+
+  it("does not repeat a price that stays the same", () => {
+    expect(planChangeBill(change({ lines: [line("plan_fee", 300)] })).then).toBeNull()
   })
 })
 
@@ -49,5 +77,57 @@ describe("planChangeBlocker", () => {
     expect(planChangeBlocker(membership("one_off"))).toMatch(/renews/)
     expect(planChangeBlocker(membership("recurring", { cancelledAt: "2026-12-01" }))).toMatch(/cancelled/)
     expect(planChangeBlocker(membership("recurring", { status: "ended" }))).toMatch(/ended/)
+  })
+})
+
+describe("heldDiscounts", () => {
+  const held = (id: string, over: Partial<MembershipDiscountDto> = {}) =>
+    ({ id, discountId: `d-${id}`, code: id.toUpperCase(), kind: "plan", percentOff: 20, combinable: true, scope: { all: true, ids: [] }, ...over }) as MembershipDiscountDto
+  const student = held("student", { lastDay: "2027-01-31" })
+  const loyal = held("loyal", { scope: { all: false, ids: ["part"] } })
+  const rooms = held("rooms", { kind: "resource_rate", scope: { all: false, ids: ["rate"] } })
+  const week = held("week", { percentOff: null, freeCount: 1, freeUnit: "week" })
+  const membership = { discounts: [student, loyal, rooms], runningBillDiscounts: [week], nextRenewalAt: "2027-02-01" } as unknown as MembershipDto
+  const now = { planId: "full", startsFrom: "now" as const, unticked: [] as string[] }
+  const ticks = (rows: ReturnType<typeof heldDiscounts>) => rows.map(({ discount, ticked, locked }) => [discount.id, ticked, locked])
+
+  it("ticks those that fit the new plan, and locks the others off", () => {
+    const rows = heldDiscounts(membership, { ...now, startsFrom: "next_renewal" })
+    expect(ticks(rows)).toEqual([["student", true, false], ["loyal", false, true], ["rooms", true, true]])
+    expect(rows[1].detail).toBe("Not for this plan, so it ends with this change.")
+    expect(ticks(heldDiscounts(membership, { ...now, planId: "part", startsFrom: "next_renewal" }))[1]).toEqual(["loyal", true, false])
+  })
+
+  it("has those on the current bill only for a change now", () => {
+    const last = heldDiscounts(membership, now).at(-1)
+    expect(last).toMatchObject({ discount: { id: "week" }, ticked: true, detail: "On the current bill only." })
+  })
+
+  it("says how long each one goes on", () => {
+    const detail = (over: Partial<MembershipDiscountDto>) =>
+      heldDiscounts({ discounts: [held("x", over)] }, { ...now, startsFrom: "next_renewal" })[0].detail
+    expect(detail({})).toBe("Always")
+    expect(detail({ lastDay: "2027-09-30" })).toBe("Always, until 30 Sept 2027")
+    expect(detail({ billsLeft: 1 })).toBe("1 bill left")
+    expect(detail({ freeDaysLeft: 5 })).toBe("5 free days left")
+  })
+
+  it("follows what staff untick, but never for rooms", () => {
+    const rows = heldDiscounts(membership, { ...now, unticked: ["student", "rooms", "week"] })
+    expect(rows.filter(({ ticked }) => !ticked).map(({ discount }) => discount.id)).toEqual(["student", "loyal", "week"])
+  })
+
+  it("reads a membership that came without its bill", () => {
+    expect(heldDiscounts({ ...membership, runningBillDiscounts: undefined }, now)).toHaveLength(3)
+  })
+
+  it("puts beside new ones only what still counts when the change does", () => {
+    const beside = (startsFrom: "now" | "next_renewal") => {
+      const { rows, taken } = keptBeside(heldDiscounts(membership, { ...now, startsFrom }), startsFrom, membership.nextRenewalAt)
+      return [rows.map(({ id }) => id), taken]
+    }
+    // The free week may be given again, and one whose last day is over by then does not count.
+    expect(beside("now")).toEqual([["student", "rooms", "week"], ["d-student", "d-rooms"]])
+    expect(beside("next_renewal")).toEqual([["rooms"], ["d-rooms"]])
   })
 })

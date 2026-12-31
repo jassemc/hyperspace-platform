@@ -1,0 +1,40 @@
+import { beforeEach, expect, it, vi } from "vitest"
+import { HttpError } from "@hscowork/service-generator/runtime"
+import { onboardLead, quoteOnboarding } from "@/lib/service"
+import { onboardLeadAction, quoteOnboardingAction } from "./actions"
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("@/lib/service", () => ({ onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData()
+  for (const [name, value] of Object.entries({ opportunityId: "o-1", startsAt: "2027-02-01", ...fields })) data.set(name, value)
+  return data
+}
+const refused = new HttpError("x", 422, { type: "discounts_not_combinable", detail: 'Discount "SUMMER" cannot be combined with "STUDENT"' })
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(onboardLead).mockResolvedValue({} as never)
+})
+
+it("sends the discounts as a list, and never a code", async () => {
+  const discounts = [{ discountId: "d-1", lastDay: "2027-09-30" }, { discountId: "d-2" }]
+  await onboardLeadAction({}, form({ discounts: JSON.stringify(discounts) }))
+  const sent = vi.mocked(onboardLead).mock.calls[0][0]
+  expect(sent.discounts).toEqual(discounts)
+  expect(sent).not.toHaveProperty("discountCode")
+})
+
+it("sends an empty list when none is chosen", async () => {
+  await onboardLeadAction({}, form({}))
+  expect(vi.mocked(onboardLead).mock.calls[0][0].discounts).toEqual([])
+})
+
+it("says in plain words why a price or a save is refused", async () => {
+  vi.mocked(onboardLead).mockRejectedValue(refused)
+  vi.mocked(quoteOnboarding).mockRejectedValue(refused)
+  const error = "SUMMER cannot be combined with STUDENT."
+  expect(await onboardLeadAction({}, form({}))).toMatchObject({ success: false, error })
+  expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error })
+})

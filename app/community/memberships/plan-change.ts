@@ -1,6 +1,6 @@
 import { sentence } from "@/components/record/account"
-import { formatSum } from "@/lib/format"
-import type { MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
+import { formatCalendarDate, formatHt, formatSum } from "@/lib/format"
+import type { ChangePlanDto, MembershipDiscountDto, MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
 import { membershipSnapshot } from "./membership-snapshot"
 
 /** Why this membership cannot get another plan or price; null when it can. */
@@ -33,15 +33,31 @@ export function planChangeBill(change: PlanChangeDto) {
   const { invoicedHt, cycleNetHt, totalHt } = change
   const deposit = sumOf(change, "deposit")
   const setupFee = sumOf(change, "setup_fee")
+  const feesHt = sumOf(change, "plan_fee")
+  // What this period costs with every discount on its bill. The usual price has only those that last always.
+  const periodHt = Math.round((feesHt + sumOf(change, "discount") + invoicedHt) * 1000) / 1000
+  const period =
+    invoicedHt === 0
+      ? [
+          { label: change.planName, amount: formatSum(feesHt) },
+          ...change.lines
+            .filter(({ kind }) => kind === "discount")
+            .map(({ discountCode, amountHt }) => ({ label: `Discount ${discountCode}`, amount: formatSum(amountHt) })),
+        ]
+      : // Its lines are only the difference to what was invoiced.
+        [
+          { label: change.planName, amount: formatSum(periodHt) },
+          { label: "Already invoiced", amount: formatSum(-invoicedHt) },
+        ]
   return {
     lines: [
-      { label: change.planName, amount: formatSum(cycleNetHt) },
-      ...(invoicedHt === 0 ? [] : [{ label: "Already invoiced", amount: formatSum(-invoicedHt) }]),
+      ...period,
       ...(deposit === 0 ? [] : [{ label: "Deposit to add", amount: formatSum(deposit) }]),
       ...(setupFee === 0 ? [] : [{ label: "Setup fee", amount: formatSum(setupFee) }]),
     ],
     totalLabel: totalHt < 0 ? "To give back, HT" : "To invoice, HT",
     total: formatSum(Math.abs(totalHt)),
+    then: periodHt === cycleNetHt ? null : { label: "Then every time", amount: formatHt(cycleNetHt) },
   }
 }
 
@@ -52,6 +68,55 @@ export const planChangeCredits = ({ credits }: PlanChangeDto): string[] =>
     const left = `${sentence(creditType)}: ${available} left`
     return used > 0 ? `${left}, ${granted} from the new plan less ${used} already used` : left
   })
+
+export interface HeldDiscount {
+  discount: MembershipDiscountDto
+  detail: string
+  /** It stays with the new plan. */
+  ticked: boolean
+  /** Staff cannot choose. */
+  locked: boolean
+  /** Used up or over, so a change now can only take it off the current bill. */
+  onBillOnly: boolean
+}
+
+const left = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"} left`
+
+/** How long a discount of a membership goes on. */
+function goesOn({ billsLeft, freeDaysLeft, lastDay }: MembershipDiscountDto): string {
+  if (freeDaysLeft != null) return left(freeDaysLeft, "free day")
+  const lasts = billsLeft == null ? "Always" : left(billsLeft, "bill")
+  return lastDay ? `${lasts}, until ${formatCalendarDate(lastDay)}` : lasts
+}
+
+/** The discounts a membership has, and what a move to another plan does with each. */
+export function heldDiscounts(
+  { discounts, runningBillDiscounts }: Pick<MembershipDto, "discounts" | "runningBillDiscounts">,
+  { planId, startsFrom, unticked }: { planId: string; startsFrom: ChangePlanDto["startsFrom"] | ""; unticked: string[] }
+): HeldDiscount[] {
+  const row = (discount: MembershipDiscountDto, onBillOnly: boolean): HeldDiscount => {
+    const { id, kind, scope } = discount
+    if (kind === "resource_rate") return { discount, detail: "On room bookings, so it stays.", ticked: true, locked: true, onBillOnly }
+    const fits = scope.all || scope.ids.includes(planId)
+    const words = [onBillOnly && "On the current bill only.", !fits && "Not for this plan, so it ends with this change."].filter(Boolean)
+    return { discount, detail: words.join(" ") || goesOn(discount), ticked: fits && !unticked.includes(id), locked: !fits, onBillOnly }
+  }
+  return [
+    ...discounts.map((discount) => row(discount, false)),
+    ...(startsFrom === "now" ? (runningBillDiscounts ?? []).map((discount) => row(discount, true)) : []),
+  ]
+}
+
+/** Those that stand beside new ones once the change counts, and the ids that cannot be given again. */
+export function keptBeside(held: HeldDiscount[], startsFrom: ChangePlanDto["startsFrom"] | "", nextRenewalAt: string | null | undefined) {
+  const from = startsFrom === "next_renewal" ? nextRenewalAt : null
+  const kept = held.filter(({ ticked, discount: { lastDay } }) => ticked && !(from && lastDay && lastDay < from))
+  return {
+    rows: kept.map(({ discount }) => discount),
+    // Free time can be earned twice.
+    taken: kept.flatMap(({ onBillOnly, discount: { discountId, freeCount } }) => (discountId && !freeCount && !onBillOnly ? [discountId] : [])),
+  }
+}
 
 /** The API's refusals for a change of plan or price, in the UI's words. */
 export const PLAN_CHANGE_PROBLEMS: Record<string, string> = {
@@ -66,5 +131,4 @@ export const PLAN_CHANGE_PROBLEMS: Record<string, string> = {
   plan_change_planned: "A move to another plan is planned. Drop it first.",
   plan_archived: "That plan is no longer sold. Choose another one.",
   extra_not_on_plan: "One of the extras is no longer offered with this plan. Close the form and open it again.",
-  discount_not_eligible: "This discount cannot be used for this plan any more.",
 }

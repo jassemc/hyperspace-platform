@@ -1,11 +1,13 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { Choices, DayField, TextField, type Choice } from "@/components/form/fields"
+import { DiscountsField } from "@/components/form/discounts-field"
+import { DayField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
+import { Notice } from "@/components/form/notice"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -17,13 +19,13 @@ import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsServi
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
 import { openEnd, runs } from "../memberships/membership-dates"
+import { useChosenDiscounts } from "../memberships/use-chosen-discounts"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { quotePrice } from "@/app/community/memberships/quote-price"
+import { startingDiscounts, unusableCode } from "./starting-discounts"
 import { useConversionQuote } from "./use-conversion-quote"
-
-type CodeMode = "keep" | "offer" | "drop" | "replace"
 
 interface ConvertLeadFormProps {
   onClose: () => void
@@ -46,16 +48,22 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const [endsAt, setEndsAt] = useState(first.endsAt)
   const ownRoom = opportunity.requestedResource ?? null
   const [roomId, setRoomId] = useState(ownRoom?.id ?? "")
-  // A code they typed counts before the offer the website showed everyone.
   const theirCode = opportunity.requestedDiscountCode || null
   const offerCode = opportunity.publicOfferCode || null
-  const [codeMode, setCodeMode] = useState<CodeMode>(theirCode ? "keep" : offerCode ? "offer" : "drop")
-  const [typedCode, setTypedCode] = useState("")
 
   const sold = opportunity.requestedPlan ?? null
   const planId = sold?.id
   const loadPlan = useCallback(async () => ({ results: [await getPlan(planId!)] }), [planId])
-  const plan = useList<PlanDto>(planId ? loadPlan : null).items?.[0]
+  const plans = useList<PlanDto>(planId ? loadPlan : null)
+  const plan = plans.items?.[0]
+  const discounts = useChosenDiscounts({
+    plan,
+    firstDay: startsAt,
+    start: (offered) => startingDiscounts(offered, { theirCode, offerCode }),
+  })
+  const readingDiscounts = discounts.loading || (!plan && !plans.failed)
+  const unread = discounts.failed || plans.failed
+  const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, theirCode)
   const rooms = useList<ResourceDto>(planId ? loadRooms : null)
   // An open-space seat is sold with the plan and given to nobody.
   const shared = rooms.items?.some(({ id, resourceType }) => id === ownRoom?.id && !resourceType?.canAssign) ? ownRoom : null
@@ -71,8 +79,10 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const room = roomOptions.find(({ id }) => id === roomId) ?? null
   const once = plan?.kind === "one_off"
 
-  const code = { keep: theirCode, offer: offerCode, drop: null, replace: typedCode.trim().toUpperCase() || null }[codeMode]
-  const { quote, error: quoteError, settled } = useConversionQuote({ opportunityId: opportunity.id, startsAt, discountCode: code }, !sold)
+  // Without the discounts, the price would leave out the one they start with.
+  const { quote, error: quoteError, settled } = useConversionQuote(
+    sold && startsAt && !readingDiscounts ? { opportunityId: opportunity.id, startsAt, discounts: discounts.given } : null
+  )
   const memberId = opportunity.member?.id
   const credits = useCreditBookings(
     planId && memberId && startsAt
@@ -97,15 +107,20 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const price = quote ? quotePrice(quote, asked.map(({ name }) => name)) : null
   const lines = price ? [...price.lines, ...price.once] : []
 
-  const codes: Choice<CodeMode>[] = [
-    ...(theirCode ? [{ value: "keep" as const, label: theirCode, detail: "The code they gave" }] : []),
-    ...(offerCode ? [{ value: "offer" as const, label: offerCode, detail: "The offer the website showed them" }] : []),
-    { value: "drop", label: "No discount" },
-    { value: "replace", label: "Another code" },
+  const startHint = [
+    theirCode && !unusable && `They typed ${theirCode}.`,
+    offerCode && `The website offered them ${offerCode}.`,
   ]
+    .filter(Boolean)
+    .join(" ")
+  const discountMissing = () => {
+    if (readingDiscounts) return "Loading the discounts…"
+    // Saved without them, the one they were promised would be lost unseen.
+    if (unread && (theirCode || offerCode)) return "The discounts could not be loaded. Close the form and open it again."
+    return discounts.problem
+  }
   const missing = sold
-    ? (chooseFirst([!startsAt && "a first day"]) ?? (codeMode === "replace" && !code ? "Type the other code, or choose no discount." : quoteError) ??
-      (credits.checking ? "Checking their bookings…" : null))
+    ? (chooseFirst([!startsAt && "a first day"]) ?? discountMissing() ?? quoteError ?? (credits.checking ? "Checking their bookings…" : null))
     : "Add a plan to this opportunity first. Close this and choose Edit."
 
   const tabs: FormTab[] = [
@@ -185,23 +200,13 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       ? [
           {
             value: "discount",
-            label: "Discount",
+            label: "Discounts",
+            ticked: discounts.given.length,
             content: (
-              <div className="grid gap-3">
-                <Choices label="Discount" name="codeMode" value={codeMode} onChange={setCodeMode} options={codes} className="sm:grid-cols-2" />
-                {codeMode === "replace" && (
-                  <TextField
-                    name="typedCode"
-                    label="Code"
-                    placeholder="LOYAL10"
-                    value={typedCode}
-                    onChange={(event) => setTypedCode(event.target.value)}
-                    className="uppercase"
-                    fieldClassName="max-w-xs"
-                    autoComplete="off"
-                  />
-                )}
-              </div>
+              <>
+                {unusable && <Notice>{unusable}</Notice>}
+                <DiscountsField {...discounts.field} hint={startHint} />
+              </>
             ),
           },
         ]
@@ -227,7 +232,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
           {quote ? (
             <SummarySection>
               <div className={settled && !quoteError ? undefined : "opacity-50"}>
-                <SummaryPrice lines={lines} totalLabel="First payment" total={price?.first ?? ""} />
+                <SummaryPrice lines={lines} totalLabel="First payment" total={price?.first ?? ""} then={price?.usual} />
               </div>
               {!settled && <p className="mt-1 text-sm text-muted-foreground">Working out the price…</p>}
             </SummarySection>
@@ -240,7 +245,6 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     >
       <input type="hidden" name="opportunityId" value={opportunity.id} />
       <input type="hidden" name="previousResourceId" value={shared ? "" : (ownRoom?.id ?? "")} />
-      <input type="hidden" name="discountCode" value={code ?? ""} />
     </FormDialog>
   )
 }
