@@ -614,8 +614,8 @@ export interface MemberWeekStatsDto {
    */
   created: number;
   /**
-   * Members whose FIRST own membership starts that week (by starts_at). Day passes and
-   * company-billed memberships do not count.
+   * Members whose FIRST own membership starts that week (by starts_at). Day passes, company-billed
+   * memberships and those cancelled before their first day do not count.
    * @example 2
    */
   joined: number;
@@ -2934,7 +2934,7 @@ export interface MembershipWeekStatsDto {
    */
   created: number;
   /**
-   * Memberships whose term begins that week, by starts_at.
+   * Memberships whose term begins that week, by starts_at, without those cancelled before it.
    * @example 2
    */
   starting: number;
@@ -9589,7 +9589,7 @@ export namespace Api {
   }
 
   /**
-   * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket.
+   * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket. When it holds only a part of what a booking gives back, discard or void it and bill all the lines with `POST /tickets`.
    * @tags Billing
    * @name InvoiceToTicket
    * @summary Staff too, for a draft; the service keeps a sent invoice for admins, as void does.
@@ -9833,7 +9833,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+   * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. What a booking gives back goes on one ticket: a line on a draft counts as left out, so discard the draft first. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
    * @tags Billing
    * @name CreateTicket
    * @summary Bill a person with a ticket (till receipt)
@@ -10436,7 +10436,7 @@ export namespace Api {
   }
 
   /**
-   * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at.
+   * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at, and gives back its office or desk the same day.
    * @tags Memberships
    * @name CancelMembership
    * @summary Cancel a membership
@@ -15448,7 +15448,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket.
+     * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket. When it holds only a part of what a booking gives back, discard or void it and bill all the lines with `POST /tickets`.
      *
      * @tags Billing
      * @name InvoiceToTicket
@@ -15639,7 +15639,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+     * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. What a booking gives back goes on one ticket: a line on a draft counts as left out, so discard the draft first. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
      *
      * @tags Billing
      * @name CreateTicket
@@ -16124,7 +16124,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at.
+     * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at, and gives back its office or desk the same day.
      *
      * @tags Memberships
      * @name CancelMembership
