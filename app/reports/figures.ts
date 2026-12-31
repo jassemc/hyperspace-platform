@@ -9,11 +9,13 @@ import {
   getAnalyticsMemberships,
   getAnalyticsOpenSpace,
   getAnalyticsOpportunities,
+  getAnalyticsQuietMembers,
   getAnalyticsReceived,
   getAnalyticsRevenue,
   getAnalyticsRunningCosts,
 } from "@/lib/service"
-import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto } from "@/lib/service/HsService"
+import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto, QuietMembersDto } from "@/lib/service/HsService"
+import { QUIET_DAYS } from "./people"
 
 // Read by more than one block: each is asked for once a visit and period.
 // The two dates stay apart, because `cache` compares an object by identity.
@@ -53,6 +55,11 @@ export const movementFigures = cache((from: string, to: string) =>
 /** As of today, so it takes no period. */
 export const membershipFigures = cache(() =>
   loadOrNull("membership figures", getAnalyticsMemberships({ expiringWithinDays: 30 }) as Promise<MembershipAnalyticsDto>),
+)
+
+/** As of today, so it takes no period. */
+export const quietMemberFigures = cache(() =>
+  loadOrNull("quiet members", getAnalyticsQuietMembers({ days: QUIET_DAYS }) as Promise<QuietMembersDto>),
 )
 
 export const dayPassFigures = cache((from: string, to: string) =>

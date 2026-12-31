@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/page-title"
 import { currentRole } from "@/lib/auth/role"
 import { MoneyTab } from "./money-tab"
 import { OpportunitiesTab } from "./opportunities-tab"
+import { OverviewTab } from "./overview-tab"
 import { PeopleTab } from "./people-tab"
 import { PeriodPicker } from "./period-picker"
 import { ReportNavigation } from "./report-navigation"
@@ -12,18 +13,13 @@ import { ReportTabs, TabSkeleton } from "./report-tabs"
 import { reportToday } from "./report-today"
 import { RunningCostsTab } from "./running-costs-tab"
 import { SpaceTab } from "./space-tab"
-import { TopRowTiles } from "./top-row-tiles"
 
 export const metadata: Metadata = { title: "Reports" }
 
 function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPeriod }>) {
   switch (tab) {
     case "overview":
-      return (
-        <div className="px-4">
-          <TopRowTiles period={period} />
-        </div>
-      )
+      return <OverviewTab period={period} />
     case "money":
       return <MoneyTab period={period} />
     case "running-costs":

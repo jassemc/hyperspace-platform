@@ -2,10 +2,12 @@ import type { bookingTotals } from "@/app/booking/bookings/totals"
 import type { memberTotals } from "@/app/community/members/totals"
 import type { membershipTotals } from "@/app/community/memberships/totals"
 import { OPPORTUNITY_STAGE_LABELS, type OpportunityTotals } from "@/app/community/opportunities/opportunity-meta"
-import { formatAmount, formatHt } from "@/lib/format"
-import type { MembershipMovementDto, OpenSpaceDto } from "@/lib/service/HsService"
+import { formatAmount, formatHt, formatTtc } from "@/lib/format"
+import type { CollectionDto, IncomeDto, MembershipMovementDto, OpenSpaceDto, QuietMembersDto } from "@/lib/service/HsService"
 import { addUp } from "./add-up"
 import { counted, percent } from "./figures-text"
+import { sumLate } from "./money"
+import { QUIET_DAYS } from "./people"
 import type { FigureGroup, NowFigure } from "./report-card"
 
 export const NOT_LOADED = { value: "–", note: "could not be loaded" }
@@ -16,6 +18,30 @@ function figure(label: string, value: number | undefined, note: string): NowFigu
 }
 
 // Each takes null for stats that did not load.
+
+export function recurringIncomeNow(income: Pick<IncomeDto, "recurringNowHt" | "activeRecurring"> | null): NowFigure {
+  const label = "Recurring income"
+  return income
+    ? { label, value: formatHt(income.recurringNowHt), note: `a month, from ${counted(income.activeRecurring, "membership")}` }
+    : { label, ...NOT_LOADED }
+}
+
+export function lateInvoicesNow(collection: Pick<CollectionDto, "late"> | null): NowFigure {
+  const label = "Late invoices"
+  if (!collection) return { label, ...NOT_LOADED }
+  const { count, owedTtc } = sumLate(collection.late)
+  return { label, value: formatTtc(owedTtc), note: counted(count, "invoice") }
+}
+
+/** `movement` is the running month's, whose end is today. */
+export const activeMembershipsNow = (movement: Pick<MembershipMovementDto, "activeAtEnd">[] | null): NowFigure =>
+  figure("Active memberships", movement?.at(-1)?.activeAtEnd, "right now")
+
+export const quietMembersNow = (quiet: Pick<QuietMembersDto, "total"> | null): NowFigure =>
+  figure("Quiet members", quiet?.total, `no check-in for ${QUIET_DAYS} days or more`)
+
+export const openOpportunitiesNow = (totals: Pick<OpportunityTotals, "open"> | null): NowFigure =>
+  figure("Open opportunities", totals?.open, "right now")
 
 /** `movement` is the running month's, whose end is today; `ending` are the memberships that end in the next 30 days. */
 export function peopleNow(
@@ -44,7 +70,7 @@ export function peopleNow(
     {
       title: "Memberships",
       figures: [
-        figure("Active memberships", movement?.at(-1)?.activeAtEnd, "right now"),
+        activeMembershipsNow(movement),
         figure("New memberships", membershipsThisWeek?.created, "added this week"),
         figure("Pending", memberships?.countFor("pending"), "memberships not started yet, right now"),
         figure("Starting", membershipsThisWeek?.starting, "memberships that start this week"),
@@ -67,7 +93,7 @@ function mostHeldPlan({ topPlan }: ReturnType<typeof membershipTotals>) {
 export function opportunitiesNow(totals: OpportunityTotals | null): NowFigure[] {
   const thisWeek = totals?.weeks.at(-1)
   return [
-    figure("Open opportunities", totals?.open, "right now"),
+    openOpportunitiesNow(totals),
     figure("Tour or quote", totals?.engaged, "right now, of the open ones"),
     { label: "Most sit in", ...(totals ? busiestStage(totals) : NOT_LOADED) },
     {

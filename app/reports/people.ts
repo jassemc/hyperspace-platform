@@ -3,6 +3,9 @@ import { addUp } from "./add-up"
 import { counted } from "./figures-text"
 import type { NowFigure } from "./report-card"
 
+/** Without a check-in for this long, a member is quiet. */
+export const QUIET_DAYS = 14
+
 /** Rounded before the unit is chosen, so it never reads "60 minutes" or "24 hours". */
 export function duration(hours: number | null): string {
   if (hours === null) return "–"

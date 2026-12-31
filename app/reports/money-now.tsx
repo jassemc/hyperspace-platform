@@ -1,8 +1,6 @@
-import { formatHt, formatTtc } from "@/lib/format"
 import { collectionFigures, incomeFigures } from "./figures"
-import { counted } from "./figures-text"
-import { LATE_INVOICES_HREF, sumLate } from "./money"
-import { NOT_LOADED } from "./now-figures"
+import { LATE_INVOICES_HREF } from "./money"
+import { lateInvoicesNow, recurringIncomeNow } from "./now-figures"
 import { NowCard } from "./report-card"
 import type { ReportPeriod } from "./report-period"
 
@@ -12,23 +10,6 @@ export async function MoneyNow({ period: { range } }: Readonly<{ period: ReportP
     incomeFigures(range.from, range.to),
     collectionFigures(range.from, range.to),
   ])
-  const late = collection && sumLate(collection.late)
 
-  return (
-    <NowCard
-      figures={[
-        {
-          label: "Recurring income",
-          ...(income
-            ? { value: formatHt(income.recurringNowHt), note: `a month, from ${counted(income.activeRecurring, "membership")}` }
-            : NOT_LOADED),
-        },
-        {
-          label: "Late invoices",
-          href: LATE_INVOICES_HREF,
-          ...(late ? { value: formatTtc(late.owedTtc), note: counted(late.count, "invoice") } : NOT_LOADED),
-        },
-      ]}
-    />
-  )
+  return <NowCard figures={[recurringIncomeNow(income), { ...lateInvoicesNow(collection), href: LATE_INVOICES_HREF }]} />
 }

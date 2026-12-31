@@ -1,18 +1,12 @@
 import Link from "next/link"
-import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDayLabel } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import { getAnalyticsQuietMembers } from "@/lib/service"
-import type { QuietMembersDto } from "@/lib/service/HsService"
+import { quietMemberFigures } from "./figures"
+import { QUIET_DAYS } from "./people"
 import { ReportCard } from "./report-card"
 
-const QUIET_DAYS = 14
-
 export async function QuietMembersSection() {
-  const [quiet, timeZone] = await Promise.all([
-    loadOrNull("quiet members", getAnalyticsQuietMembers({ days: QUIET_DAYS }) as Promise<QuietMembersDto>),
-    primaryTimeZone(),
-  ])
+  const [quiet, timeZone] = await Promise.all([quietMemberFigures(), primaryTimeZone()])
   const cut = quiet && quiet.total > quiet.rows.length ? ` Showing the ${quiet.rows.length} longest away.` : ""
 
   return (
