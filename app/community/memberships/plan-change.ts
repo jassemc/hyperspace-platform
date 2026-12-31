@@ -11,6 +11,20 @@ export function planChangeBlocker(membership: MembershipDto): string | null {
   return null
 }
 
+/** Why this price cannot be saved while another change waits; null when only the API can tell. */
+export function priceChangeBlocker(membership: MembershipDto, priceHt: number | undefined): string | null {
+  const planned = membership.plannedChange
+  if (!planned) return null
+  if (!planned.priceOnly) return `A move to ${planned.planName} is planned. Drop it first.`
+  return priceHt === membershipSnapshot(membership).plan?.priceHt
+    ? "This is the price they pay already. To keep it, drop the planned change."
+    : null
+}
+
+/** What the membership keeps once its planned change is dropped. */
+export const keptAfterDrop = ({ plannedChange }: MembershipDto): string =>
+  plannedChange?.priceOnly ? "keeps its price" : "keeps its plan"
+
 const sumOf = (change: PlanChangeDto, kind: string) =>
   change.lines.filter((line) => line.kind === kind).reduce((sum, { amountHt }) => sum + amountHt, 0)
 

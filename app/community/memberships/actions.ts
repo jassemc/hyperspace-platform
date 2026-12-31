@@ -258,17 +258,17 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
 
 export type PlanChangeState = ActionState & { change?: PlanChangeDto }
 
-async function previewed(answer: Promise<unknown>): Promise<PlanChangeState> {
+async function previewed(answer: Promise<PlanChangeDto>): Promise<PlanChangeState> {
   try {
-    return { success: true, change: (await answer) as PlanChangeDto }
+    return { success: true, change: await answer }
   } catch (error) {
     return problem(error, "The change could not be worked out. Try again.")
   }
 }
 
-async function changed(answer: Promise<unknown>, fallback: string): Promise<PlanChangeState> {
+async function changed(answer: Promise<PlanChangeDto>, fallback: string): Promise<PlanChangeState> {
   try {
-    const change = (await answer) as PlanChangeDto
+    const change = await answer
     revalidate()
     revalidatePath("/billing/charges")
     revalidatePath("/billing/invoices")

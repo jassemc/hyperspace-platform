@@ -11,6 +11,7 @@ import { changePriceAction, previewPriceChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
 import { agreedAmount } from "./membership-price"
 import { membershipSnapshot } from "./membership-snapshot"
+import { priceChangeBlocker } from "./plan-change"
 import { useTermsChange } from "./use-terms-change"
 
 /** Another price for this membership only. Mount it only while open. */
@@ -32,8 +33,12 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
     onClose,
   })
 
+  const waiting = priceChangeBlocker(membership, priceHt)
+  const replaces = !membership.plannedChange || membership.plannedChange.priceOnly
   const missing = () => {
+    if (!replaces) return waiting
     if (!valid) return "Enter a price of 0 or more."
+    if (waiting) return waiting
     if (!startsFrom) return "Choose when the change counts."
     return blocked
   }
@@ -82,7 +87,7 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
         value={startsFrom}
         onChange={setStartsFrom}
       />
-      <ChangeNotices membership={membership} change={change} />
+      {replaces && <ChangeNotices membership={membership} change={change} />}
     </FormDialog>
   )
 }
