@@ -24,10 +24,13 @@ export const membershipStats = cachedStats(
     forCompanyId: string | undefined,
     renewalDue: string | undefined,
     /** "true" counts day passes only, "false" leaves them out. */
-    dayPass?: string
+    dayPass?: string,
+    /** The first days to count, both included. */
+    from?: string,
+    to?: string,
   ) =>
     getMembershipStats(
-      { q, planId, companyId, forCompanyId, renewalDue: renewalDue === "true" || undefined, dayPass: dayPass === undefined ? undefined : dayPass === "true" },
+      { q, planId, companyId, forCompanyId, renewalDue: renewalDue === "true" || undefined, dayPass: dayPass === undefined ? undefined : dayPass === "true", from, to },
       params
     ) as Promise<MembershipStatsDto>
 )

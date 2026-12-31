@@ -3197,7 +3197,10 @@ export interface UpdateCheckinDto {
 }
 
 export interface OccupancyBucketDto {
-  /** @format date-time */
+  /**
+   * The hour. By day it is a label, not an instant: the Tunis day with `T00:00:00.000Z`.
+   * @format date-time
+   */
   bucket: string;
   /**
    * Peak concurrent open check-ins within the bucket.
@@ -3215,7 +3218,7 @@ export interface OccupancyBucketDto {
    */
   occupancyRate: number;
   /**
-   * Day granularity only: total check-ins started that day.
+   * Day granularity only: total check-ins started that Tunis day.
    * @example 31
    */
   totalCheckins?: number;
@@ -6592,6 +6595,18 @@ export interface ListMembershipsParams {
   renewalDue?: boolean;
   /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
   dayPass?: boolean;
+  /**
+   * Keeps those whose first day, for a day pass the day it is for, is this one or later.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from?: string;
+  /**
+   * Keeps those whose first day, for a day pass the day it is for, is this one or earlier.
+   * @format date
+   * @example "2026-12-31"
+   */
+  to?: string;
   /** The search term to filter results. */
   q?: string;
 }
@@ -6608,6 +6623,18 @@ export interface MembershipStatsParams {
   renewalDue?: boolean;
   /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
   dayPass?: boolean;
+  /**
+   * Keeps those whose first day, for a day pass the day it is for, is this one or later.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from?: string;
+  /**
+   * Keeps those whose first day, for a day pass the day it is for, is this one or earlier.
+   * @format date
+   * @example "2026-12-31"
+   */
+  to?: string;
   /** @format uuid */
   planId?: string;
   /**
@@ -6995,9 +7022,17 @@ export interface AnalyticsOccupancyParams {
 }
 
 export interface AnalyticsRevenueParams {
-  /** @example "2026-01-01" */
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
   from: string;
-  /** @example "2026-12-31" */
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
   to: string;
   /** @default "month" */
   groupBy?: "month" | "plan";
@@ -9753,7 +9788,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. Each row carries the `resources` it has now or gets later.
+ * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. `from` and `to` (`YYYY-MM-DD`, both included, either one alone) keep the memberships whose first day is in the range: with `dayPass=true` the day a pass is for, as GET /analytics/day-passes counts it, though a pass cancelled before its day is listed, as `ended`, and not counted there. Each row carries the `resources` it has now or gets later.
  * @tags Memberships
  * @name ListMemberships
  * @summary List memberships
@@ -9766,7 +9801,7 @@ export namespace Api {
 }` 200
  * @response `401` `(ResponseErrorDto)` 401 Unauthorized
  * @response `403` `((ResponseErrorDto))` 403 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+ * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -9813,6 +9848,18 @@ export namespace Api {
       renewalDue?: boolean;
       /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
       dayPass?: boolean;
+      /**
+       * Keeps those whose first day, for a day pass the day it is for, is this one or later.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from?: string;
+      /**
+       * Keeps those whose first day, for a day pass the day it is for, is this one or earlier.
+       * @format date
+       * @example "2026-12-31"
+       */
+      to?: string;
       /** The search term to filter results. */
       q?: string;
     };
@@ -9848,7 +9895,7 @@ export namespace Api {
   }
 
   /**
-   * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore` included, minus pagination.
+   * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore`, `from` and `to` included, minus pagination.
    * @tags Memberships
    * @name MembershipStats
    * @summary Membership statistics
@@ -9857,7 +9904,7 @@ export namespace Api {
    * @response `200` `(MembershipStatsDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipStatsDto`
@@ -9876,6 +9923,18 @@ export namespace Api {
       renewalDue?: boolean;
       /** `true` keeps day passes only, `false` leaves them out (DECISIONS #224). */
       dayPass?: boolean;
+      /**
+       * Keeps those whose first day, for a day pass the day it is for, is this one or later.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from?: string;
+      /**
+       * Keeps those whose first day, for a day pass the day it is for, is this one or earlier.
+       * @format date
+       * @example "2026-12-31"
+       */
+      to?: string;
       /** @format uuid */
       planId?: string;
       /**
@@ -10031,7 +10090,7 @@ export namespace Api {
   }
 
   /**
-   * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes.
+   * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at.
    * @tags Memberships
    * @name CancelMembership
    * @summary Cancel a membership
@@ -10537,7 +10596,7 @@ export namespace Api {
   }
 
   /**
-   * @description Hourly buckets of concurrent presence intervals (open check-ins count until now) against the location’s active hot-desk capacity. granularity=day returns per-day PEAK hourly concurrency plus total check-ins. Bookable-room utilization arrives with Phase 4 bookings.
+   * @description Hourly buckets of concurrent presence intervals (open check-ins count until now) against the location’s active hot-desk capacity. granularity=day returns per-day PEAK hourly concurrency plus total check-ins, by day in Africa/Tunis: ask from the first instant of the first Tunis day to the last instant of the last one. `bucket` is then that day as a label, `YYYY-MM-DDT00:00:00.000Z`. Bookable-room utilization arrives with Phase 4 bookings.
    * @tags Attendance
    * @name GetOccupancy
    * @summary Occupancy: concurrent check-ins vs hot-desk capacity
@@ -11797,7 +11856,7 @@ export namespace Api {
   }
 
   /**
-   * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
+   * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day. A day is a day in Africa/Tunis: ask from its first to its last instant.
    * @tags Analytics
    * @name AnalyticsOccupancy
    * @summary Occupancy analytics (admin)
@@ -11838,7 +11897,7 @@ export namespace Api {
    * @response `200` `Array<RevenueBucketDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<RevenueBucketDto>`
@@ -11846,9 +11905,17 @@ export namespace Api {
   export namespace AnalyticsRevenue {
     export type RequestParams = {};
     export type RequestQuery = {
-      /** @example "2026-01-01" */
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
       from: string;
-      /** @example "2026-12-31" */
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
       to: string;
       /** @default "month" */
       groupBy?: "month" | "plan";
@@ -11895,7 +11962,7 @@ export namespace Api {
   }
 
   /**
-   * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range. `months` are the charges by the month they were written in, HT, without deposits.
+   * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range, less those cancelled before they began. `months` are the charges by the month they were written in, HT, without deposits.
    * @tags Analytics
    * @name AnalyticsIncome
    * @summary Recurring against one-off income (admin)
@@ -11976,7 +12043,7 @@ export namespace Api {
    * @response `200` `Array<RunningCostsMonthDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<RunningCostsMonthDto>`
@@ -12012,7 +12079,7 @@ export namespace Api {
    * @response `200` `Array<ExpenseBreakdownDto>` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `Array<ExpenseBreakdownDto>`
@@ -12039,7 +12106,7 @@ export namespace Api {
   }
 
   /**
-   * No description
+   * @description A membership cancelled before it began is in none of them, even while its notice runs.
    * @tags Analytics
    * @name AnalyticsMemberships
    * @summary Membership KPIs: active by plan, expiring, churn cohorts
@@ -15343,7 +15410,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. Each row carries the `resources` it has now or gets later.
+ * @description Staff/admin only. `status` filters the derived lifecycle in the query (dates and pauses), so the totals match the tabs; `expiringBefore` matches ends_at ≤ date (renewal follow-ups); `memberId`/`companyId` filter the direct holder (no employer-company pooling), while `forCompanyId` returns a company's whole roster — its own memberships plus those held by its members — and cannot be combined with `companyId`. `q` searches the membership label, the member name and the company name. `from` and `to` (`YYYY-MM-DD`, both included, either one alone) keep the memberships whose first day is in the range: with `dayPass=true` the day a pass is for, as GET /analytics/day-passes counts it, though a pass cancelled before its day is listed, as `ended`, and not counted there. Each row carries the `resources` it has now or gets later.
  *
  * @tags Memberships
  * @name ListMemberships
@@ -15357,7 +15424,7 @@ export class HsService<SecurityDataType extends unknown> {
 }` 200
  * @response `401` `(ResponseErrorDto)` 401 Unauthorized
  * @response `403` `((ResponseErrorDto))` 403 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+ * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -15406,7 +15473,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore` included, minus pagination.
+     * @description Counts by derived status (dates and pauses, in the query — the same rule the list filters on), by bill-to and by plan, plus an eight-week trend of memberships created and memberships starting. Accepts the list filters, `status` and `expiringBefore`, `from` and `to` included, minus pagination.
      *
      * @tags Memberships
      * @name MembershipStats
@@ -15416,7 +15483,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(MembershipStatsDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipStatsDto`
@@ -15569,7 +15636,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes.
+     * @description Sets cancelled_at = today and ends_at per the SNAPSHOT's cancellationDays notice period — never later than an agreed fixed-term ends_at. The membership stays active until ends_at passes; one cancelled before its first day never runs, and is `ended` at once whatever its ends_at.
      *
      * @tags Memberships
      * @name CancelMembership
@@ -16057,7 +16124,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Hourly buckets of concurrent presence intervals (open check-ins count until now) against the location’s active hot-desk capacity. granularity=day returns per-day PEAK hourly concurrency plus total check-ins. Bookable-room utilization arrives with Phase 4 bookings.
+     * @description Hourly buckets of concurrent presence intervals (open check-ins count until now) against the location’s active hot-desk capacity. granularity=day returns per-day PEAK hourly concurrency plus total check-ins, by day in Africa/Tunis: ask from the first instant of the first Tunis day to the last instant of the last one. `bucket` is then that day as a label, `YYYY-MM-DDT00:00:00.000Z`. Bookable-room utilization arrives with Phase 4 bookings.
      *
      * @tags Attendance
      * @name GetOccupancy
@@ -17148,7 +17215,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day.
+     * @description Same engine as /attendance/occupancy, gated to the owner: concurrent check-ins vs hot-desk capacity per hour/day. A day is a day in Africa/Tunis: ask from its first to its last instant.
      *
      * @tags Analytics
      * @name AnalyticsOccupancy
@@ -17184,7 +17251,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `Array<RevenueBucketDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<RevenueBucketDto>`
@@ -17226,7 +17293,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range. `months` are the charges by the month they were written in, HT, without deposits.
+     * @description `recurringNowHt` is one month of every membership active today on a plan that renews, whatever the range, less those cancelled before they began. `months` are the charges by the month they were written in, HT, without deposits.
      *
      * @tags Analytics
      * @name AnalyticsIncome
@@ -17288,7 +17355,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `Array<RunningCostsMonthDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<RunningCostsMonthDto>`
@@ -17314,7 +17381,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `Array<ExpenseBreakdownDto>` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `Array<ExpenseBreakdownDto>`
@@ -17330,7 +17397,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * No description
+     * @description A membership cancelled before it began is in none of them, even while its notice runs.
      *
      * @tags Analytics
      * @name AnalyticsMemberships

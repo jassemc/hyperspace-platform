@@ -43,6 +43,12 @@ function lastDayOf(month: string): string {
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
 }
 
+/** The days of one month of the period, up to today in the month still running. */
+export const daysOf = (month: string, { range }: Pick<ReportPeriod, "range">): DateRange => ({
+  from: `${month}-01`,
+  to: range.to.startsWith(month) ? range.to : lastDayOf(month),
+})
+
 function monthsLater(month: string, count: number): string {
   return new Date(Date.UTC(yearOf(month), Number(month.slice(5)) - 1 + count, 1)).toISOString().slice(0, 7)
 }

@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button"
 import { FilterMenu } from "@/components/filter-menu"
 import { Loader2 } from "lucide-react"
 import { DateRangeFilter } from "@/components/pickers/date-range-filter"
+import { toDays, toInstants, type DateRangeValue } from "@/components/pickers/range-filter"
 
 declare module "@tanstack/react-table" {
     // The type parameters must match the declaration this extends.
@@ -81,6 +82,7 @@ export interface TableSelectFilter {
  * A from/to pair owning two URL params. The control writes ISO instants,
  * not date strings: the API takes instants and refuses to guess what a
  * "day" means, because the answer depends on where the reader is.
+ * `wholeDays` is for an API that counts days itself.
  */
 export interface TableDateRangeFilter {
     kind: "dateRange"
@@ -89,6 +91,8 @@ export interface TableDateRangeFilter {
     toKey: string
     fromValue?: string
     toValue?: string
+    /** The two params are days, `YYYY-MM-DD`, both included. */
+    wholeDays?: boolean
     /** Named shortcuts, e.g. "Last 7 days". Values are computed on click. */
     presets?: { label: string; days: number }[]
 }
@@ -103,7 +107,7 @@ interface DataTableProps<TData, TValue> {
      * list has no "name" column to filter, so it needs `serverSearch`.
      */
     card?: (row: TData) => React.ReactNode
-    /** A card over the list, for a record that is not on this page of it. */
+    /** Over the list: a card for a record that is not on this page of it, or the days it covers. */
     pinned?: React.ReactNode
     /** Null when the rows could not be loaded, which must not read as none. */
     data: TData[] | null
@@ -411,15 +415,21 @@ export function DataTable<TData, TValue>({
         startTransition(() => router.replace(`?${params.toString()}`))
     }
 
+    const rangeOf = ({ fromValue, toValue, wholeDays }: TableDateRangeFilter): DateRangeValue =>
+        wholeDays && fromValue
+            ? toInstants({ from: fromValue, to: toValue ?? null }, timeZone)
+            : { fromIso: fromValue, toIso: toValue }
+
     const applyRange = (
         filter: TableDateRangeFilter,
-        value: { fromIso?: string; toIso?: string }
+        { fromIso, toIso }: DateRangeValue
     ) => {
         setFiltersOpen(false)
+        const { from, to } = filter.wholeDays ? toDays(fromIso, toIso, timeZone) : { from: fromIso, to: toIso }
         const params = otherRowsParams()
         for (const [key, next] of [
-            [filter.fromKey, value.fromIso],
-            [filter.toKey, value.toIso],
+            [filter.fromKey, from],
+            [filter.toKey, to],
         ] as const) {
             if (next) {
                 params.set(key, next)
@@ -529,8 +539,8 @@ export function DataTable<TData, TValue>({
                                         <DateRangeFilter
                                             key={`${filter.fromKey}-${filter.toKey}`}
                                             label={filter.label}
-                                            fromValue={filter.fromValue}
-                                            toValue={filter.toValue}
+                                            fromValue={rangeOf(filter).fromIso}
+                                            toValue={rangeOf(filter).toIso}
                                             timeZone={timeZone}
                                             presets={filter.presets}
                                             onChange={(value) => applyRange(filter, value)}

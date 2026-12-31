@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { passesHref } from "@/app/community/passes/pass-days"
 import { formatDayLabel, formatHt, formatSum } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { hasBars } from "./bar-math"
@@ -6,9 +7,7 @@ import { MonthBars } from "./bars"
 import { dayPassFigures } from "./figures"
 import { sumPasses } from "./people"
 import { ReportCard } from "./report-card"
-import { monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
-
-const PASSES_HREF = "/community/passes"
+import { daysOf, monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
 
 export async function DayPassesSection({ period }: Readonly<{ period: ReportPeriod }>) {
   const { range, current } = period
@@ -22,7 +21,7 @@ export async function DayPassesSection({ period }: Readonly<{ period: ReportPeri
     <ReportCard
       title="Day passes"
       subtitle="By the day the pass is for. Passes cancelled before their day are not counted."
-      link={{ href: PASSES_HREF, label: "Day passes" }}
+      link={{ href: passesHref(range), label: "Day passes" }}
       figure={total && `${total.sold} sold`}
       figureNote={total && `${total.paid} paid, income ${formatHt(total.incomeHt)}`}
       chart={
@@ -43,7 +42,7 @@ export async function DayPassesSection({ period }: Readonly<{ period: ReportPeri
       table={{
         headers: ["Month", "Sold", "Paid", "Income HT"],
         rows: busy?.map(({ month, sold, paid, incomeHt }) => [
-          <Link key="month" href={PASSES_HREF} prefetch={false} className="underline underline-offset-3">
+          <Link key="month" href={passesHref(daysOf(month, period))} prefetch={false} className="underline underline-offset-3">
             {longLabel(month)}
           </Link>,
           String(sold),

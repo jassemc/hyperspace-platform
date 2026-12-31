@@ -281,7 +281,17 @@ describe("the People tab", () => {
         { label: "Oct", longLabel: "October 2026, so far", value: 2, unfinished: true },
       ],
     })
-    expect(markup.split("<tbody")[1].match(/href="\/community\/passes"/g)).toHaveLength(2)
+  })
+
+  it("opens the list of day passes on the days it counted", async () => {
+    const markup = (await openPeople())("Day passes")
+    const [card, rows] = markup.split("<tbody").map((part) => [...part.matchAll(/href="([^"]*)"/g)].map(([, href]) => href))
+    expect(card).toEqual(["/community/passes?from=2026-09-01&amp;to=2026-10-15"])
+    // A month's own days: its row says how many of them were sold.
+    expect(rows).toEqual([
+      "/community/passes?from=2026-09-01&amp;to=2026-09-30",
+      "/community/passes?from=2026-10-01&amp;to=2026-10-15",
+    ])
   })
 
   it("lists who keeps buying day passes", async () => {
