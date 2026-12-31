@@ -25,19 +25,17 @@ export function documentsFor({
   return [...(later ? ["later" as const] : []), "invoice", ...(ticket ? ["ticket" as const] : [])]
 }
 
-/** Students seldom need an invoice, so they start on a ticket. */
-export function startDocument(offered: SaleDocument[], student: boolean): SaleDocument {
-  if (student && offered.includes("ticket")) return "ticket"
+/** The same start for everybody: staff choose the ticket, nothing about the person does. */
+export function startDocument(offered: SaleDocument[]): SaleDocument {
   if (offered.includes("later")) return "later"
   return offered.includes("invoice") ? "invoice" : (offered[0] ?? "invoice")
 }
 
 /**
- * The document of the form now. `picked` is what was chosen by hand, or null:
- * keep only that in state, so a late student answer never overrides it.
+ * The document of the form now. `picked` is what was chosen by hand, or null.
  */
-export const currentDocument = (picked: SaleDocument | null, offered: SaleDocument[], student: boolean): SaleDocument =>
-  picked && offered.includes(picked) ? picked : startDocument(offered, student)
+export const currentDocument = (picked: SaleDocument | null, offered: SaleDocument[]): SaleDocument =>
+  picked && offered.includes(picked) ? picked : startDocument(offered)
 
 /** How it is paid now. Only an invoice can stay unpaid, so "not paid yet" gives way to cash. */
 export const methodFor = (method: DeskMethod, document: SaleDocument, unpaidAllowed: boolean): DeskMethod =>
@@ -57,7 +55,7 @@ export const startAnswers = (payerId?: string): DocumentAnswers => ({ payerId, p
 export const answersFor = (answers: DocumentAnswers, payerId?: string): DocumentAnswers =>
   answers.payerId === payerId ? answers : startAnswers(payerId)
 
-/** Only an invoice can wait for its money, so "not paid yet" chooses it: a late student answer must not make it a paid ticket. */
+/** Only an invoice can wait for its money, so "not paid yet" chooses it. */
 export const withMethod = (answers: DocumentAnswers, method: DeskMethod): DocumentAnswers => ({
   ...answers,
   method,

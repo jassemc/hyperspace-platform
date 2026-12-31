@@ -3,7 +3,6 @@
 import { useState } from "react"
 import type { Customer } from "./customer-picker"
 import { answersFor, currentDocument, documentsFor, methodFor, startAnswers, withMethod, type SaleDocument } from "./document"
-import { useIsStudent } from "./use-is-student"
 
 /**
  * The document of a form and how it is paid, starting again when the payer
@@ -31,10 +30,9 @@ export function useDocumentChoice({
   const answers = answersFor(kept, payer?.id)
   if (answers !== kept) setAnswers(answers)
 
-  const student = useIsStudent(payer?.kind === "member" ? payer.id : undefined)
   const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total: total ?? 0, later })
   const fitting = offered.filter((document) => !disabled.includes(document))
-  const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered, student)
+  const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered)
 
   // An invoice over nothing takes no money, so nothing is asked about it.
   const free = total !== null && Math.round(total * 1000) === 0

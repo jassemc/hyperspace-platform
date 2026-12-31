@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { NewMembershipForm } from "@/app/community/memberships/new-membership-form"
 import { SellPassForm } from "@/app/community/passes/sell-pass-form"
+import type { DocumentAnswers, SaleDocument } from "@/components/form/document"
 import { useFormSave } from "@/components/form/use-form-save"
-import { useIsStudent } from "@/components/form/use-is-student"
 import { createInvoiceAction } from "./invoices/actions"
 import { AddInvoiceForm } from "./invoices/add-invoice-form"
 
-const { dialog, plan } = vi.hoisted(() => ({
+const { dialog, plan, staff } = vi.hoisted(() => ({
+  staff: { picks: null as SaleDocument | null },
   dialog: { close: () => {} },
   plan: {
     id: "p-1", name: "Day pass", kind: "one_off", cycleMonths: null, priceHt: 100, vatRate: 19, deposit: 0, setupFee: 0, extras: [],
@@ -20,7 +21,11 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 vi.mock("@/lib/service", () => ({}))
 vi.mock("./invoices/actions", () => ({ createInvoiceAction: vi.fn() }))
 vi.mock("@/lib/locations", () => ({}))
-vi.mock("@/components/form/use-is-student", () => ({ useIsStudent: vi.fn() }))
+// Nobody clicks here, so the form opens on what staff would have chosen.
+vi.mock("@/components/form/document", async (original) => {
+  const real = await original<typeof import("@/components/form/document")>()
+  return { ...real, startAnswers: (payerId?: string): DocumentAnswers => ({ ...real.startAnswers(payerId), picked: staff.picks }) }
+})
 vi.mock("@/components/form/use-form-save", () => ({ useFormSave: vi.fn() }))
 vi.mock("@/components/form/use-list", () => ({ useList: () => ({ items: [plan], failed: false }) }))
 vi.mock("@/app/community/memberships/use-plan-picker", () => ({
@@ -47,7 +52,7 @@ const onPhone = (form: ReactNode) =>
 const saving = (pending: boolean) => vi.mocked(useFormSave).mockReturnValue({ save: () => {}, pending, error: null, state: {} })
 
 beforeEach(() => {
-  vi.mocked(useIsStudent).mockReturnValue(true)
+  staff.picks = null
   saving(false)
 })
 
@@ -56,18 +61,17 @@ describe("the summary on a phone", () => {
     ["New membership", <NewMembershipForm key="m" defaultMemberId="m-1" defaultCustomerName="Test Person" onClose={() => {}} />],
     ["Sell a pass", <SellPassForm key="p" defaultMemberId="m-1" defaultMemberName="Test Person" onClose={() => {}} />],
   ])("says in %s which document is made and how it is paid", (_, form) => {
+    staff.picks = "ticket"
     const words = onPhone(form)
     expect(words).toContain("119 TND")
     expect(words).toContain("Ticket, cash. Recorded as paid now.")
   })
 
   it("speaks of no payment while a membership is billed later", () => {
-    vi.mocked(useIsStudent).mockReturnValue(false)
     expect(onPhone(<NewMembershipForm defaultMemberId="m-1" defaultCustomerName="Test Person" onClose={() => {}} />)).not.toContain("Recorded")
   })
 
   it("says it for an invoice paid at once", () => {
-    vi.mocked(useIsStudent).mockReturnValue(false)
     expect(onPhone(<SellPassForm defaultMemberId="m-1" defaultMemberName="Test Person" onClose={() => {}} />)).toContain("Invoice, cash. Recorded as paid now.")
   })
 })
