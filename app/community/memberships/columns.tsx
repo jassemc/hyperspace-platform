@@ -124,9 +124,6 @@ export const createColumns = ({
     cell: ({ row }) => {
       // Shared with the membership page, so the two cannot disagree.
       const value = membershipValue(row.original)
-      if (value.planListHt === null) {
-        return <NoValue />
-      }
       const breakdown = valueBreakdown(value)
       const { plan } = membershipSnapshot(row.original)
       return (

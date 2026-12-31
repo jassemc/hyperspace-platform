@@ -45,11 +45,9 @@ export function PlanItem({
       }
       light={more > 0 ? `and ${more} more` : undefined}
     >
-      {value.planListHt !== null && (
-        <p>
-          {formatHt(value.totalHt)} {cycleWords(membershipSnapshot(membership).plan?.cycleMonths)}
-        </p>
-      )}
+      <p>
+        {formatHt(value.totalHt)} {cycleWords(membershipSnapshot(membership).plan?.cycleMonths)}
+      </p>
       <p>{termLine(membership, today)}</p>
       {rooms.slice(0, shown).map(({ id, name, typeSlug, startsAt }) => (
         <p key={`${id}-${startsAt}`}>
