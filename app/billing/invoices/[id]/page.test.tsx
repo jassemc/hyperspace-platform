@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import { currentRole } from "@/lib/auth/role"
+import { getInvoice } from "@/lib/service"
+import type { InvoiceDto } from "@/lib/service/HsService"
+import InvoicePage from "./page"
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), notFound: vi.fn() }))
+vi.mock("@/lib/auth/role", () => ({ currentRole: vi.fn() }))
+vi.mock("@/lib/service", () => ({ getInvoice: vi.fn(), getCompany: vi.fn(), getMember: vi.fn(async () => ({ fullName: "Test Person" })) }))
+vi.mock("../actions", () => ({}))
+vi.mock("@/app/billing/tickets/actions", () => ({}))
+
+const line = { id: "c-1", kind: "plan_fee", description: "Day pass", amountHt: 100, vatRate: 19, vat: 19 }
+const invoice = {
+  id: "i-1", kind: "invoice", number: "HS-2027-0042", memberId: "m-1", companyId: null, status: "sent",
+  issuedAt: "2027-01-05", dueAt: "2027-02-04", createdAt: "2027-01-05T09:00:00Z",
+  totalHt: 100, totalVat: 19, stampDuty: 1, totalTtc: 120, paid: 0, refunded: 0,
+  autoRenewal: false, replacedBy: null, replaces: null, charges: [line],
+} as unknown as InvoiceDto
+const ticket = { ...invoice, id: "t-1", kind: "ticket", number: "T-2027-0001", status: "paid", stampDuty: 0, totalTtc: 119, paid: 119 } as InvoiceDto
+
+const page = async (document: InvoiceDto) => {
+  vi.mocked(getInvoice).mockResolvedValue(document as never)
+  return renderToStaticMarkup(await InvoicePage({ params: Promise.resolve({ id: document.id }) }))
+}
+
+beforeEach(() => vi.mocked(currentRole).mockResolvedValue("staff"))
+
+describe("the page of a ticket", () => {
+  it("has no due date and nothing outstanding, and goes back to the tickets", async () => {
+    const html = await page(ticket)
+    expect(html).toContain("Ticket for Test Person")
+    expect(html).toContain('href="/billing/tickets"')
+    expect(html).toContain("Back to tickets")
+    expect(html).not.toContain(">Due<")
+    expect(html).not.toContain("Outstanding")
+    for (const words of ["Refund this ticket", "Switch to invoice", "Download PDF"]) expect(html).toContain(words)
+  })
+
+  it("offers only the PDF on a refund ticket", async () => {
+    const html = await page({ ...ticket, totalTtc: -119, paid: 0, refunded: 119 })
+    expect(html).toContain("Refund ticket for Test Person")
+    expect(html).toContain("Refunded")
+    expect(html).not.toContain("Still to give back")
+    expect(html).not.toContain("Refund this ticket")
+    expect(html).not.toContain("Switch to invoice")
+  })
+})
+
+describe("a replaced document", () => {
+  it("links to the new one, where its lines are, and shows nothing as unpaid", async () => {
+    const html = await page({ ...ticket, status: "void", paid: 0, charges: [], replacedBy: { id: "i-1", number: "HS-2027-0042", issuedAt: "2027-01-06" } })
+    expect(html).toMatch(/Replaced by <a[^>]*href="\/billing\/invoices\/i-1"[^>]*>HS-2027-0042<\/a>/)
+    expect(html).toContain("Its lines are on HS-2027-0042 now.")
+    expect(html).not.toContain("has no lines")
+    expect(html).not.toContain("Paid")
+    expect(html).not.toContain("Void")
+  })
+
+  it("shows no amount to pay on an invoice a ticket took over", async () => {
+    const html = await page({ ...invoice, status: "void", charges: [], replacedBy: { id: "t-1", number: "T-2027-0001", issuedAt: "2027-01-05" } })
+    expect(html).toContain("Back to invoices")
+    expect(html).not.toContain("Outstanding")
+    expect(html).not.toContain(">Due<")
+  })
+
+  it("is named on the document that took over", async () => {
+    const html = await page({ ...invoice, status: "paid", paid: 120, replaces: { id: "t-1", number: "T-2027-0001", issuedAt: "2027-01-05" } })
+    expect(html).toMatch(/Replaces <a[^>]*href="\/billing\/invoices\/t-1"[^>]*>T-2027-0001<\/a>/)
+  })
+})
+
+describe("the page of an invoice", () => {
+  it("still says when it is due and what is outstanding", async () => {
+    const html = await page(invoice)
+    expect(html).toContain("Billed to Test Person")
+    expect(html).toContain(">Due<")
+    expect(html).toContain("Outstanding")
+    expect(html).not.toContain("Switch to ticket")
+  })
+
+  it("offers the ticket to an administrator, and to staff on a draft", async () => {
+    vi.mocked(currentRole).mockResolvedValue("admin")
+    expect(await page(invoice)).toContain("Switch to ticket")
+    vi.mocked(currentRole).mockResolvedValue("staff")
+    expect(await page({ ...invoice, number: null, status: "draft" })).toContain("Switch to ticket")
+  })
+})

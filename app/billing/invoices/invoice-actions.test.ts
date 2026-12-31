@@ -8,8 +8,11 @@ import {
   invoiceTitle,
 } from "./invoice-actions"
 
-const invoice = { status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
-const creditNote = { status: "sent", totalTtc: -47.6, paid: 0, refunded: 0 } as const
+// Of a company, which never gets a ticket: the switch has tests of its own.
+const invoice = { kind: "invoice", companyId: "co-1", replacedBy: null, status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
+const creditNote = { ...invoice, totalTtc: -47.6 } as const
+const personal = { ...invoice, companyId: null } as const
+const ticket = { ...personal, kind: "ticket", status: "paid", totalTtc: 119, paid: 119 } as const
 
 describe("what an invoice offers", () => {
   it("is to issue or discard a draft, and nothing else: it has no PDF yet", () => {
@@ -30,6 +33,48 @@ describe("what an invoice offers", () => {
   it("is only the PDF on a paid or a void invoice", () => {
     expect(invoiceActions({ ...invoice, status: "paid", paid: 238 }, "admin")).toEqual(["download"])
     expect(invoiceActions({ ...invoice, status: "void" }, "admin")).toEqual(["download"])
+  })
+})
+
+describe("what a ticket offers", () => {
+  it("is to give it back or make it an invoice, to staff too", () => {
+    for (const role of ["admin", "staff", null] as const) {
+      expect(invoiceActions(ticket, role)).toEqual(["refund-ticket", "to-invoice", "download"])
+    }
+  })
+
+  it("is only the PDF on a refund ticket and on a replaced one", () => {
+    expect(invoiceActions({ ...ticket, totalTtc: -119, paid: 0, refunded: 119 }, "admin")).toEqual(["download"])
+    const replacedBy = { id: "i-2", number: "HS-2027-0042", issuedAt: "2027-01-06" }
+    expect(invoiceActions({ ...ticket, status: "void", paid: 0, replacedBy }, "admin")).toEqual(["download"])
+  })
+})
+
+describe("switching to a ticket", () => {
+  const draft = { ...personal, status: "draft" } as const
+
+  it("is offered on a draft for a person, to staff too", () => {
+    expect(invoiceActions(draft, "staff")).toEqual(["issue", "to-ticket", "discard"])
+    expect(invoiceActions(draft, "admin")).toEqual(["issue", "to-ticket", "discard"])
+  })
+
+  it("is offered on a sent invoice to an administrator only", () => {
+    expect(invoiceActions(personal, "admin")).toEqual(["pay", "to-ticket", "download", "void"])
+    expect(invoiceActions(personal, "staff")).toEqual(["pay", "download"])
+    expect(invoiceActions(personal, null)).toEqual(["pay", "download"])
+  })
+
+  it.each([
+    ["a company's draft", { ...draft, companyId: "co-1" }],
+    ["a draft over nothing", { ...draft, totalTtc: 0 }],
+    ["a draft credit note", { ...draft, totalTtc: -47.6 }],
+    ["a company's invoice", invoice],
+    ["a credit note", { ...personal, totalTtc: -47.6 }],
+    ["an invoice paid in part", { ...personal, paid: 20 }],
+    ["a paid invoice", { ...personal, status: "paid", paid: 238 }],
+    ["a void invoice", { ...personal, status: "void" }],
+  ] as const)("is not offered on %s", (_, document) => {
+    expect(invoiceActions(document, "admin")).not.toContain("to-ticket")
   })
 })
 
@@ -60,6 +105,7 @@ describe("invoiceTitle", () => {
   it("is the number, or says it is a draft", () => {
     expect(invoiceTitle({ number: "HS-2026-0042" })).toBe("HS-2026-0042")
     expect(invoiceTitle({ number: null })).toBe("Draft invoice")
+    expect(invoiceTitle({ number: "T-2027-0001" })).toBe("T-2027-0001")
   })
 })
 

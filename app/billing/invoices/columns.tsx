@@ -67,7 +67,9 @@ export const createColumns = ({
       return (
         <div className="flex flex-col">
           <span>{formatDate(invoice.issuedAt ?? invoice.createdAt)}</span>
-          <span className="text-xs text-muted-foreground">due {formatDate(invoice.dueAt)}</span>
+          {invoice.kind !== "ticket" && !invoice.replacedBy && (
+            <span className="text-xs text-muted-foreground">due {formatDate(invoice.dueAt)}</span>
+          )}
         </div>
       )
     },
@@ -84,6 +86,8 @@ export const createColumns = ({
     meta: { stacked: `col-start-2 ${third} justify-self-end @max-2xl:text-right` },
     cell: ({ row }) => {
       const invoice = row.original
+      // The money, like the lines, is on the document that took over.
+      if (invoice.replacedBy) return <NoValue />
       const outstanding = leftToPay(invoice)
       if (isCreditNote(invoice)) {
         return (
@@ -114,7 +118,16 @@ export const createColumns = ({
     meta: { stacked: `col-start-2 ${second} justify-self-end` },
     cell: ({ row }) => {
       const { label, tone } = invoiceStatusTag(row.original, todayInTunis())
-      return <StatusTag tone={tone}>{label}</StatusTag>
+      const { replacedBy } = row.original
+      if (!replacedBy) return <StatusTag tone={tone}>{label}</StatusTag>
+      return (
+        <div className="flex flex-col items-start gap-1 @max-2xl:items-end">
+          <StatusTag tone={tone}>{label}</StatusTag>
+          <span className="text-xs text-muted-foreground">
+            by <RowLink href={`/billing/invoices/${replacedBy.id}`}>{replacedBy.number}</RowLink>
+          </span>
+        </div>
+      )
     },
   },
   {

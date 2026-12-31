@@ -1,11 +1,8 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { billSale } from "@/app/billing/bill-sale"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
+import { refreshSale } from "@/app/billing/refresh"
 import { unfinishedBy, type Unfinished } from "@/app/billing/sale-steps"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
@@ -20,17 +17,6 @@ export interface SaleState extends ActionState {
   added?: AddedPerson
   /** The pass is sold although a later step failed: selling again would charge twice. */
   sold?: { memberId: string; unfinished: Unfinished[] }
-}
-
-function revalidate() {
-  for (const path of ["/today", "/reports", "/booking/checkins", "/community/memberships", "/community/passes", "/community/members", "/community/opportunities", "/billing/invoices", "/billing/charges", "/billing/payments"]) {
-    revalidatePath(path)
-  }
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-  for (const tag of ["stats:memberships", "stats:members", "stats:opportunities"]) revalidateTag(tag)
-  // A pass sold is charged, billed and often paid at once.
-  for (const tag of [STATS_CACHE_TAGS.payments, STATS_CACHE_TAGS.invoices, STATS_CACHE_TAGS.charges]) revalidateTag(tag)
 }
 
 /**
@@ -75,6 +61,6 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
     )
   }
 
-  revalidate()
+  refreshSale()
   return unfinished.length === 0 ? { success: true } : { success: false, sold: { memberId, unfinished } }
 }

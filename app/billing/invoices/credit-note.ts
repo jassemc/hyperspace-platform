@@ -29,16 +29,28 @@ export const canVoid = ({ status, refunded }: Pick<InvoiceDto, "status" | "refun
   status === "sent" && !(refunded > 0)
 
 /** The status in a word. The API calls a credit note given back in full "paid". */
-export const invoiceStatusLabel = (invoice: Pick<InvoiceDto, "status" | "totalTtc">): string =>
-  isCreditNote(invoice) && invoice.status === "paid" ? "Refunded" : (INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status)
+export function invoiceStatusLabel(invoice: Pick<InvoiceDto, "status" | "totalTtc" | "replacedBy">): string {
+  if (invoice.replacedBy) return "Replaced"
+  return isCreditNote(invoice) && invoice.status === "paid" ? "Refunded" : (INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status)
+}
+
+/** A replaced document is void for the API, but nothing went wrong: the sale is on the new one. */
+export const invoiceStatusTone = ({ status, replacedBy }: Pick<InvoiceDto, "status" | "replacedBy">): StatusTone =>
+  replacedBy ? "off" : (INVOICE_STATUS_TONES[status] ?? "off")
+
+/** What stands before the customer's name. */
+export function customerLabel(invoice: Pick<InvoiceDto, "kind" | "totalTtc">): string {
+  if (invoice.kind === "ticket") return isCreditNote(invoice) ? "Refund ticket for" : "Ticket for"
+  return isCreditNote(invoice) ? "Credit note for" : "Billed to"
+}
 
 /** How an invoice stands, as its tag in a list. Only an invoice the customer pays can be overdue. */
 export function invoiceStatusTag(
-  invoice: Pick<InvoiceDto, "status" | "totalTtc" | "dueAt">,
+  invoice: Pick<InvoiceDto, "status" | "totalTtc" | "dueAt" | "replacedBy">,
   today: string,
 ): { label: string; tone: StatusTone } {
   if (invoice.totalTtc > 0 && dueWords(invoice, today).late) return { label: "Overdue", tone: "bad" }
-  return { label: invoiceStatusLabel(invoice), tone: INVOICE_STATUS_TONES[invoice.status] ?? "off" }
+  return { label: invoiceStatusLabel(invoice), tone: invoiceStatusTone(invoice) }
 }
 
 /** A credit note in a line of a customer's page, where an invoice says when it is due. */

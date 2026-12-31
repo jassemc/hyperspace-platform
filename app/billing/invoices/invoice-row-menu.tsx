@@ -1,7 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Ban, Banknote, Download, FileCheck, Trash2, Undo2 } from "lucide-react"
+import { Ban, Banknote, Download, FileCheck, FileText, ReceiptText, Trash2, Undo2 } from "lucide-react"
+import { RefundTicketDialog } from "@/app/billing/tickets/refund-ticket-dialog"
+import { SwitchToInvoiceDialog } from "@/app/billing/tickets/switch-to-invoice-dialog"
+import { SwitchToTicketDialog } from "@/app/billing/tickets/switch-to-ticket-dialog"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { StaffRole } from "@/lib/auth/staff-role"
@@ -43,6 +46,24 @@ export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto
             Record refund
           </DropdownMenuItem>
         )}
+        {offered.includes("refund-ticket") && (
+          <DropdownMenuItem onSelect={() => setOpen("refund-ticket")}>
+            <Undo2 />
+            Refund this ticket
+          </DropdownMenuItem>
+        )}
+        {offered.includes("to-invoice") && (
+          <DropdownMenuItem onSelect={() => setOpen("to-invoice")}>
+            <FileText />
+            Switch to invoice
+          </DropdownMenuItem>
+        )}
+        {offered.includes("to-ticket") && (
+          <DropdownMenuItem onSelect={() => setOpen("to-ticket")}>
+            <ReceiptText />
+            Switch to ticket
+          </DropdownMenuItem>
+        )}
         {offered.includes("download") && (
           <DropdownMenuItem asChild>
             <a href={`/api/invoices/${invoice.id}/download`}>
@@ -70,6 +91,9 @@ export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto
       {open === "refund" && (
         <RecordRefundDialog creditNote={{ id: invoice.id, label, owed: owedBack(invoice) }} onClose={() => setOpen(null)} />
       )}
+      {open === "refund-ticket" && <RefundTicketDialog ticket={invoice} onClose={() => setOpen(null)} />}
+      {open === "to-invoice" && <SwitchToInvoiceDialog ticket={invoice} onClose={() => setOpen(null)} />}
+      {open === "to-ticket" && <SwitchToTicketDialog invoice={invoice} onClose={() => setOpen(null)} />}
       <IssueDraftAlert draft={invoice} open={open === "issue"} onOpenChange={toggle("issue")} />
       <DiscardDraftAlert draft={invoice} open={open === "discard"} onOpenChange={toggle("discard")} />
       <VoidInvoiceAlert invoiceId={invoice.id} label={label} open={open === "void"} onOpenChange={toggle("void")} />

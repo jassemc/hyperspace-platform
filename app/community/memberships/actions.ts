@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { refreshBilling } from "@/app/billing/refresh"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
@@ -57,13 +58,6 @@ function revalidate() {
   revalidateTag("stats:companies")
   // A sale, a renewal or a deposit given back adds charges.
   revalidateTag(STATS_CACHE_TAGS.charges)
-}
-
-/** A membership billed as it is made shows in the billing pages too. */
-function revalidateBilling() {
-  for (const path of ["/reports", "/billing/invoices", "/billing/charges", "/billing/payments"]) revalidatePath(path)
-  revalidateTag(STATS_CACHE_TAGS.payments)
-  revalidateTag(STATS_CACHE_TAGS.invoices)
 }
 
 /** What decides which credits a sale brings. */
@@ -132,7 +126,7 @@ export async function createMembershipAction(
     const { id: membershipId } = (await createMembership(data)) as MembershipDto
     const unfinished = await billSale({ ...payer, membershipId, document, method, reference: text(formData, "reference") })
     revalidate()
-    if (document !== "later") revalidateBilling()
+    if (document !== "later") refreshBilling()
     return unfinished.length === 0 ? { success: true } : { success: false, made: { membershipId, unfinished } }
   } catch (error) {
     return problem(error, "Failed to create membership")
