@@ -141,7 +141,7 @@ export function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2 transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60"
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2 transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:bg-muted/50"
           >
             <input
               type="radio"
@@ -153,8 +153,8 @@ export function Choices<T extends string>({
               className="size-4 shrink-0 accent-primary outline-none"
             />
             <span className="min-w-0">
-              <span className="block break-words font-semibold">{option.label}</span>
-              {option.detail && <span className="block text-sm text-muted-foreground">{option.detail}</span>}
+              <span className={cn("block break-words font-semibold", option.disabled && "opacity-60")}>{option.label}</span>
+              {option.detail && <span className={cn("block text-sm", !option.disabled && "text-muted-foreground")}>{option.detail}</span>}
             </span>
           </label>
         ))}

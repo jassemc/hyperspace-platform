@@ -61,6 +61,7 @@ export function SaveBlock({
   pending,
   pendingLabel = "Saving…",
   missing = null,
+  missingTone = "quiet",
   error,
 }: Readonly<{
   label: string
@@ -68,6 +69,8 @@ export function SaveBlock({
   pendingLabel?: string
   /** What still has to be answered; the button waits for it. */
   missing?: string | null
+  /** Strong where it says what to change, not only what is still empty. */
+  missingTone?: "quiet" | "strong"
   error: string | null
 }>) {
   const block = useRef<HTMLDivElement>(null)
@@ -97,7 +100,7 @@ export function SaveBlock({
           {error}
         </p>
       )}
-      {missing && <p className="mb-2 text-sm text-muted-foreground">{missing}</p>}
+      {missing && <p className={cn("mb-2 text-sm", missingTone === "strong" ? "font-medium text-foreground" : "text-muted-foreground")}>{missing}</p>}
       <Button type="submit" size="touch" className="w-full" disabled={pending || missing !== null}>
         {pending ? pendingLabel : label}
       </Button>
