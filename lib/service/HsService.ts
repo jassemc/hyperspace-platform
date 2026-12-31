@@ -2115,7 +2115,7 @@ export interface InvoiceDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
-  /** `ticket`: a till receipt of a person, always paid in full and without a timbre. */
+  /** `ticket`: a till receipt, always paid in full and without a timbre. */
   kind: InvoiceKind;
   /** @format uuid */
   memberId?: string | null;
@@ -2807,6 +2807,35 @@ export interface MembershipDiscountDto {
   planFeeOnly?: boolean;
 }
 
+export interface MembershipCycleDto {
+  /** @example 200 */
+  planListHt: number;
+  /**
+   * What the discount takes off the plan, 0 or negative.
+   * @example -20
+   */
+  planDiscountHt: number;
+  /** @example 180 */
+  planHt: number;
+  /**
+   * The extras at list price.
+   * @example 20
+   */
+  extrasHt: number;
+  /**
+   * What the discount takes off the extras, 0 or negative.
+   * @example 0
+   */
+  extrasDiscountHt: number;
+  /** @example -20 */
+  discountHt: number;
+  /**
+   * Plan and extras less the discount.
+   * @example 200
+   */
+  totalHt: number;
+}
+
 export interface MembershipResourceDto {
   /** @format uuid */
   id: string;
@@ -2897,6 +2926,8 @@ export interface MembershipDto {
   discountId?: string | null;
   /** Snapshot copy of the applied discount (planSnapshot.plan.discount ?? null). */
   discount?: MembershipDiscountDto | null;
+  /** The cycle as charged: forms and lists show it and never work it out (DECISIONS #243). */
+  cycle: MembershipCycleDto;
   /**
    * The day the next cycle is to be billed, past when its renewal is overdue. Null when
    * none will come (one-off, cancelled, ended); absent from write responses.
@@ -3497,6 +3528,33 @@ export interface BookingDiscountDto {
   rateScope?: DiscountRateScopeDto | null;
 }
 
+export interface BookingValueDto {
+  /**
+   * The room before the discount; null when free or covered by credits.
+   * @example 100
+   */
+  roomListHt: number | null;
+  /**
+   * What the discount takes off the room, 0 or negative; on a PENDING one, what it would take.
+   * @example -10
+   */
+  discountHt: number;
+  /**
+   * The room after the discount; null when free or covered by credits.
+   * @example 90
+   */
+  roomHt: number | null;
+  /** @example 10 */
+  extrasHt: number;
+  /** @example 11.9 */
+  extrasTtc: number;
+  /**
+   * Room after the discount plus extras.
+   * @example 100
+   */
+  totalHt: number;
+}
+
 export type BookingFreeReason = "partnership" | "internal_event" | "goodwill" | "staff";
 
 export interface BookingDto {
@@ -3570,6 +3628,8 @@ export interface BookingDto {
   requestedDiscountCode?: string | null;
   /** The resource-rate discount staff applied at confirm, or null (spec §5.4). */
   discount?: BookingDiscountDto | null;
+  /** Room, discount and extras added up: lists and pages show it and never work it out (DECISIONS #243). */
+  value: BookingValueDto;
   /**
    * Complimentary: no credits, no charges (spec 2026-08-28).
    * @example false
@@ -10020,7 +10080,7 @@ export namespace Api {
    * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. What a booking gives back goes on one ticket: a line on a draft counts as left out, so discard the draft first. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
    * @tags Billing
    * @name CreateTicket
-   * @summary Bill a person with a ticket (till receipt)
+   * @summary Bill a customer with a ticket (till receipt)
    * @request POST:/api/v1/tickets
    * @secure
    * @response `201` `(InvoiceDto)` 201
@@ -10069,7 +10129,7 @@ export namespace Api {
   }
 
   /**
-   * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+   * @description Makes an invoice of today for the same customer, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
    * @tags Billing
    * @name TicketToInvoice
    * @summary Switch a ticket to an invoice
@@ -15960,7 +16020,7 @@ export class HsService<SecurityDataType extends unknown> {
      *
      * @tags Billing
      * @name CreateTicket
-     * @summary Bill a person with a ticket (till receipt)
+     * @summary Bill a customer with a ticket (till receipt)
      * @request POST:/api/v1/tickets
      * @secure
      * @response `201` `(InvoiceDto)` 201
@@ -16014,7 +16074,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+     * @description Makes an invoice of today for the same customer, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
      *
      * @tags Billing
      * @name TicketToInvoice
