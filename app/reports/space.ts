@@ -6,6 +6,7 @@ import { duringPeriod, type ReportPeriod } from "./report-period"
 import { lastDays, type DateRange } from "./report-range"
 
 export const NO_CHECKINS = "No check-ins in this period."
+export const NONE_IN_OPENING_HOURS = "Nobody was checked in during opening hours in this period."
 
 const yesterdayOf = (today: string): string => lastDays(today, 2).from
 
@@ -32,9 +33,13 @@ export interface OccupancyMonth {
   /** The first one when several had as many people. */
   busiestDay: string | null
   mostAtOnce: number
-  /** Of the hot desks, at the busiest; at most 1, as more people than desks can be there. */
+  /** Of the hot desks of today, at the busiest; at most 1, as more people than desks can be there. */
   share: number | null
 }
+
+/** Somebody can be there without a check-in of these days: one from before that was still open. */
+export const anyoneThere = (days: OccupancyBucketDto[]): boolean =>
+  days.some(({ concurrent, totalCheckins = 0 }) => totalCheckins > 0 || concurrent > 0)
 
 /** One row for each of `months`, out of a bucket for each day. */
 export function occupancyByMonth(buckets: OccupancyBucketDto[], months: string[]): OccupancyMonth[] {

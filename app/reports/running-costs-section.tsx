@@ -1,7 +1,9 @@
 import { formatSum } from "@/lib/format"
+import { addUp } from "./add-up"
 import { hasBars } from "./bar-math"
 import { PairedBars, RowBars } from "./bars"
 import { expenseFigures, runningCostFigures } from "./figures"
+import { shareText } from "./figures-text"
 import { ReportCard } from "./report-card"
 import { duringPeriod, monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
 import { byCategory, sumSpent } from "./running-costs"
@@ -65,6 +67,8 @@ export async function CostsByCategorySection({ period }: Readonly<{ period: Repo
   const { range, months } = period
   const expenses = await expenseFigures(range.from, range.to)
   const categories = expenses && byCategory(expenses, months)
+  const largest = categories?.[0]
+  const share = largest && shareText(largest.total, addUp(categories.map(({ total }) => total)))
 
   return (
     <ReportCard
@@ -72,8 +76,9 @@ export async function CostsByCategorySection({ period }: Readonly<{ period: Repo
       subtitle="Expenses by category."
       wide
       link={expensesLink(period)}
-      figure={categories && formatSum(sumSpent(categories.map(({ total }) => ({ spent: total }))))}
-      figureNote={categories ? `spent ${duringPeriod(period)}` : undefined}
+      // Not the amount spent: the card above has it, from another answer.
+      figure={largest?.name}
+      figureNote={largest && `the largest, ${share} of what was spent ${duringPeriod(period)}`}
       chart={
         categories &&
         categories.length > 0 && <RowBars rows={categories.map(({ id, name, total }) => ({ id, label: name, value: total }))} />

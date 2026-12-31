@@ -3,6 +3,7 @@ import { opportunityStats } from "@/app/community/opportunities/stats"
 import {
   getAnalyticsCollection,
   getAnalyticsDayPasses,
+  getAnalyticsExpenses,
   getAnalyticsIncome,
   getAnalyticsMembershipMovement,
   getAnalyticsOpenSpace,
@@ -14,6 +15,7 @@ import {
 import { FIGURES_FAILED } from "./figures-text"
 import { OverviewTab } from "./overview-tab"
 import { readPeriod } from "./report-period"
+import { RunningCostsTab } from "./running-costs-tab"
 import { cardsOf, cells } from "./tab-markup"
 
 const visit = vi.hoisted(() => ({ answers: [] as Map<string, unknown>[] }))
@@ -34,6 +36,7 @@ vi.mock("react", async (original) => ({
 vi.mock("@/lib/service", () => ({
   getAnalyticsCollection: vi.fn(),
   getAnalyticsDayPasses: vi.fn(),
+  getAnalyticsExpenses: vi.fn(),
   getAnalyticsIncome: vi.fn(),
   getAnalyticsMembershipMovement: vi.fn(),
   getAnalyticsOpenSpace: vi.fn(),
@@ -156,6 +159,19 @@ describe("the Overview tab", () => {
     expect(links(period).map((href) => new URLSearchParams(href.split("?")[1]).get("tab"))).toEqual([
       "money", "running-costs", "money", "people", "opportunities", "people",
     ])
+  })
+
+  it.each([running, over])("spent the same as the Running costs tab says, whatever the categories add up to", async (period) => {
+    byDays(getAnalyticsRunningCosts, ({ from }) => [
+      { month: from.slice(0, 7), receivedTtc: 0, spent: 1086.4 },
+      { month: "2026-10", receivedTtc: 0, spent: 0.1 },
+    ])
+    answer(getAnalyticsExpenses, [{ categoryId: "r", name: "Rent", month: period.fromMonth, amount: 999 }])
+    const spent = figures((await open(period))("This period")).find(([label]) => label === "Spent")?.[1]
+    const costs = await cardsOf(<RunningCostsTab period={period} />)
+    expect(spent).toBe("1,086.5 TND")
+    expect(costs.get("Received and spent by month")).toContain(`>${spent}</p>`)
+    expect([...costs.values()].filter((markup) => /font-extrabold[^>]*>[\d,.]+ TND</.test(markup))).toHaveLength(1)
   })
 
   it("asks once for the period, once for the year before, though figures and charts share the answers", async () => {

@@ -1,15 +1,18 @@
-import { openSpaceFigures } from "./figures"
+import { occupancyFigures, openSpaceFigures } from "./figures"
 import { HourGrid } from "./hour-grid"
 import { ReportCard } from "./report-card"
 import type { ReportPeriod } from "./report-period"
 import { reportToday } from "./report-today"
-import { allSeatsTaken, daysCounted, NO_CHECKINS, spaceRange } from "./space"
+import { allSeatsTaken, anyoneThere, daysCounted, NO_CHECKINS, NONE_IN_OPENING_HOURS, spaceRange } from "./space"
 
 export async function OpenSpaceSection({ period }: Readonly<{ period: ReportPeriod }>) {
   const range = spaceRange(period, await reportToday())
   const space = range && (await openSpaceFigures(range.from, range.to))
   // The averages are rounded: a few visits over a long period can all read 0.
   const visited = space?.busiestWeekday ? space : null
+  // The grid only knows the opening hours: the days, which the card of people shows too, tell if anybody came at all.
+  const days = range && space && !visited ? await occupancyFigures(range.from, range.to) : []
+  const emptyMessage = !days || anyoneThere(days) ? NONE_IN_OPENING_HOURS : NO_CHECKINS
   const shaded = visited && visited.seats > 0 ? " The darker the blue, the closer to all seats taken." : ""
 
   return (
@@ -18,7 +21,7 @@ export async function OpenSpaceSection({ period }: Readonly<{ period: ReportPeri
       subtitle={`People there on average, ${daysCounted(period)}.${shaded}`}
       wide
       // The grid is the table: this one only holds the message that takes its place.
-      table={visited ? undefined : { headers: [], rows: range && !space ? null : [], emptyMessage: NO_CHECKINS }}
+      table={visited ? undefined : { headers: [], rows: range && !space ? null : [], emptyMessage }}
     >
       {visited && (
         <>

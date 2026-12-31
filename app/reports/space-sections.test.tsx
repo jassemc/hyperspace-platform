@@ -128,6 +128,7 @@ describe("Now", () => {
     expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>7 of 9<\/dd><dd[^>]*>held by memberships with daily access</)
     expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>100%<\/dd><dd[^>]*>of the hot desks, this month so far</)
     expect(now).toMatch(/Bookings<\/dt><dd[^>]*>42<\/dd>/)
+    expect([...now.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(([, title]) => title)).toEqual(["Open space", "Bookings"])
     expect((await openSpaceTab(over))("Now")).toBe(now)
   })
 
@@ -177,13 +178,31 @@ describe("open space by weekday and hour", () => {
     expect(markup).not.toContain("darker")
   })
 
+  const nobody = { days: [{ weekday: "mon", average: [0, 0, 0] }], daysAtAllSeats: 0, busiestWeekday: null }
+  const OUTSIDE_HOURS = "Nobody was checked in during opening hours in this period."
+
   it("is empty in plain words when nobody came", async () => {
-    answer(getAnalyticsOpenSpace, openSpace({
-      days: [{ weekday: "mon", average: [0, 0, 0] }], daysAtAllSeats: 0, busiestWeekday: null,
-    }))
-    const markup = (await openSpaceTab())(GRID)
-    expect(markup).toContain("No check-ins in this period.")
-    expect(markup).not.toMatch(/<table|darker|Reached/)
+    answer(getAnalyticsOpenSpace, openSpace(nobody))
+    answer(getAnalyticsOccupancy, [day("2026-09-07", 0, 0)])
+    const card = await openSpaceTab()
+    for (const title of [GRID, PEOPLE]) expect(card(title)).toContain("No check-ins in this period.")
+    expect(card(GRID)).not.toMatch(/<table|darker|Reached|opening hours/)
+  })
+
+  it("does not deny the check-ins that all fell outside opening hours", async () => {
+    answer(getAnalyticsOpenSpace, openSpace(nobody))
+    const card = await openSpaceTab()
+    expect(card(GRID)).toContain(OUTSIDE_HOURS)
+    expect(card(GRID)).not.toMatch(/<table|darker|Reached|No check-ins/)
+    expect(card(PEOPLE)).toContain(">1,209 check-ins</p>")
+  })
+
+  it("claims no more than the grid knows when the check-ins could not be loaded", async () => {
+    answer(getAnalyticsOpenSpace, openSpace(nobody))
+    fail(getAnalyticsOccupancy)
+    const card = await openSpaceTab()
+    expect(card(GRID)).toContain(OUTSIDE_HOURS)
+    expect(card(PEOPLE)).toContain(FIGURES_FAILED)
   })
 
   it("is not empty when so few came over a long period that every average rounds to zero", async () => {
@@ -240,6 +259,9 @@ describe("rooms by type", () => {
 describe("people in the space", () => {
   it("has a row for each month, and the check-ins of all of them", async () => {
     const markup = (await openSpaceTab())(PEOPLE)
+    expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
+      "Month", "Check-ins", "Busiest day", "Most at once", "Share of today&#x27;s hot desks",
+    ])
     const [september, october] = cells(markup)
     expect(september).toEqual(["September 2026", "9", expect.stringMatching(/^Tue,? 8 Sept 2026$/), "6", "67%"])
     expect(october).toEqual(["October 2026, so far", "1,200", expect.stringMatching(/^Wed,? 14 Oct 2026$/), "12", "100%"])

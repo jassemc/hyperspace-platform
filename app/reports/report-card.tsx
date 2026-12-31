@@ -151,11 +151,21 @@ export function NowCard({
   )
 }
 
-/** The columns are wide enough for a long amount on one line, and never leave the last of six alone. */
+/** Never more columns than figures. Wide enough for a long amount on one line, and none leaves the last of six alone. */
+function columnsFor(count: number): string {
+  return cn(
+    count > 1 && "@md:grid-cols-2",
+    count > 2 && "@3xl:grid-cols-3",
+    count === 4 && "@7xl:grid-cols-4",
+    count === 5 && "@7xl:grid-cols-5",
+    count > 5 && "@7xl:grid-cols-6",
+  )
+}
+
 export function FigureRow({ figures }: Readonly<{ figures: NowFigure[] }>) {
   return (
     <div className="@container">
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-5 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-6">
+      <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-5", columnsFor(figures.length))}>
         {figures.map(({ label, value, note, href, tab }) => (
           <div key={label} className="relative min-w-0">
             <dt className="font-semibold">

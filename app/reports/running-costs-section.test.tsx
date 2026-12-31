@@ -43,14 +43,19 @@ describe("the Running costs tab", () => {
       ["Rent", "0 TND", "1,000 TND", "1,000 TND"],
       ["Supplies", "0 TND", "86.4 TND", "86.4 TND"],
     ])
-    for (const markup of [byMonth, byCategory]) {
-      expect(markup).toContain(">1,086.4 TND</p>")
-      expect(markup).toContain("spent from September to October 2026")
-      expect(markup).toContain("October 2026, so far")
-    }
+    expect(byMonth).toContain(">1,086.4 TND</p>")
+    expect(byMonth).toContain("spent from September to October 2026")
+    for (const markup of [byMonth, byCategory]) expect(markup).toContain("October 2026, so far")
     const range = { from: "2026-09-01", to: "2026-10-15" }
     expect(getAnalyticsRunningCosts).toHaveBeenCalledWith(range)
     expect(getAnalyticsExpenses).toHaveBeenCalledWith(range)
+  })
+
+  it("leads the categories with the largest and its share, never with a second amount spent", async () => {
+    const { byCategory } = await open()
+    expect(byCategory).toContain(">Rent</p>")
+    expect(byCategory).toContain(">the largest, 92% of what was spent from September to October 2026</p>")
+    expect(byCategory).not.toContain("1,086.4 TND")
   })
 
   it("says so when there is nothing in the period, without bars or a table", async () => {
@@ -60,16 +65,17 @@ describe("the Running costs tab", () => {
     expect(byMonth).toContain("Nothing received or spent in this period.")
     expect(byCategory).toContain("No expenses in this period.")
     expect(byMonth + byCategory).not.toMatch(/<table|aria-hidden|NaN|so far/)
+    expect(byCategory).not.toContain("the largest")
   })
 
   it.each([
-    ["byMonth", "byCategory", getAnalyticsRunningCosts],
-    ["byCategory", "byMonth", getAnalyticsExpenses],
-  ] as const)("says that %s could not be loaded and keeps %s", async (failed, kept, load) => {
+    ["byMonth", "byCategory", getAnalyticsRunningCosts, ">Rent</p>"],
+    ["byCategory", "byMonth", getAnalyticsExpenses, ">1,086.4 TND</p>"],
+  ] as const)("says that %s could not be loaded and keeps %s", async (failed, kept, load, headline) => {
     vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
     const cards = await open()
     expect(cards[failed]).toContain(FIGURES_FAILED)
-    expect(cards[failed]).not.toMatch(/<table|>0 TND/)
-    expect(cards[kept]).toContain(">1,086.4 TND</p>")
+    expect(cards[failed]).not.toMatch(/<table|>0 TND|the largest/)
+    expect(cards[kept]).toContain(headline)
   })
 })

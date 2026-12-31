@@ -161,6 +161,14 @@ export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): No
   ]
 }
 
+export const spaceNow = (
+  space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday" | "peakShareThisMonth"> | null,
+  bookings: ReturnType<typeof bookingTotals> | null,
+): FigureGroup[] => [
+  { title: "Open space", figures: [seatsSoldNow(space), fullestHourNow(space)] },
+  { title: "Bookings", figures: bookingsNow(bookings) },
+]
+
 function busiestRoom({ busiestResource }: ReturnType<typeof bookingTotals>) {
   return busiestResource
     ? { value: busiestResource.name, note: `all time, ${counted(busiestResource.count, "booking")}` }

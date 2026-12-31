@@ -289,6 +289,19 @@ describe("figures", () => {
     expect(renderToStaticMarkup(<NowCard figures={figures} />)).not.toContain("<h3")
   })
 
+  it.each([
+    [1, []],
+    [2, ["@md:grid-cols-2"]],
+    [3, ["@md:grid-cols-2", "@3xl:grid-cols-3"]],
+    [4, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-4"]],
+    [5, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-5"]],
+    [6, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-6"]],
+    [8, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-6"]],
+  ])("never has more columns than its %i figures", (count, columns) => {
+    const row = Array.from({ length: count }, (_, index) => ({ label: `Figure ${index}`, value: "1" }))
+    expect(renderToStaticMarkup(<FigureRow figures={row} />).match(/@\w+:grid-cols-\d/g) ?? []).toEqual(columns)
+  })
+
   it("links a figure only when it leads somewhere", () => {
     const markup = renderToStaticMarkup(<FigureRow figures={figures} />)
     expect(markup.match(/<a /g)).toHaveLength(1)

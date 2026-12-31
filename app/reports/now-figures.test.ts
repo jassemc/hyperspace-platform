@@ -4,7 +4,7 @@ import { memberTotals } from "@/app/community/members/totals"
 import { membershipTotals } from "@/app/community/memberships/totals"
 import { opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 import type { BookingStatsDto, MembershipStatsDto, MemberStatsDto, OpportunityStatsDto } from "@/lib/service/HsService"
-import { bookingsNow, fullestHourNow, opportunitiesNow, peopleNow } from "./now-figures"
+import { bookingsNow, fullestHourNow, opportunitiesNow, peopleNow, spaceNow } from "./now-figures"
 import type { FigureGroup, NowFigure } from "./report-card"
 
 const flat = (groups: FigureGroup[]) => groups.flatMap(({ figures }) => figures)
@@ -135,6 +135,20 @@ describe("fullestHourNow", () => {
     [null, "–", "could not be loaded"],
   ])("writes %o as %s", (space, value, note) =>
     expect(fullestHourNow(space)).toEqual({ label: "Fullest hour this month", value, note }))
+})
+
+describe("spaceNow", () => {
+  const space = { seats: 9, seatsSoldToday: 7, peakShareThisMonth: 1 }
+  const labels = (groups: FigureGroup[]) => groups.map(({ title, figures }) => [title, figures.map(({ label }) => label)])
+
+  it("keeps the open space and the bookings apart", () => {
+    const groups = spaceNow(space, bookingStats([]))
+    expect(labels(groups)).toEqual([
+      ["Open space", ["Seats sold today", "Fullest hour this month"]],
+      ["Bookings", bookingsNow(null).map(({ label }) => label)],
+    ])
+    expect(labels(spaceNow(null, null))).toEqual(labels(groups))
+  })
 })
 
 describe("bookingsNow", () => {
