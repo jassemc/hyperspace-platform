@@ -1188,6 +1188,32 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "changeMembershipPrice",
+      path: "/api/v1/memberships/${id}/price-change",
+      functionName: "changeMembershipPrice",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ChangePriceDto" },
+      responseType: "(PlanChangeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "previewMembershipPriceChange",
+      path: "/api/v1/memberships/${id}/price-change/preview",
+      functionName: "previewMembershipPriceChange",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ChangePriceDto" },
+      responseType: "(PlanChangeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "cancelMembership",
       path: "/api/v1/memberships/${id}/cancel",
       functionName: "cancelMembership",

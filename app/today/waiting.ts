@@ -12,9 +12,11 @@ export function quietFor(updatedAt: string, nowMs: number): string {
   return `quiet for ${days} ${days === 1 ? "day" : "days"}`
 }
 
-/** "then Full time, 300 TND HT a month" for a renewal that moves to another plan, else nothing. */
+/** "then Full time, 300 TND HT a month" for a renewal that moves to another plan, only the price when the plan stays. */
 export function thenPlan(planned: PlannedPlanChangeDto | null | undefined): string {
-  return planned ? `then ${planned.planName}, ${formatHt(planned.cycleNetHt)} ${cycleWords(planned.cycleMonths)}` : ""
+  if (!planned) return ""
+  const plan = planned.priceOnly ? "" : `${planned.planName}, `
+  return `then ${plan}${formatHt(planned.cycleNetHt)} ${cycleWords(planned.cycleMonths)}`
 }
 
 /** "10 January" for a plain calendar date, read as that date in every zone. */

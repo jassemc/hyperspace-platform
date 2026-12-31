@@ -21,6 +21,7 @@ import type {
   BookingQuoteRequestDto,
   CancelBookingDto,
   ChangePlanDto,
+  ChangePriceDto,
   CheckOutDto,
   CompanyStatsParams,
   ConfirmBookingDto,
@@ -493,6 +494,14 @@ export async function dropMembershipPlanChange(id: string, params?: RequestParam
 
 export async function previewMembershipPlanChange(id: string, data: ChangePlanDto, params?: RequestParams) {
   return hsService.api.previewMembershipPlanChange(id, data, params);
+}
+
+export async function changeMembershipPrice(id: string, data: ChangePriceDto, params?: RequestParams) {
+  return hsService.api.changeMembershipPrice(id, data, params);
+}
+
+export async function previewMembershipPriceChange(id: string, data: ChangePriceDto, params?: RequestParams) {
+  return hsService.api.previewMembershipPriceChange(id, data, params);
 }
 
 export async function cancelMembership(id: string, params?: RequestParams) {

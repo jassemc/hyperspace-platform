@@ -61,7 +61,8 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           )}
           {membership.plannedChange && (
             <p>
-              Then {membership.plannedChange.planName}, {formatPriceHt(membership.plannedChange.cycleNetHt)}{" "}
+              Then {!membership.plannedChange.priceOnly && `${membership.plannedChange.planName}, `}
+              {formatPriceHt(membership.plannedChange.cycleNetHt)}{" "}
               {cycleWords(membership.plannedChange.cycleMonths)}
             </p>
           )}

@@ -934,12 +934,12 @@ export interface PlanDto {
   extras: Array<ExtraDto>;
   /**
    * Resource-rate discounts every membership on this plan receives at booking
-   * (spec §5.3). Not contractual: editing them never triggers archive+clone.
+   * (spec §5.3). Read live: a change counts at once for everyone on the plan.
    */
   rateDiscounts: Array<DiscountDto>;
   /**
    * OfficeRnD "Active" column: memberships on this plan with no end date or
-   * ending today or later. 0 for a freshly created or cloned plan.
+   * ending today or later. 0 for a new plan.
    * @example 4
    */
   activeMemberships: number;
@@ -994,8 +994,7 @@ export interface CreatePlanDto {
   code?: string;
   kind: PlanKind;
   /**
-   * Sales grouping (website sections). Cosmetic — changing it never
-   * triggers archive+clone. Send null on PATCH to clear.
+   * Sales grouping (website sections). Send null on PATCH to clear.
    * @format uuid
    */
   categoryId?: string | null;
@@ -1018,7 +1017,6 @@ export interface CreatePlanDto {
   deposit?: number;
   /**
    * One-time joining fee, charged once at membership creation.
-   * Contractual: changing it on a plan in use archives+clones.
    * @default 0
    */
   setupFee?: number;
@@ -1048,8 +1046,7 @@ export interface UpdatePlanDto {
   code?: string;
   kind?: PlanKind;
   /**
-   * Sales grouping (website sections). Cosmetic — changing it never
-   * triggers archive+clone. Send null on PATCH to clear.
+   * Sales grouping (website sections). Send null on PATCH to clear.
    * @format uuid
    */
   categoryId?: string | null;
@@ -1072,7 +1069,6 @@ export interface UpdatePlanDto {
   deposit?: number;
   /**
    * One-time joining fee, charged once at membership creation.
-   * Contractual: changing it on a plan in use archives+clones.
    * @default 0
    */
   setupFee?: number;
@@ -2809,6 +2805,11 @@ export interface PlannedPlanChangeDto {
   cycleNetHt: number;
   /** @example 1 */
   cycleMonths: number;
+  /**
+   * Another price on the same plan, not a move to another one.
+   * @example false
+   */
+  priceOnly: boolean;
 }
 
 export type DayPassPayment = "not_invoiced" | "open" | "paid" | "refunded";
@@ -3074,6 +3075,15 @@ export interface ChangePlanDto {
    * @format uuid
    */
   discountId?: string;
+  startsFrom: PlanChangeStart;
+}
+
+export interface ChangePriceDto {
+  /**
+   * Per cycle, HT in dinars.
+   * @example 250
+   */
+  priceHt: number;
   startsFrom: PlanChangeStart;
 }
 
@@ -7450,7 +7460,7 @@ export interface PublicListResourcesParams {
    */
   resourceType?: string;
   /**
-   * Plan code from GET /public/plans (codes survive archive+clone). Unknown
+   * Plan code from GET /public/plans. Unknown
    * code = empty list.
    * @example "DAY_PASS"
    */
@@ -8186,10 +8196,10 @@ export namespace Api {
   }
 
   /**
-   * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+   * @description Changes the plan itself; its id stays. New terms are for new memberships: the existing ones keep the price, credits and extras of their snapshot, also at a renewal. Only rateDiscountIds counts at once for everyone on the plan. An archived plan is refused (409).
    * @tags Plans
    * @name UpdatePlan
-   * @summary Update a plan (archive+clone when in use)
+   * @summary Update a plan, sold or not
    * @request PATCH:/api/v1/plans/{id}
    * @secure
    * @response `200` `(PlanDto)` 200
@@ -10386,7 +10396,7 @@ export namespace Api {
    * @description Does nothing when none is planned.
    * @tags Memberships
    * @name DropMembershipPlanChange
-   * @summary Drop the change planned for the next renewal
+   * @summary Drop the change of plan or price planned for the next renewal
    * @request DELETE:/api/v1/memberships/{id}/plan-change
    * @secure
    * @response `204` `void` 204
@@ -10431,6 +10441,60 @@ export namespace Api {
     };
     export type RequestQuery = {};
     export type RequestBody = ChangePlanDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
+  }
+
+  /**
+   * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added.
+   * @tags Memberships
+   * @name ChangeMembershipPrice
+   * @summary Change the price of one membership
+   * @request POST:/api/v1/memberships/{id}/price-change
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace ChangeMembershipPrice {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePriceDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanChangeDto;
+  }
+
+  /**
+   * @description The same answer and refusals as the change. Saves nothing.
+   * @tags Memberships
+   * @name PreviewMembershipPriceChange
+   * @summary What a change of price would do
+   * @request POST:/api/v1/memberships/{id}/price-change/preview
+   * @secure
+   * @response `200` `(PlanChangeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanChangeDto`
+   */
+  export namespace PreviewMembershipPriceChange {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangePriceDto;
     export type RequestHeaders = {};
     export type ResponseBody = PlanChangeDto;
   }
@@ -12894,7 +12958,7 @@ export namespace Api {
        */
       resourceType?: string;
       /**
-       * Plan code from GET /public/plans (codes survive archive+clone). Unknown
+       * Plan code from GET /public/plans. Unknown
        * code = empty list.
        * @example "DAY_PASS"
        */
@@ -14144,11 +14208,11 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description ⚠ When price, VAT, deposit, kind/cycle, benefits or extras change on a plan that has memberships, the plan is ARCHIVED and an active clone carrying the changes is returned — the response then has a DIFFERENT id than the request. Existing memberships keep their snapshot of the archived terms. The clone takes over the rooms of the original and joins its active discounts. Cosmetic edits (name, description, hidden, cancellationDays, code) always edit in place. Archived plans are immutable (409).
+     * @description Changes the plan itself; its id stays. New terms are for new memberships: the existing ones keep the price, credits and extras of their snapshot, also at a renewal. Only rateDiscountIds counts at once for everyone on the plan. An archived plan is refused (409).
      *
      * @tags Plans
      * @name UpdatePlan
-     * @summary Update a plan (archive+clone when in use)
+     * @summary Update a plan, sold or not
      * @request PATCH:/api/v1/plans/{id}
      * @secure
      * @response `200` `(PlanDto)` 200
@@ -16074,7 +16138,7 @@ export class HsService<SecurityDataType extends unknown> {
      *
      * @tags Memberships
      * @name DropMembershipPlanChange
-     * @summary Drop the change planned for the next renewal
+     * @summary Drop the change of plan or price planned for the next renewal
      * @request DELETE:/api/v1/memberships/{id}/plan-change
      * @secure
      * @response `204` `void` 204
@@ -16115,6 +16179,64 @@ export class HsService<SecurityDataType extends unknown> {
     previewMembershipPlanChange: (id: string, data: ChangePlanDto, params: RequestParams = {}) =>
       this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
         path: `/api/v1/memberships/${id}/plan-change/preview`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added.
+     *
+     * @tags Memberships
+     * @name ChangeMembershipPrice
+     * @summary Change the price of one membership
+     * @request POST:/api/v1/memberships/{id}/price-change
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    changeMembershipPrice: (id: string, data: ChangePriceDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/price-change`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The same answer and refusals as the change. Saves nothing.
+     *
+     * @tags Memberships
+     * @name PreviewMembershipPriceChange
+     * @summary What a change of price would do
+     * @request POST:/api/v1/memberships/{id}/price-change/preview
+     * @secure
+     * @response `200` `(PlanChangeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanChangeDto`
+     */
+    previewMembershipPriceChange: (id: string, data: ChangePriceDto, params: RequestParams = {}) =>
+      this.http.request<PlanChangeDto, ResponseErrorDto | PlanChangeDto>({
+        path: `/api/v1/memberships/${id}/price-change/preview`,
         method: "POST",
         body: data,
         secure: true,

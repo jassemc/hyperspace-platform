@@ -15,11 +15,14 @@ import {
   resumeMembership,
   returnMembershipDeposit,
   changeMembershipPlan,
+  changeMembershipPrice,
   dropMembershipPlanChange,
   previewMembershipPlanChange,
+  previewMembershipPriceChange,
 } from "@/lib/service"
 import type {
   ChangePlanDto,
+  ChangePriceDto,
   CoverableBookingDto,
   CoverableBookingsQueryDto,
   CreateMembershipDto,
@@ -255,25 +258,42 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
 
 export type PlanChangeState = ActionState & { change?: PlanChangeDto }
 
-/** What a change of plan would do. Saves nothing. */
-export async function previewPlanChangeAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+async function previewed(answer: Promise<unknown>): Promise<PlanChangeState> {
   try {
-    return { success: true, change: await previewMembershipPlanChange(id, terms) }
+    return { success: true, change: (await answer) as PlanChangeDto }
   } catch (error) {
     return problem(error, "The change could not be worked out. Try again.")
   }
 }
 
-export async function changePlanAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+async function changed(answer: Promise<unknown>, fallback: string): Promise<PlanChangeState> {
   try {
-    const change = await changeMembershipPlan(id, terms)
+    const change = (await answer) as PlanChangeDto
     revalidate()
     revalidatePath("/billing/charges")
     revalidatePath("/billing/invoices")
     return { success: true, change }
   } catch (error) {
-    return problem(error, "The plan could not be changed.")
+    return problem(error, fallback)
   }
+}
+
+/** What a change of plan would do. Saves nothing. */
+export async function previewPlanChangeAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+  return previewed(previewMembershipPlanChange(id, terms))
+}
+
+export async function changePlanAction(id: string, terms: ChangePlanDto): Promise<PlanChangeState> {
+  return changed(changeMembershipPlan(id, terms), "The plan could not be changed.")
+}
+
+/** What a change of price would do. Saves nothing. */
+export async function previewPriceChangeAction(id: string, terms: ChangePriceDto): Promise<PlanChangeState> {
+  return previewed(previewMembershipPriceChange(id, terms))
+}
+
+export async function changePriceAction(id: string, terms: ChangePriceDto): Promise<PlanChangeState> {
+  return changed(changeMembershipPrice(id, terms), "The price could not be changed.")
 }
 
 export async function dropPlanChangeAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
