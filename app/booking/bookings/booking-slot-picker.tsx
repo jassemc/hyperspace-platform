@@ -86,6 +86,7 @@ export function BookingSlotPicker({
   onChange,
   excludeBookingId,
   reloadOn,
+  onProblem,
 }: Readonly<{
   resourceId: string
   timeZone: string
@@ -95,6 +96,8 @@ export function BookingSlotPicker({
   excludeBookingId?: string
   /** Reads the free times again when it changes. */
   reloadOn?: unknown
+  /** Hears what is wrong with the time, and null once nothing is. */
+  onProblem?: (problem: string | null) => void
 }>) {
   const today = todayIn(timeZone)
   const [typed, setTyped] = useState(false)
@@ -256,12 +259,14 @@ export function BookingSlotPicker({
       endsAt: toWallClock(slot.endUtc, timeZone),
     })
 
+  const problem = timeProblem(availability, value, timeZone)
+  useEffect(() => onProblem?.(problem), [problem, onProblem])
+
   if (!resourceId) {
     return <p className="mt-1 text-muted-foreground">Choose a room to see when it is free.</p>
   }
 
   const shownDay = date?.startsWith(month) ? date : null
-  const problem = timeProblem(availability, value, timeZone)
   const warning = problem ? null : timeWarning(availability, value, timeZone, today)
   const closedOn = (day: string) => availability?.days.find((entry) => entry.date === day)?.windows.length === 0
   const otherZone = Intl.DateTimeFormat().resolvedOptions().timeZone !== timeZone

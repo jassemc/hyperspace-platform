@@ -10,7 +10,7 @@ import { AddInvoiceForm } from "./invoices/add-invoice-form"
 
 const { dialog, plan, staff } = vi.hoisted(() => ({
   staff: { picks: null as SaleDocument | null },
-  dialog: { close: () => {} },
+  dialog: { close: () => {}, questions: null as ReactNode },
   plan: {
     id: "p-1", name: "Day pass", kind: "one_off", cycleMonths: null, priceHt: 100, vatRate: 19, deposit: 0, setupFee: 0, extras: [],
     benefits: [{ benefitType: "half_day", expiresAfterDays: 1 }],
@@ -52,8 +52,9 @@ vi.mock("@/app/community/memberships/use-quote", () => ({
 }))
 // The real dialog needs a browser. Only its summary is drawn: on a phone the questions can be on another tab.
 vi.mock("@/components/form/form-dialog", () => ({
-  FormDialog: ({ aside, onClose }: { aside: ReactNode; onClose: () => void }) => {
+  FormDialog: ({ aside, children, onClose }: { aside: ReactNode; children: ReactNode; onClose: () => void }) => {
     dialog.close = onClose
+    dialog.questions = children
     return <>{aside}</>
   },
 }))
@@ -92,6 +93,12 @@ describe("the summary on a phone", () => {
 })
 
 describe("New invoice", () => {
+  it.each(["ticket", "invoice"] as const)("says on a receipt only that the payment is recorded now: %s", (startsOn) => {
+    renderToStaticMarkup(<AddInvoiceForm isOpen onClose={() => {}} startsOn={startsOn} />)
+    const words = JSON.stringify(dialog.questions)
+    expect(words.includes("A receipt records the payment now. If the customer pays later, do not make it yet")).toBe(startsOn === "ticket")
+  })
+
   it("cannot be closed while it saves, or a refusal would be lost", () => {
     const onClose = vi.fn()
     saving(true)

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { bookingValue } from "@/app/booking/bookings/booking-value"
 import { CancelBookingAlert } from "@/app/booking/bookings/cancel-booking-alert"
 import { ConfirmBookingDialog } from "@/app/booking/bookings/confirm-booking-dialog"
+import { HoldLapsed } from "@/app/booking/bookings/hold-lapsed"
 import { useBookingMutations } from "@/app/booking/bookings/use-booking-mutations"
 import { Button } from "@/components/ui/button"
 import { formatPriceHt, formatRelativeTime } from "@/lib/format"
@@ -50,6 +51,7 @@ export function RequestAnswer({
           {requestWhen(booking, today, timeZone)}, {price}. Asked {formatRelativeTime(booking.createdAt, new Date(now))}.
           {Date.parse(booking.startsAt) <= now && <b> Start time has passed.</b>}
         </p>
+        <HoldLapsed booking={booking} now={new Date(now)} />
         {booking.notes && <p className="line-clamp-2">{booking.notes}</p>}
       </div>
       <div className="flex gap-2.5 max-md:w-full">

@@ -165,7 +165,7 @@ export function MembershipRowActions({
       <RenewMembershipAlert
         open={renewOpen}
         onOpenChange={setRenewOpen}
-        label={label}
+        membership={membership}
         pending={pending === "renew"}
         onConfirm={async () => {
           if (await renew()) setRenewOpen(false)

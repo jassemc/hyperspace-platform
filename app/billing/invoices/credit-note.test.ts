@@ -57,6 +57,10 @@ describe("what an invoice offers", () => {
     expect(canRecordPayment({ ...creditNote, status, refunded })).toBe(false)
   })
 
+  it("keeps an invoice with a payment on it from being voided", () => {
+    expect(canVoid({ ...invoice, paid: 10 })).toBe(false)
+  })
+
   it("keeps a credit note with a refund on it from being voided", () => {
     expect(canVoid(creditNote)).toBe(true)
     expect(canVoid(invoice)).toBe(true)
@@ -149,6 +153,14 @@ describe("the API's refusals", () => {
   it("has plain words for a credit note that cannot be voided", () => {
     expect(VOID_PROBLEMS.invoice_has_refunds).toMatch(/refund/)
   })
+
+  it("points to a credit note when a payment stands in the way of a void", () => {
+    expect(VOID_PROBLEMS.invoice_has_payments).toBe("This invoice has a payment on it, so it cannot be voided. Make a credit note instead.")
+  })
+
+  it.each(["invoice_already_void", "invoice_not_issued"])("has plain words for a void refused with %s", (code) =>
+    expect(VOID_PROBLEMS[code]).toMatch(/^[A-Z].*\.$/),
+  )
 })
 
 describe("a ticket of which something was taken back", () => {

@@ -10,6 +10,7 @@ import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
 import type { MemberDto, MemberSegment } from "@/lib/service/HsService"
 import { createMemberAction, updateMemberAction } from "./actions"
+import { memberGap } from "./member-gap"
 
 const SEGMENT_OPTIONS: { value: MemberSegment; label: string }[] = [
   { value: "student", label: "Student" },
@@ -72,6 +73,7 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField label="Phone" type="tel" placeholder="+216 22 123 456" autoComplete="off" {...field("phone")} />
             <TextField label="Email" type="email" autoComplete="off" {...field("email")} />
+            {!member && <p className="-mt-3 text-sm text-muted-foreground sm:col-span-2">A phone number or an email is needed.</p>}
             <SelectField label="Occupation" {...field("segment")}>
               <option value="">Not known</option>
               {SEGMENT_OPTIONS.map(({ value, label }) => (
@@ -129,7 +131,7 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
               { label: "Company", value: company?.title, empty: "On their own" },
             ]}
           />
-          <SaveBlock label={member ? "Save changes" : "Add person"} pending={pending} error={error} />
+          <SaveBlock label={member ? "Save changes" : "Add person"} pending={pending} missing={memberGap(about, !member)} error={error} />
         </>
       }
     >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { freeFrom, nextFreeDay, openTimes, timeProblem, timeWarning } from "./open-times"
+import { availabilityOf, freeFrom, nextFreeDay, openTimes, timeProblem, timeWarning, wholeMonth } from "./open-times"
 
 const days = [
   { date: "2027-01-04", windows: [{ open: "09:00", close: "12:00" }, { open: "14:15", close: "16:00" }] },
@@ -74,6 +74,53 @@ describe("timeProblem", () => {
     expect(on("03:00", "")).toBeNull()
     expect(timeProblem(null, { startsAt: "2027-01-04T10:00", endsAt: "2027-01-04T11:00" }, "UTC")).toBeNull()
     expect(timeProblem({ days, bookings }, null, "UTC")).toBeNull()
+  })
+})
+
+describe("wholeMonth", () => {
+  const open = { date: "2027-02-01", windows: [{ open: "09:00", close: "18:00" }] }
+
+  it("adds the days the API leaves out, because the room is closed then", () => {
+    const month = wholeMonth([open], "2027-02")
+    expect(month).toHaveLength(28)
+    expect(month[0]).toBe(open)
+    expect(month[6]).toEqual({ date: "2027-02-07", windows: [] })
+  })
+  it("marks a time on such a day, and still knows nothing of another month", () => {
+    const at = (day: string) =>
+      timeProblem({ days: wholeMonth([open], "2027-02"), bookings: [] }, { startsAt: `${day}T10:00`, endsAt: `${day}T11:00` }, "UTC")
+    expect(at("2027-02-07")).toBe("The room is closed that day. Choose another day.")
+    expect(at("2027-02-01")).toBeNull()
+    expect(at("2027-03-07")).toBeNull()
+  })
+})
+
+describe("availabilityOf", () => {
+  const answer = { resourceId: "r-1" }
+  it("is the answer about the room that is chosen", () => {
+    expect(availabilityOf(answer, "r-1")).toBe(answer)
+  })
+  it("is never that of the room chosen before", () => {
+    expect(availabilityOf(answer, "r-2")).toBeNull()
+    expect(availabilityOf(null, "r-1")).toBeNull()
+  })
+})
+
+describe("a room booked by the day", () => {
+  const month = wholeMonth(days, "2027-01")
+  const bookings = [{ startsAt: "2027-01-04T10:00:00Z", endsAt: "2027-01-04T11:00:00Z", status: "confirmed" as const }]
+  const on = (startsAt: string, endsAt: string) => timeProblem({ days: month, bookings, bookingMode: "daily" }, { startsAt, endsAt }, "UTC")
+
+  it("is not held to the opening hours", () => {
+    expect(on("2027-01-11T09:00", "2027-01-11T20:00")).toBeNull()
+  })
+  it("has to be open on each of the days", () => {
+    expect(on("2027-01-11T09:00", "2027-01-12T09:00")).toBeNull()
+    expect(on("2027-01-11T09:00", "2027-01-12T20:00")).toBe("The room is closed that day. Choose another day.")
+    expect(on("2027-01-10T09:00", "2027-01-10T20:00")).toBe("The room is closed that day. Choose another day.")
+  })
+  it("still cannot be booked twice", () => {
+    expect(on("2027-01-04T09:00", "2027-01-04T20:00")).toMatch(/^Already booked/)
   })
 })
 

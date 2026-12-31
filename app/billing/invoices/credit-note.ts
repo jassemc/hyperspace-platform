@@ -24,9 +24,9 @@ export const canRecordPayment = (invoice: Money): boolean =>
 export const canRecordRefund = (invoice: Money): boolean =>
   invoice.status === "sent" && isCreditNote(invoice) && owedBack(invoice) > 0
 
-/** Only an issued invoice is voided; a draft is discarded. A credit note with a refund on it stays: the money has left the till. */
-export const canVoid = ({ status, refunded }: Pick<InvoiceDto, "status" | "refunded">): boolean =>
-  status === "sent" && !(refunded > 0)
+/** Only an issued invoice is voided; a draft is discarded. One that took or gave back money stays: a credit note corrects it. */
+export const canVoid = ({ status, paid, refunded }: Pick<InvoiceDto, "status" | "paid" | "refunded">): boolean =>
+  status === "sent" && !(paid > 0) && !(refunded > 0)
 
 type Standing = Pick<InvoiceDto, "kind" | "status" | "totalTtc" | "replacedBy" | "takenBack">
 
@@ -99,4 +99,7 @@ export const REFUND_PROBLEMS: Record<string, string> = {
 /** The API's refusals for voiding, in the UI's words. */
 export const VOID_PROBLEMS: Record<string, string> = {
   invoice_has_refunds: "This credit note has a refund recorded on it, so it cannot be voided.",
+  invoice_has_payments: "This invoice has a payment on it, so it cannot be voided. Make a credit note instead.",
+  invoice_already_void: "This invoice is already void. Reload to see how it stands.",
+  invoice_not_issued: "A draft is discarded, not voided.",
 }

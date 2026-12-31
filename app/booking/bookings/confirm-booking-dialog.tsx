@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react"
 import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
+import { Notice } from "@/components/form/notice"
 import { SaveBlock } from "@/components/form/summary"
 import { getListDiscounts, getResource } from "@/lib/service"
 import type { BookingCreditChoiceDto, BookingDto, DiscountDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
+import { confirmWarning } from "./booking-rules"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { FreeReasonField, type FreeReasonChoice } from "./free-booking"
 import { liveFirstByCode } from "./discount-lookup"
@@ -41,6 +43,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
   const [requestedDiscountDetails, setRequestedDiscountDetails] = useState<DiscountDto | "not_found" | null>(
     null
   )
+  const warning = confirmWarning(booking)
   const customer = booking.member?.fullName || booking.company?.name || booking.title
 
   // Fetched once per mount (this dialog is only mounted while open, see
@@ -174,6 +177,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
           onBack={() => setQuestion(null)}
         />
       )}
+      {warning && <Notice>{warning}</Notice>}
       <CheckField name="isFree" checked={isFree} onChange={(event) => setIsFree(event.target.checked)}>
         It is free: no charge and no credits used
       </CheckField>

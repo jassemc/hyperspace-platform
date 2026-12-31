@@ -103,6 +103,12 @@ describe("the page of an invoice", () => {
     expect(html).not.toContain("Switch to receipt")
   })
 
+  it("says Overdue once the day to pay has passed, as the list does", async () => {
+    const html = await page({ ...invoice, dueAt: "2020-01-01" })
+    expect(html).toContain(">Overdue<")
+    expect(html).not.toContain(">Sent<")
+  })
+
   it("has the menu of the list, with the payment for staff and the void for an administrator", async () => {
     const html = await page(invoice)
     for (const words of ["Open actions for HS-2027-0042", "Record a payment", "Download PDF"]) expect(html).toContain(words)

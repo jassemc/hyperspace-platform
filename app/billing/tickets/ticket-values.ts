@@ -32,3 +32,12 @@ export const timbreOf = (stampDuty: number | undefined): { asked: boolean; amoun
 /** What an invoice comes to as a ticket, which has no timbre. */
 export const priceOnTicket = ({ totalTtc, stampDuty }: Pick<InvoiceDto, "totalTtc" | "stampDuty">): number =>
   Math.round((totalTtc - stampDuty) * 1000) / 1000
+
+const RECORDS_NOW = "A receipt records the payment now. If the customer pays later,"
+
+/** Beside a receipt that is about to be made from charges. */
+export const PAID_NOW_WORDS = `${RECORDS_NOW} do not make it yet: leave the charge to invoice, or keep the draft.`
+
+/** Before an invoice or a draft becomes a receipt. */
+export const switchPaidNowWords = ({ number }: Pick<InvoiceDto, "number">): string =>
+  `${RECORDS_NOW} keep the ${number ? "invoice" : "draft"} and switch it when they pay.`

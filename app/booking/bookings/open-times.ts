@@ -6,6 +6,18 @@ import type { SlotDraft } from "./slot-draft"
 
 const windowsOn = (days: DayWindows[] | undefined, date: string) => days?.find((day) => day.date === date)?.windows
 
+/** Every day of `month`. The API leaves out the days the room is closed: here they have no opening hours. */
+export function wholeMonth(days: DayWindows[], month: string): DayWindows[] {
+  const all: DayWindows[] = []
+  for (let date = `${month}-01`; date.startsWith(month); date = addDays(date, 1))
+    all.push(days.find((day) => day.date === date) ?? { date, windows: [] })
+  return all
+}
+
+/** What was loaded, unless it is about the room that was chosen before. */
+export const availabilityOf = <T extends { resourceId: string }>(loaded: T | null, resourceId: string): T | null =>
+  loaded?.resourceId === resourceId ? loaded : null
+
 /**
  * The times a booking can start or end at on `date`. All of them while the
  * hours are not known, or when it is closed: none would be left to correct.
@@ -37,20 +49,30 @@ function isOpen(windows: DayWindows["windows"], { startsAt, endsAt }: SlotDraft)
   return to !== null && windows.some(({ open, close }) => open <= from && to <= close)
 }
 
+/** The days a booking by the day pays for: one for each 24 hours begun. */
+function daysOf({ startsAt, endsAt }: SlotDraft): string[] {
+  const [first, from] = startsAt.split("T")
+  const days = [first]
+  for (let date = addDays(first, 1); `${date}T${from}` < endsAt; date = addDays(date, 1)) days.push(date)
+  return days
+}
+
 /**
  * Why the API would refuse a time: the room is closed or taken. Null when it
  * would not, while the time is half a pair, or the day is not known.
  */
 export function timeProblem(
-  availability: Pick<Availability, "days" | "bookings"> | null,
+  availability: (Pick<Availability, "days" | "bookings"> & Partial<Pick<Availability, "bookingMode">>) | null,
   time: SlotDraft | null,
   timeZone: string
 ): string | null {
   if (!time?.startsAt || !time.endsAt) return null
   const windows = windowsOn(availability?.days, time.startsAt.slice(0, 10))
   if (!availability || !windows) return null
-  if (windows.length === 0) return "The room is closed that day. Choose another day."
-  if (!isOpen(windows, time)) return `The room is open ${hoursText(windows)} that day.`
+  const daily = availability.bookingMode === "daily"
+  const dates = daily ? daysOf(time) : [time.startsAt.slice(0, 10)]
+  if (dates.some((date) => windowsOn(availability.days, date)?.length === 0)) return "The room is closed that day. Choose another day."
+  if (!daily && !isOpen(windows, time)) return `The room is open ${hoursText(windows)} that day.`
 
   const clash = availability.bookings
     .map(({ startsAt, endsAt, status, blocked }) => ({ from: toWallClock(startsAt, timeZone), to: toWallClock(endsAt, timeZone), status, blocked }))

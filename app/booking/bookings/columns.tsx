@@ -10,6 +10,7 @@ import { bookingPrice } from "./booking-price"
 import { BookingRowActions } from "./booking-row-actions"
 import { BOOKING_STATUS_TONES, BOOKING_STATUS_LABELS } from "./booking-status"
 import { bookingWhen } from "./booking-when"
+import { HoldLapsed } from "./hold-lapsed"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
@@ -104,9 +105,12 @@ export const createColumns = ({
     cell: ({ row }) => {
       const { status } = row.original
       return (
-        <StatusTag tone={BOOKING_STATUS_TONES[status] ?? "off"}>
-          {BOOKING_STATUS_LABELS[status] ?? formatEnumLabel(status)}
-        </StatusTag>
+        <span className="flex flex-col items-start gap-1 text-muted-foreground @max-2xl:items-end">
+          <StatusTag tone={BOOKING_STATUS_TONES[status] ?? "off"}>
+            {BOOKING_STATUS_LABELS[status] ?? formatEnumLabel(status)}
+          </StatusTag>
+          <HoldLapsed booking={row.original} />
+        </span>
       )
     },
   },
