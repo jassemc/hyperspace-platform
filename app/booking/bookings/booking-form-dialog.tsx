@@ -75,6 +75,8 @@ function BookingForm({
   const [timeWrong, setTimeWrong] = useState<string | null>(null)
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
   const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
+  // Said beside the price when a larger one wins.
+  const [discountCode, setDiscountCode] = useState<string>()
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))
@@ -134,7 +136,7 @@ function BookingForm({
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
     if (!answer.result.success) return { state: "refused", message: messageFor(answer.result, "This booking is not possible.") }
-    return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree) }
+    return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree, discountId ? discountCode : undefined) }
   }
 
   const iso = (wallClock: string) =>
@@ -296,7 +298,10 @@ function BookingForm({
         <BookingDiscount
           room={room}
           value={discountId}
-          onChange={setDiscountId}
+          onChange={(id, code) => {
+            setDiscountId(id)
+            setDiscountCode(code)
+          }}
           editing={editing}
           initialDiscountId={editingBooking?.discount?.discountId ?? ""}
           initialDiscountSnapshot={editingBooking?.discount ?? null}

@@ -20,7 +20,7 @@ export function BookingDiscount({
 }: Readonly<{
   room: ResourceDto | undefined
   value: string
-  onChange: (discountId: string) => void
+  onChange: (discountId: string, code?: string) => void
   editing: boolean
   /** The discount already on the booking, or "". */
   initialDiscountId: string
@@ -130,7 +130,7 @@ export function BookingDiscount({
           id="discountId"
           name="discountId"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(e.target.value, eligibleDiscounts.find(({ id }) => id === e.target.value)?.code)}
           disabled={!room}
           className="h-11 md:text-base"
         >
