@@ -67,7 +67,10 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
   const { save, pending, error } = useFormSave<ActionState>({
     action: plan ? updatePlanAction : createPlanAction,
     done: plan ? "Plan saved" : "Plan added",
-    problems: { plan_archived: "This plan is no longer sold, so it cannot be changed. Sell it again first." },
+    problems: {
+      plan_archived: "This plan is no longer sold, so it cannot be changed. Sell it again first.",
+      plan_code_taken: "Another plan already has this code.",
+    },
     fallback: "The plan could not be saved.",
     onClose,
   })
