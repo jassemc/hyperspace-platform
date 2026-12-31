@@ -3,7 +3,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { referenceField, type RefundMethod } from "@/app/billing/invoices/payment-methods"
+import { REFERENCE_LENGTH, referenceField, type RefundMethod } from "@/app/billing/invoices/payment-methods"
 import { DESK_METHODS } from "@/components/form/document"
 import { SelectField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -116,6 +116,7 @@ export function DocumentDialog({
               name="reference"
               {...referenceField(method)}
               value={reference}
+              maxLength={REFERENCE_LENGTH}
               onChange={(event) => setReference(event.target.value)}
             />
           )}

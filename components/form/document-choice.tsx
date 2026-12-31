@@ -1,5 +1,6 @@
 "use client"
 
+import { REFERENCE_LENGTH } from "@/app/billing/invoices/payment-methods"
 import { DESK_METHODS, methodFor, type DeskMethod, type SaleDocument } from "./document"
 import { Choices, SelectField, TextField, type Choice } from "./fields"
 
@@ -83,6 +84,7 @@ export function DocumentChoice({
               label="Reference"
               hint="The number of the transfer or the receipt."
               value={reference}
+              maxLength={REFERENCE_LENGTH}
               onChange={(event) => onReferenceChange(event.target.value)}
             />
           )}

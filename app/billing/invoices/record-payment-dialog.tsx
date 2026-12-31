@@ -9,7 +9,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { businessToday, formatSum } from "@/lib/format"
 import type { PaymentMethod } from "@/lib/service/HsService"
 import { recordPaymentAction } from "./actions"
-import { missingCertificate, paidAtOf, PAYMENT_METHODS, referenceField, startPayment, withMethod } from "./payment-methods"
+import { missingCertificate, paidAtOf, PAYMENT_METHODS, REFERENCE_LENGTH, referenceField, startPayment, withMethod } from "./payment-methods"
 
 /** The API's refusals for a payment, in the UI's words. */
 const PAYMENT_PROBLEMS: Record<string, string> = {
@@ -114,6 +114,7 @@ export function RecordPaymentDialog({
         name="reference"
         {...referenceField(method)}
         value={reference}
+        maxLength={REFERENCE_LENGTH}
         onChange={(event) => setFields({ ...fields, reference: event.target.value })}
       />
       {method === "withholding" && (

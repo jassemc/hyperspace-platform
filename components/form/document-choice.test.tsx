@@ -29,6 +29,11 @@ describe("DocumentChoice", () => {
     expect(posted(html)[0]).toContain('value="ticket"')
   })
 
+  it("takes no longer reference than the API does: a pass is sold before it is paid", () => {
+    const field = draw({ value: "ticket", method: "virement" }).match(/<input[^>]*name="reference"[^>]*>/)?.[0]
+    expect(field).toContain('maxLength="255"')
+  })
+
   it("asks nothing when one document is offered, and still posts it", () => {
     const html = draw({ offered: ["invoice"] })
     expect(html).not.toContain('type="radio"')
