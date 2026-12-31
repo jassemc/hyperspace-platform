@@ -2619,11 +2619,13 @@ export interface TicketReportDto {
 
 export interface CreateTicketDto {
   /**
-   * The person billed; a company always gets an invoice.
+   * Customer: exactly one of memberId / companyId.
    * @format uuid
    */
-  memberId: string;
-  /** The charges to bill, all of this person; at least one. */
+  memberId?: string;
+  /** @format uuid */
+  companyId?: string;
+  /** The charges to bill, all of this customer; at least one. */
   chargeIds: Array<string>;
   /** How the money was paid, or given back when the total is negative; `withholding` is not a way to pay a ticket. */
   method: RefundMethod;

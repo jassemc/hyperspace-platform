@@ -4,7 +4,7 @@ import { refreshBilling, unsureAfter } from "@/app/billing/refresh"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, quoteDocument, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
-import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, DocumentQuoteDto, PaymentMethod, QuoteDocumentDto } from "@/lib/service/HsService"
+import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, CreateTicketDto, DocumentQuoteDto, PaymentMethod, QuoteDocumentDto } from "@/lib/service/HsService"
 import { REFUND_METHODS } from "./payment-methods"
 
 export type PaymentState = ActionState & {
@@ -16,13 +16,12 @@ export type PaymentState = ActionState & {
 export type CreatedState = PaymentState & { dueAt?: string; ticket?: boolean }
 
 /** A ticket is paid as it is made, so without a clear answer staff have to look before they take money again. */
-async function createPaidTicket(memberId: string | undefined, chargeIds: string[], formData: FormData): Promise<CreatedState> {
+async function createPaidTicket(payer: Pick<CreateTicketDto, "memberId" | "companyId">, chargeIds: string[], formData: FormData): Promise<CreatedState> {
   const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
-  if (!memberId) return { success: false, error: "A ticket is for a person. Choose an invoice." }
   if (!method) return { success: false, error: "Choose how it is paid." }
 
   try {
-    await createTicket({ memberId, chargeIds, method, reference: text(formData, "reference") })
+    await createTicket({ ...payer, chargeIds, method, reference: text(formData, "reference") })
     refreshBilling()
     return { success: true, ticket: true }
   } catch (error) {
@@ -54,7 +53,7 @@ export async function createInvoiceAction(
 
     if (!memberId && !companyId) return { success: false, error: "Choose a person or a company" }
     if (memberId && companyId) {
-      return { success: false, error: "An invoice is billed to a person or a company, not both" }
+      return { success: false, error: "Choose a person or a company, not both" }
     }
 
     const chargeIds = formData.getAll("chargeIds").map(String).filter(Boolean)
@@ -62,7 +61,7 @@ export async function createInvoiceAction(
       return { success: false, error: "Select at least one charge to invoice" }
     }
 
-    if (text(formData, "document") === "ticket") return await createPaidTicket(memberId, chargeIds, formData)
+    if (text(formData, "document") === "ticket") return await createPaidTicket({ memberId, companyId }, chargeIds, formData)
 
     const data: CreateInvoiceDto = {
       memberId,

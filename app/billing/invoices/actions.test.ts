@@ -151,8 +151,14 @@ describe("createInvoiceAction with a ticket", () => {
     expect(createInvoice).not.toHaveBeenCalled()
   })
 
+  it("bills a company too", async () => {
+    vi.mocked(createTicket).mockResolvedValue({} as never)
+    expect(await createInvoiceAction({}, ticket({ companyId: "co1", method: "cash" }))).toEqual({ success: true, ticket: true })
+    expect(createTicket).toHaveBeenCalledExactlyOnceWith({ companyId: "co1", chargeIds: ["c1", "c2"], method: "cash" })
+  })
+
   it.each([
-    [{ companyId: "co1", method: "cash" }, "A ticket is for a person. Choose an invoice."],
+    [{ memberId: "m1", companyId: "co1", method: "cash" }, "Choose a person or a company, not both"],
     [{ memberId: "m1" }, "Choose how it is paid."],
     [{ memberId: "m1", method: "withholding" }, "Choose how it is paid."],
   ])("refuses %j before anything is sent", async (fields, error) => {

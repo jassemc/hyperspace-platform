@@ -79,8 +79,15 @@ describe("createMembershipAction", () => {
   })
 
   it.each([
-    ["a company pays", { companyId: "co-1", method: "cash" }, "A ticket is for a person. Choose an invoice."],
-    ["a company pays for a seat", { ...SEAT, billTo: "company", method: "cash" }, "A ticket is for a person. Choose an invoice."],
+    ["buys", { companyId: "co-1" }],
+    ["pays for a seat", { ...SEAT, billTo: "company" }],
+  ])("gives a company that %s a ticket", async (_, fields) => {
+    await createMembershipAction({}, form({ ...(fields as Record<string, string>), document: "ticket", method: "cash" }))
+    expect(createTicket).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ companyId: "co-1", memberId: undefined }))
+    expect(createInvoice).not.toHaveBeenCalled()
+  })
+
+  it.each([
     ["nobody said how it is paid", { ...PERSON, method: "" }, "Choose how it is paid."],
     ["tax is withheld", { ...PERSON, method: "withholding" }, "Choose how it is paid."],
   ])("creates nothing on a ticket when %s", async (_, fields, error) => {

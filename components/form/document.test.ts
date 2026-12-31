@@ -2,26 +2,21 @@ import { describe, expect, it } from "vitest"
 import { answersFor, currentDocument, documentsFor, documentText, methodFor, paidNowText, startAnswers, startDocument, withMethod } from "./document"
 
 describe("documentsFor", () => {
-  it("offers a person everything", () => {
-    expect(documentsFor({ customer: "person", total: 100, later: true })).toEqual(["later", "invoice", "ticket"])
-    expect(documentsFor({ customer: "person", total: 100, later: false })).toEqual(["invoice", "ticket"])
+  it("offers everything", () => {
+    expect(documentsFor({ total: 100, later: true })).toEqual(["later", "invoice", "ticket"])
+    expect(documentsFor({ total: 100, later: false })).toEqual(["invoice", "ticket"])
   })
 
   it("offers a ticket for a refund too", () => {
-    expect(documentsFor({ customer: "person", total: -100, later: false })).toContain("ticket")
+    expect(documentsFor({ total: -100, later: false })).toContain("ticket")
   })
 
-  it("never offers a company a ticket", () => {
-    expect(documentsFor({ customer: "company", total: 100, later: true })).toEqual(["later", "invoice"])
-    expect(documentsFor({ customer: "company", total: 100, later: false })).toEqual(["invoice"])
-  })
-
-  it("offers no ticket before a customer is chosen", () => {
-    expect(documentsFor({ customer: null, total: 100, later: true })).toEqual(["later", "invoice"])
+  it("offers a ticket while the total is not known yet", () => {
+    expect(documentsFor({ total: null, later: true })).toEqual(["later", "invoice", "ticket"])
   })
 
   it.each([0, 0.1 + 0.2 - 0.3])("offers no ticket for a total of %d", (total) => {
-    expect(documentsFor({ customer: "person", total, later: true })).toEqual(["later", "invoice"])
+    expect(documentsFor({ total, later: true })).toEqual(["later", "invoice"])
   })
 })
 
@@ -37,19 +32,17 @@ describe("startDocument", () => {
 })
 
 describe("currentDocument", () => {
-  const person = documentsFor({ customer: "person", total: 100, later: false })
+  const paid = documentsFor({ total: 100, later: false })
 
   it("is what staff chose", () => {
-    expect(currentDocument(null, person)).toBe("invoice")
-    expect(currentDocument("ticket", person)).toBe("ticket")
-    expect(currentDocument("invoice", person)).toBe("invoice")
+    expect(currentDocument(null, paid)).toBe("invoice")
+    expect(currentDocument("ticket", paid)).toBe("ticket")
+    expect(currentDocument("invoice", paid)).toBe("invoice")
   })
 
   it("falls back when the choice is no longer offered", () => {
-    const company = documentsFor({ customer: "company", total: 100, later: false })
-    expect(currentDocument("ticket", company)).toBe("invoice")
-    const free = documentsFor({ customer: "person", total: 0, later: true })
-    expect(currentDocument("ticket", free)).toBe("later")
+    expect(currentDocument("ticket", documentsFor({ total: 0, later: false }))).toBe("invoice")
+    expect(currentDocument("ticket", documentsFor({ total: 0, later: true }))).toBe("later")
   })
 })
 
@@ -67,11 +60,15 @@ describe("methodFor", () => {
 })
 
 describe("the answers about one payer", () => {
-  const offered = documentsFor({ customer: "person", total: 100, later: false })
+  const offered = documentsFor({ total: 100, later: false })
   const given = { payerId: "m-1", picked: "invoice", method: "card", reference: "R-1" } as const
 
   it("stay while it is the same payer, also when a new person gets another name", () => {
     expect(answersFor(given, "m-1")).toBe(given)
+  })
+
+  it("stay when they were given before the payer was chosen", () => {
+    expect(answersFor({ ...given, payerId: undefined }, "co-1")).toEqual({ ...given, payerId: "co-1" })
   })
 
   it("start again for somebody else, or for nobody", () => {

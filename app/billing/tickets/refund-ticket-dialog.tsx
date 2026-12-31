@@ -25,7 +25,7 @@ export function RefundTicketDialog({ ticket, onClose }: Readonly<{ ticket: Invoi
       action={refundTicketAction}
       problems={REFUND_TICKET_PROBLEMS}
       fallback="The ticket could not be refunded."
-      unsureText={`Could not confirm the refund of ${label}. Look for a refund ticket of this person before you try again.`}
+      unsureText={`Could not confirm the refund of ${label}. Look for a refund ticket of this customer before you try again.`}
       onDone={({ id, number }) =>
         toast.success(number ? `${label} refunded with ${number}` : `${label} refunded`, {
           duration: 15_000,
