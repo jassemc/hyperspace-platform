@@ -12,13 +12,12 @@ import { useList } from "@/components/form/use-list"
 import { longDate } from "@/components/record/account"
 import { businessToday } from "@/lib/format"
 import { getMembership } from "@/lib/service"
-import type { ChangePlanDto, MembershipDto } from "@/lib/service/HsService"
+import type { MembershipDto } from "@/lib/service/HsService"
 import { changePlanAction, previewPlanChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
 import { HeldDiscounts } from "./held-discounts"
-import { agreedAmount } from "./quote-price"
 import { membershipSnapshot } from "./membership-snapshot"
-import { heldDiscounts, keptBeside, planChangeCredits } from "./plan-change"
+import { billBlocker, heldDiscounts, keptBeside, planChangeCredits, planChangeTerms } from "./plan-change"
 import { useChosenDiscounts } from "./use-chosen-discounts"
 import { usePlanPicker } from "./use-plan-picker"
 import { useTermsChange } from "./use-terms-change"
@@ -41,7 +40,6 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "" })
   const { whole, loading, failed } = useWithBill(membership)
   const held = plan ? heldDiscounts(whole, { planId: plan.id, startsFrom, unticked }) : []
-  const billUnread = failed && plan !== undefined && startsFrom === "now"
   const kept = keptBeside(held, startsFrom, membership.nextRenewalAt)
   const discounts = useChosenDiscounts({
     plan,
@@ -50,20 +48,8 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
     taken: kept.taken,
   })
 
-  // Extras belong to a plan: one the plan does not have never counts.
   const offered = plan?.extras ?? []
-  const terms: ChangePlanDto | null =
-    plan && startsFrom
-      ? {
-          planId: plan.id,
-          startsFrom,
-          extraIds: offered.filter(({ id }) => extraIds.includes(id)).map(({ id }) => id),
-          discounts: discounts.given,
-          removeDiscountIds: held.filter(({ ticked }) => !ticked).map(({ discount }) => discount.id),
-          priceHt: agreedAmount(agreed.priceHt),
-          deposit: agreedAmount(agreed.deposit),
-        }
-      : null
+  const terms = planChangeTerms({ plan, startsFrom, extraIds, given: discounts.given, held, agreed })
   const { change, bill, blocked, pending, error, submit, close } = useTermsChange({
     membershipId: membership.id,
     terms,
@@ -78,9 +64,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
   const missing = () => {
     if (!plan) return "Choose a plan."
     if (!startsFrom) return "Choose when the change counts."
-    if (discounts.problem) return discounts.problem
-    if (loading && startsFrom === "now") return "Loading the discounts…"
-    return blocked
+    return billBlocker(startsFrom, { loading, failed }) ?? discounts.problem ?? blocked
   }
 
   const agree = (field: keyof typeof agreed) => ({
@@ -143,10 +127,9 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
           </div>
         </FormSection>
       )}
-      {(held.length > 0 || billUnread) && (
+      {held.length > 0 && (
         <HeldDiscounts
           rows={held}
-          failed={billUnread}
           onTick={(id, ticked) => setUnticked(ticked ? unticked.filter((other) => other !== id) : [...unticked, id])}
         />
       )}

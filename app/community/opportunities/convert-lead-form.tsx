@@ -58,6 +58,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const plan = plans.items?.[0]
   const discounts = useChosenDiscounts({
     plan,
+    planState: plan ? "chosen" : plans.failed ? "failed" : "loading",
     firstDay: startsAt,
     start: (offered) => startingDiscounts(offered, { theirCode, offerCode }),
   })

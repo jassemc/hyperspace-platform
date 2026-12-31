@@ -10,6 +10,34 @@ export interface ChosenDiscount {
 /** One a membership keeps, beside those that are given. */
 export type KeptDiscount = Pick<MembershipDiscountDto, "discountId" | "code" | "kind" | "combinable">
 
+/** What the list of chosen discounts says about itself, or null. */
+export function discountsMessage({
+  plan,
+  loading,
+  failed,
+  offered,
+  taken,
+  chosen,
+  problem,
+}: {
+  /** "none" where staff still have to choose it. */
+  plan: "chosen" | "none" | "loading" | "failed"
+  loading: boolean
+  failed: boolean
+  /** How many there are of each. */
+  offered: number
+  taken: number
+  chosen: number
+  problem: string | null
+}): string | null {
+  if (failed) return "The discounts could not be loaded. Close the form and open it again to use one."
+  if (plan === "failed") return "The plan could not be loaded. Close the form and open it again to give a discount."
+  if (plan === "none") return "Choose a plan first."
+  if (loading || plan === "loading") return "Loading…"
+  if (offered === 0) return `There is no ${taken > 0 ? "other " : ""}discount for this plan.`
+  return chosen === 0 ? "None yet." : problem
+}
+
 /** Why these cannot be given together, or null. The API refuses the same. */
 export function discountsProblem(
   offered: DiscountDto[],

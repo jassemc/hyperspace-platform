@@ -11,6 +11,9 @@ describe("withDiscountWords", () => {
       "STUDENT cannot be used for this membership. Take it off and try again."
     )
   })
+  it("asks for another day when the last day is over", () => {
+    expect(said("discount_not_eligible", 'The last day of discount "STUDENT" is over')).toBe("The last day of STUDENT is over. Choose a later one.")
+  })
   it("has a sentence when the answer names none", () => {
     expect(said("discounts_not_combinable", "x")).toBe("These discounts cannot be combined.")
     expect(said("discount_not_eligible", "x")).toBe("One of the discounts cannot be used for this membership. Take it off and try again.")

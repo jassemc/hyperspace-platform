@@ -5485,7 +5485,7 @@ export interface UpdateExpenseCategoryDto {
 
 export interface RevenueBucketDto {
   /**
-   * Month ('2026-07') or plan name ('Part time') / charge-kind bucket.
+   * Month ('2026-07'), day ('2026-07-05') or plan name ('Part time') / charge-kind bucket.
    * @example "2026-07"
    */
   bucket: string;
@@ -7616,7 +7616,7 @@ export interface AnalyticsRevenueParams {
    */
   to: string;
   /** @default "month" */
-  groupBy?: "month" | "plan";
+  groupBy?: "month" | "day" | "plan";
 }
 
 export interface AnalyticsReceivedParams {
@@ -7632,6 +7632,11 @@ export interface AnalyticsReceivedParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsIncomeParams {
@@ -7647,6 +7652,11 @@ export interface AnalyticsIncomeParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsCollectionParams {
@@ -7677,6 +7687,11 @@ export interface AnalyticsRunningCostsParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsExpensesParams {
@@ -7716,6 +7731,11 @@ export interface AnalyticsMembershipMovementParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsQuietMembersParams {
@@ -7741,6 +7761,11 @@ export interface AnalyticsOpportunitiesParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsOpenSpaceParams {
@@ -7786,6 +7811,11 @@ export interface AnalyticsTrialDaysParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface AnalyticsDayPassesParams {
@@ -7801,6 +7831,11 @@ export interface AnalyticsDayPassesParams {
    * @example "2026-12-25"
    */
   to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
 }
 
 export interface GetExpectedTodayParams {
@@ -10800,7 +10835,7 @@ export namespace Api {
   }
 
   /**
-   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on.
+   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
    * @tags Memberships
    * @name ChangeMembershipPlan
    * @summary Move a membership to another plan
@@ -12841,7 +12876,7 @@ export namespace Api {
    * @description HT/VAT/TTC sums in dinars (TND). group_by=plan buckets membership-linked charges by the name their plan has today; other charges by kind. `deposit` charges are left out: a deposit may have to be given back.
    * @tags Analytics
    * @name AnalyticsRevenue
-   * @summary Revenue by month or plan (accrual over charges)
+   * @summary Revenue by month, day or plan (accrual over charges)
    * @request GET:/api/v1/analytics/revenue
    * @secure
    * @response `200` `Array<RevenueBucketDto>` 200
@@ -12868,7 +12903,7 @@ export namespace Api {
        */
       to: string;
       /** @default "month" */
-      groupBy?: "month" | "plan";
+      groupBy?: "month" | "day" | "plan";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -12905,6 +12940,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -12941,6 +12981,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -13013,6 +13058,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -13115,6 +13165,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -13182,6 +13237,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -13290,6 +13350,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -13326,6 +13391,11 @@ export namespace Api {
        * @example "2026-12-25"
        */
       to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -16702,7 +16772,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on.
+     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
      *
      * @tags Memberships
      * @name ChangeMembershipPlan
@@ -18565,7 +18635,7 @@ export class HsService<SecurityDataType extends unknown> {
      *
      * @tags Analytics
      * @name AnalyticsRevenue
-     * @summary Revenue by month or plan (accrual over charges)
+     * @summary Revenue by month, day or plan (accrual over charges)
      * @request GET:/api/v1/analytics/revenue
      * @secure
      * @response `200` `Array<RevenueBucketDto>` 200

@@ -6,15 +6,12 @@ import type { HeldDiscount } from "./plan-change"
 /** The discounts a membership has, each kept with its new plan or not. */
 export function HeldDiscounts({
   rows,
-  failed,
   onTick,
-}: Readonly<{ rows: HeldDiscount[]; failed: boolean; onTick: (id: string, ticked: boolean) => void }>) {
+}: Readonly<{ rows: HeldDiscount[]; onTick: (id: string, ticked: boolean) => void }>) {
   return (
     <FormSection
       title="Discounts it has"
       hint={rows.some(({ locked }) => !locked) ? "Untick one to end it with this change." : null}
-      failed={failed}
-      message={failed ? "Those on the current bill only could not be loaded, so they stay." : null}
     >
       <ul className="mt-2">
         {rows.map(({ discount, detail, ticked, locked }) => (

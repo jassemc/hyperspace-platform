@@ -1,7 +1,8 @@
 import { sentence } from "@/components/record/account"
 import { formatCalendarDate, formatHt, formatSum } from "@/lib/format"
-import type { ChangePlanDto, MembershipDiscountDto, MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
+import type { ChangePlanDto, GivenDiscountDto, MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
 import { membershipSnapshot } from "./membership-snapshot"
+import { agreedAmount } from "./quote-price"
 
 /** Why this membership cannot get another plan or price; null when it can. */
 export function planChangeBlocker(membership: MembershipDto): string | null {
@@ -115,6 +116,43 @@ export function keptBeside(held: HeldDiscount[], startsFrom: ChangePlanDto["star
     rows: kept.map(({ discount }) => discount),
     // Free time can be earned twice.
     taken: kept.flatMap(({ onBillOnly, discount: { discountId, freeCount } }) => (discountId && !freeCount && !onBillOnly ? [discountId] : [])),
+  }
+}
+
+/** Why a change now cannot be saved: one on the current bill may have to go, so that bill must be read first. */
+export function billBlocker(startsFrom: ChangePlanDto["startsFrom"] | "", { loading, failed }: { loading: boolean; failed: boolean }): string | null {
+  if (startsFrom !== "now") return null
+  if (failed) return "What is on the current bill could not be loaded. Close the form and open it again."
+  return loading ? "Loading the discounts…" : null
+}
+
+/** The answers of the form as the API takes them; null until all is chosen. */
+export function planChangeTerms({
+  plan,
+  startsFrom,
+  extraIds,
+  given,
+  held,
+  agreed,
+}: {
+  plan: Pick<PlanDto, "id" | "extras"> | undefined
+  startsFrom: ChangePlanDto["startsFrom"] | ""
+  extraIds: string[]
+  given: GivenDiscountDto[]
+  held: HeldDiscount[]
+  agreed: { priceHt: string; deposit: string }
+}): ChangePlanDto | null {
+  if (!plan || !startsFrom) return null
+  return {
+    planId: plan.id,
+    startsFrom,
+    // Extras belong to a plan: one the plan does not have never counts.
+    extraIds: (plan.extras ?? []).filter(({ id }) => extraIds.includes(id)).map(({ id }) => id),
+    // Always both, even empty: without them the API ends every discount the membership has.
+    discounts: given,
+    removeDiscountIds: held.filter(({ ticked }) => !ticked).map(({ discount }) => discount.id),
+    priceHt: agreedAmount(agreed.priceHt),
+    deposit: agreedAmount(agreed.deposit),
   }
 }
 

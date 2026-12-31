@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DiscountDto } from "@/lib/service/HsService"
-import { discountsProblem, givenDiscounts, postedDiscounts } from "./chosen-discounts"
+import { discountsMessage, discountsProblem, givenDiscounts, postedDiscounts } from "./chosen-discounts"
 
 const discount = (code: string, over: Partial<DiscountDto> = {}) =>
   ({ id: code.toLowerCase(), code, name: code, kind: "plan", percentOff: 20, combinable: true, ...over }) as DiscountDto
@@ -11,6 +11,28 @@ const rooms = discount("ROOM10", { kind: "resource_rate" })
 const offered = [student, summer, week, rooms]
 const choose = (...codes: string[]) => codes.map((code) => ({ discountId: code.toLowerCase(), lastDay: "" }))
 const kept = (from: DiscountDto) => ({ ...from, discountId: from.id })
+
+describe("discountsMessage", () => {
+  const said = (over: Partial<Parameters<typeof discountsMessage>[0]> = {}) =>
+    discountsMessage({ plan: "chosen", loading: false, failed: false, offered: 2, taken: 0, chosen: 0, problem: null, ...over })
+
+  it("asks for a plan only where one can be chosen", () => {
+    expect(said({ plan: "none" })).toBe("Choose a plan first.")
+    expect(said({ plan: "loading" })).toBe("Loading…")
+    expect(said({ plan: "failed" })).toBe("The plan could not be loaded. Close the form and open it again to give a discount.")
+  })
+  it("says why there is nothing to choose", () => {
+    expect(said({ failed: true })).toBe("The discounts could not be loaded. Close the form and open it again to use one.")
+    expect(said({ loading: true })).toBe("Loading…")
+    expect(said({ offered: 0 })).toBe("There is no discount for this plan.")
+    expect(said({ offered: 0, taken: 1 })).toBe("There is no other discount for this plan.")
+  })
+  it("then says what is wrong with those chosen", () => {
+    expect(said()).toBe("None yet.")
+    expect(said({ chosen: 1 })).toBeNull()
+    expect(said({ chosen: 1, problem: "x" })).toBe("x")
+  })
+})
 
 describe("discountsProblem", () => {
   it("names both when one cannot be combined, whichever came first", () => {

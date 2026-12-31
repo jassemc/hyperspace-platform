@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { formatHt, formatSum } from "@/lib/format"
-import type { MembershipDiscountDto, MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
-import { heldDiscounts, keptBeside, planChangeBill, planChangeBlocker, planChangeCredits } from "./plan-change"
+import type { MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
+import { billBlocker, heldDiscounts, keptBeside, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
 
 const change = (over: Partial<PlanChangeDto>): PlanChangeDto =>
   ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, invoicedHt: 0, totalHt: 300, lines: [], credits: [], ...over }) as PlanChangeDto
@@ -119,6 +119,43 @@ describe("heldDiscounts", () => {
 
   it("reads a membership that came without its bill", () => {
     expect(heldDiscounts({ ...membership, runningBillDiscounts: undefined }, now)).toHaveLength(3)
+  })
+
+  describe("in the terms that are sent", () => {
+    const answers = { plan: { id: "full", extras: [] }, startsFrom: "now" as const, extraIds: [], given: [], held: [], agreed: { priceHt: "", deposit: "" } }
+
+    it("are always there, as the API reads a change without them as one that keeps none", () => {
+      expect(planChangeTerms(answers)).toEqual({
+        planId: "full",
+        startsFrom: "now",
+        extraIds: [],
+        discounts: [],
+        removeDiscountIds: [],
+        priceHt: undefined,
+        deposit: undefined,
+      })
+    })
+
+    it("are the new ones, and the rows staff untick or the plan does not take", () => {
+      const rows = heldDiscounts(membership, { ...now, unticked: ["week"] })
+      const terms = planChangeTerms({ ...answers, given: [{ discountId: "d-new" }], held: rows })
+      expect(terms).toMatchObject({ discounts: [{ discountId: "d-new" }], removeDiscountIds: ["loyal", "week"] })
+    })
+
+    it("wait for a plan and a day, and leave out extras of another plan", () => {
+      expect(planChangeTerms({ ...answers, plan: undefined })).toBeNull()
+      expect(planChangeTerms({ ...answers, startsFrom: "" })).toBeNull()
+      const extras = [{ id: "locker" }] as PlanDto["extras"]
+      expect(planChangeTerms({ ...answers, plan: { id: "full", extras }, extraIds: ["locker", "old"] })?.extraIds).toEqual(["locker"])
+    })
+  })
+
+  it("must be read whole before a change now", () => {
+    const unread = "What is on the current bill could not be loaded. Close the form and open it again."
+    expect(billBlocker("now", { loading: false, failed: true })).toBe(unread)
+    expect(billBlocker("now", { loading: true, failed: false })).toBe("Loading the discounts…")
+    expect(billBlocker("now", { loading: false, failed: false })).toBeNull()
+    expect(billBlocker("next_renewal", { loading: false, failed: true })).toBeNull()
   })
 
   it("puts beside new ones only what still counts when the change does", () => {

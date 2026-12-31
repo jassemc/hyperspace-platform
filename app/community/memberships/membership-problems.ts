@@ -13,11 +13,16 @@ export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
 
 /** A refused discount in words of the desk. The API names the codes in quotes. */
 export function withDiscountWords<S extends ActionState>(state: S): S {
-  const [code, other] = [...(state.error ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name)
+  const reason = state.error ?? ""
+  const [code, other] = [...reason.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
+  // One name of the API for many reasons, told apart by its sentence.
+  const lastDayOver = reason.startsWith("The last day of")
   const words: Record<string, string> = {
     discounts_not_combinable: code && other ? `${code} cannot be combined with ${other}.` : "These discounts cannot be combined.",
     discount_already_given: `${code ?? "One of the discounts"} is on this membership already.`,
-    discount_not_eligible: `${code ?? "One of the discounts"} cannot be used for this membership. Take it off and try again.`,
+    discount_not_eligible: lastDayOver
+      ? `The last day of ${code ?? "a discount"} is over. Choose a later one.`
+      : `${code ?? "One of the discounts"} cannot be used for this membership. Take it off and try again.`,
     membership_has_several_discounts: "This membership has several discounts. Reload the page and try again.",
   }
   const error = words[state.problemType ?? ""]
