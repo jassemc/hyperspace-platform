@@ -20,23 +20,23 @@ export function RefundTicketDialog({ ticket, onClose }: Readonly<{ ticket: Invoi
       id={ticket.id}
       title={`Refund ${label}?`}
       description={refundWords(ticket)}
-      save="Refund this ticket"
+      save="Refund this receipt"
       payLabel="Given back by"
       action={refundTicketAction}
       problems={REFUND_TICKET_PROBLEMS}
-      fallback="The ticket could not be refunded."
-      unsureText={`Could not confirm the refund of ${label}. Look for a refund ticket of this customer before you try again.`}
+      fallback="The receipt could not be refunded."
+      unsureText={`Could not confirm the refund of ${label}. Look for a refund receipt of this customer before you try again.`}
       onDone={({ id, number }) =>
         toast.success(number ? `${label} refunded with ${number}` : `${label} refunded`, {
           duration: 15_000,
-          action: { label: "Open the refund ticket", onClick: () => router.push(`/billing/invoices/${id}`) },
+          action: { label: "Open the refund receipt", onClick: () => router.push(`/billing/invoices/${id}`) },
         })
       }
       onClose={onClose}
     >
       {sold.length > 0 && (
         <div>
-          <p className="text-sm text-muted-foreground">On this ticket</p>
+          <p className="text-sm text-muted-foreground">On this receipt</p>
           <ul>
             {sold.map(({ href, label }) => (
               <li key={href}>

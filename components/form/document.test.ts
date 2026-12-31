@@ -92,17 +92,17 @@ describe("documentText", () => {
     expect(documentText("later", "cash")).toBe("Later")
     expect(documentText("invoice", "")).toBe("Invoice, not paid yet")
     expect(documentText("invoice", null)).toBe("Invoice")
-    expect(documentText("ticket", "virement")).toBe("Ticket, bank transfer")
+    expect(documentText("ticket", "virement")).toBe("Receipt, bank transfer")
   })
 })
 
 describe("paidNowText", () => {
   it("says what is made and that the money is recorded at once", () => {
-    expect(paidNowText("ticket", "cash")).toBe("Ticket, cash. Recorded as paid now.")
+    expect(paidNowText("ticket", "cash")).toBe("Receipt, cash. Recorded as paid now.")
     expect(paidNowText("invoice", "virement")).toBe("Invoice, bank transfer. Recorded as paid now.")
   })
   it("says given back for a refund", () => {
-    expect(paidNowText("ticket", "cash", true)).toBe("Ticket, cash. Recorded as given back now.")
+    expect(paidNowText("ticket", "cash", true)).toBe("Receipt, cash. Recorded as given back now.")
   })
   it("says nothing when no money is recorded", () => {
     expect(paidNowText("later", "cash")).toBeNull()

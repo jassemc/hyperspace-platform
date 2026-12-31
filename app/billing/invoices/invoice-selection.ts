@@ -75,15 +75,15 @@ export function selectionProblem(
     return `These refunds cannot go on one document. ${untick(charges.filter(({ reversesKind }) => reversesKind === "invoice"), "an invoice")}`
   }
   const missing = document === "ticket" ? leftOut(charges, waiting) : []
-  if (missing.length > 0) return `What a booking gives back goes on one ticket. Tick ${named(missing).list} too.`
+  if (missing.length > 0) return `What a booking gives back goes on one receipt. Tick ${named(missing).list} too.`
   if (!kinds.has("ticket")) return null
   const others = notOfTicket(charges)
   if (paysTooMuchBack(charges)) {
-    return `A ticket only gives back what was paid on a ticket. ${untick(others.filter(({ amountHt }) => amountHt < 0), "an invoice")}`
+    return `A receipt only gives back what was paid on a receipt. ${untick(others.filter(({ amountHt }) => amountHt < 0), "an invoice")}`
   }
   if (totalOf(charges) !== 0) return null
   const sales = others.filter(({ amountHt }) => amountHt > 0)
-  return `The refund of a ticket goes on a ticket, which cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
+  return `The refund of a receipt goes on a receipt, which cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
 }
 
 /** A discount is below zero too, but it takes nothing back. */

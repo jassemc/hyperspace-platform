@@ -70,8 +70,8 @@ export function GlobalSearch({ sky = false }: Readonly<{ sky?: boolean }>) {
       <input
         ref={input}
         type="search"
-        aria-label="Find a person, company, booking, invoice or ticket"
-        placeholder="Find a person, company, booking, invoice or ticket"
+        aria-label="Find a person, company, booking, invoice or receipt"
+        placeholder="Find a person, company, booking, invoice or receipt"
         autoComplete="off"
         value={term}
         onFocus={() => setOpen(true)}

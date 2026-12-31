@@ -159,7 +159,7 @@ describe("the Money tab", () => {
   it("says how long the invoices paid in the period took", async () => {
     const markup = (await open())("Days to pay")
     expect(markup).toContain("12 days on average")
-    expect(markup).toContain("38 invoices paid in the period, tickets left out")
+    expect(markup).toContain("38 invoices paid in the period, receipts left out")
     expect(markup).not.toMatch(/<table|aria-hidden/)
   })
 

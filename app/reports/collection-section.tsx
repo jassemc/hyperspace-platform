@@ -48,7 +48,7 @@ export async function DaysToPaySection({ period: { range } }: Readonly<{ period:
       title="Days to pay"
       subtitle="From the day an invoice was issued to the payment that completed it."
       figure={figure}
-      figureNote={figure ? `${counted(collection.invoicesCounted, "invoice")} paid in the period, tickets left out` : undefined}
+      figureNote={figure ? `${counted(collection.invoicesCounted, "invoice")} paid in the period, receipts left out` : undefined}
       // There is never a list: only the message that takes the place of the figure.
       table={
         figure

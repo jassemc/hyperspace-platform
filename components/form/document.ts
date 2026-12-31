@@ -1,6 +1,6 @@
 import { REFUND_METHODS, type RefundMethod } from "@/app/billing/invoices/payment-methods"
 
-/** What a sale is billed with: nothing yet, an invoice, or a ticket (till receipt). */
+/** What a sale is billed with: nothing yet, an invoice, or a ticket, which staff call a receipt. */
 export type SaleDocument = "later" | "invoice" | "ticket"
 
 /** How it is paid at the desk. Empty while it is not paid yet. */
@@ -62,14 +62,14 @@ export const withMethod = (answers: DocumentAnswers, method: DeskMethod): Docume
   picked: method === "" ? "invoice" : answers.picked,
 })
 
-/** For a summary, e.g. "Ticket, bank transfer". `paidBy` is null when there is nothing to pay. */
+/** For a summary, e.g. "Receipt, bank transfer". `paidBy` is null when there is nothing to pay. */
 export function documentText(document: SaleDocument, paidBy: DeskMethod | null): string {
   if (document === "later") return "Later"
   if (paidBy === null) return "Invoice"
   const paid = DESK_METHODS.find(({ value }) => value === paidBy)?.label.toLowerCase() ?? "not paid yet"
-  return `${document === "ticket" ? "Ticket" : "Invoice"}, ${paid}`
+  return `${document === "ticket" ? "Receipt" : "Invoice"}, ${paid}`
 }
 
-/** Said beside the total when saving records the money, e.g. "Ticket, cash. Recorded as paid now." Null when it does not. */
+/** Said beside the total when saving records the money, e.g. "Receipt, cash. Recorded as paid now." Null when it does not. */
 export const paidNowText = (document: SaleDocument, paidBy: DeskMethod | null, refund = false): string | null =>
   document === "later" || !paidBy ? null : `${documentText(document, paidBy)}. Recorded as ${refund ? "given back" : "paid"} now.`

@@ -60,7 +60,7 @@ export function InvoiceRowMenu({
         {offered.includes("refund-ticket") && (
           <DropdownMenuItem onSelect={() => setOpen("refund-ticket")}>
             <Undo2 />
-            Refund this ticket
+            Refund this receipt
           </DropdownMenuItem>
         )}
         {offered.includes("to-invoice") && (
@@ -72,7 +72,7 @@ export function InvoiceRowMenu({
         {offered.includes("to-ticket") && (
           <DropdownMenuItem onSelect={() => setOpen("to-ticket")}>
             <ReceiptText />
-            Switch to ticket
+            Switch to receipt
           </DropdownMenuItem>
         )}
         {offered.includes("download") && (

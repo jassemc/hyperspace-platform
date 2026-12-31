@@ -36,20 +36,20 @@ beforeEach(() => vi.mocked(currentRole).mockResolvedValue("staff"))
 describe("the page of a ticket", () => {
   it("has no due date and nothing outstanding, and goes back to the tickets", async () => {
     const html = await page(ticket)
-    expect(html).toContain("Ticket for Test Person")
+    expect(html).toContain("Receipt for Test Person")
     expect(html).toContain('href="/billing/tickets"')
-    expect(html).toContain("Back to tickets")
+    expect(html).toContain("Back to receipts")
     expect(html).not.toContain(">Due<")
     expect(html).not.toContain("Outstanding")
-    for (const words of ["Refund this ticket", "Switch to invoice", "Download PDF"]) expect(html).toContain(words)
+    for (const words of ["Refund this receipt", "Switch to invoice", "Download PDF"]) expect(html).toContain(words)
   })
 
   it("offers only the PDF on a refund ticket", async () => {
     const html = await page({ ...ticket, totalTtc: -119, paid: 0, refunded: 119 })
-    expect(html).toContain("Refund ticket for Test Person")
+    expect(html).toContain("Refund receipt for Test Person")
     expect(html).toContain("Refunded")
     expect(html).not.toContain("Still to give back")
-    expect(html).not.toContain("Refund this ticket")
+    expect(html).not.toContain("Refund this receipt")
     expect(html).not.toContain("Switch to invoice")
   })
 })
@@ -60,7 +60,7 @@ describe("a ticket of which something was taken back", () => {
     expect(html).toContain("Refund waiting")
     expect(html).toContain("The refund still has to be billed.")
     expect(html).toContain('href="/community/members/m-1?tab=invoices"')
-    expect(html).not.toContain("Refund this ticket")
+    expect(html).not.toContain("Refund this receipt")
     expect(html).not.toContain("Switch to invoice")
   })
 
@@ -100,7 +100,7 @@ describe("the page of an invoice", () => {
     expect(html).toContain("Billed to Test Person")
     expect(html).toContain(">Due<")
     expect(html).toContain("Outstanding")
-    expect(html).not.toContain("Switch to ticket")
+    expect(html).not.toContain("Switch to receipt")
   })
 
   it("has the menu of the list, with the payment for staff and the void for an administrator", async () => {
@@ -119,8 +119,8 @@ describe("the page of an invoice", () => {
 
   it("offers the ticket to an administrator, and to staff on a draft", async () => {
     vi.mocked(currentRole).mockResolvedValue("admin")
-    expect(await page(invoice)).toContain("Switch to ticket")
+    expect(await page(invoice)).toContain("Switch to receipt")
     vi.mocked(currentRole).mockResolvedValue("staff")
-    expect(await page({ ...invoice, number: null, status: "draft" })).toContain("Switch to ticket")
+    expect(await page({ ...invoice, number: null, status: "draft" })).toContain("Switch to receipt")
   })
 })

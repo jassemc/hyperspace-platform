@@ -24,7 +24,7 @@ const paidBy = (html: string) => html.match(/<option[^>]*selected[^>]*>/)?.[0]
 describe("DocumentChoice", () => {
   it("posts the document that is ticked", () => {
     const html = draw({ value: "ticket" })
-    expect(html).toContain("Ticket (till receipt)")
+    expect(html).toContain("Receipt")
     expect(posted(html)).toHaveLength(1)
     expect(posted(html)[0]).toContain('value="ticket"')
   })

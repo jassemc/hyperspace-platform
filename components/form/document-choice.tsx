@@ -7,7 +7,7 @@ import { Choices, SelectField, TextField, type Choice } from "./fields"
 const DOCUMENTS: Record<SaleDocument, Choice<SaleDocument>> = {
   later: { value: "later", label: "Later" },
   invoice: { value: "invoice", label: "Invoice" },
-  ticket: { value: "ticket", label: "Ticket (till receipt)" },
+  ticket: { value: "ticket", label: "Receipt" },
 }
 
 /**
@@ -82,7 +82,7 @@ export function DocumentChoice({
             <TextField
               name="reference"
               label="Reference"
-              hint="The number of the transfer or the receipt."
+              hint="The number of the transfer, check or card slip."
               value={reference}
               maxLength={REFERENCE_LENGTH}
               onChange={(event) => onReferenceChange(event.target.value)}

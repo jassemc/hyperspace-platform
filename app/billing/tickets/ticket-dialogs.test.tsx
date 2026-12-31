@@ -39,7 +39,7 @@ beforeEach(() => {
 describe("RefundTicketDialog", () => {
   it("gives back everything, with a link to the pass it leaves as it is", () => {
     const html = renderToStaticMarkup(<RefundTicketDialog ticket={ticket} onClose={close} />)
-    expect(html).toContain("This gives back the whole ticket, 119 TND. It does not cancel the pass or the membership.")
+    expect(html).toContain("This gives back the whole receipt, 119 TND. It does not cancel the pass or the membership.")
     expect(html).toContain('href="/community/memberships/ms-1"')
     expect(html).toContain("Given back by")
     expect(html).not.toContain('name="amount"')
@@ -53,7 +53,7 @@ describe("SwitchToInvoiceDialog", () => {
   it("shows what is paid and the timbre to collect", () => {
     const shown = html()
     expect(shown).toContain("Switch T-2027-0001 to an invoice?")
-    expect(shown).toContain("The ticket keeps its number and is marked as replaced.")
+    expect(shown).toContain("The receipt keeps its number and is marked as replaced.")
     expect(shown).toMatch(/Already paid.*119 TND.*Timbre to collect now.*1 TND.*Timbre paid by/)
   })
 
@@ -77,14 +77,14 @@ describe("SwitchToInvoiceDialog", () => {
 describe("SwitchToTicketDialog", () => {
   it("collects the price without the timbre and keeps the number of the invoice", () => {
     const html = renderToStaticMarkup(<SwitchToTicketDialog invoice={invoice} onClose={close} />)
-    expect(html).toContain("Switch HS-2027-0042 to a ticket?")
+    expect(html).toContain("Switch HS-2027-0042 to a receipt?")
     expect(html).toContain("The invoice keeps its number and is marked as replaced.")
     expect(html).toMatch(/To collect now.*119 TND.*Paid by/)
   })
 
   it("does not speak of a number on a draft", () => {
     const html = renderToStaticMarkup(<SwitchToTicketDialog invoice={{ ...invoice, number: null, status: "draft" }} onClose={close} />)
-    expect(html).toContain("Switch this draft to a ticket?")
+    expect(html).toContain("Switch this draft to a receipt?")
     expect(html).not.toContain("keeps its number")
   })
 })

@@ -51,7 +51,7 @@ export const invoiceStatusTone = (invoice: Standing): StatusTone =>
 
 /** What stands before the customer's name. */
 export function customerLabel(invoice: Pick<InvoiceDto, "kind" | "totalTtc">): string {
-  if (invoice.kind === "ticket") return isCreditNote(invoice) ? "Refund ticket for" : "Ticket for"
+  if (invoice.kind === "ticket") return isCreditNote(invoice) ? "Refund receipt for" : "Receipt for"
   return isCreditNote(invoice) ? "Credit note for" : "Billed to"
 }
 

@@ -9,14 +9,21 @@ export function AddInvoiceButton({
   defaultMemberId,
   defaultCompanyId,
   defaultCustomerName,
-}: Readonly<{ defaultMemberId?: string; defaultCompanyId?: string; defaultCustomerName?: string }> = {}) {
+  startsOn = "invoice",
+}: Readonly<{
+  defaultMemberId?: string
+  defaultCompanyId?: string
+  defaultCustomerName?: string
+  /** The document the form opens on. Staff can still choose the other one. */
+  startsOn?: "invoice" | "ticket"
+}> = {}) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   return (
     <>
       <Button size="touch" onClick={() => setIsDrawerOpen(true)}>
         <Plus />
-        New invoice
+        {startsOn === "ticket" ? "New receipt" : "New invoice"}
       </Button>
       {isDrawerOpen && (
         <AddInvoiceForm
@@ -25,6 +32,7 @@ export function AddInvoiceButton({
           defaultMemberId={defaultMemberId}
           defaultCompanyId={defaultCompanyId}
           defaultCustomerName={defaultCustomerName}
+          startsOn={startsOn}
         />
       )}
     </>

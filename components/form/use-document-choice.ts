@@ -14,6 +14,7 @@ export function useDocumentChoice({
   later = false,
   disabled = [],
   unpaidAllowed = false,
+  startsOn = null,
 }: {
   /** Who pays, not who uses it. */
   payer: Pick<Customer, "id"> | null
@@ -25,6 +26,8 @@ export function useDocumentChoice({
   disabled?: SaleDocument[]
   /** An invoice can stay open. */
   unpaidAllowed?: boolean
+  /** The document until staff choose another, where it can be made. */
+  startsOn?: SaleDocument | null
 }) {
   const [kept, setAnswers] = useState(() => startAnswers(payer?.id))
   const answers = answersFor(kept, payer?.id)
@@ -32,7 +35,7 @@ export function useDocumentChoice({
 
   const offered = documentsFor({ total, later })
   const fitting = offered.filter((document) => !disabled.includes(document))
-  const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered)
+  const document = currentDocument(answers.picked ?? startsOn, fitting.length > 0 ? fitting : offered)
 
   // An invoice over nothing takes no money, so nothing is asked about it.
   const free = total !== null && Math.round(total * 1000) === 0

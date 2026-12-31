@@ -95,7 +95,7 @@ export function CreditReturnDialog({
           <Answer label="Price now" price={asked.now} />
           <Answer label="Price after" price={asked.after} />
         </dl>
-        <p className="text-sm">The next invoice or ticket takes the new price into account.</p>
+        <p className="text-sm">The next invoice or receipt takes the new price into account.</p>
         <Button type="button" size="touch" disabled={pending} onClick={onConfirm}>
           {asked.giveBack}
         </Button>

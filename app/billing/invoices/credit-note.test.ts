@@ -100,8 +100,8 @@ describe("customerLabel", () => {
   it("says what the document is and whose", () => {
     expect(customerLabel({ kind: "invoice", totalTtc: 238 })).toBe("Billed to")
     expect(customerLabel({ kind: "invoice", totalTtc: -47.6 })).toBe("Credit note for")
-    expect(customerLabel({ kind: "ticket", totalTtc: 119 })).toBe("Ticket for")
-    expect(customerLabel({ kind: "ticket", totalTtc: -119 })).toBe("Refund ticket for")
+    expect(customerLabel({ kind: "ticket", totalTtc: 119 })).toBe("Receipt for")
+    expect(customerLabel({ kind: "ticket", totalTtc: -119 })).toBe("Refund receipt for")
   })
 })
 
