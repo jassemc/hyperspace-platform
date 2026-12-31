@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
   activeChoice,
-  duringPeriod,
+  comparedWith,
   fitMonths,
   MAX_MONTHS,
+  monthBeside,
   monthLabel,
+  periodBefore,
   periodInWords,
   quickChoice,
   readPeriod,
@@ -13,7 +15,6 @@ import {
   reportHref,
   shortMonthLabel,
   TAB_LABELS,
-  yearBefore,
 } from "./report-period"
 
 const today = "2026-12-31"
@@ -88,6 +89,9 @@ describe("readPeriod", () => {
 
 describe("quick choices", () => {
   it("names the months of each", () => {
+    expect(quickChoice("this-month", today)).toEqual({ from: "2026-12", to: "2026-12" })
+    expect(quickChoice("last-month", today)).toEqual({ from: "2026-11", to: "2026-11" })
+    expect(quickChoice("last-month", "2027-01-31")).toEqual({ from: "2026-12", to: "2026-12" })
     expect(quickChoice("this-year", "2027-03-05")).toEqual({ from: "2027-01", to: "2027-03" })
     expect(quickChoice("last-year", today)).toEqual({ from: "2025-01", to: "2025-12" })
     expect(quickChoice("last-6", today)).toEqual({ from: "2026-07", to: "2026-12" })
@@ -97,6 +101,9 @@ describe("quick choices", () => {
 
   it("marks the first that matches the period", () => {
     const active = (from: string, to: string, day = today) => activeChoice(readPeriod(from, to, day), day)
+    expect(active("2026-12", "2026-12")).toBe("this-month")
+    expect(active("2026-11", "2026-11")).toBe("last-month")
+    expect(active("2027-01", "2027-01", "2027-01-05")).toBe("this-month")
     expect(active("2026-01", "2026-12")).toBe("this-year")
     expect(active("2025-01", "2025-12")).toBe("last-year")
     expect(active("2026-07", "2026-12")).toBe("last-6")
@@ -105,13 +112,28 @@ describe("quick choices", () => {
   })
 })
 
-describe("duringPeriod", () => {
-  const during = (from: string, to: string) => duringPeriod(readPeriod(from, to, today))
+describe("the steps of a period", () => {
+  it("are the days of a single month, up to today while it is running", () => {
+    const last = readPeriod("2026-11", "2026-11", today)
+    expect(last.daily).toBe(true)
+    expect(last.steps).toHaveLength(30)
+    expect([last.steps[0], last.steps.at(-1)]).toEqual(["2026-11-01", "2026-11-30"])
+    expect(readPeriod("2026-12", "2026-12", "2026-12-03").steps).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"])
+  })
 
-  it("reads inside a sentence, without saying that the running month is not over", () => {
-    expect(during("2026-01", "2026-12")).toBe("from January to December 2026")
-    expect(during("2025-11", "2026-02")).toBe("from November 2025 to February 2026")
-    expect(during("2026-12", "2026-12")).toBe("in December 2026")
+  it("are the months of a longer one", () => {
+    const two = readPeriod("2026-11", "2026-12", today)
+    expect(two.daily).toBe(false)
+    expect(two.steps).toEqual(["2026-11", "2026-12"])
+  })
+})
+
+describe("monthBeside", () => {
+  it("goes one month back or on, and never past the running one", () => {
+    const beside = (month: string, count: 1 | -1) => monthBeside({ toMonth: month, current: "2026-12" }, count)
+    expect(beside("2026-01", -1)).toBe("2025-12")
+    expect(beside("2026-11", 1)).toBe("2026-12")
+    expect(beside("2026-12", 1)).toBeNull()
   })
 })
 
@@ -131,20 +153,35 @@ describe("periodInWords", () => {
   })
 })
 
-describe("yearBefore", () => {
-  it("takes the same months a year earlier, whole", () => {
-    expect(yearBefore(readPeriod("2026-07", "2026-12", "2026-12-10"))).toEqual({
-      fromMonth: "2025-07",
-      toMonth: "2025-12",
-      range: { from: "2025-07-01", to: "2025-12-31" },
-      months: ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"],
-      current: "2026-12",
+describe("periodBefore", () => {
+  const before = (from: string, to: string, day = today) => periodBefore(readPeriod(from, to, day))
+
+  it("is the month before for a single month", () => {
+    expect(before("2026-11", "2026-11")).toMatchObject({ fromMonth: "2026-10", range: { from: "2026-10-01", to: "2026-10-31" }, daily: true })
+    expect(before("2026-01", "2026-01").range).toEqual({ from: "2025-12-01", to: "2025-12-31" })
+  })
+
+  it("is the same months a year before for a longer one", () => {
+    expect(before("2026-07", "2026-11")).toMatchObject({
+      range: { from: "2025-07-01", to: "2025-11-30" },
+      months: ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11"],
       holdsCurrent: false,
     })
   })
 
-  it("ends on the 29th in a leap year", () => {
-    expect(yearBefore(readPeriod("2025-02", "2025-02", today)).range.to).toBe("2024-02-29")
+  it("stops on the same day while the last month is still running", () => {
+    expect(before("2026-12", "2026-12", "2026-12-10").range).toEqual({ from: "2026-11-01", to: "2026-11-10" })
+    expect(before("2026-07", "2026-12", "2026-12-10").range).toEqual({ from: "2025-07-01", to: "2025-12-10" })
+  })
+
+  it("stops on the last day of a shorter month", () => {
+    expect(before("2026-12", "2026-12", "2026-12-31").range.to).toBe("2026-11-30")
+    expect(before("2026-03", "2026-03", "2026-03-30").range.to).toBe("2026-02-28")
+  })
+
+  it("is said in words, with its last day when the month was not whole", () => {
+    expect(comparedWith(before("2026-11", "2026-11"))).toBe("October 2026")
+    expect(comparedWith(before("2026-12", "2026-12", "2026-12-10"))).toBe("November 2026, up to 10 November")
   })
 })
 
@@ -163,6 +200,12 @@ describe("month labels", () => {
   it("writes every short name in three letters, September too", () => {
     expect(shortMonthLabel(readPeriod("2026-01", "2026-12", today))("2026-09")).toBe("Sep")
     expect(shortMonthLabel(readPeriod("2025-09", "2026-02", today))("2025-09")).toBe("Sep 25")
+  })
+
+  it("names a day by its number on the axis, and in full elsewhere", () => {
+    const month = readPeriod("2026-11", "2026-11", today)
+    expect(shortMonthLabel(month)("2026-11-05")).toBe("5")
+    expect(monthLabel(month)("2026-11-05")).toBe("5 November 2026")
   })
 })
 

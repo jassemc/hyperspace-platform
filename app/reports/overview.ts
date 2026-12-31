@@ -1,24 +1,20 @@
-import { formatAmount, formatSum, formatTtc } from "@/lib/format"
+import type { Spark } from "@/components/spark"
+import { formatAmount, formatSum } from "@/lib/format"
 import type {
   DayPassFiguresDto,
   IncomeDto,
   MembershipMovementDto,
   OpportunityFiguresDto,
-  ReceivedMonthDto,
-  RunningCostsMonthDto,
 } from "@/lib/service/HsService"
 import { signed } from "./figures-text"
-import { sumIncome, sumReceived } from "./money"
+import { sumIncome } from "./money"
 import { NOT_LOADED } from "./now-figures"
 import { sumMovement, sumOpportunities, sumPasses } from "./people"
 import type { NowFigure } from "./report-card"
 import { tabLink, type ReportPeriod, type ReportTab } from "./report-period"
-import { sumSpent } from "./running-costs"
 
 /** Null for what could not be loaded. */
 export interface PeriodTotals {
-  receivedTtc: number | null
-  spent: number | null
   incomeHt: number | null
   started: number | null
   ended: number | null
@@ -28,20 +24,16 @@ export interface PeriodTotals {
 }
 
 interface Loaded {
-  received: ReceivedMonthDto[] | null
-  runningCosts: RunningCostsMonthDto[] | null
   income: Pick<IncomeDto, "months"> | null
   movement: MembershipMovementDto[] | null
   opportunities: Pick<OpportunityFiguresDto, "months"> | null
   dayPasses: Pick<DayPassFiguresDto, "months"> | null
 }
 
-export function periodTotals({ received, runningCosts, income, movement, opportunities, dayPasses }: Loaded): PeriodTotals {
+export function periodTotals({ income, movement, opportunities, dayPasses }: Loaded): PeriodTotals {
   const memberships = movement && sumMovement(movement)
   const requests = opportunities && sumOpportunities(opportunities.months)
   return {
-    receivedTtc: received && sumReceived(received),
-    spent: runningCosts && sumSpent(runningCosts),
     incomeHt: income && sumIncome(income.months).totalHt,
     started: memberships && memberships.started,
     ended: memberships && memberships.ended,
@@ -51,38 +43,76 @@ export function periodTotals({ received, runningCosts, income, movement, opportu
   }
 }
 
-/** How each figure is written, null when it could not be loaded. The same for both years. */
-const FIGURES: { label: string; tab: ReportTab; text: (totals: PeriodTotals) => string | null }[] = [
-  { label: "Received", tab: "money", text: ({ receivedTtc }) => (receivedTtc === null ? null : formatTtc(receivedTtc)) },
-  { label: "Spent", tab: "running-costs", text: ({ spent }) => (spent === null ? null : formatSum(spent)) },
-  { label: "Income HT", tab: "money", text: ({ incomeHt }) => (incomeHt === null ? null : formatSum(incomeHt)) },
+/** How each figure went over the period, for the small chart under it. Null for what could not be loaded. */
+export function periodTrends({ income, movement, opportunities, dayPasses }: Loaded) {
+  return {
+    income: income && bars(income.months.map(({ recurringHt, oneOffHt }) => recurringHt + oneOffHt)),
+    memberships: movement && ({ kind: "line", values: movement.map(({ activeAtEnd }) => activeAtEnd) } satisfies Spark),
+    opportunities: opportunities && bars(opportunities.months.map(({ arrived }) => arrived)),
+    passes: dayPasses && bars(dayPasses.months.map(({ sold }) => sold)),
+  }
+}
+
+const bars = (values: number[]): Spark => ({ kind: "bars", values })
+
+/** By how much a figure changed, as a fraction. Nothing when there is no earlier figure to hold it against. */
+export function changeFrom(before: number | null | undefined, now: number | null): number | undefined {
+  if (!before || before < 0 || now === null) return undefined
+  const change = (now - before) / before
+  return Math.round(change * 100) === 0 ? undefined : change
+}
+
+interface PeriodFigure {
+  label: string
+  tab: ReportTab
+  trend: keyof ReturnType<typeof periodTrends>
+  /** How it is written, null when it could not be loaded. */
+  text: (totals: PeriodTotals) => string | null
+  /** What the change is worked out from; none for a figure that is itself a change or a share. */
+  amount?: (totals: PeriodTotals) => number | null
+}
+
+const FIGURES: PeriodFigure[] = [
+  {
+    label: "Income HT",
+    tab: "money",
+    trend: "income",
+    text: ({ incomeHt }) => (incomeHt === null ? null : formatSum(incomeHt)),
+    amount: ({ incomeHt }) => incomeHt,
+  },
   {
     label: "Memberships",
     tab: "people",
+    trend: "memberships",
     text: ({ started, ended }) => (started === null || ended === null ? null : signed(started - ended)),
   },
   {
     label: "Opportunities",
     tab: "opportunities",
+    trend: "opportunities",
     text: ({ won, arrived }) => (won === null || arrived === null ? null : `${won} won of ${arrived}`),
   },
-  { label: "Day passes sold", tab: "people", text: ({ passesSold }) => (passesSold === null ? null : formatAmount(passesSold)) },
+  {
+    label: "Day passes sold",
+    tab: "people",
+    trend: "passes",
+    text: ({ passesSold }) => (passesSold === null ? null : formatAmount(passesSold)),
+    amount: ({ passesSold }) => passesSold,
+  },
 ]
 
-/** The figures of the period, each with the same months a year before under it. */
+/** The figures of the period, each with its trend and how it changed since the period before. */
 export function thisPeriod(
   now: PeriodTotals,
   before: PeriodTotals | null,
-  beforeWords: string,
+  trends: ReturnType<typeof periodTrends>,
   period: ReportPeriod,
 ): NowFigure[] {
-  const months = period.fromMonth === period.toMonth ? "month" : "months"
-  const whole = period.holdsCurrent ? `, whole ${months}` : ""
-
-  return FIGURES.map(({ label, tab, text }) => {
+  return FIGURES.map(({ label, tab, trend, text, amount }) => {
     const value = text(now)
-    const earlier = before && text(before)
-    const note = earlier === null ? "the period before could not be loaded" : `${earlier} in ${beforeWords}${whole}`
-    return { label, ...tabLink(tab, period), ...(value === null ? NOT_LOADED : { value, note }) }
+    const link = tabLink(tab, period)
+    if (value === null) return { label, ...link, ...NOT_LOADED }
+    const change = amount && changeFrom(before && amount(before), amount(now))
+    return { label, ...link, value, change, spark: trends[trend] ?? undefined }
   })
 }

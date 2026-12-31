@@ -25,6 +25,6 @@ describe("tomorrowText", () => {
     [none, "Tomorrow: nothing booked yet."],
     [{ ...none, bookings: 1, firstStartsAt: first, closed: true }, "Closed tomorrow. 1 booking, the first at 09:00."],
     [{ ...none, membershipsStarting: 2, dayPasses: 1, trialRequests: 2 }, "Tomorrow: no bookings yet. 2 memberships start. 1 day pass. 2 trial days asked for."],
-    [{ ...none, closed: true }, "Closed tomorrow."],
+    [{ ...none, closed: true }, null],
   ])("writes %o", (tomorrow, text) => expect(tomorrowText(tomorrow, TUNIS)).toBe(text))
 })

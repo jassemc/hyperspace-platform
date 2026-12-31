@@ -35,3 +35,14 @@ export function monthsIn({ from, to }: DateRange): string[] {
     months.push(name)
   }
 }
+
+/** Every day of a range, oldest first. */
+export function daysIn({ from, to }: DateRange): string[] {
+  const days: string[] = []
+  const next = new Date(`${from}T00:00:00Z`)
+  while (day(next) <= to) {
+    days.push(day(next))
+    next.setUTCDate(next.getUTCDate() + 1)
+  }
+  return days
+}

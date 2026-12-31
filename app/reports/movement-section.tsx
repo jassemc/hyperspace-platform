@@ -1,45 +1,30 @@
 import { hasBars } from "./bar-math"
-import { PairedBars } from "./bars"
+import { TrendChart } from "./bars"
 import { movementFigures } from "./figures"
 import { signed } from "./figures-text"
 import { sumMovement } from "./people"
 import { ReportCard } from "./report-card"
-import { monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
+import { monthLabel, type ReportPeriod } from "./report-period"
+import { stepHeader, trendRows } from "./trend-rows"
 
 export async function MovementSection({ period }: Readonly<{ period: ReportPeriod }>) {
-  const { range, current } = period
+  const { range } = period
   const months = await movementFigures(range.from, range.to)
   const moved =
     months && (months.some(({ started, ended, activeAtEnd }) => started || ended || activeAtEnd) ? months : [])
   const total = months && sumMovement(months)
-  const label = shortMonthLabel(period)
+  const rows = moved && trendRows(moved, period, ({ started, ended, activeAtEnd }) => [started, ended, activeAtEnd])
   const longLabel = monthLabel(period)
 
   return (
     <ReportCard
       title="Memberships started and ended"
-      subtitle="Every membership, as the Memberships page lists them. Day passes are not counted."
       link={{ href: "/community/memberships", label: "Memberships" }}
       figure={total && signed(total.net)}
       figureNote={total ? `${total.started} started, ${total.ended} ended` : undefined}
-      chart={
-        moved &&
-        hasBars(moved.map(({ started, ended }) => ({ parts: [started, ended] }))) && (
-          <PairedBars
-            unit="count"
-            legend={["Started", "Ended"]}
-            rows={moved.map(({ month, started, ended }) => ({
-              label: label(month),
-              longLabel: longLabel(month),
-              first: started,
-              second: ended,
-              unfinished: month === current,
-            }))}
-          />
-        )
-      }
+      chart={rows && hasBars(rows) && <TrendChart flow unit="count" legend={["Started", "Ended", "Active"]} rows={rows} />}
       table={{
-        headers: ["Month", "Started", "Ended", "Net", "Active at the end"],
+        headers: [stepHeader(period), "Started", "Ended", "Net", "Active at the end"],
         rows: moved?.map(({ month, started, ended, activeAtEnd }) => [
           longLabel(month),
           String(started),

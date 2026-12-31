@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getAnalyticsCollection, getAnalyticsIncome, getAnalyticsReceived, getAnalyticsRevenue } from "@/lib/service"
 import { FIGURES_FAILED } from "./figures-text"
 import { MoneyTab } from "./money-tab"
 import { readPeriod } from "./report-period"
-import { cardsOf, cells } from "./tab-markup"
+import { cardsOf, cells, shareRows } from "./tab-markup"
 
+vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 vi.mock("@/lib/service", () => ({
   getAnalyticsCollection: vi.fn(),
   getAnalyticsIncome: vi.fn(),
@@ -40,6 +41,7 @@ const late = (...counts: [number, number][]) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ now: new Date(`${TODAY}T09:00:00Z`), toFake: ["Date"] })
   vi.spyOn(console, "warn").mockImplementation(() => {})
   answer(getAnalyticsReceived, [
     received("2026-09", { cash: 100.1, receivedTtc: 100.1 }),
@@ -57,6 +59,8 @@ beforeEach(() => {
   revenue([bucket("booking", 100), bucket("one_off", -50), bucket("Full time", 300)], [bucket("2026-10", 100)])
 })
 
+afterEach(() => vi.useRealTimers())
+
 describe("the Money tab", () => {
   it("pairs the half cards, so that none is left alone before a wide one", async () => {
     const cards = await cardsOf(<MoneyTab period={running} />)
@@ -67,7 +71,7 @@ describe("the Money tab", () => {
       ["Late invoices by age", "half"],
       ["Days to pay", "half"],
       ["Where the income comes from", "wide"],
-      ["Charges by month", "wide"],
+      ["Charges", "wide"],
     ])
   })
 
@@ -75,8 +79,11 @@ describe("the Money tab", () => {
     await open()
     const range = { from: "2026-09-01", to: "2026-10-15" }
     for (const load of [getAnalyticsReceived, getAnalyticsIncome, getAnalyticsCollection]) {
-      for (const [query] of vi.mocked(load).mock.calls) expect(query).toEqual(range)
-      expect(load).toHaveBeenCalled()
+      const asked = vi.mocked(load).mock.calls.map(([query]) => query)
+      expect(asked).toContainEqual(range)
+      // The line under the recurring income of Now is always of the last 12 months.
+      if (load === getAnalyticsIncome) expect(asked).toContainEqual({ from: "2025-11-01", to: TODAY })
+      else for (const query of asked) expect(query).toEqual(range)
     }
     expect(vi.mocked(getAnalyticsRevenue).mock.calls.map(([query]) => query)).toEqual([
       { ...range, groupBy: "plan" },
@@ -86,7 +93,7 @@ describe("the Money tab", () => {
 
   it("says what comes in and what is late now", async () => {
     const now = (await open())("Now")
-    for (const text of ["6,150 TND HT", "a month, from 27 memberships", "476.75 TND TTC", "4 invoices"]) {
+    for (const text of ["6,150 TND HT", "a month", "476.75 TND TTC", "4 invoices"]) {
       expect(now).toContain(text)
     }
     expect(now).toContain('href="/billing/invoices?status=overdue"')
@@ -94,7 +101,13 @@ describe("the Money tab", () => {
 
   it("keeps the two cards about now as they are when only the figures of the period change", async () => {
     const before = await open()
-    answer(getAnalyticsIncome, { recurringNowHt: 6150, activeRecurring: 27, months: [{ month: "2025-09", recurringHt: 9, oneOffHt: 9 }] })
+    vi.mocked(getAnalyticsIncome as unknown as (query: { from: string }) => Promise<unknown>).mockImplementation(async ({ from }) => ({
+      recurringNowHt: 6150,
+      activeRecurring: 27,
+      months: from === "2025-11-01"
+        ? [{ month: "2026-09", recurringHt: 600, oneOffHt: 200 }, { month: "2026-10", recurringHt: 450.5, oneOffHt: -50 }]
+        : [{ month: "2025-09", recurringHt: 9, oneOffHt: 9 }],
+    }))
     answer(getAnalyticsCollection, { averageDaysToPay: 80, invoicesCounted: 2, late: late([3, 386.75], [0, 0], [1, 90]) })
     const after = await open(over)
     expect(after("Now")).toBe(before("Now"))
@@ -102,15 +115,14 @@ describe("the Money tab", () => {
     expect(after("Days to pay")).not.toBe(before("Days to pay"))
   })
 
-  it("names the three ages of late invoices and draws a bar for each", async () => {
+  it("names the three ages of late invoices and the share of each", async () => {
     const markup = (await open())("Late invoices by age")
-    expect(markup).toMatch(/<p[^>]*>Now\. /)
-    expect(cells(markup)).toEqual([
-      ["1 to 30 days", "3", "386.75 TND"],
-      ["31 to 60 days", "0", "0 TND"],
-      ["More than 60 days", "1", "90 TND"],
+    expect(markup).toContain(">Now</span>")
+    expect(shareRows(markup)).toEqual([
+      ["1 to 30 days", "3 invoices", "386.75 TND", "81%"],
+      ["31 to 60 days", "0 invoices", "0 TND", "0%"],
+      ["More than 60 days", "1 invoice", "90 TND", "19%"],
     ])
-    expect(markup.match(/<li/g)).toHaveLength(3)
   })
 
   it("adds up what was received to the figure of the card", async () => {
@@ -122,17 +134,14 @@ describe("the Money tab", () => {
     ])
     const column = rows.reduce((sum, row) => sum + parseFloat(row[6]), 0)
     expect(markup).toContain(`>${Math.round(column * 1000) / 1000} TND TTC</p>`)
-    expect(markup).toContain("received from September to October 2026, less refunds")
-    expect(markup).toContain("Each way of paying is shown before refunds.")
     expect(markup).toContain('href="/billing/payments?month=2026-10"')
     expect(markup).toContain('href="/billing/payments?from=2026-09-01&amp;to=2026-10-15"')
   })
 
-  it("leaves the table open when there is no bar to draw over it", async () => {
+  it("draws a figure below zero, and keeps its table", async () => {
     answer(getAnalyticsReceived, [received("2026-10", { cash: 20, refundedTtc: 50, receivedTtc: -30 })])
     const markup = (await open())("Received")
     expect(cells(markup)).toHaveLength(1)
-    expect(markup).not.toContain("<details")
   })
 
   it("adds up a month and gives its recurring share, and the same for the period", async () => {
@@ -142,32 +151,46 @@ describe("the Money tab", () => {
       ["October 2026, so far", "450.5 TND", "-50 TND", "400.5 TND", "100%"],
     ])
     expect(markup).toContain(">1,200.5 TND HT</p>")
-    expect(markup).toContain("charged from September to October 2026, 88% of it recurring")
-    expect(markup).toContain("Where more was given back than charged, there is no bar.")
-    expect(markup).not.toContain("counts against")
+    expect(markup).toContain(">88% recurring</p>")
   })
 
   it("puts the largest source first and gives no share to one below zero", async () => {
     const markup = (await open())("Where the income comes from")
-    expect(cells(markup)).toEqual([
-      ["Full time", "300 TND", "75%", "2"],
-      ["Room bookings", "100 TND", "25%", "2"],
-      ["One-off charges", "-50 TND", "0%", "2"],
+    expect(shareRows(markup)).toEqual([
+      ["Full time", "2 charges", "300 TND", "75%"],
+      ["Room bookings", "2 charges", "100 TND", "25%"],
+      ["One-off charges", "2 charges", "-50 TND", "0%"],
     ])
   })
 
   it("says how long the invoices paid in the period took", async () => {
     const markup = (await open())("Days to pay")
     expect(markup).toContain("12 days on average")
-    expect(markup).toContain("38 invoices paid in the period, receipts left out")
+    expect(markup).toContain(">38 invoices</p>")
     expect(markup).not.toMatch(/<table|aria-hidden/)
   })
 
   it("marks the running month among the charges, and keeps a month without any", async () => {
-    expect(cells((await open())("Charges by month"))).toEqual([
+    expect(cells((await open())("Charges"))).toEqual([
       ["September 2026", "0 TND", "0 TND", "0 TND", "0"],
       ["October 2026, so far", "100 TND", "19 TND", "119 TND", "2"],
     ])
+  })
+
+  it("goes by day in a single month: what is asked, the rows and their links", async () => {
+    answer(getAnalyticsReceived, [received("2026-09-01", { cash: 5, receivedTtc: 5 }), received("2026-09-02")])
+    revenue([], [bucket("2026-09-02", 100)])
+    const card = await open(readPeriod("2026-09", "2026-09", TODAY))
+    const range = { from: "2026-09-01", to: "2026-09-30" }
+    for (const load of [getAnalyticsReceived, getAnalyticsIncome]) {
+      expect(vi.mocked(load).mock.calls.map(([query]) => query)).toContainEqual({ ...range, groupBy: "day" })
+    }
+    expect(vi.mocked(getAnalyticsRevenue).mock.calls.map(([query]) => query)).toContainEqual({ ...range, groupBy: "day" })
+    expect(cells(card("Received")).map(([day]) => day)).toEqual(["1 September 2026", "2 September 2026"])
+    expect(card("Received")).toContain('href="/billing/payments?from=2026-09-01&amp;to=2026-09-01"')
+    expect(card("Received")).toContain(">Day</th>")
+    expect(cells(card("Charges"))).toHaveLength(30)
+    expect(cells(card("Charges"))[1]).toEqual(["2 September 2026", "100 TND", "19 TND", "119 TND", "2"])
   })
 
   it("says so far nowhere in a period that is over", async () => {
@@ -175,8 +198,8 @@ describe("the Money tab", () => {
     revenue([], [bucket("2025-10", 100)])
     const card = await open(over)
     expect(cells(card("Received"))[0][0]).toBe("October 2025")
-    expect(cells(card("Charges by month")).map(([month]) => month)).toEqual(["September 2025", "October 2025"])
-    expect(card("Received") + card("Charges by month")).not.toContain("so far")
+    expect(cells(card("Charges")).map(([month]) => month)).toEqual(["September 2025", "October 2025"])
+    expect(card("Received") + card("Charges")).not.toContain("so far")
   })
 
   it("says so when there is nothing to show, without bars or a table", async () => {
@@ -191,7 +214,7 @@ describe("the Money tab", () => {
       ["Recurring and one-off income", "No income in this period."],
       ["Where the income comes from", "No income in this period."],
       ["Days to pay", "No invoice was fully paid in this period."],
-      ["Charges by month", "No charges in this period."],
+      ["Charges", "No charges in this period."],
     ]) {
       expect(card(title)).toContain(message)
       expect(card(title)).not.toMatch(/<table|aria-hidden|NaN|–/)
@@ -222,7 +245,7 @@ describe("the Money tab", () => {
   it.each([
     [["Received"], getAnalyticsReceived],
     [["Recurring and one-off income"], getAnalyticsIncome],
-    [["Where the income comes from", "Charges by month"], getAnalyticsRevenue],
+    [["Where the income comes from", "Charges"], getAnalyticsRevenue],
   ])("says that %s could not be loaded, never that it is empty or zero", async (titles, load) => {
     fail(load)
     const card = await open()

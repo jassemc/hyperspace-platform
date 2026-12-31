@@ -4,7 +4,7 @@ import { formatAmount } from "@/lib/format"
 import type { OccupancyBucketDto, OpenSpaceDto, RoomTypeFiguresDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { counted, shareText } from "./figures-text"
-import { duringPeriod, type ReportPeriod } from "./report-period"
+import type { ReportPeriod } from "./report-period"
 import { lastDays, type DateRange } from "./report-range"
 
 export const NO_CHECKINS = "No check-ins in this period."
@@ -31,10 +31,6 @@ export function firstToLastInstant(days: DateRange): { from: string; to: string 
   return { from: fromIso, to: new Date(Date.parse(toIso) - 1).toISOString() }
 }
 
-/** Those days inside a sentence: "from January to December 2026, up to yesterday". */
-export const daysCounted = (period: ReportPeriod): string =>
-  `${duringPeriod(period)}${period.holdsCurrent ? ", up to yesterday" : ""}`
-
 export interface OccupancyMonth {
   month: string
   checkins: number
@@ -49,8 +45,8 @@ export interface OccupancyMonth {
 export const anyoneThere = (days: OccupancyBucketDto[]): boolean =>
   days.some(({ concurrent, totalCheckins = 0 }) => totalCheckins > 0 || concurrent > 0)
 
-/** One row for each of `months`, out of a bucket for each day. */
-export function occupancyByMonth(buckets: OccupancyBucketDto[], months: string[]): OccupancyMonth[] {
+/** One row for each of `months`, which can also be days, out of a bucket for each day. */
+export function occupancyBy(buckets: OccupancyBucketDto[], months: string[]): OccupancyMonth[] {
   return months.map((month) => {
     const days = buckets.filter(({ bucket }) => bucket.startsWith(month))
     const mostAtOnce = Math.max(0, ...days.map(({ concurrent }) => concurrent))

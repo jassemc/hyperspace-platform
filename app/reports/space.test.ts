@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { OccupancyBucketDto } from "@/lib/service/HsService"
 import { readPeriod } from "./report-period"
-import { allSeatsTaken, daysCounted, hours, occupancyByMonth, shade, spaceRange, usedShare } from "./space"
+import { allSeatsTaken, hours, occupancyBy, shade, spaceRange, usedShare } from "./space"
 
 const used = (figures: object) => ({ paidHours: 0, creditHours: 0, freeHours: 0, bookableHours: 120, ...figures })
 const openSpace = (figures: object = {}) => ({
@@ -76,11 +76,6 @@ describe("the days counted", () => {
   it("are none on the first day of the only month", () => {
     expect(spaceRange(readPeriod("2026-10", "2026-10", "2026-10-01"), "2026-10-01")).toBeNull()
   })
-
-  it("are said in words", () => {
-    expect(daysCounted(readPeriod("2026-09", "2026-10", "2026-10-15"))).toBe("from September to October 2026, up to yesterday")
-    expect(daysCounted(readPeriod("2026-09", "2026-09", "2026-10-15"))).toBe("in September 2026")
-  })
 })
 
 describe("the people in the space by month", () => {
@@ -89,7 +84,7 @@ describe("the people in the space by month", () => {
   })
 
   it("adds up the check-ins and picks the day with the most people at once", () => {
-    const rows = occupancyByMonth(
+    const rows = occupancyBy(
       [bucket("2026-08-31", 2, 9), bucket("2026-09-01", 4, 20), bucket("2026-09-02", 6, 7), bucket("2026-09-30", 6, 8)],
       ["2026-08", "2026-09"],
     )
@@ -100,14 +95,21 @@ describe("the people in the space by month", () => {
   })
 
   it("gives a month without days, or without people, zeros and no busiest day", () => {
-    expect(occupancyByMonth([bucket("2026-09-01", 0)], ["2026-08", "2026-09"])).toEqual([
+    expect(occupancyBy([bucket("2026-09-01", 0)], ["2026-08", "2026-09"])).toEqual([
       { month: "2026-08", checkins: 0, busiestDay: null, mostAtOnce: 0, share: null },
       { month: "2026-09", checkins: 0, busiestDay: null, mostAtOnce: 0, share: 0 },
     ])
   })
 
+  it("gives a row for each day when it is asked for days", () => {
+    expect(occupancyBy([bucket("2026-09-02", 6, 7)], ["2026-09-01", "2026-09-02"])).toEqual([
+      { month: "2026-09-01", checkins: 0, busiestDay: null, mostAtOnce: 0, share: null },
+      { month: "2026-09-02", checkins: 7, busiestDay: "2026-09-02", mostAtOnce: 6, share: 0.6 },
+    ])
+  })
+
   it("has no share without hot desks, and never more than all of them", () => {
-    const shareOf = (capacity: number) => occupancyByMonth([bucket("2026-09-01", 12, 12, capacity)], ["2026-09"])[0].share
+    const shareOf = (capacity: number) => occupancyBy([bucket("2026-09-01", 12, 12, capacity)], ["2026-09"])[0].share
     expect(shareOf(0)).toBeNull()
     expect(shareOf(9)).toBe(1)
   })

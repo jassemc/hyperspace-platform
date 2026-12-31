@@ -18,7 +18,7 @@ export function reasonText(reason: ExpectedReasonDto, timeZone: string): string 
   }
 }
 
-export function tomorrowText(tomorrow: TomorrowDto, timeZone: string): string {
+export function tomorrowText(tomorrow: TomorrowDto, timeZone: string): string | null {
   const { bookings, firstStartsAt, membershipsStarting, dayPasses, trialRequests, closed } = tomorrow
   const booked =
     bookings > 0 && `${counted(bookings, "booking", "bookings")}, the first at ${formatTimeOfDay(firstStartsAt, timeZone)}.`
@@ -28,6 +28,8 @@ export function tomorrowText(tomorrow: TomorrowDto, timeZone: string): string {
     trialRequests > 0 && `${counted(trialRequests, "trial day", "trial days")} asked for.`,
   ].filter(Boolean)
 
+  // A closed day with nothing on it needs no line.
+  if (closed && !booked && others.length === 0) return null
   if (closed) return ["Closed tomorrow.", booked, ...others].filter(Boolean).join(" ")
   if (!booked && others.length === 0) return "Tomorrow: nothing booked yet."
   return [`Tomorrow: ${booked || "no bookings yet."}`, ...others].join(" ")

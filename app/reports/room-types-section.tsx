@@ -6,7 +6,7 @@ import { SplitRowBars } from "./bars"
 import { ReportCard } from "./report-card"
 import type { ReportPeriod } from "./report-period"
 import { reportToday } from "./report-today"
-import { bookedHours, daysCounted, hours, spaceRange, usedShare } from "./space"
+import { bookedHours, hours, spaceRange, usedShare } from "./space"
 
 export async function RoomTypesSection({ period }: Readonly<{ period: ReportPeriod }>) {
   const range = spaceRange(period, await reportToday())
@@ -15,13 +15,13 @@ export async function RoomTypesSection({ period }: Readonly<{ period: ReportPeri
     id: type.resourceTypeId,
     label: type.name,
     parts: [type.paidHours, type.creditHours, type.freeHours],
+    share: usedShare(type),
     total: Math.max(type.bookableHours, bookedHours(type)),
   }))
 
   return (
     <ReportCard
       title="Rooms by type"
-      subtitle={`Hours booked ${daysCounted(period)}, split into Paid, Credits and Free. A no-show counts as used. Hours covered by credits or given free bring no income. The bar is drawn against the hours that could be booked.`}
       wide
       chart={bars && hasBars(bars) && <SplitRowBars legend={["Paid", "Credits", "Free"]} rows={bars} />}
       table={{

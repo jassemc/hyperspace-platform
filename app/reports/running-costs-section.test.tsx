@@ -3,11 +3,11 @@ import { getAnalyticsExpenses, getAnalyticsRunningCosts } from "@/lib/service"
 import { FIGURES_FAILED } from "./figures-text"
 import { readPeriod } from "./report-period"
 import { RunningCostsTab } from "./running-costs-tab"
-import { cardsOf, cells } from "./tab-markup"
+import { cardsOf, cells, shareRows } from "./tab-markup"
 
 vi.mock("@/lib/service", () => ({ getAnalyticsExpenses: vi.fn(), getAnalyticsRunningCosts: vi.fn() }))
 
-const BY_MONTH = "Received and spent by month"
+const BY_MONTH = "Income and costs"
 const BY_CATEGORY = "Where the money goes"
 const period = readPeriod("2026-09", "2026-10", "2026-10-15")
 
@@ -43,19 +43,56 @@ describe("the Running costs tab", () => {
       ["Rent", "0 TND", "1,000 TND", "1,000 TND"],
       ["Supplies", "0 TND", "86.4 TND", "86.4 TND"],
     ])
-    expect(byMonth).toContain(">1,086.4 TND</p>")
-    expect(byMonth).toContain("spent from September to October 2026")
+    expect(byMonth.replace(/<[^>]+>/g, "|")).toMatch(/Received\|+1,000 TND\|+Costs\|+1,086.4 TND\|+Left over\|+-86.4 TND\|+before salaries and taxes/)
     for (const markup of [byMonth, byCategory]) expect(markup).toContain("October 2026, so far")
     const range = { from: "2026-09-01", to: "2026-10-15" }
     expect(getAnalyticsRunningCosts).toHaveBeenCalledWith(range)
     expect(getAnalyticsExpenses).toHaveBeenCalledWith(range)
   })
 
-  it("leads the categories with the largest and its share, never with a second amount spent", async () => {
+  it("draws each figure in the colour of its part of the chart", async () => {
+    const { byMonth } = await open()
+    expect([...byMonth.matchAll(/data-slot="spark" class="[^"]*?(text-[\w-]+)"/g)].map(([, colour]) => colour)).toEqual([
+      "text-series-1", "text-series-2", "text-foreground",
+    ])
+  })
+
+  it("gives each category its share", async () => {
     const { byCategory } = await open()
-    expect(byCategory).toContain(">Rent</p>")
-    expect(byCategory).toContain(">the largest, 92% of what was spent from September to October 2026</p>")
-    expect(byCategory).not.toContain("1,086.4 TND")
+    expect(shareRows(byCategory)).toEqual([["Rent", "1,000 TND", "92%"], ["Supplies", "86.4 TND", "8%"]])
+  })
+
+  it("puts income, costs and what is left in one chart", async () => {
+    const { byMonth } = await open()
+    for (const name of ["Received", "Costs", "Left over"]) expect(byMonth).toMatch(new RegExp(`aria-pressed="true"[^]*?>${name}</span></button>`))
+  })
+
+  const byStart = (before: { receivedTtc: number; spent: number }) =>
+    vi.mocked(getAnalyticsRunningCosts as unknown as (query: { from: string }) => Promise<unknown>).mockImplementation(async ({ from }) =>
+      from === "2026-09-01" ? [{ month: "2026-09-03", receivedTtc: 1200, spent: 300 }] : [{ month: "2026-08-20", ...before }],
+    )
+
+  it("holds a single month against the month before, day by day", async () => {
+    byStart({ receivedTtc: 1000, spent: 600 })
+    const { byMonth, byCategory } = await open(readPeriod("2026-09", "2026-09", "2026-10-15"))
+    expect(vi.mocked(getAnalyticsRunningCosts).mock.calls.map(([query]) => query)).toEqual([
+      { from: "2026-09-01", to: "2026-09-30", groupBy: "day" },
+      { from: "2026-08-01", to: "2026-08-31", groupBy: "day" },
+    ])
+    expect(byMonth).toContain("Compared with August 2026.")
+    const words = byMonth.replace(/<[^>]+>/g, "")
+    expect(words).toContain("20% more than before")
+    expect(words).toContain("50% less than before")
+    expect(cells(byMonth)).toHaveLength(30)
+    expect(cells(byMonth)[2]).toEqual(["3 September 2026", "1,200 TND", "300 TND", "900 TND"])
+    // The list says it all: a table by month would hold one month.
+    expect(byCategory).not.toContain("<table")
+  })
+
+  it("speaks of no comparison when there is nothing to hold it against", async () => {
+    byStart({ receivedTtc: 0, spent: 0 })
+    const { byMonth } = await open(readPeriod("2026-09", "2026-09", "2026-10-15"))
+    expect(byMonth.replace(/<[^>]+>/g, "")).not.toMatch(/Compared with|than before/)
   })
 
   it("says so when there is nothing in the period, without bars or a table", async () => {
@@ -65,17 +102,16 @@ describe("the Running costs tab", () => {
     expect(byMonth).toContain("Nothing received or spent in this period.")
     expect(byCategory).toContain("No expenses in this period.")
     expect(byMonth + byCategory).not.toMatch(/<table|aria-hidden|NaN|so far/)
-    expect(byCategory).not.toContain("the largest")
   })
 
   it.each([
-    ["byMonth", "byCategory", getAnalyticsRunningCosts, ">Rent</p>"],
-    ["byCategory", "byMonth", getAnalyticsExpenses, ">1,086.4 TND</p>"],
+    ["byMonth", "byCategory", getAnalyticsRunningCosts, ">Rent</span>"],
+    ["byCategory", "byMonth", getAnalyticsExpenses, ">1,086.4 TND"],
   ] as const)("says that %s could not be loaded and keeps %s", async (failed, kept, load, headline) => {
     vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
     const cards = await open()
     expect(cards[failed]).toContain(FIGURES_FAILED)
-    expect(cards[failed]).not.toMatch(/<table|>0 TND|the largest/)
+    expect(cards[failed]).not.toMatch(/<table|>0 TND/)
     expect(cards[kept]).toContain(headline)
   })
 })

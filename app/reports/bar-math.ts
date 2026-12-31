@@ -22,10 +22,10 @@ export interface ChartRow {
   p2?: number
 }
 
-/** What Recharts is given: short month names, and no bar below zero. */
-export function chartRows(rows: MonthRow[]): ChartRow[] {
+/** What Recharts is given: short month names, and nothing below zero unless `signed`. */
+export function chartRows(rows: MonthRow[], signed = false): ChartRow[] {
   return rows.map(({ label, longLabel, parts, unfinished = false }, index) => {
-    const [p0 = 0, ...others] = parts.map((part) => Math.max(part, 0))
+    const [p0 = 0, ...others] = parts.map((part) => (signed ? part : Math.max(part, 0)))
     return {
       index,
       label: longLabel ? label : label.slice(0, 3),
@@ -72,7 +72,35 @@ export function shares(parts: number[], total: number): number[] {
   return parts.map((part) => (total > 0 ? (Math.max(part, 0) / total) * 100 : 0))
 }
 
-/** A figure as the axis and the tooltip write it. */
+/** Whether the rows are days, which the axis names by their number alone. */
+export function isDaily(rows: Pick<MonthRow, "label">[]): boolean {
+  return rows.length > 0 && rows.every(({ label }) => /^\d+$/.test(label))
+}
+
+/**
+ * Round numbers for the axis, about five steps in all, and where the drawing ends. It ends on a round number above,
+ * and just under the lowest figure below: a small cost next to a large income needs no empty half.
+ */
+export function axisScale(values: number[], whole = false): { ticks: number[]; domain: [number, number] } {
+  const low = Math.min(0, ...values)
+  const high = Math.max(0, ...values)
+  const rough = (high - low || 1) / 5
+  const power = 10 ** Math.floor(Math.log10(rough))
+  const nice = ([1, 2, 2.5, 5, 10].find((times) => times * power >= rough) ?? 10) * power
+  const step = whole ? Math.max(1, Math.ceil(nice)) : nice
+  const top = Math.ceil(high / step)
+  const bottom = Math.ceil(low / step)
+  const ticks = Array.from({ length: top - bottom + 1 }, (_, index) => Number(((bottom + index) * step).toFixed(6)))
+  return { ticks, domain: [Math.min(low * 1.15, ticks[0]) || 0, Number((top * step).toFixed(6))] }
+}
+
+/** A round number of the axis, without its unit: in full, or short as "12.5K" on an axis that reaches 10,000. */
+export function axisFigure(value: number, largest: number): string {
+  if (Math.abs(largest) < 10_000) return formatAmount(value)
+  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+}
+
+/** A figure as the tooltip writes it. */
 export function figureText(value: number, unit: Unit): string {
   return unit === "count" ? formatAmount(Math.round(value)) : formatSum(value)
 }

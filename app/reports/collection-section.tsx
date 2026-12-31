@@ -1,7 +1,5 @@
-import { formatSum } from "@/lib/format"
 import type { LateInvoicesDto } from "@/lib/service/HsService"
-import { hasBars } from "./bar-math"
-import { RowBars } from "./bars"
+import { SplitList } from "./bars"
 import { collectionFigures } from "./figures"
 import { counted } from "./figures-text"
 import { LATE_INVOICES_HREF, paidAfter } from "./money"
@@ -22,17 +20,23 @@ export async function LateInvoicesSection({ period: { range } }: Readonly<{ peri
   return (
     <ReportCard
       title="Late invoices by age"
-      subtitle="Now. Late is counted from each invoice's own due date."
+      now
       link={{ href: LATE_INVOICES_HREF, label: "Overdue invoices" }}
       chart={
-        late &&
-        hasBars([{ parts: late.map(({ owedTtc }) => owedTtc) }]) && (
-          <RowBars rows={late.map(({ age, owedTtc }) => ({ id: age, label: LATE_BY[age], value: owedTtc }))} />
+        late && (
+          <SplitList
+            rows={late.map(({ age, count, owedTtc }) => ({
+              id: age,
+              label: LATE_BY[age],
+              value: owedTtc,
+              note: counted(count, "invoice"),
+            }))}
+          />
         )
       }
       table={{
-        headers: ["Late by", "Invoices", "Owed TTC"],
-        rows: late?.map(({ age, count, owedTtc }) => [LATE_BY[age], String(count), formatSum(owedTtc)]),
+        headers: [],
+        rows: late?.map(({ age }) => [age]),
         emptyMessage: "No invoice is late.",
       }}
     />
@@ -46,9 +50,8 @@ export async function DaysToPaySection({ period: { range } }: Readonly<{ period:
   return (
     <ReportCard
       title="Days to pay"
-      subtitle="From the day an invoice was issued to the payment that completed it."
       figure={figure}
-      figureNote={figure ? `${counted(collection.invoicesCounted, "invoice")} paid in the period, receipts left out` : undefined}
+      figureNote={figure ? counted(collection.invoicesCounted, "invoice") : undefined}
       // There is never a list: only the message that takes the place of the figure.
       table={
         figure
