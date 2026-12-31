@@ -82,6 +82,12 @@ describe("SwitchToTicketDialog", () => {
     expect(html).toMatch(/To collect now.*119 TND.*Paid by/)
   })
 
+  it("says that the payment is recorded now, and what to do if they pay later", () => {
+    const words = (document: InvoiceDto) => renderToStaticMarkup(<SwitchToTicketDialog invoice={document} onClose={close} />)
+    expect(words(invoice)).toContain("A receipt records the payment now. If the customer pays later, keep the invoice and switch it when they pay.")
+    expect(words({ ...invoice, number: null, status: "draft" })).toContain("keep the draft and switch it when they pay.")
+  })
+
   it("does not speak of a number on a draft", () => {
     const html = renderToStaticMarkup(<SwitchToTicketDialog invoice={{ ...invoice, number: null, status: "draft" }} onClose={close} />)
     expect(html).toContain("Switch this draft to a receipt?")

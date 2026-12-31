@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { Notice } from "@/components/form/notice"
 import { formatSum } from "@/lib/format"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import { invoiceToTicketAction } from "./actions"
 import { Amounts, DocumentDialog } from "./document-dialog"
 import { TO_TICKET_PROBLEMS } from "./ticket-problems"
-import { priceOnTicket } from "./ticket-values"
+import { priceOnTicket, switchPaidNowWords } from "./ticket-values"
 
 /** For an unpaid invoice or a draft. */
 export function SwitchToTicketDialog({ invoice, onClose }: Readonly<{ invoice: InvoiceDto; onClose: () => void }>) {
@@ -20,8 +21,8 @@ export function SwitchToTicketDialog({ invoice, onClose }: Readonly<{ invoice: I
       title={`Switch ${label} to a receipt?`}
       description={
         invoice.number
-          ? "The invoice keeps its number and is marked as replaced. A receipt has no timbre and is paid now."
-          : "The draft becomes the receipt. A receipt has no timbre and is paid now."
+          ? "The invoice keeps its number and is marked as replaced. A receipt has no timbre."
+          : "The draft becomes the receipt. A receipt has no timbre."
       }
       save="Switch to receipt"
       payLabel="Paid by"
@@ -36,6 +37,7 @@ export function SwitchToTicketDialog({ invoice, onClose }: Readonly<{ invoice: I
       }}
       onClose={onClose}
     >
+      <Notice>{switchPaidNowWords(invoice)}</Notice>
       <Amounts rows={[{ label: "To collect now", amount: formatSum(priceOnTicket(invoice)) }]} />
     </DocumentDialog>
   )

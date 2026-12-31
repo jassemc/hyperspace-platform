@@ -8,6 +8,7 @@ import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
+import { Notice } from "@/components/form/notice"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -16,6 +17,7 @@ import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/f
 import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
+import { PAID_NOW_WORDS } from "../tickets/ticket-values"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
 import { documentTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
@@ -209,6 +211,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
       </div>
 
       <DocumentChoice {...choice} payTicketOnly refund={total < 0} />
+      {isTicket && total >= 0 && <Notice>{PAID_NOW_WORDS}</Notice>}
 
       {!isTicket && (
         <DayField
