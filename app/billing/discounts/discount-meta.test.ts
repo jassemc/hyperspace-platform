@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { discountState, validity } from "./discount-meta"
+import { discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 const today = "2027-01-10"
 const active = { status: "active" as const, validFrom: null, validUntil: null }
@@ -20,4 +20,22 @@ it("says when it can be used", () => {
   expect(validity(active)).toBe("Always")
   expect(validity({ validFrom: "2027-01-11", validUntil: "2027-02-01" })).toBe("11 Jan 2027 to 1 Feb 2027")
   expect(validity({ validFrom: null, validUntil: "2027-02-01" })).toBe("Until 1 Feb 2027")
+})
+
+describe("formatDiscountValue", () => {
+  it("says free time in words", () => {
+    expect(formatDiscountValue({ freeCount: 1, freeUnit: "week" })).toBe("1 free week")
+    expect(formatDiscountValue({ freeCount: 2, freeUnit: "month" })).toBe("2 free months")
+    expect(formatDiscountValue({ freeCount: 10, freeUnit: "day" })).toBe("10 free days")
+  })
+  it("keeps the words for a percent", () => {
+    expect(formatDiscountValue({ percentOff: 20, freeCount: null, freeUnit: null })).toBe("20 %")
+  })
+})
+
+it("says how long it lasts", () => {
+  expect(lastsWords({ durationCycles: null, freeCount: null })).toBe("always")
+  expect(lastsWords({ durationCycles: 1 })).toBe("on one bill")
+  expect(lastsWords({ durationCycles: 3 })).toBe("on 3 bills")
+  expect(lastsWords({ durationCycles: null, freeCount: 1 })).toBe("until used up")
 })

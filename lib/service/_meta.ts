@@ -1240,6 +1240,48 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "addMembershipDiscount",
+      path: "/api/v1/memberships/${id}/discounts",
+      functionName: "addMembershipDiscount",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "GivenDiscountDto" },
+      responseType: "(MembershipDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "previewMembershipDiscount",
+      path: "/api/v1/memberships/${id}/discounts/preview",
+      functionName: "previewMembershipDiscount",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "GivenDiscountDto" },
+      responseType: "(DiscountPreviewDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "DELETE",
+      usage: "removeMembershipDiscount",
+      path: "/api/v1/memberships/${id}/discounts/${rowId}",
+      functionName: "removeMembershipDiscount",
+      pathParams: [
+        { name: "id", type: "string", optional: false },
+        { name: "rowId", type: "string", optional: false },
+      ],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(MembershipDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "cancelMembership",
       path: "/api/v1/memberships/${id}/cancel",
       functionName: "cancelMembership",

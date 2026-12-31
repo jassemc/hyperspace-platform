@@ -14,9 +14,9 @@ import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
 import { formatHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
-import type { DiscountDto, DiscountKind, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
+import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
-import { validity } from "./discount-meta"
+import { formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 interface AddDiscountFormProps {
   isOpen: boolean
@@ -34,6 +34,19 @@ const KINDS = [
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
 
+const FREE_UNITS: { value: FreeTimeUnit; label: string }[] = [
+  { value: "day", label: "Days" },
+  { value: "week", label: "Weeks" },
+  { value: "month", label: "Months" },
+]
+
+type Lasts = "always" | "one" | "some"
+
+function startingLasts(cycles: number | null | undefined): Lasts {
+  if (!cycles) return "always"
+  return cycles === 1 ? "one" : "some"
+}
+
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
 }
@@ -41,14 +54,25 @@ export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
 function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscountFormProps>) {
   const [code, setCode] = useState(discount?.code ?? "")
   const [kind, setKind] = useState<DiscountKind>(discount?.kind ?? "plan")
-  const [valueType, setValueType] = useState<"percent" | "amount">(discount?.amountOffHt != null ? "amount" : "percent")
+  const [chosenType, setValueType] = useState<"percent" | "amount" | "free">(
+    discount?.freeCount != null ? "free" : discount?.amountOffHt != null ? "amount" : "percent"
+  )
   const [off, setOff] = useState(String(discount?.percentOff ?? discount?.amountOffHt ?? ""))
+  const [freeCount, setFreeCount] = useState(String(discount?.freeCount ?? ""))
+  const [freeUnit, setFreeUnit] = useState<FreeTimeUnit>(discount?.freeUnit ?? "week")
+  const [lasts, setLasts] = useState(startingLasts(discount?.durationCycles))
+  const [bills, setBills] = useState(lasts === "some" ? String(discount?.durationCycles) : "")
+  const [isPublic, setIsPublic] = useState(discount?.isPublic ?? false)
   const [everything, setEverything] = useState(discount?.appliesToAll ?? false)
   const [planIds, setPlanIds] = useState(discount?.planIds ?? [])
   const [rateIds, setRateIds] = useState(discount?.resourceRateIds ?? [])
   const [validFrom, setValidFrom] = useState(discount?.validFrom ?? "")
   const [validUntil, setValidUntil] = useState(discount?.validUntil ?? "")
   const forPlans = kind === "plan"
+  // Rooms have no free time, so the choice made for memberships does not follow.
+  const valueType = !forPlans && chosenType === "free" ? "percent" : chosenType
+  const free = valueType === "free"
+  const limited = forPlans && (free || lasts !== "always")
   const plans = useList<PlanDto>(forPlans ? loadPlans : null)
   const rates = useList<ResourceRateDto>(forPlans ? null : loadRates)
   const types = useList<ResourceTypeDto>(forPlans ? null : loadTypes)
@@ -64,7 +88,11 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   const setTargets = forPlans ? setPlanIds : setRateIds
   const count = targets.length
   const what = forPlans ? (count === 1 ? "plan" : "plans") : count === 1 ? "room price" : "room prices"
-  const amount = Number(off) > 0 ? (valueType === "percent" ? `${Number(off)} %` : formatHt(Number(off))) : null
+  const amount = free
+    ? Number(freeCount) > 0 && formatDiscountValue({ freeCount: Number(freeCount), freeUnit })
+    : Number(off) > 0 && (valueType === "percent" ? `${Number(off)} %` : formatHt(Number(off)))
+  const cycles = lasts === "one" ? 1 : lasts === "some" ? Number(bills) || null : null
+  const lasting = free ? lastsWords({ freeCount: 1 }) : (lasts !== "some" || cycles) && lastsWords({ durationCycles: cycles })
   const typeName = (id: string) => types.items?.find((type) => type.id === id)?.name
   const list = forPlans ? plans : rates
   const rows: AddRow[] = forPlans
@@ -117,9 +145,21 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
           )}
 
           {forPlans && (
-            <CheckField name="isPublic" defaultChecked={discount?.isPublic}>
-              Show it on the website as an offer for everyone
-            </CheckField>
+            <div>
+              <CheckField name="combinable" defaultChecked={discount?.combinable ?? true}>
+                Can be combined with other discounts
+              </CheckField>
+              <CheckField
+                name="isPublic"
+                checked={isPublic && !limited}
+                onChange={(event) => setIsPublic(event.target.checked)}
+                disabled={limited}
+                className={limited ? "opacity-60" : undefined}
+              >
+                Show it on the website as an offer for everyone
+              </CheckField>
+              {limited && <p className="pl-8 text-sm text-muted-foreground">Only for discounts that last always.</p>}
+            </div>
           )}
         </>
       ),
@@ -128,33 +168,93 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
       value: "amount",
       label: "Amount",
       content: (
-        <div className="grid gap-3">
-          <Choices
-            label="How much it takes off"
-            name="valueType"
-            value={valueType}
-            onChange={setValueType}
-            options={[
-              { value: "percent", label: "A part of the price" },
-              { value: "amount", label: "A fixed amount" },
-            ]}
-            className="sm:grid-cols-2"
-          />
-          <TextField
-            key={valueType}
-            name={valueType === "percent" ? "percentOff" : "amountOffHt"}
-            label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
-            type="number"
-            inputMode="decimal"
-            min={valueType === "percent" ? "0.01" : "0.001"}
-            max={valueType === "percent" ? "100" : undefined}
-            step={valueType === "percent" ? "0.01" : "0.001"}
-            value={off}
-            onChange={(event) => setOff(event.target.value)}
-            fieldClassName="max-w-xs"
-            required
-          />
-        </div>
+        <>
+          <div className="grid gap-3">
+            <Choices
+              label="How much it takes off"
+              name="valueType"
+              value={valueType}
+              onChange={(type) => {
+                setValueType(type)
+                if (type === "free") setIsPublic(false)
+              }}
+              options={[
+                { value: "percent" as const, label: "A part of the price" },
+                { value: "amount" as const, label: "A fixed amount" },
+                ...(forPlans ? [{ value: "free" as const, label: "Free time" }] : []),
+              ]}
+              className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
+            />
+            {free ? (
+              <>
+                <TextField
+                  key="free"
+                  name="freeCount"
+                  label="How much free time"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="366"
+                  step="1"
+                  value={freeCount}
+                  onChange={(event) => setFreeCount(event.target.value)}
+                  fieldClassName="max-w-xs"
+                  required
+                />
+                <Choices label="Counted in" name="freeUnit" value={freeUnit} onChange={setFreeUnit} options={FREE_UNITS} className="sm:grid-cols-3" />
+              </>
+            ) : (
+              <TextField
+                key={valueType}
+                name={valueType === "percent" ? "percentOff" : "amountOffHt"}
+                label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
+                type="number"
+                inputMode="decimal"
+                min={valueType === "percent" ? "0.01" : "0.001"}
+                max={valueType === "percent" ? "100" : undefined}
+                step={valueType === "percent" ? "0.01" : "0.001"}
+                value={off}
+                onChange={(event) => setOff(event.target.value)}
+                fieldClassName="max-w-xs"
+                required
+              />
+            )}
+          </div>
+          {forPlans && !free && (
+            <div className="grid gap-3">
+              <Choices
+                label="How long it lasts"
+                name="lasts"
+                value={lasts}
+                onChange={(next) => {
+                  setLasts(next)
+                  if (next !== "always") setIsPublic(false)
+                }}
+                options={[
+                  { value: "always", label: "Always" },
+                  { value: "one", label: "One bill" },
+                  { value: "some", label: "Some bills" },
+                ]}
+                className="sm:grid-cols-3"
+              />
+              {lasts === "some" && (
+                <TextField
+                  name="bills"
+                  label="How many bills"
+                  type="number"
+                  inputMode="numeric"
+                  min="2"
+                  max="120"
+                  step="1"
+                  value={bills}
+                  onChange={(event) => setBills(event.target.value)}
+                  fieldClassName="max-w-xs"
+                  required
+                />
+              )}
+            </div>
+          )}
+        </>
       ),
     },
     {
@@ -236,6 +336,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
             facts={[
               { label: "Code", value: code.trim().toUpperCase() },
               { label: "Takes off", value: amount },
+              ...(forPlans ? [{ label: "Lasts", value: lasting }] : []),
               { label: "On", value: everything ? `Every ${forPlans ? "plan" : "room price"}` : count > 0 && `${count} ${what}` },
               { label: "Can be used", value: validity({ validFrom, validUntil }) },
             ]}

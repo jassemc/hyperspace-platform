@@ -2,10 +2,18 @@ import type { StatusTone } from "@/components/status-tag"
 import type { DiscountDto } from "@/lib/service/HsService"
 import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
 
-export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt">): string {
+export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount" | "freeUnit">): string {
+  if (d.freeCount && d.freeUnit) return `${d.freeCount} free ${d.freeUnit}${d.freeCount === 1 ? "" : "s"}`
   if (d.percentOff !== null && d.percentOff !== undefined) return `${d.percentOff} %`
   if (d.amountOffHt !== null && d.amountOffHt !== undefined) return `${formatPriceHt(d.amountOffHt)} off`
   return "—"
+}
+
+/** How many bills a membership discount is on, in words. */
+export function lastsWords(d: Pick<DiscountDto, "durationCycles" | "freeCount">): string {
+  if (d.freeCount) return "until used up"
+  if (!d.durationCycles) return "always"
+  return d.durationCycles === 1 ? "on one bill" : `on ${d.durationCycles} bills`
 }
 
 /** Validity window, inclusive, YYYY-MM-DD compare (business dates from the API). Any kind may carry one. */
