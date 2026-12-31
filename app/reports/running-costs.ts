@@ -1,4 +1,5 @@
-import type { ExpenseBreakdownDto } from "@/lib/service/HsService"
+import type { ExpenseBreakdownDto, RunningCostsMonthDto } from "@/lib/service/HsService"
+import { addUp } from "./add-up"
 
 export interface CategoryCosts {
   id: string
@@ -8,8 +9,6 @@ export interface CategoryCosts {
   total: number
 }
 
-const round = (amount: number) => Math.round(amount * 1000) / 1000
-
 /** What each category cost in these months, the largest first. One with nothing in them is left out. */
 export function byCategory(rows: ExpenseBreakdownDto[], months: string[]): CategoryCosts[] {
   const costs = new Map<string, CategoryCosts>()
@@ -17,9 +16,11 @@ export function byCategory(rows: ExpenseBreakdownDto[], months: string[]): Categ
     const place = months.indexOf(month)
     if (place === -1) continue
     const category = costs.get(id) ?? { id, name, perMonth: months.map(() => 0), total: 0 }
-    category.perMonth[place] = round(category.perMonth[place] + amount)
-    category.total = round(category.total + amount)
+    category.perMonth[place] = addUp([category.perMonth[place], amount])
+    category.total = addUp([category.total, amount])
     costs.set(id, category)
   }
   return [...costs.values()].filter(({ total }) => total > 0).sort((a, b) => b.total - a.total)
 }
+
+export const sumSpent = (months: Pick<RunningCostsMonthDto, "spent">[]): number => addUp(months.map(({ spent }) => spent))

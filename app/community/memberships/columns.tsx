@@ -11,7 +11,7 @@ import { memberPath } from "../members/[id]/member-route"
 import { paid } from "@/app/space/plan/plan-words"
 import { roomUrl } from "@/lib/navigation-config"
 import { membershipPath } from "./[id]/membership-route"
-import { dueRenewal } from "./membership-dates"
+import { dueRenewal, termEnd } from "./membership-dates"
 import { MEMBERSHIP_STATUS_TONES, MEMBERSHIP_STATUS_LABELS } from "./membership-status"
 import { MembershipRowActions } from "./membership-row-actions"
 import { membershipSnapshot } from "./membership-snapshot"
@@ -106,7 +106,7 @@ export const createColumns = ({
         <div className="flex flex-col">
           <span>{formatDate(membership.startsAt)}</span>
           <span className="text-xs text-muted-foreground">
-            {membership.endsAt ? `until ${formatDate(membership.endsAt)}` : "open-ended"}
+            {termEnd(membership)}
           </span>
           {renewal && <span className="text-xs font-semibold text-soon">{renewal}</span>}
           {membership.cancelledAt && (

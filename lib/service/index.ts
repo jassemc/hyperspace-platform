@@ -3,11 +3,21 @@ import type { RequestParams } from "@hscowork/service-generator/runtime";
 import "server-only";
 import { hsService } from "./api";
 import type {
+  AnalyticsCollectionParams,
+  AnalyticsDayPassesParams,
   AnalyticsExpensesParams,
+  AnalyticsIncomeParams,
+  AnalyticsMembershipMovementParams,
   AnalyticsMembershipsParams,
   AnalyticsOccupancyParams,
+  AnalyticsOpenSpaceParams,
+  AnalyticsOpportunitiesParams,
+  AnalyticsQuietMembersParams,
+  AnalyticsReceivedParams,
   AnalyticsRevenueParams,
+  AnalyticsRoomTypesParams,
   AnalyticsRunningCostsParams,
+  AnalyticsTrialDaysParams,
   BookingQuoteRequestDto,
   CancelBookingDto,
   ChangePlanDto,
@@ -717,6 +727,18 @@ export async function getAnalyticsRevenue(query: AnalyticsRevenueParams, params?
   return hsService.api.analyticsRevenue(query, params);
 }
 
+export async function getAnalyticsReceived(query: AnalyticsReceivedParams, params?: RequestParams) {
+  return hsService.api.analyticsReceived(query, params);
+}
+
+export async function getAnalyticsIncome(query: AnalyticsIncomeParams, params?: RequestParams) {
+  return hsService.api.analyticsIncome(query, params);
+}
+
+export async function getAnalyticsCollection(query: AnalyticsCollectionParams, params?: RequestParams) {
+  return hsService.api.analyticsCollection(query, params);
+}
+
 export async function getAnalyticsRunningCosts(query: AnalyticsRunningCostsParams, params?: RequestParams) {
   return hsService.api.analyticsRunningCosts(query, params);
 }
@@ -727,6 +749,34 @@ export async function getAnalyticsExpenses(query: AnalyticsExpensesParams, param
 
 export async function getAnalyticsMemberships(query: AnalyticsMembershipsParams, params?: RequestParams) {
   return hsService.api.analyticsMemberships(query, params);
+}
+
+export async function getAnalyticsMembershipMovement(query: AnalyticsMembershipMovementParams, params?: RequestParams) {
+  return hsService.api.analyticsMembershipMovement(query, params);
+}
+
+export async function getAnalyticsQuietMembers(query: AnalyticsQuietMembersParams, params?: RequestParams) {
+  return hsService.api.analyticsQuietMembers(query, params);
+}
+
+export async function getAnalyticsOpportunities(query: AnalyticsOpportunitiesParams, params?: RequestParams) {
+  return hsService.api.analyticsOpportunities(query, params);
+}
+
+export async function getAnalyticsOpenSpace(query: AnalyticsOpenSpaceParams, params?: RequestParams) {
+  return hsService.api.analyticsOpenSpace(query, params);
+}
+
+export async function getAnalyticsRoomTypes(query: AnalyticsRoomTypesParams, params?: RequestParams) {
+  return hsService.api.analyticsRoomTypes(query, params);
+}
+
+export async function getAnalyticsTrialDays(query: AnalyticsTrialDaysParams, params?: RequestParams) {
+  return hsService.api.analyticsTrialDays(query, params);
+}
+
+export async function getAnalyticsDayPasses(query: AnalyticsDayPassesParams, params?: RequestParams) {
+  return hsService.api.analyticsDayPasses(query, params);
 }
 
 export async function getExpectedToday(query: GetExpectedTodayParams, params?: RequestParams) {

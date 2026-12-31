@@ -1925,7 +1925,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsOccupancyParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(OccupancyBucketDto)",
+      responseType: "Array<OccupancyBucketDto>",
     },
 
     {
@@ -1938,7 +1938,46 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsRevenueParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(RevenueBucketDto)",
+      responseType: "Array<RevenueBucketDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsReceived",
+      path: "/api/v1/analytics/received",
+      functionName: "getAnalyticsReceived",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsReceivedParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "Array<ReceivedMonthDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsIncome",
+      path: "/api/v1/analytics/income",
+      functionName: "getAnalyticsIncome",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsIncomeParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(IncomeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsCollection",
+      path: "/api/v1/analytics/collection",
+      functionName: "getAnalyticsCollection",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsCollectionParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(CollectionDto)",
     },
 
     {
@@ -1951,7 +1990,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsRunningCostsParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(RunningCostsMonthDto)",
+      responseType: "Array<RunningCostsMonthDto>",
     },
 
     {
@@ -1964,7 +2003,7 @@ const meta = {
       requestParams: [{ name: "query", type: "AnalyticsExpensesParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "(ExpenseBreakdownDto)",
+      responseType: "Array<ExpenseBreakdownDto>",
     },
 
     {
@@ -1978,6 +2017,97 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(MembershipAnalyticsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsMembershipMovement",
+      path: "/api/v1/analytics/membership-movement",
+      functionName: "getAnalyticsMembershipMovement",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsMembershipMovementParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "Array<MembershipMovementDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsQuietMembers",
+      path: "/api/v1/analytics/quiet-members",
+      functionName: "getAnalyticsQuietMembers",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsQuietMembersParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(QuietMembersDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsOpportunities",
+      path: "/api/v1/analytics/opportunities",
+      functionName: "getAnalyticsOpportunities",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsOpportunitiesParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(OpportunityFiguresDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsOpenSpace",
+      path: "/api/v1/analytics/open-space",
+      functionName: "getAnalyticsOpenSpace",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsOpenSpaceParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(OpenSpaceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsRoomTypes",
+      path: "/api/v1/analytics/room-types",
+      functionName: "getAnalyticsRoomTypes",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsRoomTypesParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "Array<RoomTypeFiguresDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsTrialDays",
+      path: "/api/v1/analytics/trial-days",
+      functionName: "getAnalyticsTrialDays",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsTrialDaysParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(TrialDaysDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "analyticsDayPasses",
+      path: "/api/v1/analytics/day-passes",
+      functionName: "getAnalyticsDayPasses",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "AnalyticsDayPassesParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(DayPassFiguresDto)",
     },
 
     {

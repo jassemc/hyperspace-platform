@@ -61,6 +61,51 @@ function TabContentSkeleton({ tab }: Readonly<{ tab: string }>) {
   )
 }
 
+/** The strip alone, for a page that changes its own link. */
+export function TabStrip<T extends string>({
+  tabs,
+  selected,
+  counts = {},
+  onSelect,
+}: Readonly<{
+  tabs: readonly DetailTab<T>[]
+  selected: T
+  counts?: Partial<Record<T, number>>
+  /** Not called for the tab already open. */
+  onSelect: (tab: T) => void
+}>) {
+  // On a phone the strip is wider than the screen: bring the open tab into it.
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = strip.current
+    const tab = list?.querySelector<HTMLElement>("[data-state=active]")
+    if (!list || !tab) return
+    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+  }, [selected])
+
+  return (
+    // Inset to match the content, like the status tabs above a table.
+    <div className="mx-4 mb-4 border-b">
+      <Tabs
+        value={selected}
+        onValueChange={(value) => {
+          if (value !== selected) onSelect(value as T)
+        }}
+        className="w-full"
+      >
+        <TabsList ref={strip} variant="line" className="relative max-w-full overflow-x-auto border-b-0">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value} className="min-h-11 text-base">
+              {tab.label}
+              <TabCount value={counts[tab.value]} active={selected === tab.value} />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </div>
+  )
+}
+
 /**
  * The tab strip of a details page (member, company). The active tab lives
  * in the URL, so switching is a server navigation: the highlight moves
@@ -90,19 +135,7 @@ export function DetailTabs<T extends string>({
     setSelectedTab(activeTab)
   }, [activeTab])
 
-  // On a phone the strip is wider than the screen: bring the open tab into it.
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const list = strip.current
-    const tab = list?.querySelector<HTMLElement>("[data-state=active]")
-    if (!list || !tab) return
-    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
-  }, [selectedTab])
-
-  const onValueChange = (value: string) => {
-    const next = value as T
-    if (next === selectedTab) return
-
+  const onSelect = (next: T) => {
     setSelectedTab(next)
 
     const params = new URLSearchParams(searchParams.toString())
@@ -118,19 +151,7 @@ export function DetailTabs<T extends string>({
 
   return (
     <>
-      {/* Inset to match the content, like the status tabs above a table. */}
-      <div className="mx-4 mb-4 border-b">
-        <Tabs value={selectedTab} onValueChange={onValueChange} className="w-full">
-          <TabsList ref={strip} variant="line" className="relative max-w-full overflow-x-auto border-b-0">
-            {tabs.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value} className="min-h-11 text-base">
-                {tab.label}
-                <TabCount value={counts[tab.value]} active={selectedTab === tab.value} />
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <TabStrip tabs={tabs} selected={selectedTab} counts={counts} onSelect={onSelect} />
 
       {isSwitching ? <TabContentSkeleton tab={selectedTab} /> : children}
     </>

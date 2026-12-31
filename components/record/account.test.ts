@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { creditReason, cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
+import { calledOff, creditReason, cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
 
 const TUNIS = "Africa/Tunis" // UTC+1, no summer time
 const TODAY = "2026-12-28"
@@ -117,8 +117,20 @@ describe("termLine", () => {
     [{ status: "paused" as const }, "Paused"],
     [{ status: "paused" as const, endsAt: "2027-03-31" }, "Paused, ends 31 March 2027"],
     [{ status: "ended" as const, endsAt: "2026-11-30" }, "Ended 30 November"],
+    [{ status: "ended" as const, endsAt: "2026-11-30", cancelledAt: "2026-10-31" }, "Ended 30 November"],
+    [{ status: "ended" as const, endsAt: "2026-12-20", startsAt: "2026-12-20", cancelledAt: "2026-12-20" }, "Ended 20 December"],
+    [{ status: "ended" as const, startsAt: "2027-01-04", endsAt: "2027-01-27", cancelledAt: "2026-12-28" }, "Cancelled before it started"],
   ])("says %o as %s", (over, words) => {
     expect(termLine(membership(over), TODAY)).toBe(words)
+  })
+})
+
+describe("calledOff", () => {
+  it("is for a membership cancelled before its first day, not on it or later", () => {
+    const starting = { startsAt: "2027-01-04" }
+    expect(calledOff({ ...starting, cancelledAt: "2027-01-03" })).toBe(true)
+    expect(calledOff({ ...starting, cancelledAt: "2027-01-04" })).toBe(false)
+    expect(calledOff({ ...starting, cancelledAt: null })).toBe(false)
   })
 })
 

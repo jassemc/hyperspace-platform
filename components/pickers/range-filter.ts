@@ -23,7 +23,7 @@ export function toDays(fromIso: string | undefined, toIso: string | undefined, t
   }
 }
 
-export function toInstants({ from, to }: DayRange, timeZone: string): DateRangeValue {
+export function toInstants({ from, to }: DayRange, timeZone: string): Required<DateRangeValue> {
   const midnight = (day: string) => new Date(wallClockToUtcMs(day, "00:00", timeZone)).toISOString()
   return { fromIso: midnight(from), toIso: midnight(addDays(to ?? from, 1)) }
 }

@@ -1,79 +1,78 @@
 import type { Metadata } from "next"
-import { Suspense, type ReactNode } from "react"
-import { SectionTitle } from "@/app/today/section"
+import { Suspense } from "react"
 import { PageTitle } from "@/components/page-title"
-import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
-import { BookingCards } from "./booking-cards"
-import { LeadCards } from "./lead-cards"
-import { MemberCards } from "./member-cards"
-import { MembershipCards } from "./membership-cards"
-import { MembershipSection } from "./membership-section"
-import { OccupancySection } from "./occupancy-section"
-import { RevenueSection } from "./revenue-section"
-import { RunningCostsSection } from "./running-costs-section"
+import { MoneyTab } from "./money-tab"
+import { OpportunitiesTab } from "./opportunities-tab"
+import { OverviewTab } from "./overview-tab"
+import { PeopleTab } from "./people-tab"
+import { PeriodPicker } from "./period-picker"
+import { ReportNavigation } from "./report-navigation"
+import { activeChoice, readPeriod, readTab, type ReportPeriod, type ReportTab } from "./report-period"
+import { ReportTabs, TabSkeleton } from "./report-tabs"
+import { reportToday } from "./report-today"
+import { RunningCostsTab } from "./running-costs-tab"
+import { SpaceTab } from "./space-tab"
 
 export const metadata: Metadata = { title: "Reports" }
 
-const Loading = () => (
-  <div className="px-4">
-    <Skeleton className="h-40 w-full" />
-  </div>
-)
-
-function Cards({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
-  return (
-    <section>
-      <div className="px-4 pb-3">
-        <SectionTitle>{title}</SectionTitle>
-      </div>
-      <Suspense fallback={<Loading />}>{children}</Suspense>
-    </section>
-  )
+function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPeriod }>) {
+  switch (tab) {
+    case "overview":
+      return <OverviewTab period={period} />
+    case "money":
+      return <MoneyTab period={period} />
+    case "running-costs":
+      return <RunningCostsTab period={period} />
+    case "people":
+      return <PeopleTab period={period} />
+    case "opportunities":
+      return <OpportunitiesTab period={period} />
+    case "space":
+      return <SpaceTab period={period} />
+  }
 }
 
-export default async function ReportsPage() {
+export default async function ReportsPage({
+  searchParams,
+}: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
   const role = await currentRole()
-
-  return (
-    <div className="w-full py-6">
-      <div className="px-4 pt-4 pb-10">
-        <PageTitle>Reports</PageTitle>
-      </div>
-      {role === "admin" ? (
-        <div className="space-y-10">
-          <Suspense fallback={<Loading />}>
-            <RevenueSection />
-          </Suspense>
-          <Suspense fallback={<Loading />}>
-            <RunningCostsSection />
-          </Suspense>
-          <Cards title="Bookings">
-            <BookingCards />
-          </Cards>
-          <Cards title="Opportunities">
-            <LeadCards />
-          </Cards>
-          <Cards title="People">
-            <MemberCards />
-          </Cards>
-          <Cards title="Memberships">
-            <MembershipCards />
-          </Cards>
-          <Suspense fallback={<Loading />}>
-            <MembershipSection />
-          </Suspense>
-          <Suspense fallback={<Loading />}>
-            <OccupancySection />
-          </Suspense>
+  if (role !== "admin") {
+    return (
+      <div className="w-full py-6">
+        <div className="px-4 pt-4 pb-10">
+          <PageTitle>Reports</PageTitle>
         </div>
-      ) : (
         <p className="max-w-prose px-4 text-lg">
           {role === "staff"
             ? "Only admins can open Reports. Ask an admin if you need a figure from here."
             : "Your account could not be checked, so Reports stays closed. Reload to try again."}
         </p>
-      )}
+      </div>
+    )
+  }
+
+  const [params, today] = await Promise.all([searchParams, reportToday()])
+  const tab = readTab(params.tab)
+  const period = readPeriod(params.from, params.to, today)
+  const { fromMonth, toMonth, current } = period
+
+  return (
+    <div className="w-full py-6">
+      <ReportNavigation>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 pt-4 pb-6">
+          <PageTitle>Reports</PageTitle>
+          <PeriodPicker fromMonth={fromMonth} toMonth={toMonth} current={current} active={activeChoice(period, today)} />
+        </div>
+        <ReportTabs activeTab={tab}>
+          {/* The key brings the grey cards back for a link followed inside the page. */}
+          <Suspense key={`${tab} ${fromMonth} ${toMonth}`} fallback={<TabSkeleton />}>
+            <div className="space-y-10 pt-2">
+              <OpenTab tab={tab} period={period} />
+            </div>
+          </Suspense>
+        </ReportTabs>
+      </ReportNavigation>
     </div>
   )
 }

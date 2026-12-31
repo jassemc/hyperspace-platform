@@ -9,7 +9,6 @@ import type {
 import type { PriceTile } from "@/components/cards/parts"
 import { apiNumber, apiString } from "@/lib/api-value"
 import { formatPriceHt } from "@/lib/format"
-import { changeIn } from "@/lib/stats"
 
 export const OPPORTUNITY_STAGE_LABELS: Record<OpportunityStage, string> = {
     new: "New",
@@ -154,8 +153,6 @@ export interface OpportunityTotals {
     busiestOpen: { stage: OpportunityStage; count: number } | null
     /** The last eight weeks, oldest first. */
     weeks: { week: string; created: number; won: number; lost: number }[]
-    /** Change from the week before last to last week, as a signed percentage. */
-    changeIn: (key: "created" | "won") => number | undefined
     countFor: (stage: OpportunityStage) => number
 }
 
@@ -189,7 +186,6 @@ export function opportunityTotals(
         won,
         lost,
         weeks,
-        changeIn: (key: "created" | "won") => changeIn(weeks, key),
         open: total - won - lost,
         pipelineHt: openRows.reduce((sum, row) => sum + row.expectedValue, 0),
         engaged: lateRows.reduce((sum, row) => sum + row.count, 0),

@@ -1,5 +1,4 @@
 import type { MembershipStatsDto } from "@/lib/service/HsService"
-import { changeIn } from "@/lib/stats"
 
 /**
  * Pure: safe to import from client components. The fetcher lives in
@@ -16,7 +15,6 @@ export function membershipTotals(stats: MembershipStatsDto | null) {
 
   return {
     weeks,
-    changeIn: (key: "created" | "starting") => changeIn(weeks, key),
     countFor: (status: string) => (stats ? (byStatus.get(status) ?? 0) : undefined),
     total: stats?.total,
     topPlan: stats?.byPlan[0],
