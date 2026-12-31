@@ -143,7 +143,8 @@ describe("the Money tab", () => {
     ])
     expect(markup).toContain(">1,200.5 TND HT</p>")
     expect(markup).toContain("charged from September to October 2026, 88% of it recurring")
-    expect(markup).toContain("A month with more given back than charged shows no one-off bar.")
+    expect(markup).toContain("Where more was given back than charged, there is no bar.")
+    expect(markup).not.toContain("counts against")
   })
 
   it("puts the largest source first and gives no share to one below zero", async () => {
@@ -158,7 +159,7 @@ describe("the Money tab", () => {
   it("says how long the invoices paid in the period took", async () => {
     const markup = (await open())("Days to pay")
     expect(markup).toContain("12 days on average")
-    expect(markup).toContain("38 invoices paid in the period")
+    expect(markup).toContain("38 invoices paid in the period, tickets left out")
     expect(markup).not.toMatch(/<table|aria-hidden/)
   })
 

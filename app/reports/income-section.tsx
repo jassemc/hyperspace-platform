@@ -23,7 +23,7 @@ export async function IncomeSection({ period }: Readonly<{ period: ReportPeriod 
   return (
     <ReportCard
       title="Recurring and one-off income"
-      subtitle="Charges by the month they were made, without deposits. A plan fee given back counts against one-off. A month with more given back than charged shows no one-off bar."
+      subtitle="Charges by the month they were made, without deposits. Where more was given back than charged, there is no bar."
       figure={total && formatHt(total.totalHt)}
       figureNote={total ? chargedNote(total, duringPeriod(period)) : undefined}
       chart={bars && hasBars(bars) && <StackedBars legend={["Recurring HT", "One-off HT"]} rows={bars} />}
