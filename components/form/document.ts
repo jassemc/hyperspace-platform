@@ -9,23 +9,21 @@ export type DeskMethod = RefundMethod | ""
 /** A certificate for tax withheld comes with an invoice paid later, not at the desk. */
 export const DESK_METHODS = REFUND_METHODS
 
-/** The documents a sale can have. A ticket is for a person only, and never over nothing. */
+/** The documents a sale can have, whoever pays. A ticket is never over nothing. */
 export function documentsFor({
-  customer,
   total,
   later,
 }: {
-  customer: "person" | "company" | null
-  /** With VAT and without the timbre. Below zero for a refund. */
-  total: number
+  /** With VAT and without the timbre. Below zero for a refund, null while it is not known. */
+  total: number | null
   /** The form can leave the billing for another day. */
   later: boolean
 }): SaleDocument[] {
-  const ticket = customer === "person" && Math.round(total * 1000) !== 0
+  const ticket = total === null || Math.round(total * 1000) !== 0
   return [...(later ? ["later" as const] : []), "invoice", ...(ticket ? ["ticket" as const] : [])]
 }
 
-/** The same start for everybody: staff choose the ticket, nothing about the person does. */
+/** The same start for everybody: staff choose the ticket, nothing about the customer does. */
 export function startDocument(offered: SaleDocument[]): SaleDocument {
   if (offered.includes("later")) return "later"
   return offered.includes("invoice") ? "invoice" : (offered[0] ?? "invoice")
@@ -51,9 +49,11 @@ export interface DocumentAnswers {
 
 export const startAnswers = (payerId?: string): DocumentAnswers => ({ payerId, picked: null, method: "cash", reference: "" })
 
-/** Another payer starts again. By id: the name of a new person changes with each letter typed. */
-export const answersFor = (answers: DocumentAnswers, payerId?: string): DocumentAnswers =>
-  answers.payerId === payerId ? answers : startAnswers(payerId)
+/** Another payer starts again, the first one keeps what was answered. By id: the name of a new person changes with each letter typed. */
+export const answersFor = (answers: DocumentAnswers, payerId?: string): DocumentAnswers => {
+  if (answers.payerId === payerId) return answers
+  return answers.payerId ? startAnswers(payerId) : { ...answers, payerId }
+}
 
 /** Only an invoice can wait for its money, so "not paid yet" chooses it. */
 export const withMethod = (answers: DocumentAnswers, method: DeskMethod): DocumentAnswers => ({

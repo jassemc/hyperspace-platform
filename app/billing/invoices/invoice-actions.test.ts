@@ -8,20 +8,18 @@ import {
   invoiceTitle,
 } from "./invoice-actions"
 
-// Of a company, which never gets a ticket: the switch has tests of its own.
-const invoice = { kind: "invoice", takenBack: { total: 0, waiting: 0 }, companyId: "co-1", replacedBy: null, status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
+const invoice = { kind: "invoice", takenBack: { total: 0, waiting: 0 }, replacedBy: null, status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
 const creditNote = { ...invoice, totalTtc: -47.6 } as const
-const personal = { ...invoice, companyId: null } as const
-const ticket = { ...personal, kind: "ticket", status: "paid", totalTtc: 119, paid: 119 } as const
+const ticket = { ...invoice, kind: "ticket", status: "paid", totalTtc: 119, paid: 119 } as const
 
 describe("what an invoice offers", () => {
-  it("is to issue or discard a draft, and nothing else: it has no PDF yet", () => {
-    expect(invoiceActions({ ...invoice, status: "draft" }, "admin")).toEqual(["issue", "discard"])
+  it("has no PDF of a draft, which is issued, switched or discarded", () => {
+    expect(invoiceActions({ ...invoice, status: "draft" }, "admin")).toEqual(["issue", "to-ticket", "discard"])
     expect(invoiceActions({ ...creditNote, status: "draft" }, "admin")).toEqual(["issue", "discard"])
   })
 
   it("is a payment or a void on an issued invoice, never issue or discard", () => {
-    expect(invoiceActions(invoice, "admin")).toEqual(["pay", "download", "void"])
+    expect(invoiceActions(invoice, "admin")).toEqual(["pay", "to-ticket", "download", "void"])
     expect(invoiceActions({ ...invoice, paid: 100 }, "admin")).toEqual(["pay", "download", "void"])
   })
 
@@ -53,33 +51,31 @@ describe("what a ticket offers", () => {
 describe("a document of which something was taken back", () => {
   it.each([{ total: 119, waiting: 0 }, { total: 20, waiting: 0 }, { total: 119, waiting: 119 }])("is not refunded or switched again: %o", (takenBack) => {
     expect(invoiceActions({ ...ticket, takenBack }, "admin")).toEqual(["download"])
-    expect(invoiceActions({ ...personal, takenBack }, "admin")).not.toContain("to-ticket")
+    expect(invoiceActions({ ...invoice, takenBack }, "admin")).not.toContain("to-ticket")
   })
 })
 
 describe("switching to a ticket", () => {
-  const draft = { ...personal, status: "draft" } as const
+  const draft = { ...invoice, status: "draft" } as const
 
-  it("is offered on a draft for a person, to staff too", () => {
+  it("is offered on a draft, to staff too", () => {
     expect(invoiceActions(draft, "staff")).toEqual(["issue", "to-ticket", "discard"])
     expect(invoiceActions(draft, "admin")).toEqual(["issue", "to-ticket", "discard"])
   })
 
   it("is offered on a sent invoice to an administrator only", () => {
-    expect(invoiceActions(personal, "admin")).toEqual(["pay", "to-ticket", "download", "void"])
-    expect(invoiceActions(personal, "staff")).toEqual(["pay", "download"])
-    expect(invoiceActions(personal, null)).toEqual(["pay", "download"])
+    expect(invoiceActions(invoice, "admin")).toEqual(["pay", "to-ticket", "download", "void"])
+    expect(invoiceActions(invoice, "staff")).toEqual(["pay", "download"])
+    expect(invoiceActions(invoice, null)).toEqual(["pay", "download"])
   })
 
   it.each([
-    ["a company's draft", { ...draft, companyId: "co-1" }],
     ["a draft over nothing", { ...draft, totalTtc: 0 }],
     ["a draft credit note", { ...draft, totalTtc: -47.6 }],
-    ["a company's invoice", invoice],
-    ["a credit note", { ...personal, totalTtc: -47.6 }],
-    ["an invoice paid in part", { ...personal, paid: 20 }],
-    ["a paid invoice", { ...personal, status: "paid", paid: 238 }],
-    ["a void invoice", { ...personal, status: "void" }],
+    ["a credit note", { ...invoice, totalTtc: -47.6 }],
+    ["an invoice paid in part", { ...invoice, paid: 20 }],
+    ["a paid invoice", { ...invoice, status: "paid", paid: 238 }],
+    ["a void invoice", { ...invoice, status: "void" }],
   ] as const)("is not offered on %s", (_, document) => {
     expect(invoiceActions(document, "admin")).not.toContain("to-ticket")
   })
@@ -96,8 +92,8 @@ describe("voiding", () => {
     expect(invoiceActions(invoice, null)).not.toContain("void")
   })
 
-  it("leaves staff everything else: a draft is theirs to issue or discard", () => {
-    expect(invoiceActions({ ...invoice, status: "draft" }, "staff")).toEqual(["issue", "discard"])
+  it("leaves staff everything else: a draft is theirs to issue, switch or discard", () => {
+    expect(invoiceActions({ ...invoice, status: "draft" }, "staff")).toEqual(["issue", "to-ticket", "discard"])
   })
 })
 

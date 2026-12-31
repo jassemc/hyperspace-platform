@@ -25,7 +25,6 @@ const PROBLEMS: Record<string, string> = {
   charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
-  ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
   ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
   refund_not_from_ticket: "A ticket only gives back what was paid on a ticket. Untick the other refunds, or make an invoice.",
   refund_lines_incomplete: "What a booking gives back goes on one ticket. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
@@ -107,7 +106,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
   const total = totalOf(ticked)
-  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total, disabled: unfitDocuments(ticked) })
+  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked) })
   const isTicket = document === "ticket"
   const timbre = isTicket ? 0 : stampDuty
   const allTicked = charges.length > 0 && ticked.length === charges.length

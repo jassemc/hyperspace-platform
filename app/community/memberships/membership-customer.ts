@@ -31,7 +31,7 @@ export const payerOf = ({ memberId, companyId, billTo }: MembershipCustomer): Pi
 export const payerInvoicesPath = ({ memberId, companyId }: Pick<MembershipCustomer, "memberId" | "companyId">): string =>
   memberId ? memberPath(memberId, "invoices") : companyPath(companyId ?? "", "invoices")
 
-/** Who pays, from the answers of the form: whether a ticket is offered follows them, not who uses it. */
+/** Who pays, from the answers of the form: the document is theirs, not of who uses it. */
 export function membershipPayer({
   customer,
   seatId,

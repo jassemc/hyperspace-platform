@@ -107,7 +107,6 @@ export async function createMembershipAction(
     if (!startsAt) return { success: false, error: "Start date is required" }
     if (!customer) return { success: false, error: "Choose a person or a company" }
     const payer = payerOf(customer)
-    if (document === "ticket" && !payer.memberId) return { success: false, error: "A ticket is for a person. Choose an invoice." }
     if (document === "ticket" && !method) return { success: false, error: "Choose how it is paid." }
 
     const data: CreateMembershipDto = {

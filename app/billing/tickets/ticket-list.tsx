@@ -33,7 +33,7 @@ export function TicketList({
       data={tickets}
       totalCount={count}
       serverSearch
-      searchPlaceholder="Find a number or person"
+      searchPlaceholder="Find a number or customer"
       keepParams={["month", "from", "to"]}
       emptyText={`No tickets for ${dates}.`}
       tools={<PeriodButton period={period} today={today} />}

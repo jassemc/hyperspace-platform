@@ -16,7 +16,7 @@ export const REFUND_TICKET_PROBLEMS: Record<string, string> = {
   ticket_not_refundable: "This is a refund ticket already, so there is nothing to give back on it.",
   document_replaced: "An invoice replaced this ticket. Reload the page and open the invoice.",
   document_already_reversed:
-    "This ticket was already refunded, or a part of it was given back or changed, so it cannot be refunded as a whole. Look at the charges and documents of this person for what is still to give back.",
+    "This ticket was already refunded, or a part of it was given back or changed, so it cannot be refunded as a whole. Look at the charges and documents of this customer for what is still to give back.",
   invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,
 }
@@ -30,6 +30,7 @@ export const TO_INVOICE_PROBLEMS: Record<string, string> = {
   refund_document_mismatch: changed("ticket"),
   stamp_method_required: "This invoice needs a timbre. Choose how it is paid. If you are not asked, reload the page and try again.",
   member_not_found: "The person on this ticket could not be found, so it stays a ticket.",
+  company_not_found: "The company on this ticket could not be found, so it stays a ticket.",
   invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,
 }
@@ -40,7 +41,6 @@ export const TO_TICKET_PROBLEMS: Record<string, string> = {
   document_replaced: "Another document replaced this invoice already. Reload the page and open it.",
   invoice_already_void: "This invoice was voided or replaced. Reload to see how it stands.",
   invoice_has_payments: "A payment is recorded on this invoice, so it stays an invoice.",
-  ticket_needs_person: "A company always gets an invoice, never a ticket.",
   ticket_total_zero: "Only an invoice with a total above 0 can become a ticket.",
   booking_not_billable: "A booking on this invoice is cancelled or not confirmed yet, so it cannot go on a ticket. Look at the booking first.",
   document_already_reversed: changed("invoice"),

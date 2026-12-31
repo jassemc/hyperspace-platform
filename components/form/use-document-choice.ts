@@ -16,7 +16,7 @@ export function useDocumentChoice({
   unpaidAllowed = false,
 }: {
   /** Who pays, not who uses it. */
-  payer: Pick<Customer, "id" | "kind"> | null
+  payer: Pick<Customer, "id"> | null
   /** With VAT and without the timbre. Null while nothing is chosen that has a price. */
   total: number | null
   /** The form can leave the billing for another day. */
@@ -30,7 +30,7 @@ export function useDocumentChoice({
   const answers = answersFor(kept, payer?.id)
   if (answers !== kept) setAnswers(answers)
 
-  const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total: total ?? 0, later })
+  const offered = documentsFor({ total, later })
   const fitting = offered.filter((document) => !disabled.includes(document))
   const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered)
 
