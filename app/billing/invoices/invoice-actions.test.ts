@@ -20,7 +20,7 @@ describe("what an invoice offers", () => {
 
   it("is a payment or a void on an issued invoice, never issue or discard", () => {
     expect(invoiceActions(invoice, "admin")).toEqual(["pay", "to-ticket", "download", "void"])
-    expect(invoiceActions({ ...invoice, paid: 100 }, "admin")).toEqual(["pay", "download", "void"])
+    expect(invoiceActions({ ...invoice, paid: 100 }, "admin")).toEqual(["pay", "download"])
   })
 
   it("is a refund on an issued credit note, and a void until money went back", () => {
