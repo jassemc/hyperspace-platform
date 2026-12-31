@@ -33,17 +33,17 @@ export function withDiscountWords<S extends ActionState>(state: S, advice = "Tak
     discounts_not_combinable: code && other ? `${code} cannot be combined with ${other}.` : "These discounts cannot be combined.",
     discount_already_given: `${code ?? "One of the discounts"} is on this membership already.`,
     discount_not_eligible: notEligible(reason, code, other, advice),
+    discount_not_found: "A chosen discount no longer exists. Close the form and open it again.",
+    membership_discount_not_found: "A discount is no longer on this membership. Reload the page.",
   }
   const error = words[state.problemType ?? ""]
   return error ? { ...state, error } : state
 }
 
 const DISCOUNT_CHANGE_PROBLEMS: Record<string, string> = {
-  discount_not_found: "This discount no longer exists. Close the form and open it again.",
   membership_not_found: "This membership no longer exists.",
   membership_ended: "This membership is cancelled or has ended, so its discounts can no longer change.",
   membership_sold_once: "This plan is sold once and its only bill has this discount, so it stays.",
-  membership_discount_not_found: "This discount is no longer on the membership. Reload the page.",
 }
 
 /** The same for one discount given to a membership that runs, or taken off it. */

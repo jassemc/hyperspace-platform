@@ -68,7 +68,7 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
     >
       <TextField
         label="New price"
-        hint="In TND HT, for this membership only. Extras, discount, credits and deposit stay."
+        hint="In TND HT, for this membership only. Extras, discounts, credits and deposit stay."
         name="priceHt"
         type="number"
         min="0"

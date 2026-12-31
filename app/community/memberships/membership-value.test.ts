@@ -117,7 +117,12 @@ describe("discountRows", () => {
 
   const month = (code: string, freeDaysLeft = 30) => discount(code, { percentOff: null, freeCount: 1, freeUnit: "month", freeDaysLeft })
   const lasts = (discounts: MembershipDiscountDto[], over: Partial<MembershipDto> = {}) => rows({ discounts, ...over }).map(([, words]) => words)
-  const nextBill = { startsAt: "2027-02-01", totalHt: 0, lines: [] }
+  const billWith = (...codes: string[]) =>
+    ({
+      startsAt: "2027-02-01",
+      totalHt: 0,
+      lines: [{ kind: "plan_fee", amountHt: 400, discountCode: codes[0] ?? null }, ...codes.map((discountCode) => ({ kind: "discount", amountHt: -1, discountCode }))],
+    }) as unknown as MembershipDto["nextBill"]
 
   it("shares the free days of one bill, the oldest first", () => {
     expect(lasts([month("A"), month("B")])).toEqual(["on the next bill", "after the other free time"])
@@ -129,7 +134,7 @@ describe("discountRows", () => {
   it("leaves the days of a bill to those that count on it", () => {
     const over = { ...month("A"), lastDay: "2027-01-10" }
     const hours = discount("HOURS", { kind: "resource_rate", percentOff: null, freeCount: 2, freeUnit: "hour", freeDaysLeft: 0 })
-    expect(lasts([over, hours, month("B")], { nextBill })[2]).toBe("on the next bill")
+    expect(lasts([over, hours, month("B")], { nextBill: billWith("B") })[2]).toBe("on the next bill")
   })
 
   it("does not promise a next bill when none will come", () => {
@@ -143,11 +148,39 @@ describe("discountRows", () => {
 
   it("says when its last day comes before the next bill", () => {
     const until = (lastDay: string, over: Partial<MembershipDiscountDto> = {}) => ({ ...launch, lastDay, ...over })
-    expect(lasts([until("2027-01-10"), until("2027-02-01"), until("2027-01-10", { kind: "resource_rate", billsLeft: null })], { nextBill })).toEqual([
+    expect(lasts([until("2027-01-10"), until("2027-02-01"), until("2027-01-10", { kind: "resource_rate", billsLeft: null })], { nextBill: billWith("LAUNCH") })).toEqual([
       "ends 10 Jan 2027, before the next bill",
       "on the next 2 bills, until 1 Feb 2027",
       "always, until 10 Jan 2027",
     ])
+  })
+
+  it("says when the next bill comes without it, as after a planned move that takes it off", () => {
+    const plannedChange = { cycleMonths: 1, priceOnly: false } as MembershipDto["plannedChange"]
+    expect(lasts([student, { ...loyal, lastDay: "2027-09-30" }, rooms], { nextBill: billWith("LOYAL"), plannedChange })).toEqual([
+      "not on the next bill",
+      "always, until 30 Sept 2027",
+      "always",
+    ])
+    // The fee line names a code too, but takes nothing off.
+    const feeOnly = { startsAt: "2027-02-01", totalHt: 0, lines: [{ kind: "plan_fee", amountHt: 400, discountCode: "STUDENT" }] }
+    expect(lasts([student], { nextBill: feeOnly as never })).toEqual(["not on the next bill"])
+  })
+
+  it("says the same of free time and limited discounts that find nothing left to pay", () => {
+    const all = discount("ALL", { percentOff: 100 })
+    expect(lasts([all, launch, week], { nextBill: billWith("ALL") })).toEqual(["always", "not on the next bill", "not on the next bill"])
+  })
+
+  it("shares the free days among those on the next bill, also two with one code", () => {
+    expect(lasts([month("A"), month("B")], { nextBill: billWith("B") })).toEqual(["not on the next bill", "on the next bill"])
+    expect(lasts([month("A"), month("A")], { nextBill: billWith("A") })).toEqual(["on the next bill", "after the other free time"])
+  })
+
+  it("counts free days in the cycle of the plan it moves to", () => {
+    const plannedChange = { cycleMonths: 3, priceOnly: false } as MembershipDto["plannedChange"]
+    expect(lasts([month("A", 45)], { nextBill: billWith("A"), plannedChange })).toEqual(["on the next bill"])
+    expect(lasts([month("A", 45)], { nextBill: billWith("A") })).toEqual(["45 free days left"])
   })
 
   it("removes nothing from a cancelled or ended membership", () => {

@@ -290,7 +290,9 @@ async function changed(answer: Promise<PlanChangeDto>, fallback: string): Promis
     revalidatePath("/billing/invoices")
     return { success: true, change }
   } catch (error) {
-    return withDiscountWords(problem(error, fallback))
+    // A change that starts now can give free time, so a second try could count double.
+    const unsure = "No clear answer came back, so the change may or may not be saved. Reload the page before you try again."
+    return { ...withDiscountWords(problem(error, fallback)), ...(mayBeSaved(error) && { error: unsure }) }
   }
 }
 

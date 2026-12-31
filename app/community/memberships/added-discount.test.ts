@@ -36,6 +36,12 @@ describe("addedDiscountWords", () => {
     expect(addedDiscountWords(membership(), undefined)).toBe("Bills and bookings already made stay.")
   })
 
+  it("does not say that it counts when its last day comes first", () => {
+    expect(addedDiscountWords(membership(), student, "2027-01-31")).toBeUndefined()
+    expect(addedDiscountWords(membership(), student, "2027-02-01")).toBe("It counts from the next bill on. Bills already made stay.")
+    expect(addedDiscountWords(membership(), rooms, "2027-01-31")).toBe("New room bookings get it. Bookings already made stay.")
+  })
+
   it("promises no next bill where none will come", () => {
     const last = membership([], "recurring", { nextBill: null })
     const words = "No further bill will come, so only a discount on room bookings can still count."

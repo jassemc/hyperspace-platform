@@ -44,6 +44,7 @@ export function AddDiscountDialog({
 
   const offered = addableDiscounts(discounts.offered, membership)
   const [given] = discounts.given
+  const lastDay = discounts.field.value[0]?.lastDay ?? ""
   const chosen = offered.find(({ id }) => id === given?.discountId)
   const { state: answer, askAgain } = useChangePreview(membership.id, given && !discounts.problem ? given : null, previewDiscountAction)
 
@@ -81,7 +82,7 @@ export function AddDiscountDialog({
     <FormDialog
       small
       title="Add a discount"
-      description={addedDiscountWords(membership, chosen)}
+      description={addedDiscountWords(membership, chosen, lastDay)}
       onClose={() => !pending && onClose()}
       onSubmit={submit}
       aside={
@@ -114,10 +115,10 @@ export function AddDiscountDialog({
         <DayField
           label="Last day, if it has one"
           name="lastDay"
-          value={discounts.field.value[0]?.lastDay ?? ""}
-          onChange={(lastDay) => discounts.field.onChange([{ discountId: chosen.id, lastDay }])}
+          value={lastDay}
+          onChange={(day) => discounts.field.onChange([{ discountId: chosen.id, lastDay: day }])}
           min={today}
-          hint={lastDayHint(chosen, discounts.field.value[0]?.lastDay ?? "", membership.nextBill, today)}
+          hint={lastDayHint(chosen, lastDay, membership.nextBill, today)}
           placeholder="No end"
           clearable
         />

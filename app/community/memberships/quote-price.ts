@@ -8,7 +8,7 @@ interface PriceLine {
 }
 
 export interface MembershipPrice {
-  /** What is paid every time, before VAT, then the VAT. */
+  /** What the first cycle costs, before VAT, then the VAT. */
   lines: PriceLine[]
   total: string
   /** What is paid once the discounts that end are over, before VAT; null when that is the same. */

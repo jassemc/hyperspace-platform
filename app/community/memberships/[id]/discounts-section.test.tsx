@@ -18,7 +18,7 @@ const html = (over: object = {}, kind = "recurring") =>
           planSnapshot: { plan: { kind, cycleMonths: 1 }, extras: [] },
           discounts: [student],
           cycle: { totalHt: 370 },
-          nextBill: { startsAt: "2027-02-01", totalHt: 295.333, lines: [] },
+          nextBill: { startsAt: "2027-02-01", totalHt: 295.333, lines: [{ kind: "discount", discountCode: "STUDENT", amountHt: -80 }] },
           ...over,
         } as unknown as MembershipDto
       }

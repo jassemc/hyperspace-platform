@@ -77,6 +77,8 @@ interface BillsToCome {
   nextStart?: string | null
   /** The free days older discounts take first. */
   daysBefore?: number
+  /** The API read the next bill and this discount takes nothing off it. */
+  notOnNext?: boolean
 }
 
 const endsBefore = ({ lastDay }: MembershipDiscountDto, nextStart: string | null | undefined): boolean =>
@@ -92,13 +94,14 @@ function goesOn({ billsLeft, freeDaysLeft }: MembershipDiscountDto, cycleMonths:
   return billsLeft === 1 ? "on the next bill" : `on the next ${billsLeft} bills`
 }
 
-function lastsHowLong(discount: MembershipDiscountDto, today: string, cycleMonths: number | null, { nextStart, daysBefore = 0 }: BillsToCome): string {
+function lastsHowLong(discount: MembershipDiscountDto, today: string, cycleMonths: number | null, { nextStart, daysBefore = 0, notOnNext }: BillsToCome): string {
   const { kind, lastDay } = discount
   const until = lastDay ? `, until ${dayWords(lastDay, today)}` : ""
   if (kind !== "plan") return `always${until}`
   if (cycleMonths === null) return `on its only bill${until}`
   if (nextStart === null) return "on no further bill"
   if (lastDay && endsBefore(discount, nextStart)) return `ends ${dayWords(lastDay, today)}, before the next bill`
+  if (notOnNext) return "not on the next bill"
   return `${goesOn(discount, cycleMonths, daysBefore)}${until}`
 }
 
@@ -120,17 +123,23 @@ export function discountRows(membership: MembershipDto, today: string) {
   const { discounts, runningBillDiscounts = [], status } = membership
   const cycleMonths = cycleMonthsOf(membership)
   const changes = discountsCanChange(membership)
-  const nextStart = membership.nextBill && membership.nextBill.startsAt
+  const { nextBill, plannedChange } = membership
+  const nextStart = nextBill && nextBill.startsAt
+  // The next bill is already on the terms of a change that waits.
+  const billMonths = cycleMonths === null ? null : (plannedChange?.cycleMonths ?? cycleMonths)
+  // A planned move can take a discount off, or those before it leave nothing to pay.
+  const notOnNext = ({ code }: MembershipDiscountDto) =>
+    nextBill != null && !nextBill.lines.some(({ kind, discountCode }) => kind === "discount" && discountCode === code)
   // The days of one bill are shared, and the API lists the oldest discount first, as it bills them.
   const freeDaysBefore = (at: number) =>
     discounts
       .slice(0, at)
-      .filter((discount) => discount.kind === "plan" && !endsBefore(discount, nextStart))
+      .filter((discount) => discount.kind === "plan" && !endsBefore(discount, nextStart) && !notOnNext(discount))
       .reduce((days, { freeDaysLeft }) => days + (freeDaysLeft ?? 0), 0)
   return [
     ...discounts.map((discount, at) => ({
       discount,
-      ...discountLine(discount, today, cycleMonths, { nextStart, daysBefore: freeDaysBefore(at) }),
+      ...discountLine(discount, today, billMonths, { nextStart, daysBefore: freeDaysBefore(at), notOnNext: notOnNext(discount) }),
       removable: changes && !(discount.kind === "plan" && cycleMonths === null),
     })),
     ...runningBillDiscounts.map((discount) => ({

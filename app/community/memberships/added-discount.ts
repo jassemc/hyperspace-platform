@@ -12,23 +12,28 @@ export function addableDiscounts(fitting: DiscountDto[], membership: MembershipD
   return fitting.filter(({ id, kind }) => !taken.includes(id) && (!once || kind === "resource_rate"))
 }
 
-/** From when one more discount counts. */
-export function addedDiscountWords(membership: MembershipDto, chosen: Pick<DiscountDto, "kind"> | undefined): string {
+/** A discount off the plan whose last day comes before the next bill takes nothing off. */
+const isOverBefore = ({ kind }: Pick<DiscountDto, "kind">, lastDay: string, { startsAt }: Pick<MembershipNextBillDto, "startsAt">): boolean =>
+  kind === "plan" && lastDay !== "" && lastDay < startsAt
+
+/** From when one more discount counts; nothing when `lastDayHint` says that it will not. */
+export function addedDiscountWords(membership: MembershipDto, chosen: Pick<DiscountDto, "kind"> | undefined, lastDay = ""): string | undefined {
   if (isSoldOnce(membership)) {
     return "This plan is sold once and its only bill is made, so only a discount on room bookings can still count."
   }
   if (chosen?.kind === "resource_rate") return "New room bookings get it. Bookings already made stay."
   if (membership.nextBill === null) return "No further bill will come, so only a discount on room bookings can still count."
+  if (chosen && membership.nextBill && isOverBefore(chosen, lastDay, membership.nextBill)) return undefined
   return chosen ? "It counts from the next bill on. Bills already made stay." : "Bills and bookings already made stay."
 }
 
 /** Why a discount off the plan with this last day takes nothing off; nothing when it does. */
 export function lastDayHint(
-  { kind }: Pick<DiscountDto, "kind">,
+  discount: Pick<DiscountDto, "kind">,
   lastDay: string,
   nextBill: Pick<MembershipNextBillDto, "startsAt"> | null | undefined,
   today: string
 ): string | undefined {
-  if (kind !== "plan" || !lastDay || !nextBill || lastDay >= nextBill.startsAt) return undefined
+  if (!nextBill || !isOverBefore(discount, lastDay, nextBill)) return undefined
   return `The next bill is on ${dayWords(nextBill.startsAt, today)}, so it will not count.`
 }
