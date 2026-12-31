@@ -12,6 +12,7 @@ import { Notice } from "@/components/form/notice"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
+import { StatusTag } from "@/components/status-tag"
 import { Button } from "@/components/ui/button"
 import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/format"
 import { pageResult } from "@/lib/search-params"
@@ -21,17 +22,17 @@ import { PAID_NOW_WORDS } from "../tickets/ticket-values"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
 import { documentTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
+import { neededDocument, REFUND_PROBLEMS, refundTag } from "./refund-words"
 import { useDocumentQuote } from "./use-document-quote"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice or a receipt. The list is up to date again.",
+  charges_already_invoiced: "Someone just billed or changed one of these charges. The list is up to date again, so check the amounts.",
+  ticket_total_changed: "Someone just changed one of these charges, so the total is another one now. Check it before you take the money.",
   charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
   ticket_total_zero: "A receipt cannot be zero. Tick or untick a charge.",
-  refund_not_from_ticket: "A receipt only gives back what was paid on a receipt. Untick the other refunds, or make an invoice.",
-  refund_lines_incomplete: "What a booking gives back goes on one receipt. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
-  refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
+  ...REFUND_PROBLEMS,
 }
 
 interface AddInvoiceFormProps {
@@ -111,8 +112,9 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
   const total = totalOf(ticked)
   const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked), startsOn })
-  const isTicket = document === "ticket"
-  const priced = useDocumentQuote(ticked.map(({ id }) => id), isTicket ? "ticket" : "invoice")
+  // The refund of a receipt stays one at a total of zero too, where no receipt is offered and nothing can be saved.
+  const isTicket = (neededDocument(ticked) ?? document) === "ticket"
+  const priced = useDocumentQuote(ticked, isTicket ? "ticket" : "invoice")
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
@@ -153,12 +155,14 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           <SaveBlock
             label={isTicket ? "Create receipt" : "Create invoice"}
             pending={pending}
-            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document, waiting: charges })}
+            missingTone="strong"
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document: isTicket ? "ticket" : document, waiting: charges }) ?? (isTicket && !priced.settled ? "Working out the price…" : null)}
             error={error ?? (answer?.unsure ? (answer.error ?? null) : null)}
           />
         </>
       }
     >
+      {isTicket && priced.settled && priced.quote && !priced.error && <input type="hidden" name="expectedTotalTtc" value={priced.quote.totalTtc} />}
       <CustomerPicker
         value={customer}
         onChange={(next) => {
@@ -198,6 +202,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-semibold">{charge.description}</span>
                     <span className="block text-sm text-muted-foreground">{formatDate(charge.createdAt)}</span>
+                    {refundTag(charge) && <span className="mt-1 block"><StatusTag tone="waiting">{refundTag(charge)}</StatusTag></span>}
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
                     <span className="block font-semibold">{formatHt(charge.amountHt)}</span>
@@ -211,7 +216,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
       </div>
 
       <DocumentChoice {...choice} payTicketOnly refund={total < 0} />
-      {isTicket && total >= 0 && <Notice>{PAID_NOW_WORDS}</Notice>}
+      {document === "ticket" && total >= 0 && <Notice>{PAID_NOW_WORDS}</Notice>}
 
       {!isTicket && (
         <DayField

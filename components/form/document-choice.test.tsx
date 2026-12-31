@@ -82,7 +82,8 @@ describe("DocumentChoice", () => {
     const radio = (value: string) => html.match(new RegExp(`<input[^>]*value="${value}"[^>]*>`))?.[0]
     expect(radio("invoice")).toContain("disabled")
     expect(radio("ticket")).not.toContain("disabled")
-    expect(html).toContain("Not for these refunds")
+    expect(html).toContain("Not possible: the ticked refunds go on a receipt")
+    expect(draw({ offered: ["invoice", "ticket"], value: "invoice", disabled: ["ticket"] })).toContain("Not possible: the ticked refunds go on a credit note")
   })
 
   it("asks for the payment of a ticket only, where the form records none for an invoice", () => {

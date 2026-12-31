@@ -46,7 +46,7 @@ export const TO_TICKET_PROBLEMS: Record<string, string> = {
   document_already_reversed: changed("invoice"),
   refund_document_mismatch: changed("invoice"),
   refund_lines_incomplete:
-    "A line of the same booking is missing here, and what a booking gives back goes on one receipt. Discard this draft, then bill all lines of the booking on one receipt.",
+    'A line of the same booking is missing here, and what a cancelled booking gives back goes on one receipt. Discard this draft, then make a receipt with every line of that booking marked "Refund, goes on a receipt".',
   switch_admin_only: "Only an administrator can switch an invoice that was sent. Ask one to do it.",
   invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,

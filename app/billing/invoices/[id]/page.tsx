@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react"
 
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from "@/lib/service/HsService"
-import { payerInvoicesPath } from "@/app/community/memberships/membership-customer"
+import { documentPaymentsPath } from "@/app/billing/payments/payment-values"
 import { apiString } from "@/lib/api-value"
 import { currentRole } from "@/lib/auth/role"
 import { businessToday, formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
@@ -18,10 +18,12 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { AddInvoiceButton } from "../add-invoice-button"
 import { customerLabel, invoiceStatusTag, isCreditNote, owedBack } from "../credit-note"
 import { autoRenewalTag, invoiceActions, invoiceTitle } from "../invoice-actions"
 import { InvoiceRowMenu } from "../invoice-row-menu"
 import { leftToPay } from "../left-to-pay"
+import { CorrectedPayments } from "./corrected-payments"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
 function lineVat(charge: ChargeDto): number {
@@ -75,7 +77,8 @@ export default async function InvoicePage({
     const role = await currentRole()
     const offered = invoiceActions(invoice, role)
     const renewalTag = autoRenewalTag(invoice)
-    const status = invoiceStatusTag(invoice, businessToday())
+    const today = businessToday()
+    const status = invoiceStatusTag(invoice, today)
 
     return (
         <div className="w-full py-6">
@@ -100,13 +103,15 @@ export default async function InvoicePage({
                             </p>
                             {replacedBy && <OtherDocument words="Replaced by" document={replacedBy} />}
                             {refundWaits && (
-                                <p className="pt-1 text-sm">
-                                    The refund still has to be billed. Use New invoice under{" "}
-                                    <Link href={payerInvoicesPath({ memberId: memberId ?? undefined, companyId: companyId ?? undefined })} prefetch={false} className="font-semibold underline underline-offset-4">
-                                        their invoices
-                                    </Link>
-                                    .
-                                </p>
+                                <div className="space-y-3 pt-3">
+                                    <p className="text-sm">The refund still has to be given back on a receipt.</p>
+                                    <AddInvoiceButton
+                                        startsOn="ticket"
+                                        defaultMemberId={memberId ?? undefined}
+                                        defaultCompanyId={companyId ?? undefined}
+                                        defaultCustomerName={billedTo}
+                                    />
+                                </div>
                             )}
                             {replaces && <OtherDocument words="Replaces" document={replaces} />}
                         </div>
@@ -225,8 +230,20 @@ export default async function InvoicePage({
                                 <dd className="tabular-nums">{formatSum(invoice.paid - withheld)}</dd>
                             </div>
                         )}
+                        {invoice.number && (invoice.paid > 0 || invoice.refunded > 0) && (
+                            <div className="flex w-56 justify-end">
+                                <dt className="sr-only">Details</dt>
+                                <dd>
+                                    <Link href={documentPaymentsPath(invoice.number, invoice.createdAt, today)} prefetch={false} className="font-semibold underline underline-offset-4">
+                                        See its {creditNote ? "refunds" : "payments"}
+                                    </Link>
+                                </dd>
+                            </div>
+                        )}
                     </dl>
                 </section>
+
+                <CorrectedPayments corrections={invoice.paymentCorrections ?? []} creditNote={creditNote} />
             </div>
         </div>
     )
