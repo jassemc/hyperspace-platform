@@ -154,6 +154,9 @@ export function currentRequest<T extends { id: string }>(
   return answering ?? requests?.find((request) => request.id === pickedId) ?? requests?.[0]
 }
 
+export const requestCustomer = ({ member, company, title }: Pick<BookingDto, "member" | "company" | "title">): string =>
+  member?.fullName || company?.name || title || "Booking"
+
 /** "Today, 13:00 to 14:30", "Tomorrow, …", "Mon 4 Jan, …". */
 export function requestWhen(
   { startsAt, endsAt }: Pick<BookingDto, "startsAt" | "endsAt">,

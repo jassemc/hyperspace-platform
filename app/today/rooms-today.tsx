@@ -15,8 +15,8 @@ export async function RoomsToday() {
       requests={requests && orderRequests(requests)}
       renderedAt={Date.now()}
       summary={
-        // The line's own height, so nothing moves when it arrives.
-        <Suspense fallback={<div className="min-h-11" />}>
+        // The cards' own height, so little moves when they arrive.
+        <Suspense fallback={<div className="min-h-26 xl:min-h-31" />}>
           <DayLine />
         </Suspense>
       }

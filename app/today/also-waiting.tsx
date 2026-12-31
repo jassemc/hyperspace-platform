@@ -1,37 +1,97 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
+import { Check } from "lucide-react"
 import { OPPORTUNITY_INTEREST_LABELS, OPPORTUNITY_STAGE_LABELS } from "@/app/community/opportunities/opportunity-meta"
 import { WAITING_LIST } from "@/app/community/opportunities/opportunity-parts"
+import { holdLapsed } from "@/app/booking/bookings/booking-status"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { dueRenewal } from "@/app/community/memberships/membership-dates"
 import { leftToPay } from "@/app/billing/invoices/left-to-pay"
+import { IconHexagon } from "@/components/hexagon"
 import { Button } from "@/components/ui/button"
 import { formatHt, formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
-import type { InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
+import type { BookingDto, InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
 import { Nothing, RecordSection } from "@/components/record/record-section"
+import { AnswerRequest, BookingAnswers, RequestName } from "./answer-booking"
+import { orderRequests, requestCustomer, requestWhen } from "./board"
 import { LOAD_FAILED } from "./section"
-import { loadDay, loadWaiting } from "./today-data"
+import { loadDay, loadRequests, loadWaiting } from "./today-data"
 import { rowAction, TodayRow } from "./today-row"
 import { dayMonth, daysLate, endingSoon, quietFor, thenPlan } from "./waiting"
 import { CreateInvoice, MarkContacted, RecordPayment, Renew } from "./waiting-actions"
 import { WaitingTabs, type WaitingGroup } from "./waiting-tabs"
 
 export async function AlsoWaiting() {
-  const [{ date: today }, waiting] = await Promise.all([loadDay(), loadWaiting()])
+  const [{ date: today, timeZone }, waiting, requests] = await Promise.all([loadDay(), loadWaiting(), loadRequests()])
 
   return (
     <RecordSection id="waiting" title="Also waiting for you">
-      {waiting ? <Waiting waiting={waiting} today={today} /> : <p className="py-2 text-destructive">{LOAD_FAILED}</p>}
+      <BookingAnswers requests={requests} timeZone={timeZone}>
+        {!requests && <p className="py-2 text-destructive">Could not load the booking requests. Reload to try again.</p>}
+        {waiting ? (
+          <Waiting waiting={waiting} requests={requests} today={today} timeZone={timeZone} />
+        ) : (
+          <p className="py-2 text-destructive">{LOAD_FAILED}</p>
+        )}
+      </BookingAnswers>
     </RecordSection>
   )
 }
 
-function Waiting({ waiting, today }: Readonly<{ waiting: WaitingDto; today: string }>) {
-  const groups = waitingGroups(waiting, today, Date.now())
-  return groups.length === 0 ? <Nothing>Nothing else is waiting.</Nothing> : <WaitingTabs groups={groups} />
+function Waiting({
+  waiting,
+  requests,
+  today,
+  timeZone,
+}: Readonly<{ waiting: WaitingDto; requests: BookingDto[] | null; today: string; timeZone: string }>) {
+  const now = Date.now()
+  const groups = [...(requests ? [bookingGroup(requests, today, timeZone, now)] : []), ...waitingGroups(waiting, today, now)]
+    .filter(({ total }) => total > 0)
+    .map((group) => ({ ...group, rows: group.rows.slice(0, LISTED) }))
+  if (groups.length > 0) return <WaitingTabs groups={groups} />
+
+  return (
+    <div className="flex flex-col items-center gap-1 py-4 text-center">
+      <IconHexagon icon={Check} className="h-14 w-12.5 text-primary" />
+      <Nothing>Nothing else is waiting for you.</Nothing>
+    </div>
+  )
 }
 
-/** What waits, kind by kind, without the kinds that have nothing. */
+/** The most a list shows. The others are behind "See more". */
+const LISTED = 5
+
+/** The requests somebody has to confirm or decline, the soonest first. */
+function bookingGroup(requests: BookingDto[], today: string, timeZone: string, now: number): WaitingGroup {
+  return {
+    id: "bookings",
+    label: "Bookings",
+    total: requests.length,
+    href: "/booking/bookings?status=pending",
+    rows: orderRequests(requests).map((booking) => {
+      const problem =
+        Date.parse(booking.startsAt) <= now ? "start time has passed" : holdLapsed(booking, new Date(now)) && "no longer holds the time"
+      return {
+        id: booking.id,
+        row: (
+          <TodayRow
+            name={requestCustomer(booking)}
+            title={<RequestName booking={booking} />}
+            detail={
+              <>
+                {inShort(booking.resource.name, requestWhen(booking, today, timeZone))}
+                {problem && <span className="font-semibold text-foreground"> · {problem}</span>}
+              </>
+            }
+            action={<AnswerRequest booking={booking} />}
+          />
+        ),
+      }
+    }),
+  }
+}
+
+/** What waits, kind by kind. */
 function waitingGroups(waiting: WaitingDto, today: string, now: number): WaitingGroup[] {
   const { newOpportunities, followUp, readyToInvoice, invoicesToIssue, overdueInvoices, toRenew, startingThisWeek, endingSoon: ending } = waiting
 
@@ -186,7 +246,7 @@ function waitingGroups(waiting: WaitingDto, today: string, now: number): Waiting
         ),
       })),
     },
-  ].filter(({ total }) => total > 0)
+  ]
 }
 
 const inShort = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" · ")
