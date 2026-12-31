@@ -3,12 +3,12 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import type { MembershipDto } from "@/lib/service/HsService"
+import type { MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
-import { cancelMembershipAction, dropPlanChangeAction, pauseMembershipAction, renewMembershipAction, resumeMembershipAction } from "./actions"
+import { cancelMembershipAction, dropPlanChangeAction, pauseMembershipAction, removeDiscountAction, renewMembershipAction, resumeMembershipAction } from "./actions"
 import { keptAfterDrop } from "./plan-change"
 
-export type MembershipMutationKind = "cancel" | "drop" | "renew" | "pause" | "resume"
+export type MembershipMutationKind = "cancel" | "drop" | "renew" | "pause" | "resume" | "discount"
 export type PauseFields = { startsAt: string; endsAt?: string; reason?: string }
 export type ResumeFields = { endsAt?: string }
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>
@@ -110,6 +110,8 @@ export function useMembershipMutations(
     canPause: pauseHint === null, pauseHint: pauseHint ?? undefined,
     canResume: resumeHint === null, resumeHint: resumeHint ?? undefined,
     dropPlanChange: () => run("drop", dropPlanChangeAction, keptAfterDrop(membership), "The planned change could not be dropped"),
+    removeDiscount: ({ id, code }: Pick<MembershipDiscountDto, "id" | "code">) =>
+      run("discount", removeDiscountAction, `no longer has ${code}`, "The discount could not be removed.", { rowId: id }),
     cancel: () => run("cancel", actions.cancel, "cancelled", "Failed to cancel membership"),
     renew: () => run("renew", actions.renew, "renewed", "Failed to renew membership"),
     pause: (f: PauseFields) => run("pause", actions.pause, "paused", "Failed to pause membership", { startsAt: f.startsAt, endsAt: f.endsAt ?? "", reason: f.reason ?? "" }),

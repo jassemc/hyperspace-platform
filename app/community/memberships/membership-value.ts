@@ -1,25 +1,44 @@
-import type { MembershipCycleDto, MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
-import { formatPriceHt } from "@/lib/format"
+import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
+import { shortDay } from "@/components/record/account"
+import type { MembershipCycleDto, MembershipDiscountDto, MembershipDto, MembershipNextBillDto } from "@/lib/service/HsService"
+import { formatHt, formatPriceHt, formatSum } from "@/lib/format"
 import { membershipSnapshot, type SnapshotExtra } from "./membership-snapshot"
 
+/** How long a cycle is; null for a plan sold once, which has only one bill. */
+export function cycleMonthsOf(membership: MembershipDto): number | null {
+  const { plan } = membershipSnapshot(membership)
+  return plan?.kind === "one_off" ? null : (plan?.cycleMonths ?? 1)
+}
+
 /**
- * Pure: safe to import from client components. What a membership bills per
- * cycle, as the API charges it: plan and extras at list price, what the
- * discount takes off each as a negative number, and the total. Nothing is
+ * Pure: safe to import from client components. What a membership usually bills
+ * per cycle, as the API charges it: plan and extras at list price, what the
+ * discounts take off as a negative number, and the total. Nothing is
  * added up here. Deposits and setup fees are one-off and stay out of it.
  */
 export interface MembershipValue extends MembershipCycleDto {
   extras: SnapshotExtra[]
-  discount: MembershipDiscountDto | null
+  /** Those behind `discountHt`: they last always, or were on the only bill of a plan sold once. */
+  discounts: MembershipDiscountDto[]
 }
 
 export function membershipValue(membership: MembershipDto): MembershipValue {
-  return { ...membership.cycle, extras: membershipSnapshot(membership).extras, discount: membership.discount ?? null }
+  const once = cycleMonthsOf(membership) === null
+  return {
+    ...membership.cycle,
+    extras: membershipSnapshot(membership).extras,
+    discounts: membership.discounts.filter(
+      ({ kind, billsLeft, freeDaysLeft }) => kind === "plan" && (once || (billsLeft == null && freeDaysLeft == null))
+    ),
+  }
 }
+
+/** The codes behind an amount: "STUDENT, LOYAL". */
+export const codesOf = (discounts: Pick<MembershipDiscountDto, "code">[]): string => discounts.map(({ code }) => code).join(", ")
 
 /**
  * Says what the figure is made of, so a total nobody recognises can be traced
- * back to the list price, what the discount took off and the extras on top.
+ * back to the list price, what the discounts took off and the extras on top.
  * Null when the total is just the plan and there is nothing to explain.
  */
 export function valueBreakdown({
@@ -27,15 +46,84 @@ export function valueBreakdown({
   discountHt,
   extras,
   extrasHt,
-  discount,
+  discounts,
 }: MembershipValue): string | null {
-  if (extras.length === 0 && !discount) return null
+  if (extras.length === 0 && discounts.length === 0) return null
 
-  const off =
-    discount && discountHt !== 0 ? ` − ${formatPriceHt(-discountHt)} (${discount.code})` : ""
+  const off = discounts.length > 0 && discountHt !== 0 ? ` − ${formatPriceHt(-discountHt)} (${codesOf(discounts)})` : ""
   const addOns =
     extras.length > 0
       ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatPriceHt(extrasHt)})`
       : ""
   return `${formatPriceHt(planListHt)} plan${addOns}${off}`
+}
+
+/** A calendar day in a sentence: "today", else "1 Feb", with the year when it is not this one. */
+export const dayWords = (day: string, today: string): string => (day === today ? "today" : shortDay(day, today, "UTC"))
+
+function takesOff(discount: MembershipDiscountDto): string {
+  const { kind, percentOff, amountOffHt, planFeeOnly, freeCount } = discount
+  if (freeCount) return formatDiscountValue(discount)
+  const amount = percentOff == null ? formatHt(amountOffHt) : `${percentOff}%`
+  if (kind === "resource_rate") return `${amount} off room bookings`
+  return `${amount} off the plan${planFeeOnly || percentOff == null ? "" : " and extras"}`
+}
+
+/** What the API takes for one month of free time. */
+const FREE_DAYS_A_MONTH = 30
+
+function goesOn({ kind, billsLeft, freeDaysLeft }: MembershipDiscountDto, cycleMonths: number | null): string {
+  if (kind === "plan" && cycleMonths === null) return "on its only bill"
+  if (freeDaysLeft != null) {
+    return freeDaysLeft <= FREE_DAYS_A_MONTH * (cycleMonths ?? 0) ? "on the next bill" : `${freeDaysLeft} free days left`
+  }
+  if (billsLeft == null) return "always"
+  return billsLeft === 1 ? "on the next bill" : `on the next ${billsLeft} bills`
+}
+
+/** One discount of a membership in words. `cycleMonths` is null for a plan sold once. */
+export function discountLine(
+  discount: MembershipDiscountDto,
+  today: string,
+  cycleMonths: number | null
+): { title: string; value: string; lasts: string } {
+  const { code, lastDay } = discount
+  const until = lastDay ? `, until ${dayWords(lastDay, today)}` : ""
+  return { title: code, value: takesOff(discount), lasts: `${goesOn(discount, cycleMonths)}${until}` }
+}
+
+/** The API refuses it once a membership is cancelled or has ended. */
+export const discountsCanChange = ({ cancelledAt, status }: MembershipDto): boolean => !cancelledAt && status !== "ended"
+
+/** The discounts of a membership, then those that are on its current bill only. */
+export function discountRows(membership: MembershipDto, today: string) {
+  const { discounts, runningBillDiscounts = [], status } = membership
+  const cycleMonths = cycleMonthsOf(membership)
+  const changes = discountsCanChange(membership)
+  return [
+    ...discounts.map((discount) => ({
+      discount,
+      ...discountLine(discount, today, cycleMonths),
+      removable: changes && !(discount.kind === "plan" && cycleMonths === null),
+    })),
+    ...runningBillDiscounts.map((discount) => ({
+      discount,
+      ...discountLine(discount, today, cycleMonths),
+      lasts: `on the ${status === "ended" ? "last" : "current"} bill only`,
+      removable: false,
+    })),
+  ]
+}
+
+/** The API's lines of the next bill. Its fees are the plan, then the extras. */
+export function nextBillLines({ lines }: MembershipNextBillDto, extraNames: string[] = []): { label: string; amount: string }[] {
+  let fees = 0
+  const label = ({ kind, discountCode, description }: MembershipNextBillDto["lines"][number]) => {
+    if (kind === "discount") return `Discount ${discountCode}`
+    if (kind === "deposit") return "Deposit to add"
+    if (kind !== "plan_fee") return description
+    fees += 1
+    return fees === 1 ? "Plan" : (extraNames[fees - 2] ?? "Extra")
+  }
+  return lines.map((line) => ({ label: label(line), amount: formatSum(line.amountHt) }))
 }

@@ -11,20 +11,40 @@ export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
   membership_not_found: "This membership no longer exists.",
 }
 
+/** `discount_not_eligible` stands for many reasons, which only the API's sentence tells apart. */
+function notEligible(reason: string, code: string | undefined, plan: string | undefined, advice: string): string {
+  const name = code ?? "One of the discounts"
+  if (reason.startsWith("The last day of")) return `The last day of ${code ?? "a discount"} is over. Choose a later one.`
+  if (reason.includes("moves to")) {
+    return `This membership moves to ${plan ?? "another plan"}, and ${name} is not for that plan. Choose another one, or drop the planned change first.`
+  }
+  if (reason.includes("would change nothing")) return `This plan is sold once and its only bill is made, so ${name} would take nothing off.`
+  return `${name} cannot be used for this membership. ${advice}`
+}
+
 /** A refused discount in words of the desk. The API names the codes in quotes. */
-export function withDiscountWords<S extends ActionState>(state: S): S {
+export function withDiscountWords<S extends ActionState>(state: S, advice = "Take it off and try again."): S {
   const reason = state.error ?? ""
   const [code, other] = [...reason.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
-  // One name of the API for many reasons, told apart by its sentence.
-  const lastDayOver = reason.startsWith("The last day of")
   const words: Record<string, string> = {
     discounts_not_combinable: code && other ? `${code} cannot be combined with ${other}.` : "These discounts cannot be combined.",
     discount_already_given: `${code ?? "One of the discounts"} is on this membership already.`,
-    discount_not_eligible: lastDayOver
-      ? `The last day of ${code ?? "a discount"} is over. Choose a later one.`
-      : `${code ?? "One of the discounts"} cannot be used for this membership. Take it off and try again.`,
-    membership_has_several_discounts: "This membership has several discounts. Reload the page and try again.",
+    discount_not_eligible: notEligible(reason, code, other, advice),
   }
   const error = words[state.problemType ?? ""]
   return error ? { ...state, error } : state
+}
+
+const DISCOUNT_CHANGE_PROBLEMS: Record<string, string> = {
+  discount_not_found: "This discount no longer exists. Close the form and open it again.",
+  membership_not_found: "This membership no longer exists.",
+  membership_ended: "This membership is cancelled or has ended, so its discounts can no longer change.",
+  membership_sold_once: "This plan is sold once and its only bill has this discount, so it stays.",
+  membership_discount_not_found: "This discount is no longer on the membership. Reload the page.",
+}
+
+/** The same for one discount given to a membership that runs, or taken off it. */
+export function withDiscountChangeWords<S extends ActionState>(state: S): S {
+  const error = DISCOUNT_CHANGE_PROBLEMS[state.problemType ?? ""]
+  return error ? { ...state, error } : withDiscountWords(state, "Choose another one.")
 }

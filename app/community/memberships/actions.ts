@@ -6,6 +6,7 @@ import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
+  addMembershipDiscount,
   createMembership,
   listCoverableBookings,
   updateMembership,
@@ -17,9 +18,11 @@ import {
   changeMembershipPlan,
   changeMembershipPrice,
   dropMembershipPlanChange,
+  previewMembershipDiscount,
   previewMembershipPlanChange,
   previewMembershipPriceChange,
   quoteMembership,
+  removeMembershipDiscount,
 } from "@/lib/service"
 import type {
   ChangePlanDto,
@@ -28,6 +31,8 @@ import type {
   CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
+  DiscountPreviewDto,
+  GivenDiscountDto,
   MembershipDto,
   MembershipQuoteDto,
   PlanChangeDto,
@@ -46,7 +51,7 @@ import { asEnum } from "@/lib/search-params"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
 import { membershipCustomer, payerOf } from "./membership-customer"
-import { withDiscountWords } from "./membership-problems"
+import { withDiscountChangeWords, withDiscountWords } from "./membership-problems"
 
 
 function revalidate() {
@@ -143,8 +148,8 @@ export async function createMembershipAction(
 }
 
 /**
- * Only the label, notes, discount and end date are patchable; the other
- * terms live in the plan snapshot.
+ * Only the label, notes and end date; discounts are added and removed one by
+ * one, and the other terms live in the plan snapshot.
  */
 export async function updateMembershipAction(
   prevState: ActionState,
@@ -157,10 +162,8 @@ export async function updateMembershipAction(
     const data: UpdateMembershipDto = {
       name: text(formData, "name"),
       notes: clearableText(formData, "notes"),
-      // Only treat the field as "cleared" when it was actually submitted.
-      discountId: formData.has("discountId") ? (text(formData, "discountId") ?? null) : undefined,
-      // Same shape: a submitted-but-blank date means "open-ended", omitted
-      // means "leave it alone". No notice period applies — see the dialog.
+      // A submitted-but-blank date means "open-ended", omitted means
+      // "leave it alone". No notice period applies — see the dialog.
       endsAt: formData.has("endsAt") ? (text(formData, "endsAt") ?? null) : undefined,
     }
 
@@ -168,7 +171,7 @@ export async function updateMembershipAction(
     revalidate()
     return { success: true }
   } catch (error) {
-    return withDiscountWords(problem(error, "Failed to update membership"))
+    return problem(error, "Failed to update membership")
   }
 }
 
@@ -307,6 +310,44 @@ export async function previewPriceChangeAction(id: string, terms: ChangePriceDto
 
 export async function changePriceAction(id: string, terms: ChangePriceDto): Promise<PlanChangeState> {
   return changed(changeMembershipPrice(id, terms), "The price could not be changed.")
+}
+
+export type DiscountPreviewState = ActionState & { preview?: DiscountPreviewDto }
+
+/** The next bill with one more discount. Saves nothing. */
+export async function previewDiscountAction(id: string, given: GivenDiscountDto): Promise<DiscountPreviewState> {
+  try {
+    return { success: true, preview: (await previewMembershipDiscount(id, given)) as DiscountPreviewDto }
+  } catch (error) {
+    return withDiscountChangeWords(problem(error, "The next bill could not be worked out. Try again."))
+  }
+}
+
+export async function addDiscountAction(id: string, given: GivenDiscountDto): Promise<ActionState> {
+  try {
+    await addMembershipDiscount(id, given)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    // Free time can be given twice, so a second try could count double.
+    const unsure = "No clear answer came back, so the discount may or may not be added. Reload the page before you try again."
+    return { ...withDiscountChangeWords(problem(error, "The discount could not be added.")), ...(mayBeSaved(error) && { error: unsure }) }
+  }
+}
+
+/** `rowId` is the membership's own copy, not the discount. */
+export async function removeDiscountAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    const rowId = text(formData, "rowId")
+    if (!id || !rowId) return { success: false, error: "The discount could not be removed. Reload the page and try again." }
+
+    await removeMembershipDiscount(id, rowId)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return withDiscountChangeWords(problem(error, "The discount could not be removed."))
+  }
 }
 
 export async function dropPlanChangeAction(prevState: ActionState, formData: FormData): Promise<ActionState> {

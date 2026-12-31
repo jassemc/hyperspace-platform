@@ -18,9 +18,6 @@ describe("withDiscountWords", () => {
     expect(said("discounts_not_combinable", "x")).toBe("These discounts cannot be combined.")
     expect(said("discount_not_eligible", "x")).toBe("One of the discounts cannot be used for this membership. Take it off and try again.")
   })
-  it("says to reload when there are several", () => {
-    expect(said("membership_has_several_discounts", "x")).toBe("This membership has several discounts. Reload the page and try again.")
-  })
   it("leaves any other refusal as it is", () => {
     const other = { success: false, problemType: "plan_archived", error: "x" }
     expect(withDiscountWords(other)).toBe(other)

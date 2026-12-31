@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { calledOff, creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
 import { RecordFailed } from "@/components/record/record-header"
@@ -13,7 +12,8 @@ import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib
 import { depositHeld } from "../deposit-return"
 import { dueRenewal } from "../membership-dates"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
-import { membershipValue, type MembershipValue } from "../membership-value"
+import { codesOf, membershipValue, type MembershipValue } from "../membership-value"
+import { DiscountsSection } from "./discounts-section"
 import { MembershipAssignments } from "./membership-actions"
 import { MembershipHeader } from "./membership-header"
 
@@ -41,9 +41,9 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           value={formatHt(value.totalHt)}
           light={cycleWords(snapshot.plan?.cycleMonths)}
         >
-          {value.discount && value.discountHt !== 0 && (
+          {value.discounts.length > 0 && value.discountHt !== 0 && (
             <p>
-              {formatPriceHt(-value.discountHt)} off with {value.discount.code}
+              {formatPriceHt(-value.discountHt)} off with {codesOf(value.discounts)}
             </p>
           )}
         </BandItem>
@@ -78,6 +78,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
       <div className="flex flex-wrap items-start gap-4 px-4 pt-6 pb-11">
         <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
           <Price value={value} snapshot={snapshot} />
+          <DiscountsSection membership={membership} today={today} />
           <MembershipAssignments membership={membership} />
           <Pauses pauses={pauses} today={today} />
         </RecordCards>
@@ -110,8 +111,8 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
 
 /**
  * The contract this membership runs on, not the catalog plan, which may since
- * have been repriced. Plan and extras are at list price and the discount is its
- * own line, the way the API bills them each cycle.
+ * have been repriced. Plan and extras are at list price, and what the discounts
+ * that last take off together is its own line, the way the API adds them up.
  */
 function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot: MembershipSnapshot }>) {
   const withTax = (priceHt: number, rate: number | null | undefined) =>
@@ -136,9 +137,9 @@ function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot:
             ) : null}
           </Fact>
         ))}
-        {value.discount && (
-          <Fact label={`Discount ${value.discount.code}, ${formatDiscountValue(value.discount)}`}>
-            {formatHt(value.discountHt)}
+        {value.discounts.length > 0 && (
+          <Fact label={`${value.discounts.length === 1 ? "Discount" : "Discounts"} ${codesOf(value.discounts)}`}>
+            <span className="whitespace-nowrap">{formatHt(value.discountHt)}</span>
           </Fact>
         )}
         <Fact strong label={`Total, ${cycleWords(snapshot.plan?.cycleMonths)}`}>
