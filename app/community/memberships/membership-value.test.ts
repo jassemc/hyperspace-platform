@@ -115,6 +115,41 @@ describe("discountRows", () => {
     ])
   })
 
+  const month = (code: string, freeDaysLeft = 30) => discount(code, { percentOff: null, freeCount: 1, freeUnit: "month", freeDaysLeft })
+  const lasts = (discounts: MembershipDiscountDto[], over: Partial<MembershipDto> = {}) => rows({ discounts, ...over }).map(([, words]) => words)
+  const nextBill = { startsAt: "2027-02-01", totalHt: 0, lines: [] }
+
+  it("shares the free days of one bill, the oldest first", () => {
+    expect(lasts([month("A"), month("B")])).toEqual(["on the next bill", "after the other free time"])
+    expect(lasts([month("A", 7), month("B", 7)])).toEqual(["on the next bill", "on the next bill"])
+    expect(lasts([month("A", 7), month("B")])).toEqual(["on the next bill", "30 free days left"])
+    expect(lasts([month("A", 45), month("B", 7)])).toEqual(["45 free days left", "after the other free time"])
+  })
+
+  it("leaves the days of a bill to those that count on it", () => {
+    const over = { ...month("A"), lastDay: "2027-01-10" }
+    const hours = discount("HOURS", { kind: "resource_rate", percentOff: null, freeCount: 2, freeUnit: "hour", freeDaysLeft: 0 })
+    expect(lasts([over, hours, month("B")], { nextBill })[2]).toBe("on the next bill")
+  })
+
+  it("does not promise a next bill when none will come", () => {
+    expect(lasts([student, launch, month("A"), rooms], { nextBill: null })).toEqual([
+      "on no further bill",
+      "on no further bill",
+      "on no further bill",
+      "always",
+    ])
+  })
+
+  it("says when its last day comes before the next bill", () => {
+    const until = (lastDay: string, over: Partial<MembershipDiscountDto> = {}) => ({ ...launch, lastDay, ...over })
+    expect(lasts([until("2027-01-10"), until("2027-02-01"), until("2027-01-10", { kind: "resource_rate", billsLeft: null })], { nextBill })).toEqual([
+      "ends 10 Jan 2027, before the next bill",
+      "on the next 2 bills, until 1 Feb 2027",
+      "always, until 10 Jan 2027",
+    ])
+  })
+
   it("removes nothing from a cancelled or ended membership", () => {
     expect(rows({ cancelledAt: "2026-12-01" })).toEqual([["STUDENT", "always", false]])
     expect(rows({ status: "ended", runningBillDiscounts: [week] })).toEqual([

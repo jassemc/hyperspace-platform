@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import type { MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
 import { cancelMembershipAction, dropPlanChangeAction, pauseMembershipAction, removeDiscountAction, renewMembershipAction, resumeMembershipAction } from "./actions"
+import { NO_ANSWER } from "./membership-problems"
 import { keptAfterDrop } from "./plan-change"
 
 export type MembershipMutationKind = "cancel" | "drop" | "renew" | "pause" | "resume" | "discount"
@@ -92,6 +93,9 @@ export function useMembershipMutations(
       const result = await action({}, formData)
       if (result.success) { toast.success(`${label} ${done}`); router.refresh(); return true }
       toast.error(messageFor(result, failed))
+      return false
+    } catch {
+      toast.error(NO_ANSWER)
       return false
     } finally {
       setPending(null)

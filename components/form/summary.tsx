@@ -68,6 +68,7 @@ export function SaveBlock({
   pending,
   pendingLabel = "Saving…",
   missing = null,
+  onRetry,
   error,
 }: Readonly<{
   label: string
@@ -75,6 +76,8 @@ export function SaveBlock({
   pendingLabel?: string
   /** What still has to be answered; the button waits for it. */
   missing?: string | null
+  /** Set when `missing` is a failure that may pass. */
+  onRetry?: () => void
   error: string | null
 }>) {
   const block = useRef<HTMLDivElement>(null)
@@ -105,6 +108,11 @@ export function SaveBlock({
         </p>
       )}
       {missing && <p className="mb-2 text-sm text-muted-foreground">{missing}</p>}
+      {missing && onRetry && (
+        <Button type="button" variant="outline" size="touch" className="mb-2 w-full" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
       <Button type="submit" size="touch" className="w-full" disabled={pending || missing !== null}>
         {pending ? pendingLabel : label}
       </Button>

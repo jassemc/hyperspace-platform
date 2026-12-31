@@ -1,5 +1,8 @@
 import type { ActionState } from "@/lib/action-state"
 
+/** Said when a save was sent and the connection dropped. */
+export const NO_ANSWER = "No answer came back, so this may or may not be saved. Reload the page before you try again."
+
 /** What a refused membership means to the person at the desk. */
 export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
   customer_required: "Choose a customer first.",

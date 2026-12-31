@@ -50,7 +50,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
 
   const offered = plan?.extras ?? []
   const terms = planChangeTerms({ plan, startsFrom, extraIds, given: discounts.given, held, agreed })
-  const { change, bill, blocked, pending, error, submit, close } = useTermsChange({
+  const { change, bill, blocked, askAgain, pending, error, submit, close } = useTermsChange({
     membershipId: membership.id,
     terms,
     preview: previewPlanChangeAction,
@@ -96,7 +96,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
               <SummaryPrice {...bill} />
             </SummarySection>
           )}
-          <SaveBlock label="Change plan" pending={pending} missing={missing()} error={error} />
+          <SaveBlock label="Change plan" pending={pending} missing={missing()} onRetry={askAgain} error={error} />
         </>
       }
     >
