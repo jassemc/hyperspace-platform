@@ -23,6 +23,13 @@ describe("useDocumentChoice", () => {
     expect(draw({ payer: PERSON, total: 100, later: true })).toContain("Now: ticket")
   })
 
+  it("starts a new person on a ticket once they are said to be a student", () => {
+    const added = (segment: "" | "student" | "freelancer") => ({ id: "new", kind: "new", person: { fullName: "New Person", phone: "", email: "", segment } }) as const
+    expect(draw({ payer: added("student"), total: 100 })).toContain("Now: ticket")
+    expect(draw({ payer: added(""), total: 100 })).toContain("Now: invoice")
+    expect(draw({ payer: added("freelancer"), total: 100 })).toContain("Now: invoice")
+  })
+
   it("leaves a plan at 0 for later, also for a student", () => {
     const html = draw({ payer: PERSON, total: 0, later: true })
     expect(html).toContain("Now: later")

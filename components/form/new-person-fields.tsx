@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { Customer } from "./customer-picker"
 import { personWithAction } from "./customer-search"
-import { TextField } from "./fields"
+import type { MemberSegment } from "@/lib/service/HsService"
+import { SelectField, TextField } from "./fields"
 import { isWholeEmail, samePhone, type NewPerson } from "./new-person"
+import { SEGMENT_OPTIONS } from "./segments"
 
 type Contact = "phone" | "email"
 
@@ -37,12 +39,15 @@ function useKnownPerson(contact: Contact, value: string): Customer | null {
 export function NewPersonFields({
   label,
   person,
+  askSegment = false,
   onChange,
   onChoose,
   onBack,
 }: Readonly<{
   label: string
   person: NewPerson
+  /** Posts `newPersonSegment`, for `postedSegment`. */
+  askSegment?: boolean
   onChange: (person: NewPerson) => void
   /** They were on record after all. */
   onChoose: (customer: Customer) => void
@@ -72,6 +77,21 @@ export function NewPersonFields({
         <TextField name="newPersonName" label="Full name" value={person.fullName} onChange={(event) => set({ fullName: event.target.value })} maxLength={255} autoComplete="off" className="bg-background" />
         <TextField name="newPersonPhone" label="Phone" type="tel" value={person.phone} onChange={(event) => set({ phone: event.target.value })} maxLength={30} autoComplete="off" className="bg-background" />
         <TextField name="newPersonEmail" label="Email" type="email" value={person.email} onChange={(event) => set({ email: event.target.value })} autoComplete="off" className="bg-background" />
+        {askSegment && (
+          <SelectField
+            name="newPersonSegment"
+            label="Occupation"
+            hint="A student starts on a ticket."
+            value={person.segment ?? ""}
+            onChange={(event) => set({ segment: event.target.value as MemberSegment | "" })}
+            className="bg-background"
+          >
+            <option value="">Not known</option>
+            {SEGMENT_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </SelectField>
+        )}
         <div role="status" className="text-sm text-muted-foreground sm:col-span-full">
           {known ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

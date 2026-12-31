@@ -1,10 +1,14 @@
-import type { NewPersonDto } from "@/lib/service/HsService"
+import type { MemberSegment, NewPersonDto } from "@/lib/service/HsService"
+import { asEnum } from "@/lib/search-params"
+import { SEGMENT_OPTIONS } from "./segments"
 
 /** Someone not on record yet, as typed so far. */
 export interface NewPerson {
   fullName: string
   phone: string
   email: string
+  /** Asked only where it decides the document. Empty while it is not known. */
+  segment?: MemberSegment | ""
 }
 
 /** The API's `member_email_taken`: two people may have added the same person at once. */
@@ -43,6 +47,10 @@ export function postedPerson(formData: FormData): NewPersonDto | undefined {
     email: read("newPersonEmail") || undefined,
   }
 }
+
+/** What the new person does, where the form asks for it. */
+export const postedSegment = (formData: FormData): MemberSegment | undefined =>
+  asEnum(String(formData.get("newPersonSegment") ?? ""), SEGMENT_OPTIONS.map(({ value }) => value))
 
 const LOCAL_DIGITS = 8
 

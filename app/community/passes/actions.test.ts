@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { primaryLocation } from "@/lib/locations"
-import { checkIn, createInvoice, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
+import { checkIn, createInvoice, createMember, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import { sellPassAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
@@ -42,6 +42,14 @@ describe("sellPassAction", () => {
     expect(createInvoice).toHaveBeenCalledTimes(1)
     expect(recordPayment).toHaveBeenCalledTimes(1)
     expect(createTicket).not.toHaveBeenCalled()
+  })
+
+  it.each([["student", "student"], ["", undefined], ["wizard", undefined]])("adds a new person whose occupation is %o", async (posted, segment) => {
+    vi.mocked(createMember).mockResolvedValue({ id: "m-2" } as never)
+    const sale = form({ document: "ticket", method: "cash", newPersonName: "New Person", newPersonPhone: "22 123 456", newPersonSegment: posted })
+    sale.delete("memberId")
+    expect(await sellPassAction({}, sale)).toEqual({ success: true })
+    expect(createMember).toHaveBeenCalledExactlyOnceWith({ fullName: "New Person", phone: "22 123 456", email: undefined, segment })
   })
 
   it("sells nothing on a ticket that is not paid", async () => {

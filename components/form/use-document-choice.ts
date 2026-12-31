@@ -17,7 +17,7 @@ export function useDocumentChoice({
   unpaidAllowed = false,
 }: {
   /** Who pays, not who uses it. */
-  payer: Pick<Customer, "id" | "kind"> | null
+  payer: Pick<Customer, "id" | "kind" | "person"> | null
   /** With VAT and without the timbre. Null while nothing is chosen that has a price. */
   total: number | null
   /** The form can leave the billing for another day. */
@@ -31,7 +31,9 @@ export function useDocumentChoice({
   const answers = answersFor(kept, payer?.id)
   if (answers !== kept) setAnswers(answers)
 
-  const student = useIsStudent(payer?.kind === "member" ? payer.id : undefined)
+  const knownStudent = useIsStudent(payer?.kind === "member" ? payer.id : undefined)
+  // Someone added in the form is not on record yet; the form asks what they do.
+  const student = knownStudent || payer?.person?.segment === "student"
   const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total: total ?? 0, later })
   const fitting = offered.filter((document) => !disabled.includes(document))
   const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered, student)
