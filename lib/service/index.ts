@@ -101,6 +101,7 @@ import type {
   PublicListPlansParams,
   PublicListResourcesParams,
   PublicResourceAvailabilityParams,
+  QuoteMembershipDto,
   RefundTicketDto,
   RelocateAssignmentDto,
   ResumeMembershipDto,
@@ -690,6 +691,10 @@ export async function onboardLead(data: OnboardLeadDto, params?: RequestParams) 
 
 export async function quoteOnboarding(data: OnboardingQuoteDto, params?: RequestParams) {
   return hsService.api.quoteOnboarding(data, params);
+}
+
+export async function quoteMembership(data: QuoteMembershipDto, params?: RequestParams) {
+  return hsService.api.quoteMembership(data, params);
 }
 
 export async function listCoverableBookings(data: CoverableBookingsQueryDto, params?: RequestParams) {

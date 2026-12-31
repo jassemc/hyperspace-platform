@@ -4751,12 +4751,35 @@ export interface OnboardLeadDto {
   creditBookingIds?: Array<string>;
 }
 
+export interface MembershipQuotePricedLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+  /**
+   * The VAT of this line in dinars, rounded as an invoice rounds it; negative on a discount.
+   * @example 171
+   */
+  vat: number;
+}
+
 export interface MembershipQuoteDto {
   /** @example "Private Office" */
   planName: string;
   /** The plan discount that will be snapshotted onto the membership, or null. */
   discount?: MembershipDiscountDto | null;
-  lines: Array<MembershipQuoteLineDto>;
+  lines: Array<MembershipQuotePricedLineDto>;
   /**
    * Plan fee + extras at list price, first cycle.
    * @example 940
@@ -4784,6 +4807,41 @@ export interface MembershipQuoteDto {
    * @example 1652
    */
   dueAtCreationHt: number;
+  /**
+   * VAT of the first cycle, after the discount.
+   * @example 136.8
+   */
+  cycleVat: number;
+  /**
+   * The first cycle with its VAT: cycleNetHt + cycleVat.
+   * @example 856.8
+   */
+  cycleTtc: number;
+  /**
+   * The deposits with their VAT.
+   * @example 1071
+   */
+  depositTtc: number;
+  /**
+   * The setup fee with its VAT.
+   * @example 0
+   */
+  setupFeeTtc: number;
+  /**
+   * VAT of everything charged at creation.
+   * @example 307.8
+   */
+  dueAtCreationVat: number;
+  /**
+   * Everything charged at creation with VAT, without the timbre: what a ticket comes to.
+   * @example 1927.8
+   */
+  dueAtCreationTtc: number;
+  /**
+   * The timbre an invoice for it adds on top; 0 when there is nothing to pay.
+   * @example 1
+   */
+  stampDuty: number;
 }
 
 export interface OnboardingQuoteDto {
@@ -4863,6 +4921,41 @@ export interface CreateMembershipDto {
   creditBookingIds?: Array<string>;
   /** The member's open leads this sale answers, marked won with it. Others are left alone. */
   wonOpportunityIds?: Array<string>;
+}
+
+export interface QuoteMembershipDto {
+  /** @format uuid */
+  planId: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Overrides the plan price for this membership only; null/omitted = plan price.
+   * VAT, deposit and extras are unaffected.
+   * @example 180
+   */
+  priceHt?: number;
+  /**
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
+   * @example 100
+   */
+  deposit?: number;
+  /**
+   * Overrides the plan's one-time setup fee for THIS membership only (0 = waived);
+   * charged once at creation.
+   * @example 0
+   */
+  setupFee?: number;
+  /**
+   * Plan discount to apply on every cycle (spec §5.2).
+   * @format uuid
+   */
+  discountId?: string;
+  /**
+   * First day of the membership; defaults to today (Africa/Tunis).
+   * @example "2026-09-01"
+   */
+  startsAt?: string;
 }
 
 export interface CoverableBookingsQueryDto {
@@ -11977,6 +12070,30 @@ export namespace Api {
   }
 
   /**
+   * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+   * @tags Memberships
+   * @name QuoteMembership
+   * @summary Price a membership sale (dry-run, nothing persisted)
+   * @request POST:/api/v1/memberships/quote
+   * @secure
+   * @response `200` `(MembershipQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MembershipQuoteDto`
+   */
+  export namespace QuoteMembership {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = QuoteMembershipDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipQuoteDto;
+  }
+
+  /**
    * @description The member's upcoming confirmed bookings that the credits of the plan about to be sold could pay for, earliest first. Never listed: free ones, those that already spent credits and those on an issued invoice. Staff leave out the ones already paid and send the others as creditBookingIds to POST /memberships or POST /onboarding. Refuses what the sale itself would refuse.
    * @tags Memberships
    * @name ListCoverableBookings
@@ -17591,6 +17708,34 @@ export class HsService<SecurityDataType extends unknown> {
     quoteOnboarding: (data: OnboardingQuoteDto, params: RequestParams = {}) =>
       this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
         path: `/api/v1/onboarding/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+     *
+     * @tags Memberships
+     * @name QuoteMembership
+     * @summary Price a membership sale (dry-run, nothing persisted)
+     * @request POST:/api/v1/memberships/quote
+     * @secure
+     * @response `200` `(MembershipQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MembershipQuoteDto`
+     */
+    quoteMembership: (data: QuoteMembershipDto, params: RequestParams = {}) =>
+      this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
+        path: `/api/v1/memberships/quote`,
         method: "POST",
         body: data,
         secure: true,

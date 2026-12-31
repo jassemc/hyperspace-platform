@@ -1827,6 +1827,19 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "quoteMembership",
+      path: "/api/v1/memberships/quote",
+      functionName: "quoteMembership",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "QuoteMembershipDto" },
+      responseType: "(MembershipQuoteDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "listCoverableBookings",
       path: "/api/v1/memberships/coverable-bookings",
       functionName: "listCoverableBookings",
