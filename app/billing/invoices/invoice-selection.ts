@@ -68,7 +68,7 @@ export function selectionProblem(charges: Line[]): string | null {
   }
   if (totalOf(charges) !== 0) return null
   const sales = others.filter(({ amountHt }) => amountHt > 0)
-  return `A ticket cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
+  return `The refund of a ticket goes on a ticket, which cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
 }
 
 /** A discount is below zero too, but it takes nothing back. */

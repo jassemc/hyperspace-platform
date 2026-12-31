@@ -109,6 +109,13 @@ describe("the tickets page", () => {
     expect(html).not.toContain("/api/tickets/download")
   })
 
+  it("does not speak of both sums when there is one", async () => {
+    vi.mocked(getTicketReport).mockResolvedValue({ ...report, replacedByInvoice: sale } as never)
+    const html = await page()
+    expect(html).toContain("These are also on an invoice")
+    expect(html).not.toContain("in both")
+  })
+
   it("shows deposits apart, and what an invoice counts too as it is, never taken off", async () => {
     vi.mocked(getTicketReport).mockResolvedValue({
       ...report,
@@ -122,6 +129,7 @@ describe("the tickets page", () => {
       expect(html).toContain(text)
     }
     expect(html).toContain("These are also on an invoice")
+    expect(html).toContain("A ticket can be in both.")
     expect(html).not.toContain("238 TND")
   })
 })

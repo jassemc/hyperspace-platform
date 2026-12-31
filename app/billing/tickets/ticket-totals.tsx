@@ -8,6 +8,7 @@ import type { TicketReportDto, TicketReportSumDto } from "@/lib/service/HsServic
 export function TicketTotals({ report, dates }: Readonly<{ report: TicketReportDto; dates: string }>) {
   const { sales, deposits, replacedByInvoice, replacedEarlierInvoice } = report
   const onInvoice = replacedByInvoice.count > 0 || replacedEarlierInvoice.count > 0
+  const inBoth = replacedByInvoice.count > 0 && replacedEarlierInvoice.count > 0
   return (
     <section aria-labelledby="ticket-totals" className="mx-4 mt-3 space-y-3 rounded-xl border bg-muted/50 px-4 py-3">
       <div>
@@ -19,7 +20,7 @@ export function TicketTotals({ report, dates }: Readonly<{ report: TicketReportD
       {onInvoice && (
         <div className="space-y-3 border-t pt-3">
           <p className="text-sm text-muted-foreground">
-            These are also on an invoice, and still counted in the sales above. A ticket can be in both.
+            These are also on an invoice, and still counted in the sales above.{inBoth && " A ticket can be in both."}
           </p>
           {replacedByInvoice.count > 0 && <Sum label="Replaced by an invoice" sum={replacedByInvoice} />}
           {replacedEarlierInvoice.count > 0 && (

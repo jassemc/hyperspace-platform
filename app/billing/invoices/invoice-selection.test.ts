@@ -64,7 +64,7 @@ describe("the document refunds need", () => {
   })
   it("cannot be a ticket over nothing", () => {
     expect(selectionProblem([ticketRefund, charge({ description: "Room" })])).toBe(
-      "A ticket cannot be zero. Untick “Room” and bill it on a document of its own.",
+      "The refund of a ticket goes on a ticket, which cannot be zero. Untick “Room” and bill it on a document of its own.",
     )
     expect(selectionProblem([invoiceRefund, charge({ amountHt: 50, vat: 9.5 })])).toBeNull()
   })
