@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { membershipCustomer } from "./membership-customer"
+import { membershipCustomer, membershipPayer, payerInvoicesPath, payerOf } from "./membership-customer"
 
 describe("membershipCustomer", () => {
   it("keeps the company of a company's own membership and makes up no member", () => {
@@ -17,5 +17,43 @@ describe("membershipCustomer", () => {
   })
   it("is nobody without either", () => {
     expect(membershipCustomer({})).toBeNull()
+  })
+})
+
+describe("payerOf", () => {
+  it.each([
+    [{ memberId: "m" }, { memberId: "m" }],
+    [{ companyId: "c" }, { companyId: "c" }],
+    [{ memberId: "m", companyId: "c", billTo: "company" }, { companyId: "c" }],
+    [{ memberId: "m", companyId: "c", billTo: "member" }, { memberId: "m" }],
+  ])("of %o is %o, never both", (chosen, payer) => {
+    expect(payerOf(membershipCustomer(chosen)!)).toEqual(payer)
+  })
+})
+
+describe("membershipPayer", () => {
+  const person = { id: "m1", kind: "member" } as const
+  const company = { id: "c1", kind: "company" } as const
+
+  it("is the person or the company that buys", () => {
+    expect(membershipPayer({ customer: person, seatId: "", billTo: "company" })).toEqual(person)
+    expect(membershipPayer({ customer: company, seatId: "", billTo: "company" })).toEqual(company)
+  })
+  it("is whoever “Who pays” names for a seat of a company", () => {
+    expect(membershipPayer({ customer: company, seatId: "m2", billTo: "company" })).toEqual(company)
+    expect(membershipPayer({ customer: company, seatId: "m2", billTo: "member" })).toEqual({ id: "m2", kind: "member" })
+  })
+  it("is the company when nobody has the seat, whatever was answered before", () => {
+    expect(membershipPayer({ customer: company, seatId: "", billTo: "member" })).toEqual(company)
+  })
+  it("is nobody before a customer is chosen", () => {
+    expect(membershipPayer({ customer: null, seatId: "", billTo: "company" })).toBeNull()
+  })
+})
+
+describe("payerInvoicesPath", () => {
+  it("opens the invoices of who pays", () => {
+    expect(payerInvoicesPath({ memberId: "m-1" })).toBe("/community/members/m-1?tab=invoices")
+    expect(payerInvoicesPath({ companyId: "co-1" })).toBe("/community/companies/co-1?tab=invoices")
   })
 })

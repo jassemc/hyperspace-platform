@@ -85,7 +85,7 @@ export const createColumns = ({
       const invoiceId = apiString(row.original.invoiceId)
       const tag = (
         <StatusTag tone={invoiceId ? "good" : "waiting"}>
-          {invoiceId ? "On an invoice" : "To invoice"}
+          {invoiceId ? "Billed" : "To invoice"}
         </StatusTag>
       )
       return invoiceId ? (

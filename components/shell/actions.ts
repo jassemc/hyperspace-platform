@@ -62,7 +62,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
       },
     },
     {
-      label: "Invoices",
+      label: "Invoices and tickets",
       load: async (term) => ({
         hits: pageResult<InvoiceDto>(await getListInvoices({ ...page, sort: "DESC", q: term })).results.map(
           (invoice) => ({

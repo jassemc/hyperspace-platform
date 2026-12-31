@@ -1,23 +1,40 @@
 import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
-import { canRecordPayment, canRecordRefund, canVoid } from "./credit-note"
+import { canRecordPayment, canRecordRefund, canVoid, isCreditNote } from "./credit-note"
 
-export type InvoiceAction = "pay" | "refund" | "download" | "issue" | "discard" | "void"
+export type InvoiceAction = "pay" | "refund" | "download" | "issue" | "discard" | "void" | "refund-ticket" | "to-invoice" | "to-ticket"
 
-type Standing = Pick<InvoiceDto, "status" | "totalTtc" | "paid" | "refunded">
+type Standing = Pick<InvoiceDto, "kind" | "companyId" | "replacedBy" | "status" | "totalTtc" | "paid" | "refunded" | "takenBack">
+
+/** The API refuses to switch or refund a document once a line takes something of it back. */
+const untouched = ({ takenBack }: Standing): boolean => !(takenBack.total > 0)
 
 /**
- * What can be done with an invoice, for its menu in a list and for its own page.
- * A draft has no number yet: it is issued or discarded, and nothing else. It has no PDF either.
+ * A ticket is a person's and paid at once, so only an unpaid sale to one can become it.
+ * It voids a sent invoice, which the API leaves to an administrator.
+ */
+const canBecomeTicket = (invoice: Standing, role: StaffRole | null): boolean => {
+  const { status, companyId, totalTtc, paid } = invoice
+  return !companyId && totalTtc > 0 && !(paid > 0) && untouched(invoice) && (status === "draft" || (status === "sent" && role === "admin"))
+}
+
+/**
+ * What can be done with an invoice or a ticket, for its menu in a list and for its own page.
+ * A draft has no number yet: it is issued, switched or discarded. It has no PDF either.
  * The API lets only an administrator void, so nobody else is offered it; a role that
  * could not be read counts as staff.
  */
 export function invoiceActions(invoice: Standing, role: StaffRole | null): InvoiceAction[] {
-  if (invoice.status === "draft") return ["issue", "discard"]
+  if (invoice.kind === "ticket") {
+    const stands = invoice.status === "paid" && !invoice.replacedBy && !isCreditNote(invoice) && untouched(invoice)
+    return stands ? ["refund-ticket", "to-invoice", "download"] : ["download"]
+  }
+  const toTicket: InvoiceAction[] = canBecomeTicket(invoice, role) ? ["to-ticket"] : []
+  if (invoice.status === "draft") return ["issue", ...toTicket, "discard"]
   const offered: InvoiceAction[] = []
   if (canRecordPayment(invoice)) offered.push("pay")
   if (canRecordRefund(invoice)) offered.push("refund")
-  offered.push("download")
+  offered.push(...toTicket, "download")
   if (role === "admin" && canVoid(invoice)) offered.push("void")
   return offered
 }

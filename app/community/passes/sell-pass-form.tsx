@@ -1,28 +1,28 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { FullNow, useSeats } from "@/app/booking/checkins/visit-hints"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { AnsweredLeads, HasPlanAlready } from "@/app/community/memberships/buyer-records"
-import { PAYMENT_METHODS } from "@/app/billing/invoices/payment-methods"
-import { invoiceTotals } from "@/app/billing/invoices/invoice-selection"
+import { invoiceTotals, totalOf } from "@/app/billing/invoices/invoice-selection"
+import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { CheckField, SelectField, TextField } from "@/components/form/fields"
+import { paidNowText } from "@/components/form/document"
+import { DocumentChoice } from "@/components/form/document-choice"
+import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
-import { Notice } from "@/components/form/notice"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { Button } from "@/components/ui/button"
 import { businessToday, formatPriceHt } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 import { sellPassAction, type SaleState } from "./actions"
-import { passCharges, passesOf, unfinishedText } from "./pass-sale"
+import { passCharges, passesOf } from "./pass-sale"
 
 const PROBLEMS: Record<string, string> = {
   member_email_taken: EMAIL_TAKEN,
@@ -31,10 +31,7 @@ const PROBLEMS: Record<string, string> = {
 
 const loadPlans = () => getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
 
-/** A certificate for tax withheld comes with an invoice paid later, not at the desk. */
-const AT_THE_DESK = PAYMENT_METHODS.filter(({ value }) => value !== "withholding")
-
-/** A pass for somebody at the desk: sold, invoiced, paid and checked in with one save. Mount it only while open. */
+/** A pass for somebody at the desk: sold, billed, paid and checked in with one save. Mount it only while open. */
 export function SellPassForm({
   defaultMemberId,
   defaultMemberName,
@@ -42,7 +39,6 @@ export function SellPassForm({
 }: Readonly<{ defaultMemberId?: string; defaultMemberName?: string; onClose: () => void }>) {
   const [buyer, setBuyer] = useState(() => openingCustomer({ memberId: defaultMemberId, name: defaultMemberName }))
   const [chosen, setChosen] = useState("")
-  const [method, setMethod] = useState("cash")
   const [enter, setEnter] = useState(true)
   const { items, failed } = useList<PlanDto>(loadPlans)
   const passes = passesOf(items ?? [])
@@ -51,6 +47,13 @@ export function SellPassForm({
   const seats = useSeats(today)
   const stampDuty = useStampDuty()
   const memberId = buyer?.kind === "member" ? buyer.id : undefined
+  const charges = pass ? passCharges(pass) : []
+  const { document, paidBy, choice } = useDocumentChoice({
+    payer: buyer,
+    total: pass ? totalOf(charges) : null,
+    unpaidAllowed: true,
+  })
+  const timbre = document === "ticket" ? 0 : stampDuty
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn, and on a person's page that could take for ever.
   const [sold, setSold] = useState<SaleState["sold"]>()
@@ -69,24 +72,13 @@ export function SellPassForm({
 
   if (sold) {
     return (
-      <FormDialog
-        small
+      <UnfinishedSale
         title={`${pass?.name ?? "Pass"} sold, but not finished`}
         description="Do not sell it again. Do what is left by hand."
+        unfinished={sold.unfinished}
+        link={{ href: memberPath(sold.memberId, "invoices"), label: "Open their invoices" }}
         onClose={onClose}
-        onSubmit={onClose}
-        aside={
-          <Button asChild size="touch" className="w-full">
-            <Link href={memberPath(sold.memberId)} prefetch={false} onClick={onClose}>
-              Open their page
-            </Link>
-          </Button>
-        }
-      >
-        {sold.unfinished.map((left) => (
-          <Notice key={left.step}>{unfinishedText(left)}</Notice>
-        ))}
-      </FormDialog>
+      />
     )
   }
 
@@ -97,7 +89,6 @@ export function SellPassForm({
       : passes.length === 0
         ? "No day pass is on sale. It is a plan sold once whose half-days last 1 day."
         : null
-  const charges = pass ? passCharges(pass) : []
 
   return (
     <FormDialog
@@ -115,9 +106,9 @@ export function SellPassForm({
           {pass && (
             <SummarySection>
               <SummaryPrice
-                {...invoiceTotals(charges, stampDuty ?? 0)}
-                totalLabel="To pay"
-                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+                {...invoiceTotals(charges, timbre ?? 0)}
+                paid={paidNowText(document, paidBy)}
+                note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
           )}
@@ -139,21 +130,7 @@ export function SellPassForm({
       </SelectField>
       {memberId && pass && <HasPlanAlready memberId={memberId} planId={pass.id} startsAt={today} />}
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField
-          name="method"
-          label="Paid by"
-          value={method}
-          onChange={(event) => setMethod(event.target.value)}
-          hint={method ? "The whole amount, now." : "The invoice stays open."}
-        >
-          {AT_THE_DESK.map(({ value, label }) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-          <option value="">Not paid yet</option>
-        </SelectField>
-        {method !== "" && method !== "cash" && <TextField name="reference" label="Reference" hint="The number of the transfer or the receipt." />}
-      </div>
+      <DocumentChoice {...choice} />
 
       {memberId && pass && <AnsweredLeads key={memberId} memberId={memberId} planId={pass.id} />}
 

@@ -42,6 +42,7 @@ import type {
   CreateResourceRateDto,
   CreateResourceTypeDto,
   CreateRoomBlockDto,
+  CreateTicketDto,
   EndAssignmentDto,
   ExpenseStatsParams,
   FileDto,
@@ -52,8 +53,10 @@ import type {
   GetOccupancyParams,
   GetResourceAvailabilityParams,
   GetSeatsParams,
+  GetTicketReportParams,
   GetVisitHistoryParams,
   GrantCreditDto,
+  InvoiceToTicketDto,
   ListAmenitiesParams,
   ListAssignmentsParams,
   ListBookingsParams,
@@ -87,11 +90,13 @@ import type {
   PublicListPlansParams,
   PublicListResourcesParams,
   PublicResourceAvailabilityParams,
+  RefundTicketDto,
   RelocateAssignmentDto,
   ResumeMembershipDto,
   ReturnDepositDto,
   SetArrivalDto,
   SetBookingCreditsDto,
+  TicketToInvoiceDto,
   UpdateAmenityDto,
   UpdateBookingDto,
   UpdateBusinessSettingsDto,
@@ -384,6 +389,10 @@ export async function voidInvoice(id: string, params?: RequestParams) {
   return hsService.api.voidInvoice(id, params);
 }
 
+export async function invoiceToTicket(id: string, data: InvoiceToTicketDto, params?: RequestParams) {
+  return hsService.api.invoiceToTicket(id, data, params);
+}
+
 export async function recordPayment(id: string, data: CreatePaymentDto, params?: RequestParams) {
   return hsService.api.recordPayment(id, data, params);
 }
@@ -402,6 +411,22 @@ export async function getPaymentStats(query: PaymentStatsParams, params?: Reques
 
 export async function getListWithholdings(query: ListWithholdingsParams, params?: RequestParams) {
   return hsService.api.listWithholdings(query, params);
+}
+
+export async function getTicketReport(query: GetTicketReportParams, params?: RequestParams) {
+  return hsService.api.getTicketReport(query, params);
+}
+
+export async function createTicket(data: CreateTicketDto, params?: RequestParams) {
+  return hsService.api.createTicket(data, params);
+}
+
+export async function refundTicket(id: string, data: RefundTicketDto, params?: RequestParams) {
+  return hsService.api.refundTicket(id, data, params);
+}
+
+export async function ticketToInvoice(id: string, data: TicketToInvoiceDto, params?: RequestParams) {
+  return hsService.api.ticketToInvoice(id, data, params);
 }
 
 export async function getListCredits(query: ListCreditsParams, params?: RequestParams) {

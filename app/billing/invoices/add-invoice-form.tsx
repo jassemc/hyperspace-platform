@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react"
 import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
+import { paidNowText } from "@/components/form/document"
+import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
 import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/format"
@@ -15,13 +18,18 @@ import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
-import { invoiceTotals } from "./invoice-selection"
+import { invoiceTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
-  charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
+  charges_already_invoiced: "Someone just put one of these charges on an invoice or a ticket. The list is up to date again.",
+  charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
+  ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
+  ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
+  refund_not_from_ticket: "A ticket only gives back what was paid on a ticket. Untick the other refunds, or make an invoice.",
+  refund_lines_incomplete: "What a booking gives back goes on one ticket. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
+  refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
 }
 
 interface AddInvoiceFormProps {
@@ -80,9 +88,17 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
+  // Kept here, and closed below, without waiting for the save to settle: it waits for the
+  // page behind the form to be redrawn.
+  const [answer, setAnswer] = useState<CreatedState>()
   const { save, pending, error, state } = useFormSave<CreatedState>({
-    action: createInvoiceAction,
-    done: ({ dueAt: due }) => (due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
+    action: async (previous, data) => {
+      const next = await createInvoiceAction(previous, data)
+      setAnswer(next)
+      if (next.success) onClose()
+      return next
+    },
+    done: ({ dueAt: due, ticket }) => (ticket ? "Ticket created" : due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
     onClose,
@@ -90,44 +106,52 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const open = useOpenCharges(customer, state)
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
+  const total = totalOf(ticked)
+  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total, disabled: unfitDocuments(ticked) })
+  const isTicket = document === "ticket"
+  const timbre = isTicket ? 0 : stampDuty
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
-    if (!customer) return "Choose a customer to see what they have not been invoiced for."
+    if (!customer) return "Choose a customer to see what is not billed yet."
     if (!open) return "Loading their charges…"
     if (!open.charges) return "Their charges could not be loaded. Choose the customer again to retry."
-    if (charges.length === 0) return "Everything is invoiced already. There is nothing to put on an invoice."
-    if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Invoice these, then come back for the rest.`
+    if (charges.length === 0) return "Everything is billed already. There is nothing to put on an invoice or a ticket."
+    if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Bill these, then come back for the rest.`
     return null
   }
 
   return (
     <FormDialog
-      title="New invoice"
-      onClose={onClose}
-      onSubmit={save}
+      title={isTicket ? "New ticket" : "New invoice"}
+      // Closed while it saves, nobody would hear that a paid ticket failed.
+      onClose={() => (!pending || answer) && onClose()}
+      onSubmit={(data) => {
+        setAnswer(undefined)
+        save(data)
+      }}
       aside={
         <>
           <SummaryFacts
             facts={[
               { label: "Customer", value: customer?.title },
-              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label },
+              ...(isTicket ? [] : [{ label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label }]),
             ]}
           />
           {ticked.length > 0 && (
             <SummarySection>
               <SummaryPrice
-                {...invoiceTotals(ticked, stampDuty ?? 0)}
-                totalLabel="To pay"
-                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+                {...invoiceTotals(ticked, timbre ?? 0)}
+                paid={isTicket ? paidNowText(document, paidBy, total < 0) : null}
+                note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
           )}
           <SaveBlock
-            label="Create invoice"
+            label={isTicket ? "Create ticket" : "Create invoice"}
             pending={pending}
-            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"])}
-            error={error}
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document, waiting: charges })}
+            error={error ?? (answer?.unsure ? (answer.error ?? null) : null)}
           />
         </>
       }
@@ -142,7 +166,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
 
       <div role="group" aria-labelledby="invoice-charges">
         <div className="flex min-h-11 items-center justify-between gap-4">
-          <p id="invoice-charges" className="text-lg font-bold">Not invoiced yet</p>
+          <p id="invoice-charges" className="text-lg font-bold">Not billed yet</p>
           {charges.length > 1 && (
             <Button
               type="button"
@@ -165,9 +189,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
                     name="chargeIds"
                     value={charge.id}
                     checked={tickedIds.includes(charge.id)}
-                    onChange={(event) =>
-                      setTickedIds(event.target.checked ? [...tickedIds, charge.id] : tickedIds.filter((id) => id !== charge.id))
-                    }
+                    onChange={(event) => setTickedIds(tickCharge(charges, tickedIds, charge.id, event.target.checked))}
                     className="size-5 shrink-0 accent-primary"
                   />
                   <span className="min-w-0 flex-1">
@@ -185,17 +207,21 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
         <p role="status" className="mt-1.5 text-sm text-muted-foreground">{message()}</p>
       </div>
 
-      <DayField
-        label="To pay by"
-        hint={due.hint}
-        className="sm:max-w-xs"
-        name="dueAt"
-        value={dueAt}
-        onChange={setDueAt}
-        min={businessToday()}
-        placeholder={due.label}
-        clearable
-      />
+      <DocumentChoice {...choice} payTicketOnly refund={total < 0} />
+
+      {!isTicket && (
+        <DayField
+          label="To pay by"
+          hint={due.hint}
+          className="sm:max-w-xs"
+          name="dueAt"
+          value={dueAt}
+          onChange={setDueAt}
+          min={businessToday()}
+          placeholder={due.label}
+          clearable
+        />
+      )}
     </FormDialog>
   )
 }

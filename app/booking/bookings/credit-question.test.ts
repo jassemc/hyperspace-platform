@@ -61,14 +61,14 @@ describe("creditQuestion", () => {
           { membershipId: "a", planName: "Part time", available: 1 },
           { membershipId: "b", planName: "Team", available: 5 },
         ],
-        invoiceNumber: "HS-2026-0018",
+        invoiceNumber: "T-2026-0018",
         withoutCredits: null,
       }),
       null,
     )
     expect(asked.have).toBe("They have 1 room hour left on Part time and 5 room hours left on Team.")
     expect(asked.invoice).toBe(
-      "The room is already on invoice HS-2026-0018. Using credits adds a correction to the next invoice.",
+      "The room is already on T-2026-0018. Using credits adds a correction to the next invoice or ticket.",
     )
     expect(asked.withoutCredits).toBeNull()
   })
