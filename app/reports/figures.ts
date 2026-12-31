@@ -17,6 +17,7 @@ import {
 } from "@/lib/service"
 import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto, QuietMembersDto } from "@/lib/service/HsService"
 import { QUIET_DAYS } from "./people"
+import { firstToLastInstant } from "./space"
 
 // Read by more than one block: each is asked for once a visit and period.
 // The two dates stay apart, because `cache` compares an object by identity.
@@ -71,9 +72,8 @@ export const opportunityFigures = cache((from: string, to: string) =>
   loadOrNull("what becomes of opportunities", getAnalyticsOpportunities({ from, to })),
 )
 
-/** The API's days are UTC ones, and so are the two ends asked for. */
 export const occupancyFigures = cache((from: string, to: string) =>
-  loadOrNull("occupancy", getAnalyticsOccupancy({ from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, granularity: "day" })),
+  loadOrNull("occupancy", getAnalyticsOccupancy({ ...firstToLastInstant({ from, to }), granularity: "day" })),
 )
 
 export const openSpaceFigures = cache((from: string, to: string) =>

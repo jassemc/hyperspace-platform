@@ -91,7 +91,7 @@ describe("the Space tab", () => {
     for (const [query] of asked) expect(query).toEqual(range)
     expect(getAnalyticsRoomTypes).toHaveBeenCalledExactlyOnceWith(range)
     expect(getAnalyticsOccupancy).toHaveBeenCalledExactlyOnceWith({
-      from: "2026-09-01T00:00:00Z", to: "2026-10-14T23:59:59Z", granularity: "day",
+      from: "2026-08-31T23:00:00.000Z", to: "2026-10-14T22:59:59.999Z", granularity: "day",
     })
     for (const title of [GRID, ROOMS, PEOPLE]) expect(card(title)).toContain("from September to October 2026, up to yesterday")
   })
@@ -103,6 +103,15 @@ describe("the Space tab", () => {
       expect(card(title)).toContain("from January to December 2025")
       expect(card(title)).not.toContain("yesterday")
     }
+  })
+
+  it.each([
+    ["one month", "2026-09", "2026-09", "2026-08-31T23:00:00.000Z", "2026-09-30T22:59:59.999Z"],
+    ["several months", "2025-01", "2025-12", "2024-12-31T23:00:00.000Z", "2025-12-31T22:59:59.999Z"],
+    ["the running month", "2026-10", "2026-10", "2026-09-30T23:00:00.000Z", "2026-10-14T22:59:59.999Z"],
+  ])("asks for the people of %s from the first to the last instant of its days in Tunis", async (_, first, last, from, to) => {
+    await openSpaceTab(readPeriod(first, last, TODAY))
+    expect(getAnalyticsOccupancy).toHaveBeenCalledExactlyOnceWith({ from, to, granularity: "day" })
   })
 
   it("never speaks of the last weeks or days", async () => {

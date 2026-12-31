@@ -1,6 +1,8 @@
 import { DAY_LABELS } from "@/app/settings/locations/location-meta"
+import { toInstants } from "@/components/pickers/range-filter"
 import { formatAmount } from "@/lib/format"
 import type { OccupancyBucketDto, OpenSpaceDto, RoomTypeFiguresDto } from "@/lib/service/HsService"
+import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { counted, shareText } from "./figures-text"
 import { duringPeriod, type ReportPeriod } from "./report-period"
 import { lastDays, type DateRange } from "./report-range"
@@ -21,6 +23,12 @@ export function spaceRange({ range }: ReportPeriod, today: string): DateRange | 
   const yesterday = yesterdayOf(today)
   const to = range.to < yesterday ? range.to : yesterday
   return range.from <= to ? { from: range.from, to } : null
+}
+
+/** The API counts a day of check-ins in Tunis, its last instant included: the first of the next day would add that day. */
+export function firstToLastInstant(days: DateRange): { from: string; to: string } {
+  const { fromIso, toIso } = toInstants(days, DEFAULT_TIMEZONE)
+  return { from: fromIso, to: new Date(Date.parse(toIso) - 1).toISOString() }
 }
 
 /** Those days inside a sentence: "from January to December 2026, up to yesterday". */
