@@ -13,10 +13,11 @@ import { TickList } from "@/components/form/tick-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
+import type { ActionState } from "@/lib/action-state"
 import { formatTtc, priceTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { createPlanAction, updatePlanAction, type PlanActionState } from "./actions"
+import { createPlanAction, updatePlanAction } from "./actions"
 import { termsOf, withoutUnchangedTerms } from "./plan-changes"
 import { PlanFormCredits } from "./plan-form-credits"
 import { cadenceOf, includeLines, paidAs, withPayments } from "./plan-form-model"
@@ -28,8 +29,6 @@ interface AddPlanFormProps {
   isOpen: boolean
   onClose: () => void
   editingPlan?: PlanDto | null
-  /** With the plan as it is now: one in use gets a new id when its terms change. */
-  onSaved?: (id: string) => void
 }
 
 const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
@@ -46,7 +45,7 @@ export function AddPlanForm(props: Readonly<AddPlanFormProps>) {
   return props.isOpen ? <PlanForm {...props} /> : null
 }
 
-function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormProps>) {
+function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
   const [name, setName] = useState(plan?.name ?? "")
   const vatDefault = useVatDefault()
   const [price, setPrice] = useState<PlanPrice>(() => ({
@@ -65,12 +64,8 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
   const categories = useList<PlanCategoryDto>(loadCategories)
   const extras = useList<ExtraDto>(loadExtras)
   const roomDiscounts = useList<DiscountDto>(loadRoomDiscounts)
-  const { save, pending, error } = useFormSave<PlanActionState>({
-    action: async (previous, data) => {
-      const answer = await (plan ? updatePlanAction : createPlanAction)(previous, data)
-      if (answer.planId) onSaved?.(answer.planId)
-      return answer
-    },
+  const { save, pending, error } = useFormSave<ActionState>({
+    action: plan ? updatePlanAction : createPlanAction,
     done: plan ? "Plan saved" : "Plan added",
     problems: { plan_archived: "This plan is no longer sold, so it cannot be changed. Add a new one instead." },
     fallback: "The plan could not be saved.",
@@ -276,7 +271,8 @@ function PlanForm({ onClose, editingPlan: plan, onSaved }: Readonly<AddPlanFormP
           )}
           {newTerms && (
             <p role="status" className="text-sm">
-              People already on this plan keep what they have now. The change is for new memberships.
+              People already on this plan keep their price and what they have now. The change is for new memberships. To change one person’s price, use
+              Change price on their membership.
             </p>
           )}
           <SaveBlock label={plan ? "Save changes" : "Add plan"} pending={pending} error={error} />

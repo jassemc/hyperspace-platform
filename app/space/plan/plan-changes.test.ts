@@ -7,7 +7,7 @@ const plan = { kind: "recurring" as const, cycleMonths: 1, priceHt: 160, vatRate
 const before = termsOf(plan)
 
 describe("withoutUnchangedTerms", () => {
-  it("sends no terms when only the words changed, so the plan is not replaced", () => {
+  it("sends no terms when only the words changed", () => {
     const fields = { name: "New name", kind: "recurring" as const, cycleMonths: 1, priceHt: 160, vatRate: 19, deposit: 0, setupFee: 0, extraIds: ["b", "a"] }
     expect(withoutUnchangedTerms(fields, before)).toEqual({ name: "New name" })
   })

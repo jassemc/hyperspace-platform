@@ -66,8 +66,6 @@ export function PlanList({
         key={editing?.id ?? "new"}
         {...form}
         editingPlan={editing}
-        // A plan in use is replaced by a new one, so the panel moves to that.
-        onSaved={(id) => selected.id && selected.id !== id && editing && selected.select(id)}
       />
     </>
   )

@@ -8,9 +8,6 @@ import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
 import { withoutUnchangedTerms, type PlanTerms } from "./plan-changes"
 import { readBenefits } from "./plan-includes"
 
-/** `planId` is the plan as saved, which is a new one when the old one was replaced. */
-export type PlanActionState = ActionState & { planId?: string }
-
 /** One plan on its own, for a link to one that is not in the list. */
 export async function openPlanAction(id: string): Promise<PlanDto | null> {
   return loadOrNull("the plan", getPlan(id) as Promise<PlanDto>)
@@ -43,7 +40,7 @@ function readBefore(formData: FormData): PlanTerms {
   }
 }
 
-export async function createPlanAction(prevState: PlanActionState, formData: FormData): Promise<PlanActionState> {
+export async function createPlanAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const { name, kind, priceHt, ...fields } = planFields(formData)
     if (!name) return { success: false, error: "Give it a name." }
@@ -51,7 +48,7 @@ export async function createPlanAction(prevState: PlanActionState, formData: For
     if (priceHt === undefined || priceHt < 0) return { success: false, error: "Enter a price of 0 or more." }
     if (kind === "recurring" && !fields.cycleMonths) return { success: false, error: "Enter the months between payments." }
 
-    const { id: planId } = (await createPlan({
+    await createPlan({
       name,
       kind,
       priceHt,
@@ -60,15 +57,15 @@ export async function createPlanAction(prevState: PlanActionState, formData: For
       categoryId: text(formData, "categoryId"),
       description: text(formData, "description"),
       rateDiscountIds: textList(formData, "rateDiscountIds"),
-    })) as PlanDto
+    })
     revalidatePath("/space/plan")
-    return { success: true, planId }
+    return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be saved.")
   }
 }
 
-export async function updatePlanAction(prevState: PlanActionState, formData: FormData): Promise<PlanActionState> {
+export async function updatePlanAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "The plan is missing. Reload the page." }
@@ -82,9 +79,9 @@ export async function updatePlanAction(prevState: PlanActionState, formData: For
       description: textOrNull(formData, "description"),
       rateDiscountIds: textList(formData, "rateDiscountIds"),
     }
-    const { id: planId } = (await updatePlan(id, data as UpdatePlanDto)) as PlanDto
+    await updatePlan(id, data as UpdatePlanDto)
     revalidatePath("/space/plan")
-    return { success: true, planId }
+    return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be saved.")
   }
