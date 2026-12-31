@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Ban, Banknote, Download, FileCheck, FileText, ReceiptText, Trash2, Undo2 } from "lucide-react"
 import { RefundTicketDialog } from "@/app/billing/tickets/refund-ticket-dialog"
 import { SwitchToInvoiceDialog } from "@/app/billing/tickets/switch-to-invoice-dialog"
@@ -17,8 +18,18 @@ import { leftToPay } from "./left-to-pay"
 import { RecordPaymentDialog } from "./record-payment-dialog"
 import { RecordRefundDialog } from "./record-refund-dialog"
 
-/** A click on the row opens the invoice, so the menu does not offer it. */
-export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto; role: StaffRole | null }>) {
+/** What can be done with an invoice or a ticket. A click on its row opens it, so the menu does not offer that. */
+export function InvoiceRowMenu({
+  invoice,
+  role,
+  onPage = false,
+}: Readonly<{
+  invoice: InvoiceDto
+  role: StaffRole | null
+  /** At the top of the invoice's own page. */
+  onPage?: boolean
+}>) {
+  const router = useRouter()
   const [open, setOpen] = useState<InvoiceAction | null>(null)
   const label = invoice.number ?? "this draft invoice"
   const outstanding = leftToPay(invoice)
@@ -27,7 +38,7 @@ export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto
 
   return (
     <>
-      <RecordMenu label={label}>
+      <RecordMenu label={label} head={onPage}>
         {offered.includes("issue") && (
           <DropdownMenuItem onSelect={() => setOpen("issue")}>
             <FileCheck />
@@ -95,7 +106,13 @@ export function InvoiceRowMenu({ invoice, role }: Readonly<{ invoice: InvoiceDto
       {open === "to-invoice" && <SwitchToInvoiceDialog ticket={invoice} onClose={() => setOpen(null)} />}
       {open === "to-ticket" && <SwitchToTicketDialog invoice={invoice} onClose={() => setOpen(null)} />}
       <IssueDraftAlert draft={invoice} open={open === "issue"} onOpenChange={toggle("issue")} />
-      <DiscardDraftAlert draft={invoice} open={open === "discard"} onOpenChange={toggle("discard")} />
+      <DiscardDraftAlert
+        draft={invoice}
+        open={open === "discard"}
+        onOpenChange={toggle("discard")}
+        // Its page is gone with it.
+        onDone={onPage ? () => router.push("/billing/invoices") : undefined}
+      />
       <VoidInvoiceAlert invoiceId={invoice.id} label={label} open={open === "void"} onOpenChange={toggle("void")} />
     </>
   )

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { currentRole } from "@/lib/auth/role"
@@ -9,6 +10,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}), notFound: vi.fn() }))
 vi.mock("@/lib/auth/role", () => ({ currentRole: vi.fn() }))
 vi.mock("@/lib/service", () => ({ getInvoice: vi.fn(), getCompany: vi.fn(), getMember: vi.fn(async () => ({ fullName: "Test Person" })) }))
 vi.mock("../actions", () => ({}))
+// A closed menu draws none of its items, so these draw them in place.
+vi.mock("@/components/record/record-menu", () => ({
+  RecordMenu: ({ label, children }: { label: string; children: ReactNode }) => <div aria-label={`Open actions for ${label}`}>{children}</div>,
+}))
+vi.mock("@/components/ui/dropdown-menu", () => ({ DropdownMenuItem: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
 vi.mock("@/app/billing/tickets/actions", () => ({}))
 
 const line = { id: "c-1", kind: "plan_fee", description: "Day pass", amountHt: 100, vatRate: 19, vat: 19 }
@@ -95,6 +101,20 @@ describe("the page of an invoice", () => {
     expect(html).toContain(">Due<")
     expect(html).toContain("Outstanding")
     expect(html).not.toContain("Switch to ticket")
+  })
+
+  it("has the menu of the list, with the payment for staff and the void for an administrator", async () => {
+    const html = await page(invoice)
+    for (const words of ["Open actions for HS-2027-0042", "Record a payment", "Download PDF"]) expect(html).toContain(words)
+    expect(html).not.toContain("Void")
+    vi.mocked(currentRole).mockResolvedValue("admin")
+    expect(await page(invoice)).toContain("Void")
+  })
+
+  it("offers to issue or discard a draft, and nothing that needs a number", async () => {
+    const html = await page({ ...invoice, number: null, status: "draft" })
+    for (const words of ["Issue invoice", "Discard draft"]) expect(html).toContain(words)
+    for (const words of ["Record a payment", "Download PDF"]) expect(html).not.toContain(words)
   })
 
   it("offers the ticket to an administrator, and to staff on a draft", async () => {
