@@ -37,6 +37,8 @@ vi.mock("@/app/community/memberships/use-plan-picker", () => ({
 }))
 // The price is the server's answer: here what it gives for the plan above.
 vi.mock("@/app/community/memberships/use-quote", () => ({
+  // Nothing is ticked in New invoice, so there is nothing to price.
+  useQuote: () => ({ quote: null, error: null, settled: false }),
   useMembershipQuote: () => ({
     quote: {
       planName: plan.name, discount: null, lines: [{ kind: "plan_fee", description: plan.name, amountHt: 100, vatRate: 19, vat: 19, discountCode: null }],

@@ -1,28 +1,22 @@
-import type { ChargeDto } from "@/lib/service/HsService"
+import type { ChargeDto, DocumentQuoteDto } from "@/lib/service/HsService"
 import type { SaleDocument } from "@/components/form/document"
 import { formatSum } from "@/lib/format"
 
 type Amounts = Pick<ChargeDto, "amountHt" | "vat">
 
-/** With VAT and without the timbre, rounded so that lines that cancel out are exactly 0. */
+/** With VAT and without the timbre, from what the API says each line is. Only tells which documents fit: the price shown is the server's. */
 export const totalOf = (charges: Amounts[]) => Math.round(charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0) * 1000) / 1000
 
-/**
- * What the document will come to. Like the API, an invoice gets a timbre only when
- * there is something to pay. A ticket never has one: give it a `stampDuty` of 0.
- */
-export function invoiceTotals(charges: Amounts[], stampDuty: number) {
-  const net = charges.reduce((sum, { amountHt }) => sum + amountHt, 0)
-  const vat = charges.reduce((sum, charge) => sum + charge.vat, 0)
-  const timbre = totalOf(charges) > 0 ? stampDuty : 0
+/** The server's totals for a document as the summary shows them. Nothing is worked out here. */
+export function documentTotals({ lineCount, totalHt, totalVat, stampDuty, totalTtc }: DocumentQuoteDto) {
   return {
     lines: [
-      { label: `${charges.length} ${charges.length === 1 ? "charge" : "charges"}`, amount: formatSum(net) },
-      { label: "VAT", amount: formatSum(vat) },
-      ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : []),
+      { label: `${lineCount} ${lineCount === 1 ? "charge" : "charges"}`, amount: formatSum(totalHt) },
+      { label: "VAT", amount: formatSum(totalVat) },
+      ...(stampDuty > 0 ? [{ label: "Timbre fiscal", amount: formatSum(stampDuty) }] : []),
     ],
-    totalLabel: net + vat < 0 ? "To give back" : "To pay",
-    total: formatSum(Math.abs(net + vat + timbre)),
+    totalLabel: totalTtc < 0 ? "To give back" : "To pay",
+    total: formatSum(Math.abs(totalTtc)),
   }
 }
 

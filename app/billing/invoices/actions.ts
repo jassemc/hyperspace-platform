@@ -2,9 +2,9 @@
 
 import { refreshBilling, unsureAfter } from "@/app/billing/refresh"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
+import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, quoteDocument, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
-import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, PaymentMethod } from "@/lib/service/HsService"
+import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, DocumentQuoteDto, PaymentMethod, QuoteDocumentDto } from "@/lib/service/HsService"
 import { REFUND_METHODS } from "./payment-methods"
 
 export type PaymentState = ActionState & {
@@ -32,6 +32,15 @@ async function createPaidTicket(memberId: string | undefined, chargeIds: string[
       ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of tickets before you try again." }),
       unsure,
     }
+  }
+}
+
+/** What the ticked charges would come to. The reason comes back as a value, since a thrown one loses its message. */
+export async function quoteDocumentAction(input: QuoteDocumentDto): Promise<{ quote?: DocumentQuoteDto; error?: string }> {
+  try {
+    return { quote: (await quoteDocument(input)) as DocumentQuoteDto }
+  } catch (error) {
+    return { error: problem(error, "The price could not be worked out.").error }
   }
 }
 

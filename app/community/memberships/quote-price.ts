@@ -1,4 +1,4 @@
-import type { MembershipQuoteDto } from "@/lib/service/HsService"
+import type { DocumentQuoteDto, MembershipQuoteDto } from "@/lib/service/HsService"
 import { formatSum, formatTtc } from "@/lib/format"
 import type { DeskMethod, SaleDocument } from "@/components/form/document"
 
@@ -58,5 +58,17 @@ export function firstBill(
     lines: [{ label: "First time", amount: first }, ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : [])],
     totalLabel: paidBy ? "To pay now" : "To pay",
     total: formatSum(Math.round((firstTotal + timbre) * 1000) / 1000),
+  }
+}
+
+/** A sale's quote as the totals of the document made for it. A ticket has no timbre. */
+export function saleTotals(quote: MembershipQuoteDto, document: SaleDocument): DocumentQuoteDto {
+  const stampDuty = document === "invoice" ? quote.stampDuty : 0
+  return {
+    lineCount: quote.lines.length,
+    totalHt: quote.dueAtCreationHt,
+    totalVat: quote.dueAtCreationVat,
+    stampDuty,
+    totalTtc: Math.round((quote.dueAtCreationTtc + stampDuty) * 1000) / 1000,
   }
 }

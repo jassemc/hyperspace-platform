@@ -6,10 +6,3 @@ export const isDayPass = ({ kind, benefits }: Pick<PlanDto, "kind" | "benefits">
 
 /** The day passes on sale, the cheapest first. */
 export const passesOf = (plans: PlanDto[]) => plans.filter(isDayPass).toSorted((a, b) => a.priceHt - b.priceHt)
-
-/** The charges a sale makes, as the API will write them, to say what to pay before it is saved. */
-export function passCharges({ priceHt, setupFee, deposit, vatRate }: Pick<PlanDto, "priceHt" | "setupFee" | "deposit" | "vatRate">) {
-  return [priceHt, setupFee, deposit]
-    .filter((amountHt) => amountHt > 0)
-    .map((amountHt) => ({ amountHt, vat: Math.round(amountHt * vatRate * 10) / 1000 }))
-}

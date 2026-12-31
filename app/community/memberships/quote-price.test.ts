@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipQuoteDto } from "@/lib/service/HsService"
 import { formatSum, formatTtc } from "@/lib/format"
-import { firstBill, quotePrice } from "./quote-price"
+import { firstBill, quotePrice, saleTotals } from "./quote-price"
 
 const line = (kind: "plan_fee" | "discount", amountHt: number, vat: number) => ({ kind, description: kind, amountHt, vatRate: 19, vat, discountCode: null })
 
@@ -99,5 +99,12 @@ describe("firstBill", () => {
     const free = quotePrice(quote({ dueAtCreationTtc: 0, stampDuty: 0 }), [])
 
     expect(firstBill(free, { document: "invoice", paidBy: null }).total).toBe(formatSum(0))
+  })
+})
+
+describe("saleTotals", () => {
+  it("gives a sale's quote as a document's totals, with the timbre on an invoice only", () => {
+    expect(saleTotals(quote(), "invoice")).toEqual({ lineCount: 2, totalHt: 190, totalVat: 36.1, stampDuty: 1, totalTtc: 227.1 })
+    expect(saleTotals(quote(), "ticket")).toEqual({ lineCount: 2, totalHt: 190, totalVat: 36.1, stampDuty: 0, totalTtc: 226.1 })
   })
 })

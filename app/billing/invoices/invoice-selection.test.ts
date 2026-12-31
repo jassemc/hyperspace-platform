@@ -1,45 +1,33 @@
 import type { ChargeDto } from "@/lib/service/HsService"
 import { describe, expect, it } from "vitest"
-import { invoiceTotals, selectionProblem, tickCharge, unfitDocuments } from "./invoice-selection"
+import { documentTotals, selectionProblem, tickCharge, unfitDocuments } from "./invoice-selection"
 
-describe("invoiceTotals", () => {
-  it("adds VAT, and takes discounts off", () => {
-    const totals = invoiceTotals([
-      { amountHt: 100, vat: 19 },
-      { amountHt: 0.1, vat: 0.019 },
-      { amountHt: -10, vat: -1.9 },
-    ], 0)
+const quoted = (totalHt: number, totalVat: number, stampDuty = 0, lineCount = 1) => ({
+  lineCount,
+  totalHt,
+  totalVat,
+  stampDuty,
+  totalTtc: Math.round((totalHt + totalVat + stampDuty) * 1000) / 1000,
+})
+
+describe("documentTotals", () => {
+  it("shows the sums of the quote, and counts its charges", () => {
+    const totals = documentTotals(quoted(90.1, 17.119, 0, 3))
     expect(totals.total).toBe("107.219 TND")
     expect(totals.lines).toEqual([
       { label: "3 charges", amount: "90.1 TND" },
       { label: "VAT", amount: "17.119 TND" },
     ])
   })
-  it("adds the timbre, as the invoice will", () => {
-    const totals = invoiceTotals([{ amountHt: 1000, vat: 190 }], 1)
+  it("shows the timbre the quote has, and none when it has none", () => {
+    const totals = documentTotals(quoted(1000, 190, 1))
     expect(totals.total).toBe("1,191 TND")
     expect(totals.lines).toContainEqual({ label: "Timbre fiscal", amount: "1 TND" })
-  })
-  it("has no timbre line for a ticket, which passes 0", () => {
-    const totals = invoiceTotals([{ amountHt: 100, vat: 19 }], 0)
-    expect(totals.lines.map(({ label }) => label)).toEqual(["1 charge", "VAT"])
-    expect(totals.total).toBe("119 TND")
-  })
-
-  it("leaves the timbre off when there is nothing to pay", () => {
-    const totals = invoiceTotals([{ amountHt: 10, vat: 1.9 }, { amountHt: -10, vat: -1.9 }], 1)
-    expect(totals.total).toBe("0 TND")
-    expect(totals.lines).toHaveLength(2)
-  })
-  it("leaves the timbre off a credit note", () => {
-    expect(invoiceTotals([{ amountHt: -10, vat: -1.9 }], 1).total).toBe("11.9 TND")
+    expect(documentTotals(quoted(100, 19)).lines.map(({ label }) => label)).toEqual(["1 charge", "VAT"])
   })
   it("says that money goes back below zero, and how much", () => {
-    expect(invoiceTotals([{ amountHt: -100, vat: -19 }], 0)).toMatchObject({ totalLabel: "To give back", total: "119 TND" })
-    expect(invoiceTotals([{ amountHt: 100, vat: 19 }], 0).totalLabel).toBe("To pay")
-  })
-  it("is zero with nothing ticked", () => {
-    expect(invoiceTotals([], 1).total).toBe("0 TND")
+    expect(documentTotals(quoted(-100, -19))).toMatchObject({ totalLabel: "To give back", total: "119 TND" })
+    expect(documentTotals(quoted(100, 19)).totalLabel).toBe("To pay")
   })
 })
 

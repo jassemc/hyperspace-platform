@@ -8,15 +8,15 @@ import { quoteMembershipAction } from "./actions"
 const PAUSE_MS = 300
 const FAILED = "The price could not be worked out."
 
-type Answer = { quote?: MembershipQuoteDto; error?: string }
+type Answer<T> = { quote?: T; error?: string }
 
 /**
  * What the server would charge, asked again each time `key` changes. It is the API's own
  * answer, so it equals the real charges. The last price stays in view while the next is on its way.
  */
-export function useQuote(key: string | null, ask: () => Promise<Answer>) {
+export function useQuote<T>(key: string | null, ask: () => Promise<Answer<T>>) {
   const [answer, setAnswer] = useState<{ key: string; error: string | null } | null>(null)
-  const [quote, setQuote] = useState<MembershipQuoteDto | null>(null)
+  const [quote, setQuote] = useState<T | null>(null)
   const latest = useRef(ask)
   useEffect(() => {
     latest.current = ask
@@ -28,7 +28,7 @@ export function useQuote(key: string | null, ask: () => Promise<Answer>) {
     const timer = setTimeout(() => {
       latest
         .current()
-        .catch((): Answer => ({ error: FAILED }))
+        .catch((): Answer<T> => ({ error: FAILED }))
         .then((result) => {
           if (cancelled) return
           if (result.quote) setQuote(result.quote)
@@ -47,5 +47,5 @@ export function useQuote(key: string | null, ask: () => Promise<Answer>) {
 
 /** The price of a sale with these terms; null while there is no plan to price. */
 export function useMembershipQuote(terms: QuoteMembershipDto | null) {
-  return useQuote(terms && JSON.stringify(terms), () => quoteMembershipAction(terms!))
+  return useQuote<MembershipQuoteDto>(terms && JSON.stringify(terms), () => quoteMembershipAction(terms!))
 }
