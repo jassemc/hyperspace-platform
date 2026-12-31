@@ -1,41 +1,33 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
-import { Choices, SelectField, TextField } from "@/components/form/fields"
+import { SelectField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
-import { Notice } from "@/components/form/notice"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { longDate } from "@/components/record/account"
-import { businessToday, formatHt } from "@/lib/format"
+import { businessToday } from "@/lib/format"
 import type { ChangePlanDto, MembershipDto } from "@/lib/service/HsService"
-import { changePlanAction } from "./actions"
+import { changePlanAction, previewPlanChangeAction } from "./actions"
+import { ChangeNotices, ChangeStart, type Start } from "./change-start"
 import { agreedAmount } from "./membership-price"
 import { membershipSnapshot } from "./membership-snapshot"
-import { BILL_WHAT_GOES_BACK } from "./deposit-return"
-import { PLAN_CHANGE_PROBLEMS, planChangeBill, planChangeCredits } from "./plan-change"
-import { usePlanChangePreview } from "./use-plan-change-preview"
+import { planChangeCredits } from "./plan-change"
 import { usePlanDiscounts } from "./use-plan-discounts"
 import { usePlanPicker } from "./use-plan-picker"
-
-type Start = ChangePlanDto["startsFrom"]
+import { useTermsChange } from "./use-terms-change"
 
 /** Mount it only while open. The figures on the right come from the API, which works out the change without saving it. */
 export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: MembershipDto; onClose: () => void }>) {
-  const router = useRouter()
   const today = businessToday()
   const { plan, picker } = usePlanPicker({ recurring: true })
   const [startsFrom, setStartsFrom] = useState<Start | "">("")
   const [extraIds, setExtraIds] = useState<string[]>([])
   const [discountId, setDiscountId] = useState("")
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "" })
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const discounts = usePlanDiscounts()
 
   // Extras and discount belong to a plan: one the plan does not have never counts.
@@ -53,41 +45,21 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
           deposit: agreedAmount(agreed.deposit),
         }
       : null
-  const { state } = usePlanChangePreview(membership.id, terms)
-  const change = state?.change
-  const refusal = state && !state.success ? (PLAN_CHANGE_PROBLEMS[state.problemType ?? ""] ?? state.error ?? null) : null
-  const bill = change ? planChangeBill(change) : null
-  const next = membership.nextRenewalAt
+  const { change, bill, blocked, pending, error, submit, close } = useTermsChange({
+    membershipId: membership.id,
+    terms,
+    preview: previewPlanChangeAction,
+    save: changePlanAction,
+    done: ({ startsFrom: start, planName, effectiveFrom }) =>
+      start === "now" ? `Moved to ${planName}` : `Moves to ${planName} on ${longDate(effectiveFrom, today)}`,
+    failed: "The plan could not be changed.",
+    onClose,
+  })
 
   const missing = () => {
     if (!plan) return "Choose a plan."
     if (!startsFrom) return "Choose when the change counts."
-    if (!state) return "Working out the change…"
-    return refusal
-  }
-
-  // Plain state, not a form action: the page behind redraws while this waits, which could lose the answer.
-  const submit = async () => {
-    if (!terms) return
-    setPending(true)
-    setError(null)
-    try {
-      const result = await changePlanAction(membership.id, terms)
-      if (result.success && result.change) {
-        const { planName, effectiveFrom } = result.change
-        toast.success(
-          terms.startsFrom === "now" ? `Moved to ${planName}` : `Moves to ${planName} on ${longDate(effectiveFrom, today)}`
-        )
-        router.refresh()
-        onClose()
-      } else {
-        setError(PLAN_CHANGE_PROBLEMS[result.problemType ?? ""] ?? result.error ?? "The plan could not be changed.")
-      }
-    } catch {
-      setError("No answer came back, so this may or may not be saved. Reload the page before you try again.")
-    } finally {
-      setPending(false)
-    }
+    return blocked
   }
 
   const agree = (field: keyof typeof agreed) => ({
@@ -103,7 +75,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
   return (
     <FormDialog
       title="Change plan"
-      onClose={() => !pending && onClose()}
+      onClose={close}
       onSubmit={submit}
       aside={
         <>
@@ -125,30 +97,14 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
     >
       <SearchPicker label="New plan" {...picker} />
 
-      <Choices<Start>
-        label="When does it count?"
-        name="startsFrom"
+      <ChangeStart
+        membership={membership}
+        today={today}
+        now="The new plan replaces the old one for the whole current period."
         value={startsFrom}
         onChange={setStartsFrom}
-        className="sm:grid-cols-2"
-        options={[
-          { value: "now", label: "Now", detail: "The new plan replaces the old one for the whole current period." },
-          {
-            value: "next_renewal",
-            label: "From the next renewal",
-            detail: next ? `Nothing changes before ${longDate(next, today)}.` : "This membership has no renewal to come.",
-          },
-        ]}
       />
-
-      {membership.plannedChange && (
-        <Notice>A change to {membership.plannedChange.planName} is already planned. This one replaces it.</Notice>
-      )}
-      {change?.startsFrom === "now" && change.totalHt < 0 && (
-        <Notice warn={false}>
-          The current period is already billed. A line of {formatHt(change.totalHt)} is added to Charges. {BILL_WHAT_GOES_BACK}
-        </Notice>
-      )}
+      <ChangeNotices membership={membership} change={change} />
       {change && change.credits.length > 0 && (
         <FormSection title="Credits" hint="What is left of the old plan’s credits is not kept. Credits staff gave stay.">
           <ul className="mt-2 space-y-1">

@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import type { MembershipDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
 import { cancelMembershipAction, dropPlanChangeAction, pauseMembershipAction, renewMembershipAction, resumeMembershipAction } from "./actions"
+import { keptAfterDrop } from "./plan-change"
 
 export type MembershipMutationKind = "cancel" | "drop" | "renew" | "pause" | "resume"
 export type PauseFields = { startsAt: string; endsAt?: string; reason?: string }
@@ -47,7 +48,7 @@ function messageFor(result: ActionState, fallback: string): string {
     case "membership_already_cancelled": return "This membership is already cancelled."
     case "membership_not_recurring": return "Only a recurring membership can be renewed."
     case "membership_end_reached": return "This membership has reached its end date and cannot be renewed."
-    case "plan_change_not_due": return "The plan changes at the next renewal, so it cannot be renewed before that day."
+    case "plan_change_not_due": return "A change is planned for the next renewal, so it cannot be renewed before that day."
     case "membership_cancelled": return "A cancelled membership cannot be renewed."
     case "membership_not_pausable": return "Only an active membership can be paused."
     case "pause_outside_membership": return "The pause must fall inside the membership's term."
@@ -107,7 +108,7 @@ export function useMembershipMutations(
     canRenew: renewHint === null, renewHint: renewHint ?? undefined,
     canPause: pauseHint === null, pauseHint: pauseHint ?? undefined,
     canResume: resumeHint === null, resumeHint: resumeHint ?? undefined,
-    dropPlanChange: () => run("drop", dropPlanChangeAction, "keeps its plan", "The planned change could not be dropped"),
+    dropPlanChange: () => run("drop", dropPlanChangeAction, keptAfterDrop(membership), "The planned change could not be dropped"),
     cancel: () => run("cancel", actions.cancel, "cancelled", "Failed to cancel membership"),
     renew: () => run("renew", actions.renew, "renewed", "Failed to renew membership"),
     pause: (f: PauseFields) => run("pause", actions.pause, "paused", "Failed to pause membership", { startsAt: f.startsAt, endsAt: f.endsAt ?? "", reason: f.reason ?? "" }),

@@ -17,10 +17,10 @@ import { membershipCount, paid, PLAN_STATUS, planCode } from "./plan-words"
 export function PlanPanel({
   plan,
   onEdit,
-  onStop,
+  onSale,
   checking,
   ...place
-}: Readonly<PanelPlace & { plan: PlanDto; onEdit?: (plan: PlanDto) => void; onStop?: (plan: PlanDto) => void }>) {
+}: Readonly<PanelPlace & { plan: PlanDto; onEdit?: (plan: PlanDto) => void; onSale?: (plan: PlanDto) => void }>) {
   const heading = useRef<HTMLHeadingElement>(null)
   const { activeMemberships, cancellationDays, category, code, description, extras, hidden, id, name, priceHt, rateDiscounts, status, vatRate } = plan
   const includes = sortBenefits(plan.benefits).map(benefitLabel)
@@ -32,7 +32,7 @@ export function PlanPanel({
       badge={<StatusTag tone={PLAN_STATUS[status].tone}>{PLAN_STATUS[status].label}</StatusTag>}
       title={name}
       below={category?.name}
-      actions={<PlanMenu plan={plan} onEdit={onEdit} onStop={onStop} onPanel busy={checking} />}
+      actions={<PlanMenu plan={plan} onEdit={onEdit} onSale={onSale} onPanel busy={checking} />}
     >
       {description && <p className="pt-3 whitespace-pre-wrap wrap-anywhere">{description}</p>}
       {hidden && <p className="pt-3">Hidden from the website and from staff who are not admins.</p>}

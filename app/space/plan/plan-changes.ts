@@ -1,7 +1,7 @@
 import type { CreatePlanBenefitDto, PlanBenefitDto, PlanDto, PlanKind } from "@/lib/service/HsService"
 import { benefitKeys } from "./plan-includes"
 
-/** What people sign up to. The API keeps these fixed for everyone already on the plan. */
+/** What people sign up to. A change is for new memberships; everyone already on the plan keeps theirs. */
 export interface PlanTerms {
   kind?: PlanKind
   cycleMonths?: number
@@ -43,8 +43,8 @@ function same(term: keyof PlanTerms, a: PlanTerms, b: PlanTerms): boolean {
 }
 
 /**
- * The fields to send for an update. Sending a term, even an unchanged one,
- * makes the API archive a plan in use and put a copy in its place.
+ * The fields to send for an update: a term nobody touched stays out, so it
+ * cannot undo what a colleague changed meanwhile.
  */
 export function withoutUnchangedTerms<T extends PlanTerms>(fields: T, before: PlanTerms): Partial<T> {
   const terms: (keyof PlanTerms)[] = ["kind", "cycleMonths", "priceHt", "vatRate", "deposit", "setupFee", "extraIds", "benefits"]

@@ -9,11 +9,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ArrowLeftRight, Armchair, Ban, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
+import { ArrowLeftRight, Armchair, Ban, CircleDollarSign, Edit, Loader2, MoreHorizontal, Pause, Play, RotateCw } from "lucide-react"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
 import { CancelMembershipAlert } from "./cancel-membership-alert"
 import { ChangePlanForm } from "./change-plan-form"
+import { ChangePriceForm } from "./change-price-form"
 import { PauseMembershipDialog } from "./pause-membership-dialog"
 import { planChangeBlocker } from "./plan-change"
 import { RenewMembershipAlert } from "./renew-membership-alert"
@@ -62,6 +63,7 @@ export function MembershipRowActions({
   const [resumeOpen, setResumeOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
+  const [priceOpen, setPriceOpen] = useState(false)
 
   const isPaused = membership.status === "paused"
   const assignHint = assignBlocker(membership)
@@ -88,6 +90,13 @@ export function MembershipRowActions({
             <ArrowLeftRight />
             <span className="flex flex-col">
               <span>Change plan</span>
+              {planHint && <span className="text-xs text-muted-foreground">{planHint}</span>}
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={planHint !== null} title={planHint ?? "For this membership only"} onSelect={() => setPriceOpen(true)}>
+            <CircleDollarSign />
+            <span className="flex flex-col">
+              <span>Change price</span>
               {planHint && <span className="text-xs text-muted-foreground">{planHint}</span>}
             </span>
           </DropdownMenuItem>
@@ -187,6 +196,8 @@ export function MembershipRowActions({
       )}
 
       {planOpen && <ChangePlanForm membership={membership} onClose={() => setPlanOpen(false)} />}
+
+      {priceOpen && <ChangePriceForm membership={membership} onClose={() => setPriceOpen(false)} />}
 
       {assignOpen && (
         <AssignmentFormDialog anchor={{ kind: "membership", membership }} open={assignOpen} onOpenChange={setAssignOpen} />

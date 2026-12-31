@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeftRight, Ban, Copy, Edit, Pause, Play, RotateCw, Undo2, X } from "lucide-react"
+import { ArrowLeftRight, Ban, CircleDollarSign, Copy, Edit, Pause, Play, RotateCw, Undo2, X } from "lucide-react"
 import { AssignmentsSection } from "@/components/assignments/assignments-section"
 import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -9,6 +9,7 @@ import { copyText } from "@/lib/copy-text"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { CancelMembershipAlert } from "../cancel-membership-alert"
 import { ChangePlanForm } from "../change-plan-form"
+import { ChangePriceForm } from "../change-price-form"
 import { depositHeld } from "../deposit-return"
 import { MembershipFormDialog } from "../membership-form-dialog"
 import { PauseMembershipDialog } from "../pause-membership-dialog"
@@ -20,7 +21,7 @@ import { assignBlocker, useMembershipMutations } from "../use-membership-mutatio
 
 /** Only what this membership allows now. */
 export function MembershipActions({ membership }: Readonly<{ membership: MembershipDto }>) {
-  const [open, setOpen] = useState<"edit" | "plan" | "renew" | "pause" | "resume" | "deposit" | "cancel" | null>(null)
+  const [open, setOpen] = useState<"edit" | "plan" | "price" | "renew" | "pause" | "resume" | "deposit" | "cancel" | null>(null)
   const close = () => setOpen(null)
   const toggle = (next: boolean) => !next && close()
   const { label, pending, canRenew, canPause, canResume, canCancel, renew, pause, resume, cancel, dropPlanChange } =
@@ -38,10 +39,16 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
           Edit
         </DropdownMenuItem>
         {planChangeBlocker(membership) === null && (
-          <DropdownMenuItem onSelect={() => setOpen("plan")}>
-            <ArrowLeftRight />
-            Change plan
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem onSelect={() => setOpen("plan")}>
+              <ArrowLeftRight />
+              Change plan
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setOpen("price")}>
+              <CircleDollarSign />
+              Change price
+            </DropdownMenuItem>
+          </>
         )}
         {membership.plannedChange && (
           <DropdownMenuItem onSelect={() => void dropPlanChange()}>
@@ -90,6 +97,7 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
 
       {open === "edit" && <MembershipFormDialog isOpen onClose={close} editingMembership={membership} />}
       {open === "plan" && <ChangePlanForm membership={membership} onClose={close} />}
+      {open === "price" && <ChangePriceForm membership={membership} onClose={close} />}
       <RenewMembershipAlert
         open={open === "renew"}
         onOpenChange={toggle}
