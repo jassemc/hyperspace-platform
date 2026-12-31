@@ -30,6 +30,13 @@ describe("useDocumentChoice", () => {
     expect(draw({ payer: null, total: null, later: true })).toContain('value="ticket"')
   })
 
+  it("starts on the document the form was opened for, unless it cannot be made", () => {
+    expect(draw({ payer: null, total: null, startsOn: "ticket" })).toContain("Now: ticket, cash")
+    expect(draw({ payer: PERSON, total: 100, startsOn: "ticket" })).toContain("Now: ticket, cash")
+    expect(draw({ payer: PERSON, total: 0, startsOn: "ticket" })).toContain("Now: invoice")
+    expect(draw({ payer: PERSON, total: -100, startsOn: "ticket", disabled: ["ticket"] })).toContain("Now: invoice")
+  })
+
   it("asks for no payment of an invoice over nothing", () => {
     const html = draw({ payer: PERSON, total: 0, unpaidAllowed: true })
     expect(html).toContain("Now: invoice, null")

@@ -11,7 +11,7 @@ export interface Unfinished {
 
 const STEPS: Record<SaleStep, string> = {
   invoice: "The invoice was not created, so no payment is recorded.",
-  ticket: "The ticket was not made, so no payment is recorded.",
+  ticket: "The receipt was not made, so no payment is recorded.",
   payment: "The payment was not recorded.",
   "check-in": "They are not checked in.",
 }

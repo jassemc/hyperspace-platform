@@ -12,15 +12,15 @@ export function TicketTotals({ report, dates }: Readonly<{ report: TicketReportD
   return (
     <section aria-labelledby="ticket-totals" className="mx-4 mt-3 space-y-3 rounded-xl border bg-muted/50 px-4 py-3">
       <div>
-        <h2 id="ticket-totals" className="font-bold">All tickets, {dates}</h2>
-        <p className="text-sm text-muted-foreground">Refund tickets are already taken off.</p>
+        <h2 id="ticket-totals" className="font-bold">All receipts, {dates}</h2>
+        <p className="text-sm text-muted-foreground">Refund receipts are already taken off.</p>
       </div>
       <Sum label="Sales" sum={sales} strong />
       {deposits.count > 0 && <Sum label="Deposits, not part of the sales" sum={deposits} strong />}
       {onInvoice && (
         <div className="space-y-3 border-t pt-3">
           <p className="text-sm text-muted-foreground">
-            These are also on an invoice, and still counted in the sales above.{inBoth && " A ticket can be in both."}
+            These are also on an invoice, and still counted in the sales above.{inBoth && " A receipt can be in both."}
           </p>
           {replacedByInvoice.count > 0 && <Sum label="Replaced by an invoice" sum={replacedByInvoice} />}
           {replacedEarlierInvoice.count > 0 && (

@@ -16,7 +16,7 @@ it("finds invoices and tickets in one group that names both", async () => {
   const groups = await searchAction("T-2027")
   expect(vi.mocked(getListInvoices).mock.calls[0][0]).not.toHaveProperty("kind")
   expect(groups.at(-1)).toEqual({
-    label: "Invoices and tickets",
+    label: "Invoices and receipts",
     hits: [{ id: "t-1", title: "T-2027-0001", detail: "Person One, 119 TND, Paid", href: "/billing/invoices/t-1" }],
   })
 })

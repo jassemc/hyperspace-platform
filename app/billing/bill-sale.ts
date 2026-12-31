@@ -37,7 +37,7 @@ export async function billSale({
 
     if (document === "ticket") {
       if (!method || method === "withholding") {
-        return [{ step: "ticket", reason: "A ticket is paid in full at once, so choose how it is paid." }]
+        return [{ step: "ticket", reason: "A receipt is paid in full at once, so choose how it is paid." }]
       }
       await createTicket({ memberId, companyId, chargeIds, method, reference })
       return []

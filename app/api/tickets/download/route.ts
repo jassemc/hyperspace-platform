@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    console.warn("Failed to download the tickets", error)
+    console.warn("Failed to download the receipts", error)
     if (error instanceof SessionExpiredError) return new Response("Your session has expired. Log in again.", { status: 401 })
     if (error instanceof NoRoleError) return new Response(error.message, { status: 403 })
     const status = Number((error as { status?: unknown } | null)?.status)

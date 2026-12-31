@@ -6,7 +6,7 @@ import type { InvoiceDto } from "@/lib/service/HsService"
 export function refundWords({ totalTtc, charges }: Pick<InvoiceDto, "totalTtc" | "charges">): string {
   const pass = charges.some(({ membershipId }) => membershipId)
   const booking = charges.some(({ bookingId }) => bookingId)
-  const gives = `This gives back the whole ticket, ${formatSum(totalTtc)}.`
+  const gives = `This gives back the whole receipt, ${formatSum(totalTtc)}.`
   if (pass && booking) return `${gives} It does not cancel the pass, the membership or the booking.`
   if (pass) return `${gives} It does not cancel the pass or the membership.`
   return booking ? `${gives} It does not cancel the booking.` : gives

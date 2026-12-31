@@ -64,7 +64,7 @@ describe("the summary on a phone", () => {
     staff.picks = "ticket"
     const words = onPhone(form)
     expect(words).toContain("119 TND")
-    expect(words).toContain("Ticket, cash. Recorded as paid now.")
+    expect(words).toContain("Receipt, cash. Recorded as paid now.")
   })
 
   it("speaks of no payment while a membership is billed later", () => {

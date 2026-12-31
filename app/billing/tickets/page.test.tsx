@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("@/lib/service", () => ({ getListInvoices: vi.fn(), getTicketReport: vi.fn() }))
 vi.mock("@/lib/auth/role", () => ({ currentRole: vi.fn() }))
+vi.mock("@/app/billing/invoices/add-invoice-form", () => ({ AddInvoiceForm: () => null }))
 vi.mock("@/app/billing/invoices/invoice-row-menu", () => ({ InvoiceRowMenu: () => null }))
 
 const ticket = {
@@ -47,7 +48,7 @@ describe("the tickets page", () => {
     )
     expect(getTicketReport).toHaveBeenCalledExactlyOnceWith({ from: "2027-01-01", to: "2027-01-15" })
     expect(html).toContain("T-2027-0001")
-    expect(html).toContain("All tickets, January 2027")
+    expect(html).toContain("All receipts, January 2027")
     expect(html).toContain('href="/api/tickets/download?from=2027-01-01&amp;to=2027-01-15"')
     expect(html).not.toContain("Deposits")
     expect(html).not.toContain("on an invoice")
@@ -66,8 +67,9 @@ describe("the tickets page", () => {
     const html = await page()
     expect(getTicketReport).not.toHaveBeenCalled()
     expect(html).toContain("T-2027-0001")
-    expect(html).not.toContain("All tickets")
+    expect(html).not.toContain("All receipts")
     expect(html).not.toContain("/api/tickets/download")
+    expect(html).toContain("New receipt")
     expect(html).not.toContain("could not be loaded")
   })
 
@@ -75,30 +77,30 @@ describe("the tickets page", () => {
     tickets()
     vi.mocked(getTicketReport).mockResolvedValue({ ...report, sales: none } as never)
     const html = await page()
-    expect(html).toContain("No tickets for January 2027.")
-    expect(html).not.toContain("All tickets")
+    expect(html).toContain("No receipts for January 2027.")
+    expect(html).not.toContain("All receipts")
     expect(html).not.toContain("/api/tickets/download")
   })
 
   it("speaks of one day as of a month", async () => {
     tickets()
     vi.mocked(getTicketReport).mockResolvedValue({ ...report, sales: none } as never)
-    expect(await page({ from: "2027-01-05", to: "2027-01-05" })).toContain("No tickets for 5 Jan 2027.")
-    expect(await page({ from: "2027-01-05", to: "2027-01-07" })).toContain("No tickets for 5 Jan to 7 Jan 2027.")
+    expect(await page({ from: "2027-01-05", to: "2027-01-05" })).toContain("No receipts for 5 Jan 2027.")
+    expect(await page({ from: "2027-01-05", to: "2027-01-07" })).toContain("No receipts for 5 Jan to 7 Jan 2027.")
   })
 
   it("counts the month in Tunis, where the last hour of January in UTC is February", async () => {
     vi.setSystemTime(new Date("2027-01-31T23:30:00Z"))
     const html = await page()
     expect(getTicketReport).toHaveBeenCalledExactlyOnceWith({ from: "2027-02-01", to: "2027-02-01" })
-    expect(html).toContain("All tickets, February 2027")
+    expect(html).toContain("All receipts, February 2027")
   })
 
   it("shows the sums when the list could not be loaded, and does not say that there are none", async () => {
     vi.mocked(getListInvoices).mockRejectedValue(new Error("down"))
     const html = await page()
-    expect(html).toContain("All tickets, January 2027")
-    expect(html).not.toContain("No tickets")
+    expect(html).toContain("All receipts, January 2027")
+    expect(html).not.toContain("No receipts")
   })
 
   it("keeps the list when the sums could not be loaded, and says so", async () => {
@@ -129,7 +131,7 @@ describe("the tickets page", () => {
       expect(html).toContain(text)
     }
     expect(html).toContain("These are also on an invoice")
-    expect(html).toContain("A ticket can be in both.")
+    expect(html).toContain("A receipt can be in both.")
     expect(html).not.toContain("238 TND")
   })
 })

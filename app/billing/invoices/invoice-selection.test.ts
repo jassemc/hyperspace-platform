@@ -64,7 +64,7 @@ describe("the document refunds need", () => {
   })
   it("cannot be a ticket over nothing", () => {
     expect(selectionProblem([ticketRefund, charge({ description: "Room" })])).toBe(
-      "The refund of a ticket goes on a ticket, which cannot be zero. Untick “Room” and bill it on a document of its own.",
+      "The refund of a receipt goes on a receipt, which cannot be zero. Untick “Room” and bill it on a document of its own.",
     )
     expect(selectionProblem([invoiceRefund, charge({ amountHt: 50, vat: 9.5 })])).toBeNull()
   })
@@ -84,13 +84,13 @@ describe("a refund that is not known to come from a ticket", () => {
   it("fits nowhere beside the refund of a ticket, and is named as the line to untick", () => {
     expect(unfitDocuments([ticketRefund, unlinked]).toSorted()).toEqual(["invoice", "ticket"])
     expect(selectionProblem([ticketRefund, unlinked])).toBe(
-      "A ticket only gives back what was paid on a ticket. Untick “Old room, taken back” and bill it on an invoice of its own.",
+      "A receipt only gives back what was paid on a receipt. Untick “Old room, taken back” and bill it on an invoice of its own.",
     )
   })
   it("names each line once, also when several have to go", () => {
     const other = charge({ description: "Desk, taken back", amountHt: -10, vat: -1.9 })
     expect(selectionProblem([ticketRefund, unlinked, unlinked, other])).toBe(
-      "A ticket only gives back what was paid on a ticket. Untick “Old room, taken back” and “Desk, taken back” and bill them on an invoice of their own.",
+      "A receipt only gives back what was paid on a receipt. Untick “Old room, taken back” and “Desk, taken back” and bill them on an invoice of their own.",
     )
   })
 })
@@ -109,7 +109,7 @@ describe("what a booking gives back goes on one ticket", () => {
 
   it("names the line that was unticked, whichever it is", () => {
     expect(selectionProblem([refund], { document: "ticket", waiting })).toBe(
-      "What a booking gives back goes on one ticket. Tick “Discount, taken back” too.",
+      "What a booking gives back goes on one receipt. Tick “Discount, taken back” too.",
     )
     expect(selectionProblem([discount], { document: "ticket", waiting })).toContain("Tick “Room, taken back” too.")
   })

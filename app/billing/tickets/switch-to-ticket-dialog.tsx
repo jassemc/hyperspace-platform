@@ -17,20 +17,20 @@ export function SwitchToTicketDialog({ invoice, onClose }: Readonly<{ invoice: I
   return (
     <DocumentDialog
       id={invoice.id}
-      title={`Switch ${label} to a ticket?`}
+      title={`Switch ${label} to a receipt?`}
       description={
         invoice.number
-          ? "The invoice keeps its number and is marked as replaced. A ticket has no timbre and is paid now."
-          : "The draft becomes the ticket. A ticket has no timbre and is paid now."
+          ? "The invoice keeps its number and is marked as replaced. A receipt has no timbre and is paid now."
+          : "The draft becomes the receipt. A receipt has no timbre and is paid now."
       }
-      save="Switch to ticket"
+      save="Switch to receipt"
       payLabel="Paid by"
       action={invoiceToTicketAction}
       problems={TO_TICKET_PROBLEMS}
-      fallback="The invoice could not be switched to a ticket."
+      fallback="The invoice could not be switched to a receipt."
       unsureText={`Could not confirm that ${label} was switched. Look at it before you try again.`}
       onDone={({ id, number }) => {
-        const now = number ? `ticket ${number}` : "a ticket"
+        const now = number ? `receipt ${number}` : "a receipt"
         toast.success(invoice.number ? `${invoice.number} is now ${now}` : `The draft is now ${now}`)
         router.push(`/billing/invoices/${id}`)
       }}
