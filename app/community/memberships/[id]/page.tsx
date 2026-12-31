@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
-import { creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
+import { calledOff, creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
 import { RecordFailed } from "@/components/record/record-header"
 import { Fact, Facts, Nothing, RecordCards, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
@@ -49,7 +49,13 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           )}
         </BandItem>
         <BandItem label="Term" value={termLine(membership, today)}>
-          <p>{membership.status === "pending" ? "Not started yet" : `Started ${longDate(membership.startsAt, today)}`}</p>
+          <p>
+            {calledOff(membership)
+              ? `Was to start ${longDate(membership.startsAt, today)}`
+              : membership.status === "pending"
+                ? "Not started yet"
+                : `Started ${longDate(membership.startsAt, today)}`}
+          </p>
           {membership.nextRenewalAt && (
             <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
           )}

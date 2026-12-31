@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { dueRenewal, runs, stillRuns } from "./membership-dates"
+import { dueRenewal, runs, stillRuns, termEnd } from "./membership-dates"
 
 it("says how long a membership runs", () => {
   expect(runs("2026-12-26", "")).toBe("26 Dec 2026 until cancelled")
@@ -19,6 +19,16 @@ describe("dueRenewal", () => {
     expect(dueRenewal(membership({ nextRenewalAt: "2027-01-01" }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ nextRenewalAt: null }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ status: "paused" }), "2026-12-29")).toBeNull()
+  })
+})
+
+describe("termEnd", () => {
+  const membership = (over: Partial<MembershipDto>) =>
+    ({ startsAt: "2027-01-04", endsAt: "2027-01-27", cancelledAt: null, ...over }) as MembershipDto
+  it("is the last day, except for one cancelled before its first", () => {
+    expect(termEnd(membership({ cancelledAt: "2027-01-03" }))).toBe("never started")
+    expect(termEnd(membership({}))).toBe("until 27 Jan 2027")
+    expect(termEnd(membership({ endsAt: null }))).toBe("open-ended")
   })
 })
 

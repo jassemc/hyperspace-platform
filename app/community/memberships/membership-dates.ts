@@ -1,4 +1,5 @@
-import { longDate as dayAndMonth } from "@/components/record/account"
+import { calledOff, longDate as dayAndMonth } from "@/components/record/account"
+import { formatDate } from "@/lib/format"
 import type { MembershipDto } from "@/lib/service/HsService"
 
 /** "26 Dec 2026", as the date fields write it. */
@@ -19,6 +20,12 @@ export const openEnd = (once: boolean) =>
 export function dueRenewal({ status, nextRenewalAt }: MembershipDto, today: string): string | null {
   if (status !== "active" || !nextRenewalAt || nextRenewalAt > today) return null
   return nextRenewalAt === today ? "Renewal due today" : `Renewal due since ${dayAndMonth(nextRenewalAt, today)}`
+}
+
+/** How its term ends, under its first day in a list. */
+export function termEnd(membership: Pick<MembershipDto, "startsAt" | "endsAt" | "cancelledAt">): string {
+  if (calledOff(membership)) return "never started"
+  return membership.endsAt ? `until ${formatDate(membership.endsAt)}` : "open-ended"
 }
 
 /** The first of them that has not ended by `day`. */

@@ -119,11 +119,16 @@ export function longDate(date: string, today: string): string {
   }).format(new Date(`${date.slice(0, 10)}T00:00:00Z`))
 }
 
+/** Cancelled before its first day: it never runs, whatever its end date after the notice. Mirrors the API's rule. */
+export const calledOff = ({ startsAt, cancelledAt }: Pick<MembershipDto, "startsAt" | "cancelledAt">): boolean =>
+  Boolean(cancelledAt && cancelledAt < startsAt)
+
 /** Where a membership stands in its term, in a few words. */
 export function termLine(
   { status, startsAt, endsAt, cancelledAt }: Pick<MembershipDto, "status" | "startsAt" | "endsAt" | "cancelledAt">,
   today: string,
 ): string {
+  if (calledOff({ startsAt, cancelledAt })) return "Cancelled before it started"
   if (status === "ended") return endsAt ? `Ended ${longDate(endsAt, today)}` : "Ended"
   if (cancelledAt) return endsAt ? `Leaving, ends ${longDate(endsAt, today)}` : "Leaving"
   const ends = endsAt ? `, ends ${longDate(endsAt, today)}` : ""
