@@ -10,6 +10,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { formatDate, formatEnumLabel, formatPriceHt, formatVatRate } from "@/lib/format"
 import { apiString } from "@/lib/api-value"
+import { ChargeRowMenu } from "./charge-row-menu"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
@@ -25,7 +26,7 @@ export const createColumns = ({
   {
     accessorKey: "description",
     header: "Description",
-    meta: { className: "whitespace-normal", stacked: "col-span-2 row-start-1 min-w-0" },
+    meta: { className: "whitespace-normal", stacked: "col-start-1 row-start-1 min-w-0" },
     cell: ({ row }) => {
       const description = row.getValue<string>("description")
       const code = apiString(row.original.discountCode)
@@ -102,6 +103,15 @@ export const createColumns = ({
     meta: { stacked: `col-start-2 ${third} justify-self-end text-muted-foreground` },
     header: "Created",
     cell: ({ row }) => <span>{formatDate(row.getValue<string>("createdAt"))}</span>,
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
+    cell: ({ row }) => row.original.editable && (
+      // Not every row has one, so it adds nothing to the height of those that do.
+      <div className="-my-3"><ChargeRowMenu charge={row.original} /></div>
+    ),
   },
   ]
   return columns.filter((column) => !(hideCustomer && column.id === "customer"))

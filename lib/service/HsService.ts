@@ -641,9 +641,15 @@ export interface MemberStatsDto {
 export interface CreateMemberDto {
   /** @example "Mohamed Ali May" */
   fullName: string;
-  /** @example "mohamed@example.tn" */
+  /**
+   * Required without a phone.
+   * @example "mohamed@example.tn"
+   */
   email?: string;
-  /** @example "+21622123456" */
+  /**
+   * Required without an email, as for a NewPersonDto (DECISIONS #245).
+   * @example "+21622123456"
+   */
   phone?: string;
   /**
    * Employer company id.
@@ -669,9 +675,15 @@ export interface CreateMemberDto {
 export interface UpdateMemberDto {
   /** @example "Mohamed Ali May" */
   fullName?: string;
-  /** @example "mohamed@example.tn" */
+  /**
+   * Required without a phone.
+   * @example "mohamed@example.tn"
+   */
   email?: string;
-  /** @example "+21622123456" */
+  /**
+   * Required without an email, as for a NewPersonDto (DECISIONS #245).
+   * @example "+21622123456"
+   */
   phone?: string;
   /**
    * Marks the company's invoice recipient; requires companyId.
@@ -2003,6 +2015,11 @@ export interface ChargeDto {
    */
   reversesKind: InvoiceKind | null;
   /**
+   * Added by hand and on no issued document: PATCH and DELETE /charges/:id take it.
+   * @example false
+   */
+  editable: boolean;
+  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -2063,6 +2080,24 @@ export interface CreateChargeDto {
   accountingCode?: string;
 }
 
+export interface UpdateChargeDto {
+  kind?: "one_off" | "store";
+  /** @example "Printing — 50 pages" */
+  description?: string;
+  /**
+   * HT dinars (TND), never zero.
+   * @example 25
+   */
+  amountHt?: number;
+  /** @example 19 */
+  vatRate?: number;
+  /**
+   * null empties it.
+   * @example "707"
+   */
+  accountingCode?: string | null;
+}
+
 export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
 
 export interface TakenBackDto {
@@ -2106,6 +2141,42 @@ export interface WithholdingDto {
    * @format date-time
    */
   paidAt: string;
+}
+
+export type PaymentCorrectionAction = "changed" | "removed";
+
+export type PaymentKind = "payment" | "refund";
+
+export type PaymentMethod = "cash" | "virement" | "card" | "check" | "withholding";
+
+export interface PaymentRecorderDto {
+  /** @format uuid */
+  id: string;
+  /** @example "staff@hscowork.com" */
+  email: string | null;
+}
+
+export interface PaymentCorrectionDto {
+  /** @format uuid */
+  id: string;
+  /** @format date-time */
+  correctedAt: string;
+  action: PaymentCorrectionAction;
+  kind: PaymentKind;
+  /**
+   * The old amount, in dinars.
+   * @example 200
+   */
+  amount: number;
+  method: PaymentMethod;
+  /** @example "VIR-2026-4471" */
+  reference: string | null;
+  /** @format date-time */
+  paidAt: string;
+  /** Who had recorded it; null when that user no longer exists. */
+  recordedBy: PaymentRecorderDto | null;
+  /** Who changed or removed it; null when that user no longer exists. */
+  correctedBy: PaymentRecorderDto | null;
 }
 
 export interface InvoiceDto {
@@ -2186,6 +2257,8 @@ export interface InvoiceDto {
   replaces: InvoiceRefDto | null;
   /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
   withholdings?: Array<WithholdingDto>;
+  /** Payments and refunds changed or removed since, newest first; on `GET /invoices/:id`, for staff only. */
+  paymentCorrections?: Array<PaymentCorrectionDto>;
   /** The frozen line items (auditable per-line VAT). */
   charges: Array<ChargeDto>;
   /**
@@ -2286,11 +2359,6 @@ export interface InvoiceToTicketDto {
    */
   reference?: string;
 }
-
-/** `payment`: money received on an invoice. `refund`: money given back on a credit note. */
-export type PaymentKind = "payment" | "refund";
-
-export type PaymentMethod = "cash" | "virement" | "card" | "check" | "withholding";
 
 export interface PaymentDto {
   /**
@@ -2417,13 +2485,6 @@ export interface PaymentCustomerDto {
   name: string;
 }
 
-export interface PaymentRecorderDto {
-  /** @format uuid */
-  id: string;
-  /** @example "staff@hscowork.com" */
-  email: string | null;
-}
-
 export interface PaymentListItemDto {
   /**
    * Unique identifier
@@ -2453,6 +2514,12 @@ export interface PaymentListItemDto {
   customer: PaymentCustomerDto;
   /** The user who recorded it; null when that user no longer exists. */
   recordedBy: PaymentRecorderDto | null;
+  /**
+   * PATCH and DELETE /payments/:id take it: false for money recorded with a ticket. An amount can
+   * still be refused with 409 `document_already_reversed`.
+   * @example true
+   */
+  editable: boolean;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -2548,6 +2615,20 @@ export interface WithholdingReportDto {
   total: number;
   /** Every withholding of the range, oldest first. */
   rows: Array<WithholdingRowDto>;
+}
+
+export interface UpdatePaymentDto {
+  /** @example 200 */
+  amount?: number;
+  /** A refund takes every method but `withholding` (422 `refund_method_not_allowed`). */
+  method?: PaymentMethod;
+  /**
+   * null empties it; a `withholding` needs one (422 `withholding_reference_required`).
+   * @example "VIR-2026-4471"
+   */
+  reference?: string | null;
+  /** @example "2026-07-12T14:30:00Z" */
+  paidAt?: string;
 }
 
 export interface TicketReportRowDto {
@@ -8339,6 +8420,7 @@ export namespace Api {
    * @response `201` `(PlanDto)` 201
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -8389,7 +8471,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `(ResponseErrorDto)` Conflict Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9560,6 +9642,60 @@ export namespace Api {
   }
 
   /**
+   * @description Only while it is on no document or on a draft, which gets new totals. `ChargeDto.editable` says which charges these are.
+   * @tags Billing
+   * @name UpdateCharge
+   * @summary Change a charge added by hand
+   * @request PATCH:/api/v1/charges/{id}
+   * @secure
+   * @response `200` `(ChargeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ChargeDto`
+   */
+  export namespace UpdateCharge {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateChargeDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ChargeDto;
+  }
+
+  /**
+   * @description For good, under the same rules as a change. A draft that loses its last line stays, but cannot be issued.
+   * @tags Billing
+   * @name DeleteCharge
+   * @summary Remove a charge added by hand
+   * @request DELETE:/api/v1/charges/{id}
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteCharge {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
+  }
+
+  /**
  * @description Invoices and tickets; `kind` keeps one of them. Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `issuedFrom` and `issuedTo` bound the day of issue, both included, and leave drafts out; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  * @tags Billing
  * @name ListInvoices
@@ -10038,6 +10174,60 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = WithholdingReportDto;
+  }
+
+  /**
+   * @description The status of the invoice follows: `paid` when its total is reached, else `sent`. The old values and who changed them stay in `paymentCorrections` of the invoice. The money of a ticket, or of the invoice that replaced one, cannot be changed.
+   * @tags Billing
+   * @name UpdatePayment
+   * @summary Correct a payment or refund typed wrongly
+   * @request PATCH:/api/v1/payments/{id}
+   * @secure
+   * @response `200` `(PaymentDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PaymentDto`
+   */
+  export namespace UpdatePayment {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdatePaymentDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = PaymentDto;
+  }
+
+  /**
+   * @description It leaves every list and total, and its invoice is `sent` again. What it was and who removed it stay in `paymentCorrections` of the invoice. The same money is locked as for a change.
+   * @tags Billing
+   * @name DeletePayment
+   * @summary Remove a payment or refund typed wrongly
+   * @request DELETE:/api/v1/payments/{id}
+   * @secure
+   * @response `204` `void` 204
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeletePayment {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = void;
   }
 
   /**
@@ -14423,6 +14613,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(PlanDto)` 201
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -14477,7 +14668,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `(ResponseErrorDto)` Conflict Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -15576,6 +15767,61 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Only while it is on no document or on a draft, which gets new totals. `ChargeDto.editable` says which charges these are.
+     *
+     * @tags Billing
+     * @name UpdateCharge
+     * @summary Change a charge added by hand
+     * @request PATCH:/api/v1/charges/{id}
+     * @secure
+     * @response `200` `(ChargeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ChargeDto`
+     */
+    updateCharge: (id: string, data: UpdateChargeDto, params: RequestParams = {}) =>
+      this.http.request<ChargeDto, ResponseErrorDto | ChargeDto>({
+        path: `/api/v1/charges/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description For good, under the same rules as a change. A draft that loses its last line stays, but cannot be issued.
+     *
+     * @tags Billing
+     * @name DeleteCharge
+     * @summary Remove a charge added by hand
+     * @request DELETE:/api/v1/charges/{id}
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteCharge: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/charges/${id}`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
  * @description Invoices and tickets; `kind` keeps one of them. Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `issuedFrom` and `issuedTo` bound the day of issue, both included, and leave drafts out; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  *
  * @tags Billing
@@ -15986,6 +16232,61 @@ export class HsService<SecurityDataType extends unknown> {
         query: query,
         secure: true,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The status of the invoice follows: `paid` when its total is reached, else `sent`. The old values and who changed them stay in `paymentCorrections` of the invoice. The money of a ticket, or of the invoice that replaced one, cannot be changed.
+     *
+     * @tags Billing
+     * @name UpdatePayment
+     * @summary Correct a payment or refund typed wrongly
+     * @request PATCH:/api/v1/payments/{id}
+     * @secure
+     * @response `200` `(PaymentDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PaymentDto`
+     */
+    updatePayment: (id: string, data: UpdatePaymentDto, params: RequestParams = {}) =>
+      this.http.request<PaymentDto, ResponseErrorDto | PaymentDto>({
+        path: `/api/v1/payments/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description It leaves every list and total, and its invoice is `sent` again. What it was and who removed it stay in `paymentCorrections` of the invoice. The same money is locked as for a change.
+     *
+     * @tags Billing
+     * @name DeletePayment
+     * @summary Remove a payment or refund typed wrongly
+     * @request DELETE:/api/v1/payments/{id}
+     * @secure
+     * @response `204` `void` 204
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deletePayment: (id: string, params: RequestParams = {}) =>
+      this.http.request<void, ResponseErrorDto | void>({
+        path: `/api/v1/payments/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 

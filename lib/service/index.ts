@@ -113,6 +113,7 @@ import type {
   UpdateAmenityDto,
   UpdateBookingDto,
   UpdateBusinessSettingsDto,
+  UpdateChargeDto,
   UpdateCheckinDto,
   UpdateCompanyDto,
   UpdateCreditDto,
@@ -126,6 +127,7 @@ import type {
   UpdateMemberStatusDto,
   UpdateMembershipDto,
   UpdateOpportunityDto,
+  UpdatePaymentDto,
   UpdatePlanCategoryDto,
   UpdatePlanDto,
   UpdateResourceDto,
@@ -374,6 +376,14 @@ export async function getChargeStats(params?: RequestParams) {
   return hsService.api.chargeStats(params);
 }
 
+export async function updateCharge(id: string, data: UpdateChargeDto, params?: RequestParams) {
+  return hsService.api.updateCharge(id, data, params);
+}
+
+export async function deleteCharge(id: string, params?: RequestParams) {
+  return hsService.api.deleteCharge(id, params);
+}
+
 export async function getListInvoices(query: ListInvoicesParams, params?: RequestParams) {
   return hsService.api.listInvoices(query, params);
 }
@@ -432,6 +442,14 @@ export async function getPaymentStats(query: PaymentStatsParams, params?: Reques
 
 export async function getListWithholdings(query: ListWithholdingsParams, params?: RequestParams) {
   return hsService.api.listWithholdings(query, params);
+}
+
+export async function updatePayment(id: string, data: UpdatePaymentDto, params?: RequestParams) {
+  return hsService.api.updatePayment(id, data, params);
+}
+
+export async function deletePayment(id: string, params?: RequestParams) {
+  return hsService.api.deletePayment(id, params);
 }
 
 export async function getTicketReport(query: GetTicketReportParams, params?: RequestParams) {
