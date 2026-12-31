@@ -13,6 +13,7 @@ import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { StatusTag } from "@/components/status-tag"
 import { formatDateTime, formatSum } from "@/lib/format"
 import type { PaymentKind, PaymentListItemDto, PaymentMethod, PaymentTotalsDto } from "@/lib/service/HsService"
+import { PaymentRowMenu } from "./payment-row-menu"
 import {
   PAYMENT_KINDS,
   paymentPeriodQuery,
@@ -86,7 +87,7 @@ export function PaymentList({
           {
             id: "paidAt",
             header: "Paid",
-            meta: { className: "tabular-nums", stacked: "col-span-2 row-start-2 text-muted-foreground" },
+            meta: { className: "tabular-nums", stacked: "col-start-1 row-start-2 text-muted-foreground" },
             cell: ({ row }) => formatDateTime(row.original.paidAt, timeZone),
           },
           {
@@ -148,6 +149,15 @@ export function PaymentList({
                 </>
               )
             },
+          },
+          {
+            id: "actions",
+            header: () => <span className="sr-only">Actions</span>,
+            meta: { className: "text-right", stacked: "col-start-2 row-start-2 justify-self-end" },
+            cell: ({ row }) => row.original.editable && (
+              // Not every row has one, so it adds nothing to the height of those that do.
+              <div className="-my-3"><PaymentRowMenu payment={row.original} timeZone={timeZone} /></div>
+            ),
           },
         ]}
       />
