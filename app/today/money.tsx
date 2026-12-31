@@ -61,7 +61,7 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
         )}
       </Figure>
       <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges?.uninvoicedHt} unit="TND HT" className="bg-accent">
-        Not on an invoice yet
+        Not billed yet
       </Figure>
       <Figure title="Spent" href="/billing/expenses" amount={spent?.spent} className="bg-secondary">
         {spentToday ? `${formatPriceHt(spentToday.spent)} today` : "Today could not be loaded"}
