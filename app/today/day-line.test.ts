@@ -8,32 +8,35 @@ const line = (over: Partial<Parameters<typeof dayLine>[0]> = {}) =>
   dayLine({ people: 6, seats: 9, bookings: [booking("13:00")], expected: 2, waiting: 7, ...over }, NOW, TUNIS)
 
 describe("dayLine", () => {
-  it("writes the four parts", () => {
-    expect(line()).toEqual(["6 of 9 seats taken", "1 booking today, next 14:00 Meeting room", "2 expected", "7 waiting"])
+  it("has the four parts, in the order of their sections", () => {
+    expect(line()).toEqual([
+      { id: "in-the-space", label: "Seats taken", figure: 6, of: "of 9", note: undefined },
+      { id: "rooms", label: "Bookings today", figure: 1, note: "next 14:00 Meeting room" },
+      { id: "expected", label: "Expected today", figure: 2 },
+      { id: "waiting", label: "Waiting for you", figure: 7 },
+    ])
   })
 
-  it("says when the open space is full", () => {
-    expect(line({ people: 9 })[0]).toBe("9 of 9 seats taken, full")
-    expect(line({ people: 11 })[0]).toBe("11 people for 9 seats, full")
+  it.each([9, 11])("says when the open space is full (%i people)", (people) => {
+    expect(line({ people })[0]).toMatchObject({ figure: people, of: "of 9", note: "full" })
   })
 
   it("counts the people when the seats are not known", () => {
-    expect(line({ seats: null })[0]).toBe("6 people in the space")
-    expect(line({ people: 1, seats: null })[0]).toBe("1 person in the space")
+    expect(line({ seats: null })[0]).toEqual({ id: "in-the-space", label: "People in the space", figure: 6 })
   })
 
   it("names the soonest booking still to start", () => {
     const bookings = [booking("15:00", "Studio"), booking("08:00"), booking("11:00", "Carthage Room")]
 
-    expect(line({ bookings })[1]).toBe("3 bookings today, next 12:00 Carthage Room")
+    expect(line({ bookings })[1]).toMatchObject({ figure: 3, note: "next 12:00 Carthage Room" })
   })
 
   it("says when the last booking has started", () => {
-    expect(line({ bookings: [booking("07:00"), booking("09:00")] })[1]).toBe("2 bookings today, no more today")
+    expect(line({ bookings: [booking("07:00"), booking("09:00")] })[1]).toMatchObject({ figure: 2, note: "no more today" })
   })
 
-  it("says there are no bookings", () => {
-    expect(line({ bookings: [] })[1]).toBe("No bookings today")
+  it("adds nothing when there are no bookings", () => {
+    expect(line({ bookings: [] })[1]).toEqual({ id: "rooms", label: "Bookings today", figure: 0 })
   })
 
   it("neither counts nor names a request that is not answered yet", () => {
@@ -43,11 +46,11 @@ describe("dayLine", () => {
       { name: "Meeting room", blocks: [block("13:00", false), block("12:00", true)] },
     ]
 
-    expect(line({ bookings: confirmedBookings({ rooms }) })[1]).toBe("1 booking today, next 14:00 Meeting room")
+    expect(line({ bookings: confirmedBookings({ rooms }) })[1]).toMatchObject({ figure: 1, note: "next 14:00 Meeting room" })
   })
 
   it("leaves out a part that could not be loaded", () => {
-    expect(line({ people: null })).toEqual(["1 booking today, next 14:00 Meeting room", "2 expected", "7 waiting"])
-    expect(line({ bookings: null, expected: null, waiting: null })).toEqual(["6 of 9 seats taken"])
+    expect(line({ people: null }).map(({ id }) => id)).toEqual(["rooms", "expected", "waiting"])
+    expect(line({ bookings: null, expected: null, waiting: null }).map(({ id }) => id)).toEqual(["in-the-space"])
   })
 })

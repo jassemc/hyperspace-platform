@@ -22,7 +22,7 @@ describe("tomorrowText", () => {
   it.each([
     [{ ...none, bookings: 2, firstStartsAt: first, membershipsStarting: 1 }, "Tomorrow: 2 bookings, the first at 09:00. 1 membership starts."],
     [{ ...none, dayPasses: 2, trialRequests: 1 }, "Tomorrow: no bookings yet. 2 day passes. 1 trial day asked for."],
-    [none, "Tomorrow: nothing booked yet."],
+    [none, null],
     [{ ...none, bookings: 1, firstStartsAt: first, closed: true }, "Closed tomorrow. 1 booking, the first at 09:00."],
     [{ ...none, membershipsStarting: 2, dayPasses: 1, trialRequests: 2 }, "Tomorrow: no bookings yet. 2 memberships start. 1 day pass. 2 trial days asked for."],
     [{ ...none, closed: true }, null],

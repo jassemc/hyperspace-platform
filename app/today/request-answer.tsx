@@ -9,7 +9,50 @@ import { useBookingMutations } from "@/app/booking/bookings/use-booking-mutation
 import { Button } from "@/components/ui/button"
 import { formatPriceHt, formatRelativeTime } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
-import { requestWhen } from "./board"
+import { requestCustomer, requestWhen } from "./board"
+
+export type RequestAsk = "confirm" | "decline"
+
+/** The question before a request is confirmed or declined. */
+export function RequestQuestion({
+  booking,
+  asking,
+  mutations: { pending, confirm, cancel },
+  onDone,
+}: Readonly<{
+  booking: BookingDto
+  asking: RequestAsk | null
+  mutations: ReturnType<typeof useBookingMutations>
+  /** Answered, or closed without an answer. */
+  onDone: () => void
+}>) {
+  return (
+    <>
+      {asking === "confirm" && (
+        <ConfirmBookingDialog
+          onOpenChange={(open) => !open && onDone()}
+          booking={booking}
+          pending={pending === "confirm"}
+          onConfirm={async (opts) => {
+            const answer = await confirm(opts)
+            if (answer === true) onDone()
+            return answer
+          }}
+        />
+      )}
+      <CancelBookingAlert
+        open={asking === "decline"}
+        onOpenChange={(open) => !open && onDone()}
+        booking={booking}
+        label={`${requestCustomer(booking)}'s booking of ${booking.resource.name}`}
+        pending={pending === "cancel"}
+        onConfirm={async (reason) => {
+          if (await cancel(reason)) onDone()
+        }}
+      />
+    </>
+  )
+}
 
 /** One pending request at a time, answered through the existing dialogs. */
 export function RequestAnswer({
@@ -28,15 +71,16 @@ export function RequestAnswer({
   /** True while a question about this request is open. */
   onAnswering: (busy: boolean) => void
 }>) {
-  const { pending, confirm, cancel } = useBookingMutations(booking)
-  const [asking, setAsking] = useState<"confirm" | "decline" | null>(null)
-  const ask = (question: typeof asking) => {
+  const mutations = useBookingMutations(booking)
+  const { pending } = mutations
+  const [asking, setAsking] = useState<RequestAsk | null>(null)
+  const ask = (question: RequestAsk | null) => {
     setAsking(question)
     onAnswering(question !== null)
   }
   const { creditCovered, totalHt } = bookingValue(booking)
   const price = booking.isFree ? "free" : creditCovered ? "paid with credits" : formatPriceHt(totalHt)
-  const customer = booking.member?.fullName || booking.company?.name || booking.title || "Booking"
+  const customer = requestCustomer(booking)
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-4">
@@ -62,28 +106,7 @@ export function RequestAnswer({
           Decline
         </Button>
       </div>
-      {asking === "confirm" && (
-        <ConfirmBookingDialog
-          onOpenChange={(open) => !open && ask(null)}
-          booking={booking}
-          pending={pending === "confirm"}
-          onConfirm={async (opts) => {
-            const answer = await confirm(opts)
-            if (answer === true) ask(null)
-            return answer
-          }}
-        />
-      )}
-      <CancelBookingAlert
-        open={asking === "decline"}
-        onOpenChange={(open) => !open && ask(null)}
-        booking={booking}
-        label={`${customer}'s booking of ${booking.resource.name}`}
-        pending={pending === "cancel"}
-        onConfirm={async (reason) => {
-          if (await cancel(reason)) ask(null)
-        }}
-      />
+      <RequestQuestion booking={booking} asking={asking} mutations={mutations} onDone={() => ask(null)} />
     </div>
   )
 }

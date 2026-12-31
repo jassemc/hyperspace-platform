@@ -3,7 +3,7 @@ import { nextDay } from "@/lib/format"
 import { tomorrowText } from "./expected"
 import { loadDay, loadExpected } from "./today-data"
 
-/** Nothing on a closed day without bookings, or when it could not be loaded: "Expected today" already says so. */
+/** Nothing when nothing is planned, or when it could not be loaded: "Expected today" already says so. */
 export async function Tomorrow() {
   const [{ date, timeZone }, expected] = await Promise.all([loadDay(), loadExpected()])
   const text = expected && tomorrowText(expected.tomorrow, timeZone)

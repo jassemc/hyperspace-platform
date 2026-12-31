@@ -16,56 +16,51 @@ export interface WaitingGroup {
   rows: { id: string; row: ReactNode }[]
 }
 
-const ALL = "all"
-
-/** Everything that waits in one list, and a tab for each kind of it. Kinds with nothing in them are left out. */
+/**
+ * A tab for each kind of thing that waits, starting on the first one. Kinds with nothing in them are not passed.
+ * All the lists lie on top of each other, so the card is as high as the longest one whichever is on show.
+ */
 export function WaitingTabs({ groups }: Readonly<{ groups: WaitingGroup[] }>) {
-  const [chosen, setChosen] = useState(ALL)
-  // The list refreshes by itself: the kind on show can become empty.
-  const open = groups.find(({ id }) => id === chosen)
-  const shown = open ? [open] : groups
-  const cut = shown.filter(({ total, rows }) => total > rows.length)
+  const [chosen, setChosen] = useState(groups[0]?.id)
+  // The list refreshes by itself: the kind on show goes away when its last row is done.
+  const open = groups.find(({ id }) => id === chosen) ?? groups[0]
+  if (!open) return null
 
   return (
     <>
-      {groups.length > 1 && (
-        <div role="group" aria-label="What to show" className="-mx-1 flex gap-1 overflow-x-auto pb-1 md:flex-wrap">
-          <Tab
-            label="All"
-            count={groups.reduce((sum, { total }) => sum + total, 0)}
-            selected={!open}
-            onSelect={() => setChosen(ALL)}
-          />
-          {groups.map(({ id, label, total }) => (
-            <Tab key={id} label={label} count={total} selected={open?.id === id} onSelect={() => setChosen(id)} />
-          ))}
-        </div>
-      )}
-      {groups.length === 1 && <p className="pb-1 text-sm text-muted-foreground">{groups[0].label}</p>}
+      <div role="group" aria-label="What to show" className="-mx-1 flex gap-1 overflow-x-auto pb-1 md:flex-wrap">
+        {groups.map(({ id, label, total }) => (
+          <Tab key={id} label={label} count={total} selected={open.id === id} onSelect={() => setChosen(id)} />
+        ))}
+      </div>
+      <div className="grid">
+        {groups.map((group) => (
+          <List key={group.id} group={group} shown={open.id === group.id} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function List({ group: { label, total, href, rows }, shown }: Readonly<{ group: WaitingGroup; shown: boolean }>) {
+  return (
+    <div className={cn("col-start-1 row-start-1 flex min-w-0 flex-col", !shown && "invisible")}>
       <ul className="@container">
-        {shown.map(({ id, rows }) => (
-          <Fragment key={id}>
-            {rows.map(({ id: rowId, row }) => (
-              <Fragment key={rowId}>{row}</Fragment>
-            ))}
-          </Fragment>
+        {rows.map(({ id, row }) => (
+          <Fragment key={id}>{row}</Fragment>
         ))}
       </ul>
-      {cut.length > 0 && (
-        <div className="flex flex-wrap gap-x-5">
-          {cut.map(({ id, label, total, href }) => (
-            <Link
-              key={id}
-              href={href}
-              prefetch={false}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
-            >
-              {label}: see all {total}
-            </Link>
-          ))}
-        </div>
+      {total > rows.length && (
+        <Link
+          href={href}
+          prefetch={false}
+          aria-label={`See more (${total}): ${label}`}
+          className="mt-auto inline-flex min-h-11 items-center self-start text-sm font-semibold text-primary hover:underline"
+        >
+          See more ({total})
+        </Link>
       )}
-    </>
+    </div>
   )
 }
 

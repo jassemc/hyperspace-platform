@@ -8,16 +8,17 @@ const group = (id: string, label: string, total: number, listed = total): Waitin
 const tabs = (markup: string) =>
   [...markup.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<span[^>]*>(\d+)/g)].map(([, on, label, count]) => [label, count, on])
 
-it("starts with everything, and counts what is not listed too", () => {
-  const markup = renderToStaticMarkup(<WaitingTabs groups={[group("new", "New opportunities", 7, 5), group("late", "Overdue", 2)]} />)
-  expect(tabs(markup)).toEqual([["All", "9", "true"], ["New opportunities", "7", "false"], ["Overdue", "2", "false"]])
-  expect(markup.match(/<li/g)).toHaveLength(7)
-  expect(markup).toMatch(/href="\/new"[^>]*>New opportunities: see all 7</)
-  expect(markup).not.toContain('href="/late"')
-})
+/** The lists on show, without the ones that only keep the height. */
+const shown = (markup: string) => markup.split('<div class="col-start-1').slice(1).filter((list) => !/^[^"]*\binvisible\b/.test(list))
 
-it("needs no tabs for a single kind, and still names it", () => {
-  const markup = renderToStaticMarkup(<WaitingTabs groups={[group("late", "Overdue", 2)]} />)
-  expect(markup).not.toContain("<button")
-  expect(markup).toContain(">Overdue</p>")
+it("opens on the first kind, and counts what is not listed too", () => {
+  const markup = renderToStaticMarkup(
+    <WaitingTabs groups={[group("new", "New opportunities", 7, 5), group("late", "Overdue", 2)]} />,
+  )
+  expect(tabs(markup)).toEqual([["New opportunities", "7", "true"], ["Overdue", "2", "false"]])
+  const [list, ...others] = shown(markup)
+  expect(others).toEqual([])
+  expect(list.match(/<li/g)).toHaveLength(5)
+  expect(list).toMatch(/aria-label="See more \(7\): New opportunities"[^>]*href="\/new"[^>]*>See more \(7\)</)
+  expect(markup).not.toContain('href="/late"')
 })
