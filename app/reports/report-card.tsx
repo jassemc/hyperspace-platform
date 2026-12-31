@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { FIGURES_FAILED } from "./figures-text"
+import type { ReportTab } from "./report-period"
+import { ReportTabLink } from "./report-tab-link"
 
 const WIDE = "xl:col-span-2"
 
@@ -122,6 +124,8 @@ export interface NowFigure {
   value: string
   note?: string
   href?: string
+  /** When `href` leads to a tab of Reports. */
+  tab?: ReportTab
 }
 
 export interface FigureGroup {
@@ -130,7 +134,10 @@ export interface FigureGroup {
 }
 
 /** Figures that have no past: they stay the same whatever period is chosen. Many of them are easier to read in groups. */
-export function NowCard({ figures, groups }: Readonly<{ figures?: NowFigure[]; groups?: FigureGroup[] }>) {
+export function NowCard({
+  figures,
+  groups,
+}: Readonly<{ figures: NowFigure[]; groups?: never } | { figures?: never; groups: FigureGroup[] }>) {
   return (
     <ReportCard title="Now" subtitle="As of today, whatever the period." wide>
       {figures && <FigureRow figures={figures} />}
@@ -144,30 +151,34 @@ export function NowCard({ figures, groups }: Readonly<{ figures?: NowFigure[]; g
   )
 }
 
+/** The columns are wide enough for a long amount on one line, and never leave the last of six alone. */
 export function FigureRow({ figures }: Readonly<{ figures: NowFigure[] }>) {
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-5">
-      {figures.map(({ label, value, note, href }) => (
-        <div key={label} className="relative min-w-0">
-          <dt className="font-semibold">
-            {href ? (
-              // The whole figure is the target, not only its name.
-              <Link
-                href={href}
-                prefetch={false}
-                className="text-primary outline-none after:absolute after:-inset-1 after:rounded-md hover:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
-              >
-                {label}
-              </Link>
-            ) : (
-              label
-            )}
-          </dt>
-          <dd className="py-0.5 text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-break-word tabular-nums">{value}</dd>
-          {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
-        </div>
-      ))}
-    </dl>
+    <div className="@container">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-5 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-6">
+        {figures.map(({ label, value, note, href, tab }) => (
+          <div key={label} className="relative min-w-0">
+            <dt className="font-semibold">
+              <FigureLabel label={label} href={href} tab={tab} />
+            </dt>
+            <dd className="py-0.5 text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-break-word tabular-nums">{value}</dd>
+            {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+function FigureLabel({ label, href, tab }: Readonly<Pick<NowFigure, "label" | "href" | "tab">>) {
+  if (!href) return label
+  // The whole figure is the target, not only its name.
+  const className =
+    "text-primary outline-none after:absolute after:-inset-1 after:rounded-md hover:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+  return tab ? (
+    <ReportTabLink tab={tab} href={href} className={className}>{label}</ReportTabLink>
+  ) : (
+    <Link href={href} prefetch={false} className={className}>{label}</Link>
   )
 }
 

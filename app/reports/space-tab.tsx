@@ -1,14 +1,14 @@
 import { Suspense } from "react"
 import { bookingStats, bookingTotals } from "@/app/booking/bookings/stats"
 import { openSpaceFigures } from "./figures"
-import { bookingsNow, seatsSoldNow } from "./now-figures"
+import { bookingsNow, fullestHourNow, seatsSoldNow } from "./now-figures"
 import { OccupancySection } from "./occupancy-section"
 import { OpenSpaceSection } from "./open-space-section"
 import { CardSkeleton, NowCard, ReportCards } from "./report-card"
 import type { ReportPeriod } from "./report-period"
 import { reportToday } from "./report-today"
 import { RoomTypesSection } from "./room-types-section"
-import { spaceRange, yesterdayOf } from "./space"
+import { spaceRange, yesterdayAlone } from "./space"
 
 export function SpaceTab({ period }: Readonly<{ period: ReportPeriod }>) {
   return (
@@ -24,8 +24,7 @@ export function SpaceTab({ period }: Readonly<{ period: ReportPeriod }>) {
 /** As of today: the period is only there to share the answer with the card under it. */
 async function SpaceNow({ period }: Readonly<{ period: ReportPeriod }>) {
   const today = await reportToday()
-  const yesterday = yesterdayOf(today)
-  const { from, to } = spaceRange(period, today) ?? { from: yesterday, to: yesterday }
+  const { from, to } = spaceRange(period, today) ?? yesterdayAlone(today)
   const [space, stats] = await Promise.all([openSpaceFigures(from, to), bookingStats()])
-  return <NowCard figures={[seatsSoldNow(space), ...bookingsNow(stats && bookingTotals(stats))]} />
+  return <NowCard figures={[seatsSoldNow(space), fullestHourNow(space), ...bookingsNow(stats && bookingTotals(stats))]} />
 }

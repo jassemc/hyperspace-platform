@@ -43,6 +43,7 @@ vi.mock("@/lib/service", () => ({
   getAnalyticsRunningCosts: vi.fn(),
 }))
 vi.mock("@/app/community/opportunities/stats", () => ({ opportunityStats: vi.fn() }))
+vi.mock("./report-navigation", () => ({ useReportNavigation: () => ({ go: () => {} }) }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 
 const TODAY = "2026-10-15"
@@ -168,18 +169,13 @@ describe("the Overview tab", () => {
     }
     expect(queries(getAnalyticsMembershipMovement)).toContainEqual(thisMonth)
     expect(queries(getAnalyticsCollection)).toEqual([period])
-    expect(queries(getAnalyticsOpenSpace)).toEqual([period])
     expect(getAnalyticsQuietMembers).toHaveBeenCalledExactlyOnceWith({ days: 14 })
     expect(opportunityStats).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined, undefined, undefined)
   })
 
-  it("asks for the open space up to yesterday, and for yesterday when the period has no finished day", async () => {
-    await open()
-    expect(queries(getAnalyticsOpenSpace)).toEqual([{ from: "2026-09-01", to: "2026-10-14" }])
-    vi.mocked(getAnalyticsOpenSpace).mockClear()
-    vi.setSystemTime(new Date("2026-10-01T09:00:00Z"))
-    await open(readPeriod("2026-10", "2026-10", "2026-10-01"))
-    expect(queries(getAnalyticsOpenSpace)).toEqual([{ from: "2026-09-30", to: "2026-09-30" }])
+  it.each([running, over])("asks for the open space of yesterday alone, whatever the period", async (period) => {
+    await open(period)
+    expect(queries(getAnalyticsOpenSpace)).toEqual([{ from: "2026-10-14", to: "2026-10-14" }])
   })
 
   it("keeps the six figures when the year before could not be loaded", async () => {

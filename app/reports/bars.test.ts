@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { barHeights, chartRows, leastHeight, figureText, hasBars, shares, tickEvery } from "./bar-math"
+import { axisName, barHeights, chartRows, leastHeight, figureText, hasBars, shares } from "./bar-math"
 
 describe("barHeights", () => {
   it("scales to the largest", () => expect(barHeights([50, 100, 0])).toEqual([50, 100, 0]))
@@ -30,14 +30,22 @@ describe("chartRows over a chosen period", () => {
     expect(chartRows([{ label: "Jan 26", longLabel: "January 2026", parts: [1] }])[0].label).toBe("Jan 26"))
 })
 
-describe("tickEvery", () => {
-  it.each([
-    [1, 1],
-    [6, 1],
-    [12, 1],
-    [13, 3],
-    [36, 3],
-  ])("for %d months names one in %d", (count, every) => expect(tickEvery(count)).toBe(every))
+describe("axisName", () => {
+  const named = (count: number, on: ("always" | "wide")[] = ["always", "wide"]) =>
+    Array.from({ length: count }, (_, index) => index).filter((index) => on.some((name) => name === axisName(index, count)))
+
+  it.each([1, 6, 12])("names every one of %d months", (count) => expect(named(count, ["always"])).toHaveLength(count))
+
+  it("names every third of more months, counted back from the last", () => {
+    expect(named(13)).toEqual([0, 3, 6, 9, 12])
+    expect(named(14)).toEqual([1, 4, 7, 10, 13])
+    expect(named(36)).toEqual([2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35])
+  })
+
+  it("leaves every other name out on a phone when there are more than eight, never the last", () => {
+    expect(named(24, ["always"])).toHaveLength(8)
+    expect(named(36, ["always"])).toEqual([5, 11, 17, 23, 29, 35])
+  })
 })
 
 describe("leastHeight", () => {

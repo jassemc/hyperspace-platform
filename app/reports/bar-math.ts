@@ -37,8 +37,19 @@ export function chartRows(rows: MonthRow[]): ChartRow[] {
 }
 
 /** One in how many months has its name on the axis. */
-export function tickEvery(count: number): number {
+function tickEvery(count: number): number {
   return count > 12 ? 3 : 1
+}
+
+/**
+ * Whether a month has its name on the axis. Counted back from the last month, so that the running one is always named.
+ * A phone has no room for more than eight names over a long period, so there every other one goes.
+ */
+export function axisName(index: number, count: number): "always" | "wide" | "never" {
+  const every = tickEvery(count)
+  const back = count - 1 - index
+  if (back % every !== 0) return "never"
+  return every > 1 && count / every > 8 && (back / every) % 2 === 1 ? "wide" : "always"
 }
 
 /** The pixels a bar has at least, so a tiny figure next to a large one is still seen. None for zero. */

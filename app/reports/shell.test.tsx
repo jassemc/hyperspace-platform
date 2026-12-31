@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DetailTabs } from "@/components/detail-tabs"
@@ -12,7 +12,13 @@ import { ReportTabs } from "./report-tabs"
 const page = vi.hoisted(() => ({
   search: "",
   push: vi.fn(),
+  /** The browser was kept from following a link by itself. */
+  stayed: vi.fn(),
   clicks: new Map<string, () => void>(),
+  /** What a change of each select would call, by the end of its id. */
+  choices: new Map<string, (value: string) => void>(),
+  states: [] as unknown[],
+  read: 0,
 }))
 
 vi.mock("next/navigation", () => ({
@@ -23,6 +29,25 @@ vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useTransition: () => [false, (run: () => void) => run()],
   useOptimistic: (value: unknown) => [value, () => {}],
+  // Kept from one rendering to the next, in the order they are read.
+  useState: (initial: unknown) => {
+    const place = page.read++
+    if (!(place in page.states)) page.states[place] = initial
+    return [page.states[place], (value: unknown) => { page.states[place] = value }]
+  },
+}))
+vi.mock("next/link", () => ({
+  default: ({ children, href, onNavigate }: { children: string; href: string; onNavigate?: (event: { preventDefault: () => void }) => void }) => {
+    page.clicks.set(children, () => onNavigate?.({ preventDefault: page.stayed }))
+    return <a href={href}>{children}</a>
+  },
+}))
+vi.mock("@/components/ui/native-select", () => ({
+  NativeSelect: ({ onChange, ...props }: ComponentProps<"select">) => {
+    const change = onChange as unknown as (event: { target: { value: string } }) => void
+    page.choices.set(String(props.id).split("-").at(-1) ?? "", (value) => change({ target: { value } }))
+    return <select {...props} onChange={() => {}} />
+  },
 }))
 vi.mock("@/components/ui/tabs", () => {
   let select: (value: string) => void = () => {}
@@ -52,6 +77,7 @@ vi.mock("@/components/ui/button", () => ({
 
 const open = (search: string, content: ReactNode) => {
   page.search = search
+  page.read = 0
   return renderToStaticMarkup(content)
 }
 const click = (name: string) => {
@@ -62,7 +88,10 @@ const click = (name: string) => {
 
 beforeEach(() => {
   page.push.mockClear()
+  page.stayed.mockClear()
   page.clicks.clear()
+  page.choices.clear()
+  page.states = []
 })
 
 describe("ReportTabs", () => {
@@ -116,11 +145,29 @@ describe("PeriodPicker", () => {
     expect(offered.filter((month) => month > "2026-12")).toEqual([])
   })
 
-  it("offers the months of a link older than the usual list, and nothing between", () => {
+  it("shows the months chosen by hand, and keeps the tab", () => {
+    const search = "tab=space&from=2026-01&to=2026-12"
+    show(search)
+    page.choices.get("from")?.("2025-11")
+    show(search)
+    page.choices.get("to")?.("2026-02")
+    show(search)
+    expect(page.push).not.toHaveBeenCalled()
+    click("Show these months")
+    expect(page.push).toHaveBeenCalledExactlyOnceWith("?tab=space&from=2025-11&to=2026-02")
+  })
+
+  it("offers every year back to the first month of an old link", () => {
     const markup = show("", "2015-03", "2015-08")
     expect(markup).toContain('<option value="2015-03" selected="">March 2015</option>')
     expect(markup).toContain('<option value="2015-08" selected="">August 2015</option>')
-    expect(markup).not.toContain('value="2016-01"')
+    const years = [...markup.matchAll(/<optgroup label="(\d+)"/g)].map(([, year]) => Number(year))
+    const everyYear = Array.from({ length: 12 }, (_, index) => 2026 - index)
+    expect(years).toEqual([...everyYear, ...everyYear])
+  })
+
+  it("offers five years for a recent period", () => {
+    expect(show("").match(/<optgroup/g)).toHaveLength(2 * 5)
   })
 })
 
@@ -195,6 +242,29 @@ describe("ReportCard", () => {
   })
 })
 
+describe("a figure that opens a tab", () => {
+  const show = (figure: object) =>
+    open(
+      "tab=overview&from=2026-01&to=2026-06",
+      <ReportNavigation><FigureRow figures={[{ label: "Quiet members", value: "4", ...figure }]} /></ReportNavigation>,
+    )
+
+  it("goes through the strip on a click, and is still a link", () => {
+    const href = "/reports?tab=people"
+    expect(show({ tab: "people", href })).toContain(`<a href="${href}">Quiet members</a>`)
+    click("Quiet members")
+    expect(page.stayed).toHaveBeenCalledOnce()
+    expect(page.push).toHaveBeenCalledExactlyOnceWith("?tab=people&from=2026-01&to=2026-06")
+  })
+
+  it("leaves a link to another page to the browser", () => {
+    show({ href: "/billing/invoices" })
+    click("Quiet members")
+    expect(page.stayed).not.toHaveBeenCalled()
+    expect(page.push).not.toHaveBeenCalled()
+  })
+})
+
 describe("figures", () => {
   const figures = [
     { label: "Late invoices", value: "90 TND", note: "1 invoice", href: "/reports?tab=money" },
@@ -214,7 +284,7 @@ describe("figures", () => {
       <NowCard groups={[{ title: "Money", figures: [late] }, { title: "People", figures: [quiet] }]} />,
     )
     expect(markup).toContain("As of today, whatever the period.")
-    expect(markup).toMatch(/<h3[^>]*>Money<\/h3><dl.*Late invoices.*<\/dl>.*<h3[^>]*>People<\/h3><dl.*Quiet members.*<\/dl>/)
+    expect(markup).toMatch(/<h3[^>]*>Money<\/h3><div[^>]*><dl.*Late invoices.*<\/dl>.*<h3[^>]*>People<\/h3><div[^>]*><dl.*Quiet members.*<\/dl>/)
     expect(markup.match(/<dl/g)).toHaveLength(2)
     expect(renderToStaticMarkup(<NowCard figures={figures} />)).not.toContain("<h3")
   })

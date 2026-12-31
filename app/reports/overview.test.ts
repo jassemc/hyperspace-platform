@@ -52,19 +52,25 @@ describe("periodTotals", () => {
 
 describe("thisPeriod", () => {
   it("writes the six figures, each against the same months a year before and linked to its tab", () => {
-    const link = (tab: string) => `/reports?tab=${tab}&from=2026-01&to=2026-06`
+    const link = (tab: string) => ({ tab, href: `/reports?tab=${tab}&from=2026-01&to=2026-06` })
     expect(figures()).toEqual([
-      { label: "Received", value: "8,420 TND TTC", note: "4,200 TND TTC in January to June 2025", href: link("money") },
-      { label: "Spent", value: "1,310 TND", note: "1,180 TND in January to June 2025", href: link("running-costs") },
-      { label: "Income HT", value: "6,150.5 TND", note: "0 TND in January to June 2025", href: link("money") },
-      { label: "Memberships", value: "+2", note: "-1 in January to June 2025", href: link("people") },
-      { label: "Opportunities", value: "6 won of 19", note: "3 won of 10 in January to June 2025", href: link("opportunities") },
-      { label: "Day passes sold", value: "1,200", note: "12 in January to June 2025", href: link("people") },
+      { label: "Received", value: "8,420 TND TTC", note: "4,200 TND TTC in January to June 2025", ...link("money") },
+      { label: "Spent", value: "1,310 TND", note: "1,180 TND in January to June 2025", ...link("running-costs") },
+      { label: "Income HT", value: "6,150.5 TND", note: "0 TND in January to June 2025", ...link("money") },
+      { label: "Memberships", value: "+2", note: "-1 in January to June 2025", ...link("people") },
+      { label: "Opportunities", value: "6 won of 19", note: "3 won of 10 in January to June 2025", ...link("opportunities") },
+      { label: "Day passes sold", value: "1,200", note: "12 in January to June 2025", ...link("people") },
     ])
   })
 
   it("says that the earlier months are whole while the last month is still running", () => {
     for (const { note } of figures(now, before, running)) expect(note).toMatch(/ in January to October 2025, whole months$/)
+  })
+
+  it("says so of one running month in the singular, and nothing of one that is over", () => {
+    const month = (name: string) => readPeriod(name, name, TODAY)
+    expect(figure("Received", now, before, month("2026-10"))?.note).toBe("4,200 TND TTC in October 2025, whole month")
+    expect(figure("Received", now, before, month("2026-09"))?.note).toBe("4,200 TND TTC in September 2025")
   })
 
   it.each([

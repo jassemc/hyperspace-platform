@@ -12,7 +12,7 @@ import { sumIncome, sumReceived } from "./money"
 import { NOT_LOADED } from "./now-figures"
 import { sumMovement, sumOpportunities, sumPasses } from "./people"
 import type { NowFigure } from "./report-card"
-import { reportHref, type ReportPeriod, type ReportTab } from "./report-period"
+import { tabLink, type ReportPeriod, type ReportTab } from "./report-period"
 import { sumSpent } from "./running-costs"
 
 /** Null for what could not be loaded. */
@@ -76,12 +76,13 @@ export function thisPeriod(
   beforeWords: string,
   period: ReportPeriod,
 ): NowFigure[] {
-  const wholeMonths = period.holdsCurrent ? ", whole months" : ""
+  const months = period.fromMonth === period.toMonth ? "month" : "months"
+  const whole = period.holdsCurrent ? `, whole ${months}` : ""
 
   return FIGURES.map(({ label, tab, text }) => {
     const value = text(now)
     const earlier = before && text(before)
-    const note = earlier === null ? "the period before could not be loaded" : `${earlier} in ${beforeWords}${wholeMonths}`
-    return { label, href: reportHref(tab, period), ...(value === null ? NOT_LOADED : { value, note }) }
+    const note = earlier === null ? "the period before could not be loaded" : `${earlier} in ${beforeWords}${whole}`
+    return { label, ...tabLink(tab, period), ...(value === null ? NOT_LOADED : { value, note }) }
   })
 }

@@ -15,7 +15,7 @@ const CHOICE_LABELS: Record<QuickChoice, string> = {
   "last-12": "Last 12 months",
 }
 
-/** The years offered for a chosen month, the running one included. */
+/** The years always offered for a chosen month, the running one included. */
 const YEARS = 5
 
 interface Months {
@@ -124,17 +124,15 @@ function ChosenMonths({
   )
 }
 
-/** Latest first. A link may name older years than the usual ones: they are offered too. */
-function yearsOffered({ from, to }: Months, current: string): { year: string; months: string[] }[] {
-  const years = new Set(Array.from({ length: YEARS }, (_, index) => yearOf(current) - index))
-  for (let year = yearOf(to); year >= yearOf(from); year--) years.add(year)
+/** Latest first, without a gap. A link may start before the usual years: the list then goes back to it. */
+function yearsOffered({ from }: Months, current: string): { year: string; months: string[] }[] {
+  const latest = yearOf(current)
+  const earliest = Math.min(yearOf(from), latest - YEARS + 1)
 
-  return [...years]
-    .sort((a, b) => b - a)
-    .map((year) => ({
-      year: String(year),
-      months: Array.from({ length: 12 }, (_, index) => `${year}-${String(12 - index).padStart(2, "0")}`).filter(
-        (month) => month <= current,
-      ),
-    }))
+  return Array.from({ length: latest - earliest + 1 }, (_, index) => latest - index).map((year) => ({
+    year: String(year),
+    months: Array.from({ length: 12 }, (_, index) => `${year}-${String(12 - index).padStart(2, "0")}`).filter(
+      (month) => month <= current,
+    ),
+  }))
 }

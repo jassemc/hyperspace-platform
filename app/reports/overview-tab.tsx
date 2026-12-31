@@ -24,10 +24,10 @@ import {
 import { periodTotals, thisPeriod } from "./overview"
 import { ReceivedSection } from "./received-section"
 import { CardSkeleton, FigureRow, NowCard, ReportCard, ReportCards } from "./report-card"
-import { periodInWords, reportHref, yearBefore, type ReportPeriod } from "./report-period"
+import { periodInWords, tabLink, yearBefore, type ReportPeriod } from "./report-period"
 import { wholeMonths, type DateRange } from "./report-range"
 import { reportToday } from "./report-today"
-import { spaceRange, yesterdayOf } from "./space"
+import { yesterdayAlone } from "./space"
 
 export function OverviewTab({ period }: Readonly<{ period: ReportPeriod }>) {
   return (
@@ -45,24 +45,23 @@ async function OverviewNow({ period }: Readonly<{ period: ReportPeriod }>) {
   const { range } = period
   const today = await reportToday()
   const thisMonth = wholeMonths(today, 1)
-  const yesterday = yesterdayOf(today)
-  const spaceDays = spaceRange(period, today) ?? { from: yesterday, to: yesterday }
+  const yesterday = yesterdayAlone(today)
   const [collection, income, movement, quiet, opportunities, space] = await Promise.all([
     collectionFigures(range.from, range.to),
     incomeFigures(range.from, range.to),
     movementFigures(thisMonth.from, thisMonth.to),
     quietMemberFigures(),
     opportunityStats(undefined, undefined, undefined, undefined, undefined),
-    openSpaceFigures(spaceDays.from, spaceDays.to),
+    openSpaceFigures(yesterday.from, yesterday.to),
   ])
 
   return (
     <NowCard
       figures={[
-        { ...lateInvoicesNow(collection), href: reportHref("money", period) },
+        { ...lateInvoicesNow(collection), ...tabLink("money", period) },
         recurringIncomeNow(income),
         activeMembershipsNow(movement),
-        { ...quietMembersNow(quiet), href: reportHref("people", period) },
+        { ...quietMembersNow(quiet), ...tabLink("people", period) },
         openOpportunitiesNow(opportunities && opportunityTotals(opportunities)),
         seatsSoldNow(space),
       ]}

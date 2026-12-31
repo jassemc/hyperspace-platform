@@ -21,7 +21,7 @@ export async function RoomTypesSection({ period }: Readonly<{ period: ReportPeri
   return (
     <ReportCard
       title="Rooms by type"
-      subtitle={`Hours booked ${daysCounted(period)}: Paid, Credits and Free are hours. A no-show counts as used. Hours covered by credits or given free bring no income. The bar is drawn against the hours that could be booked.`}
+      subtitle={`Hours booked ${daysCounted(period)}, split into Paid, Credits and Free. A no-show counts as used. Hours covered by credits or given free bring no income. The bar is drawn against the hours that could be booked.`}
       wide
       chart={bars && hasBars(bars) && <SplitRowBars legend={["Paid", "Credits", "Free"]} rows={bars} />}
       table={{

@@ -71,6 +71,7 @@ describe("readPeriod", () => {
     ["a month to come", "2026-01", "2027-01"],
     ["38 months", "2023-11", "2026-12"],
     ["37 months", "2023-12", "2026-12"],
+    ["a year written with zeros", "0026-01", "0026-03"],
     ["no month at all", "abc", undefined],
     ["a start alone", "2026-03", undefined],
     ["an end alone", undefined, "2026-03"],

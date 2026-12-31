@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/chart"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { barHeights, chartRows, figureText, hasBars, leastHeight, shares, tickEvery, type ChartRow, type MonthRow, type Unit } from "./bar-math"
+import { axisName, barHeights, chartRows, figureText, hasBars, leastHeight, shares, type ChartRow, type MonthRow, type Unit } from "./bar-math"
 
 const COLOURS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]
 const FILLS = ["bg-chart-1", "bg-chart-2", "bg-chart-3"]
@@ -74,7 +74,6 @@ function MonthChart({
 }: Readonly<{ rows: MonthRow[]; legend: string[]; unit?: Unit; stacked?: boolean }>) {
   if (!hasBars(rows)) return null
   const data = chartRows(rows)
-  const every = tickEvery(rows.length)
   const long = rows.length > 6
   const keys = KEYS.slice(0, legend.length)
   const config: ChartConfig = Object.fromEntries(
@@ -90,9 +89,9 @@ function MonthChart({
           <XAxis
             dataKey="label"
             height={36}
-            interval={every - 1}
+            interval={0}
             tickLine={false}
-            tick={(props) => <MonthTick {...props} rows={data} every={every} />}
+            tick={(props) => <MonthTick {...props} rows={data} />}
           />
           <YAxis
             width="auto"
@@ -172,18 +171,19 @@ function MonthBar({ above, ...bar }: BarShapeProps & { above: readonly (typeof K
 }
 
 /** The year goes under the month: side by side, the names of a long period run into each other. */
-function MonthTick({ x, y, payload, rows, every }: XAxisTickContentProps & { rows: ChartRow[]; every: number }) {
+function MonthTick({ x, y, payload, rows }: XAxisTickContentProps & { rows: ChartRow[] }) {
+  const name = axisName(payload.index, rows.length)
+  if (name === "never") return null
+
   const unfinished = rows[payload.index]?.unfinished
   const [month, year] = String(payload.value).split(" ")
   const under = unfinished ? "so far" : year
-  // A phone has no room for more than eight names, so every other one goes.
-  const spare = rows.length / every > 8 && every > 1 && (payload.index / every) % 2 === 1
   return (
     <text
       x={x}
       y={y}
       textAnchor="middle"
-      className={cn("fill-muted-foreground", rows.length > 6 && "@max-sm:text-[0.625rem]", spare && "@max-sm:hidden")}
+      className={cn("fill-muted-foreground", rows.length > 6 && "@max-sm:text-[0.625rem]", name === "wide" && "@max-sm:hidden")}
     >
       <tspan x={x} dy="0.71em" className={cn(unfinished && "fill-foreground font-bold")}>
         {month}

@@ -32,7 +32,7 @@ export type QuickChoice = "this-year" | "last-year" | "last-6" | "last-12"
 type Param = string | string[] | undefined
 
 export const QUICK_CHOICES: QuickChoice[] = ["this-year", "last-year", "last-6", "last-12"]
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/
 
 const first = (value: Param) => (Array.isArray(value) ? value[0] : value)
 
@@ -149,3 +149,9 @@ export function shortMonthLabel({ fromMonth, toMonth }: ReportPeriod): (month: s
 export function reportHref(tab: ReportTab, { fromMonth, toMonth }: Pick<ReportPeriod, "fromMonth" | "toMonth">): string {
   return `/reports?${new URLSearchParams({ tab, from: fromMonth, to: toMonth })}`
 }
+
+/** The same, with the tab apart, for a figure that opens it. */
+export const tabLink = (tab: ReportTab, period: Pick<ReportPeriod, "fromMonth" | "toMonth">) => ({
+  tab,
+  href: reportHref(tab, period),
+})

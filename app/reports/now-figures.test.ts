@@ -4,7 +4,7 @@ import { memberTotals } from "@/app/community/members/totals"
 import { membershipTotals } from "@/app/community/memberships/totals"
 import { opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 import type { BookingStatsDto, MembershipStatsDto, MemberStatsDto, OpportunityStatsDto } from "@/lib/service/HsService"
-import { bookingsNow, opportunitiesNow, peopleNow } from "./now-figures"
+import { bookingsNow, fullestHourNow, opportunitiesNow, peopleNow } from "./now-figures"
 import type { FigureGroup, NowFigure } from "./report-card"
 
 const flat = (groups: FigureGroup[]) => groups.flatMap(({ figures }) => figures)
@@ -125,6 +125,16 @@ describe("opportunitiesNow", () => {
   it("puts a dash, never a zero, when the stats did not load", () => {
     expect(lines(opportunitiesNow(null))).toEqual(missing(opportunitiesNow(opportunityTotals(opportunityStats(stages)))))
   })
+})
+
+describe("fullestHourNow", () => {
+  it.each([
+    [{ seats: 9, peakShareThisMonth: 0.714 }, "71%", "of the hot desks, this month so far"],
+    [{ seats: 9, peakShareThisMonth: 0 }, "0%", "of the hot desks, this month so far"],
+    [{ seats: 0, peakShareThisMonth: null }, "–", "no hot desks"],
+    [null, "–", "could not be loaded"],
+  ])("writes %o as %s", (space, value, note) =>
+    expect(fullestHourNow(space)).toEqual({ label: "Fullest hour this month", value, note }))
 })
 
 describe("bookingsNow", () => {

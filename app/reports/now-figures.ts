@@ -131,6 +131,15 @@ export function seatsSoldNow(space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday
     : { label, value: "–", note: "no hot desks yet" }
 }
 
+/** As of today too. */
+export function fullestHourNow(space: Pick<OpenSpaceDto, "seats" | "peakShareThisMonth"> | null): NowFigure {
+  const label = "Fullest hour this month"
+  if (!space) return { label, ...NOT_LOADED }
+  return space.seats > 0 && space.peakShareThisMonth !== null
+    ? { label, value: percent(space.peakShareThisMonth), note: "of the hot desks, this month so far" }
+    : { label, value: "–", note: "no hot desks" }
+}
+
 export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): NowFigure[] {
   const thisWeek = totals?.weeks.at(-1)
   return [

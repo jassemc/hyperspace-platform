@@ -7,7 +7,13 @@ import { lastDays, type DateRange } from "./report-range"
 
 export const NO_CHECKINS = "No check-ins in this period."
 
-export const yesterdayOf = (today: string): string => lastDays(today, 2).from
+const yesterdayOf = (today: string): string => lastDays(today, 2).from
+
+/** The fewest days to ask for when only the figures as of today are read. */
+export function yesterdayAlone(today: string): DateRange {
+  const yesterday = yesterdayOf(today)
+  return { from: yesterday, to: yesterday }
+}
 
 /** The finished days of the period, null when it has none. */
 export function spaceRange({ range }: ReportPeriod, today: string): DateRange | null {
