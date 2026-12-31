@@ -124,6 +124,7 @@ export function Choices<T extends string>({
   value,
   onChange,
   options,
+  labelClassName,
   className,
 }: Readonly<{
   label: string
@@ -131,12 +132,13 @@ export function Choices<T extends string>({
   value: T | ""
   onChange: (value: T) => void
   options: Choice<T>[]
+  labelClassName?: string
   /** The columns, e.g. `sm:grid-cols-3`. */
   className?: string
 }>) {
   return (
     <fieldset className="min-w-0">
-      <legend className="text-lg font-bold">{label}</legend>
+      <legend className={cn("text-lg font-bold", labelClassName)}>{label}</legend>
       <div className={cn("mt-2 grid gap-2", className)}>
         {options.map((option) => (
           <label

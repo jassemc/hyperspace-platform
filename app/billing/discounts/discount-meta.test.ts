@@ -16,8 +16,8 @@ describe("discountState", () => {
   })
 })
 
-it("says when it can be used", () => {
-  expect(validity(active)).toBe("Always")
+it("says when it can be given", () => {
+  expect(validity(active)).toBe("Any time")
   expect(validity({ validFrom: "2027-01-11", validUntil: "2027-02-01" })).toBe("11 Jan 2027 to 1 Feb 2027")
   expect(validity({ validFrom: null, validUntil: "2027-02-01" })).toBe("Until 1 Feb 2027")
 })

@@ -98,7 +98,7 @@ export function DiscountList({
               </>
             ),
           },
-          { head: "When", stacked: "col-span-2 row-start-4", cell: validity },
+          { head: "Can be given", stacked: "col-span-2 row-start-4", cell: validity },
           {
             head: "Status",
             stacked: "col-start-2 row-start-2 justify-self-end",

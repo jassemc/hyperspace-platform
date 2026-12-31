@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createBody, updateBody } from "./discount-body"
+import { createBody, isLimited, startingLasts, startingValueType, updateBody } from "./discount-body"
 
 function form(fields: Record<string, string>, without?: string): FormData {
   const data = new FormData()
@@ -78,7 +78,42 @@ describe("updateBody", () => {
       body: { percentOff: 20, amountOffHt: null, freeCount: null, freeUnit: null, durationCycles: null },
     })
   })
+  it("sends a room discount without combining, and clears what only a membership has", () => {
+    expect(updateBody(form({ ...room, lasts: "some", bills: "3" }))).toStrictEqual({
+      id: "d1",
+      body: {
+        ...common,
+        isPublic: false,
+        percentOff: null,
+        amountOffHt: 5,
+        freeCount: null,
+        freeUnit: null,
+        durationCycles: null,
+        validFrom: null,
+        validUntil: null,
+      },
+    })
+  })
   it("needs the discount it is for", () => {
     expect(updateBody(form(membership, "id"))).toEqual({ error: "The discount is missing. Reload the page." })
   })
+})
+
+describe("a stored discount in the form", () => {
+  it("opens on the kind of value it has", () => {
+    expect(startingValueType({ percentOff: 20, amountOffHt: null, freeCount: null })).toBe("percent")
+    expect(startingValueType({ percentOff: null, amountOffHt: 5, freeCount: null })).toBe("amount")
+    expect(startingValueType({ percentOff: null, amountOffHt: null, freeCount: 1 })).toBe("free")
+    expect(startingValueType(undefined)).toBe("percent")
+  })
+  it("opens on how long it lasts", () => {
+    expect([null, undefined, 1, 2, 12].map(startingLasts)).toEqual(["always", "always", "one", "some", "some"])
+  })
+})
+
+it("is limited with free time or a number of bills, and never for rooms", () => {
+  expect(isLimited("plan", "percent", "always")).toBe(false)
+  expect(isLimited("plan", "amount", "one")).toBe(true)
+  expect(isLimited("plan", "free", "always")).toBe(true)
+  expect(isLimited("resource_rate", "percent", "some")).toBe(false)
 })

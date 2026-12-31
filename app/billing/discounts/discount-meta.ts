@@ -24,11 +24,11 @@ export function isInWindow(
   return (!d.validFrom || d.validFrom <= today) && (!d.validUntil || d.validUntil >= today)
 }
 
-/** When it can be used, in words. */
+/** When it can be given, in words. */
 export function validity({ validFrom, validUntil }: Pick<DiscountDto, "validFrom" | "validUntil">): string {
   if (validFrom && validUntil) return `${formatCalendarDate(validFrom)} to ${formatCalendarDate(validUntil)}`
   if (validFrom) return `From ${formatCalendarDate(validFrom)}`
-  return validUntil ? `Until ${formatCalendarDate(validUntil)}` : "Always"
+  return validUntil ? `Until ${formatCalendarDate(validUntil)}` : "Any time"
 }
 
 type DiscountState = "Can be used" | "Not started" | "Ended" | "Archived"

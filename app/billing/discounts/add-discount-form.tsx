@@ -16,6 +16,7 @@ import { formatHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
+import { isLimited, startingLasts, startingValueType } from "./discount-body"
 import { formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 interface AddDiscountFormProps {
@@ -30,7 +31,7 @@ const loadRates = () => getListResourceRates(PAGE)
 const loadTypes = () => getListResourceTypes(PAGE)
 
 const KINDS = [
-  { value: "plan" as const, label: "Memberships", detail: "Chosen when a membership is made. It lowers every payment from then on." },
+  { value: "plan" as const, label: "Memberships", detail: "Chosen when a membership is made. It lowers what they pay." },
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
 
@@ -40,13 +41,6 @@ const FREE_UNITS: { value: FreeTimeUnit; label: string }[] = [
   { value: "month", label: "Months" },
 ]
 
-type Lasts = "always" | "one" | "some"
-
-function startingLasts(cycles: number | null | undefined): Lasts {
-  if (!cycles) return "always"
-  return cycles === 1 ? "one" : "some"
-}
-
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
 }
@@ -54,14 +48,13 @@ export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
 function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscountFormProps>) {
   const [code, setCode] = useState(discount?.code ?? "")
   const [kind, setKind] = useState<DiscountKind>(discount?.kind ?? "plan")
-  const [chosenType, setValueType] = useState<"percent" | "amount" | "free">(
-    discount?.freeCount != null ? "free" : discount?.amountOffHt != null ? "amount" : "percent"
-  )
+  const [chosenType, setValueType] = useState(() => startingValueType(discount))
   const [off, setOff] = useState(String(discount?.percentOff ?? discount?.amountOffHt ?? ""))
   const [freeCount, setFreeCount] = useState(String(discount?.freeCount ?? ""))
   const [freeUnit, setFreeUnit] = useState<FreeTimeUnit>(discount?.freeUnit ?? "week")
   const [lasts, setLasts] = useState(startingLasts(discount?.durationCycles))
   const [bills, setBills] = useState(lasts === "some" ? String(discount?.durationCycles) : "")
+  const [combinable, setCombinable] = useState(discount?.combinable ?? true)
   const [isPublic, setIsPublic] = useState(discount?.isPublic ?? false)
   const [everything, setEverything] = useState(discount?.appliesToAll ?? false)
   const [planIds, setPlanIds] = useState(discount?.planIds ?? [])
@@ -72,7 +65,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   // Rooms have no free time, so the choice made for memberships does not follow.
   const valueType = !forPlans && chosenType === "free" ? "percent" : chosenType
   const free = valueType === "free"
-  const limited = forPlans && (free || lasts !== "always")
+  const limited = isLimited(kind, valueType, lasts)
   const plans = useList<PlanDto>(forPlans ? loadPlans : null)
   const rates = useList<ResourceRateDto>(forPlans ? null : loadRates)
   const types = useList<ResourceTypeDto>(forPlans ? null : loadTypes)
@@ -146,7 +139,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
 
           {forPlans && (
             <div>
-              <CheckField name="combinable" defaultChecked={discount?.combinable ?? true}>
+              <CheckField name="combinable" checked={combinable} onChange={(event) => setCombinable(event.target.checked)}>
                 Can be combined with other discounts
               </CheckField>
               <CheckField
@@ -186,23 +179,20 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
             />
             {free ? (
-              <>
-                <TextField
-                  key="free"
-                  name="freeCount"
-                  label="How much free time"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max="366"
-                  step="1"
-                  value={freeCount}
-                  onChange={(event) => setFreeCount(event.target.value)}
-                  fieldClassName="max-w-xs"
-                  required
-                />
-                <Choices label="Counted in" name="freeUnit" value={freeUnit} onChange={setFreeUnit} options={FREE_UNITS} className="sm:grid-cols-3" />
-              </>
+              <TextField
+                key="free"
+                name="freeCount"
+                label="How much free time"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="366"
+                step="1"
+                value={freeCount}
+                onChange={(event) => setFreeCount(event.target.value)}
+                fieldClassName="max-w-xs"
+                required
+              />
             ) : (
               <TextField
                 key={valueType}
@@ -220,6 +210,17 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               />
             )}
           </div>
+          {free && (
+            <Choices
+              label="Counted in"
+              labelClassName="text-base font-medium"
+              name="freeUnit"
+              value={freeUnit}
+              onChange={setFreeUnit}
+              options={FREE_UNITS}
+              className="sm:grid-cols-3"
+            />
+          )}
           {forPlans && !free && (
             <div className="grid gap-3">
               <Choices
@@ -243,7 +244,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
                   label="How many bills"
                   type="number"
                   inputMode="numeric"
-                  min="2"
+                  min="1"
                   max="120"
                   step="1"
                   value={bills}
@@ -338,7 +339,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               { label: "Takes off", value: amount },
               ...(forPlans ? [{ label: "Lasts", value: lasting }] : []),
               { label: "On", value: everything ? `Every ${forPlans ? "plan" : "room price"}` : count > 0 && `${count} ${what}` },
-              { label: "Can be used", value: validity({ validFrom, validUntil }) },
+              { label: "Can be given", value: validity({ validFrom, validUntil }) },
             ]}
           />
           <SaveBlock

@@ -1,5 +1,5 @@
 import { num, text, textList } from "@/lib/action-state"
-import type { CreateDiscountDto, DiscountKind, FreeTimeUnit, UpdateDiscountDto } from "@/lib/service/HsService"
+import type { CreateDiscountDto, DiscountDto, DiscountKind, FreeTimeUnit, UpdateDiscountDto } from "@/lib/service/HsService"
 
 type Refused = { error: string }
 
@@ -11,6 +11,24 @@ interface Terms {
   freeUnit: FreeTimeUnit | null
   durationCycles: number | null
 }
+
+export type ValueType = "percent" | "amount" | "free"
+export type Lasts = "always" | "one" | "some"
+
+/** The kind of value a stored discount has; a new one starts with a percent. */
+export function startingValueType(discount: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount"> | null | undefined): ValueType {
+  if (discount?.freeCount != null) return "free"
+  return discount?.amountOffHt != null ? "amount" : "percent"
+}
+
+export function startingLasts(cycles: number | null | undefined): Lasts {
+  if (!cycles) return "always"
+  return cycles === 1 ? "one" : "some"
+}
+
+/** Whether it ends by itself. The website offers only what does not. */
+export const isLimited = (kind: DiscountKind, valueType: ValueType, lasts: Lasts) =>
+  kind === "plan" && (valueType === "free" || lasts !== "always")
 
 const NO_TERMS: Terms = { percentOff: null, amountOffHt: null, freeCount: null, freeUnit: null, durationCycles: null }
 
@@ -61,8 +79,7 @@ function readDiscount(formData: FormData, kind: DiscountKind) {
   const validUntil = text(formData, "validUntil")
   if (validFrom && validUntil && validUntil < validFrom) return { error: "The last day is before the first day." }
   const terms: Terms = { ...NO_TERMS, ...value, ...duration }
-  // The website offers only what lasts always.
-  const limited = terms.freeCount !== null || terms.durationCycles !== null
+  const limited = isLimited(kind, startingValueType(terms), startingLasts(terms.durationCycles))
   return {
     terms,
     validFrom,
