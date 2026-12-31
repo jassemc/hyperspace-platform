@@ -103,7 +103,8 @@ function BookingForm({
   const [answer, setAnswer] = useState<{ asked: string; result: ActionState } | null>(null)
   const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null }) ?? newPersonGap(customer?.person)
   const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), discountId])
-  const asked = editing || missing ? null : choices
+  // Nothing to price at a time the form already marks wrong.
+  const asked = editing || missing || timeWrong ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
   const refusal = savedWith === choices ? error : null
@@ -128,7 +129,7 @@ function BookingForm({
   }, [asked, check])
 
   const priceCheck = (): PriceCheck | null => {
-    if (editing) return null
+    if (editing || timeWrong) return null
     if (!asked) return { state: "idle" }
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
