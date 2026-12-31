@@ -14,6 +14,7 @@ import type {
   UpdateMemberDto,
 } from "@/lib/service/HsService"
 import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
+import { parseAddress } from "@/lib/address"
 import { memberGap } from "./member-gap"
 import { MEMBER_ROUTE_PATTERN } from "./[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
@@ -42,6 +43,9 @@ function parseMemberPayload(formData: FormData): UpdateMemberDto {
     fullName,
     email: text(formData, "email"),
     phone: clearableText(formData, "phone"),
+    billingName: textOrNull(formData, "billingName"),
+    taxId: textOrNull(formData, "taxId"),
+    billingAddress: parseAddress(formData) ?? null,
     notes: clearableText(formData, "notes"),
     segment: (text(formData, "segment") as MemberSegment) || undefined,
     // Both roles are company-scoped and rejected without an employer.
@@ -108,13 +112,13 @@ export async function updateMemberAction(
     const roleError = roleWithoutCompany(data, companyId)
     if (roleError) return roleError
 
-    await updateMember(id, data)
-
     // Employment is a separate endpoint; only call it when the form changed it.
+    // It goes first: the roles sent below need the new company, and a move clears them.
     const previousCompanyId = text(formData, "previousCompanyId")
     if (companyId !== previousCompanyId) {
       await updateMemberCompany(id, { companyId: companyId ?? null })
     }
+    await updateMember(id, data)
 
     revalidate()
     return { success: true }
