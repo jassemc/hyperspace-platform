@@ -1,13 +1,8 @@
 import type { Metadata } from "next"
-import { Suspense, type ReactNode } from "react"
-import { SectionTitle } from "@/app/today/section"
+import { Suspense } from "react"
 import { PageTitle } from "@/components/page-title"
-import { Skeleton } from "@/components/ui/skeleton"
 import { currentRole } from "@/lib/auth/role"
-import { BookingCards } from "./booking-cards"
 import { MoneyTab } from "./money-tab"
-import { OccupancySection } from "./occupancy-section"
-import { OpenSpaceSection } from "./open-space-section"
 import { OpportunitiesTab } from "./opportunities-tab"
 import { PeopleTab } from "./people-tab"
 import { PeriodPicker } from "./period-picker"
@@ -15,31 +10,11 @@ import { ReportNavigation } from "./report-navigation"
 import { activeChoice, readPeriod, readTab, type ReportPeriod, type ReportTab } from "./report-period"
 import { ReportTabs, TabSkeleton } from "./report-tabs"
 import { reportToday } from "./report-today"
-import { RoomTypesSection } from "./room-types-section"
 import { RunningCostsTab } from "./running-costs-tab"
+import { SpaceTab } from "./space-tab"
 import { TopRowTiles } from "./top-row-tiles"
 
 export const metadata: Metadata = { title: "Reports" }
-
-const Loading = () => (
-  <div className="px-4">
-    <Skeleton className="h-40 w-full" />
-  </div>
-)
-
-/** Each block on its own, so that a slow one does not hold back the others. */
-function Block({ title, children }: Readonly<{ title?: string; children: ReactNode }>) {
-  return (
-    <div>
-      {title && (
-        <div className="px-4 pb-3">
-          <SectionTitle as="h3">{title}</SectionTitle>
-        </div>
-      )}
-      <Suspense fallback={<Loading />}>{children}</Suspense>
-    </div>
-  )
-}
 
 function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPeriod }>) {
   switch (tab) {
@@ -58,14 +33,7 @@ function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPerio
     case "opportunities":
       return <OpportunitiesTab period={period} />
     case "space":
-      return (
-        <>
-          <Block title="Bookings"><BookingCards /></Block>
-          <Block><OpenSpaceSection /></Block>
-          <Block><OccupancySection /></Block>
-          <Block><RoomTypesSection /></Block>
-        </>
-      )
+      return <SpaceTab period={period} />
   }
 }
 

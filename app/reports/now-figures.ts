@@ -3,7 +3,7 @@ import type { memberTotals } from "@/app/community/members/totals"
 import type { membershipTotals } from "@/app/community/memberships/totals"
 import { OPPORTUNITY_STAGE_LABELS, type OpportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 import { formatAmount, formatHt } from "@/lib/format"
-import type { MembershipMovementDto } from "@/lib/service/HsService"
+import type { MembershipMovementDto, OpenSpaceDto } from "@/lib/service/HsService"
 import { addUp } from "./add-up"
 import { counted, percent } from "./figures-text"
 import type { FigureGroup, NowFigure } from "./report-card"
@@ -94,6 +94,15 @@ function winRate({ winRate, won, lost }: OpportunityTotals) {
   return winRate === null
     ? { value: "–", note: "none won or lost yet" }
     : { value: `${winRate}%`, note: `all time, ${won} won and ${lost} lost` }
+}
+
+/** As of today, whatever days the open space was asked for. */
+export function seatsSoldNow(space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday"> | null): NowFigure {
+  const label = "Seats sold today"
+  if (!space) return { label, ...NOT_LOADED }
+  return space.seats > 0
+    ? { label, value: `${space.seatsSoldToday} of ${space.seats}`, note: "held by memberships with daily access" }
+    : { label, value: "–", note: "no hot desks yet" }
 }
 
 export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): NowFigure[] {

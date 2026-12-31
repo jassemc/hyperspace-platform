@@ -1,39 +1,47 @@
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { formatDayLabel } from "@/lib/format"
+import { formatAmount, formatDayLabel } from "@/lib/format"
 import { getAnalyticsOccupancy } from "@/lib/service"
+import { addUp } from "./add-up"
 import { percent } from "./figures-text"
-import { lastDays } from "./report-range"
+import { ReportCard } from "./report-card"
+import { monthLabel, type ReportPeriod } from "./report-period"
+import { monthsIn, type DateRange } from "./report-range"
 import { reportToday } from "./report-today"
-import { SummaryTable } from "./summary-table"
+import { daysCounted, NO_CHECKINS, occupancyByMonth, spaceRange } from "./space"
 
-const DAYS = 30
-
-export async function OccupancySection() {
-  const { from, to } = lastDays(await reportToday(), DAYS)
-  // Oldest first.
-  const buckets = await loadOrNull(
-    "occupancy",
-    getAnalyticsOccupancy({
-      from: `${from}T00:00:00Z`,
-      to: `${to}T23:59:59Z`,
-      granularity: "day",
-    }),
-  )
-  const peak = Math.max(0, ...(buckets ?? []).map((bucket) => bucket.occupancyRate))
+export async function OccupancySection({ period }: Readonly<{ period: ReportPeriod }>) {
+  const range = spaceRange(period, await reportToday())
+  const months = range && (await monthsOver(range))
+  const visited = months?.some(({ checkins, mostAtOnce }) => checkins > 0 || mostAtOnce > 0) ? months : []
+  const checkins = months && addUp(months.map((month) => month.checkins))
+  const label = monthLabel(period)
 
   return (
-    <SummaryTable
+    <ReportCard
       title="People in the space"
-      subtitle={`The last ${DAYS} days, latest first.${peak > 0 ? ` At the busiest, ${percent(peak)} of the hot desks.` : ""}`}
-      emptyMessage={`No check-ins in the last ${DAYS} days.`}
-      headers={["Day", "Most at once", "Hot desks", "Share", "Check-ins"]}
-      rows={buckets?.toReversed().map((bucket) => [
-        formatDayLabel(bucket.bucket, "UTC"),
-        String(bucket.concurrent),
-        String(bucket.capacity),
-        bucket.capacity > 0 ? percent(bucket.occupancyRate) : "-",
-        String(bucket.totalCheckins ?? 0),
-      ])}
+      subtitle={`Every check-in ${daysCounted(period)}, whatever people came for. The busiest day had the most people there at once.`}
+      wide
+      figure={checkins === null ? null : `${formatAmount(checkins)} ${checkins === 1 ? "check-in" : "check-ins"}`}
+      table={{
+        headers: ["Month", "Check-ins", "Busiest day", "Most at once", "Share of hot desks"],
+        rows: range && !months ? null : visited.map((row) => [
+          label(row.month),
+          formatAmount(row.checkins),
+          row.busiestDay ? formatDayLabel(row.busiestDay, "UTC") : "–",
+          String(row.mostAtOnce),
+          row.share === null ? "–" : percent(row.share),
+        ]),
+        emptyMessage: NO_CHECKINS,
+      }}
     />
   )
+}
+
+/** The API's days are UTC ones, and so are the two ends asked for. */
+async function monthsOver(range: DateRange) {
+  const days = await loadOrNull(
+    "occupancy",
+    getAnalyticsOccupancy({ from: `${range.from}T00:00:00Z`, to: `${range.to}T23:59:59Z`, granularity: "day" }),
+  )
+  return days && occupancyByMonth(days, monthsIn(range))
 }
