@@ -13,14 +13,14 @@ export function planColumns({
   hrefFor,
   onOpen,
   onEdit,
-  onStop,
+  onSale,
   narrow,
 }: Readonly<{
   /** Where the plan opens beside the list. */
   hrefFor: (id: string) => string
   onOpen: (id: string) => void
   onEdit?: (plan: PlanDto) => void
-  onStop?: (plan: PlanDto) => void
+  onSale?: (plan: PlanDto) => void
   /** A plan is open beside the list, which says what it includes. */
   narrow: boolean
 }>): SetupColumn<PlanDto>[] {
@@ -89,7 +89,7 @@ export function planColumns({
             actions: true,
             className: "text-right @2xl:w-px",
             stacked: "col-start-2 row-start-1 justify-self-end",
-            cell: (plan: PlanDto) => <PlanMenu plan={plan} onEdit={onEdit} onStop={onStop} />,
+            cell: (plan: PlanDto) => <PlanMenu plan={plan} onEdit={onEdit} onSale={onSale} />,
           },
         ]
       : []),

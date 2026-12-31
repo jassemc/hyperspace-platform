@@ -8223,7 +8223,7 @@ export namespace Api {
   }
 
   /**
-   * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+   * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. The code is free for a new plan. POST /plans/:id/unarchive sells it again.
    * @tags Plans
    * @name ArchivePlan
    * @summary Stop selling a plan
@@ -8240,6 +8240,33 @@ export namespace Api {
    * @response `default` `PlanDto`
    */
   export namespace ArchivePlan {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = PlanDto;
+  }
+
+  /**
+   * @description The same plan with its price, benefits, extras and discounts. Its code is null when another plan took it meanwhile. No room offers it until it is chosen there again.
+   * @tags Plans
+   * @name UnarchivePlan
+   * @summary Sell an archived plan again
+   * @request POST:/api/v1/plans/{id}/unarchive
+   * @secure
+   * @response `200` `(PlanDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `PlanDto`
+   */
+  export namespace UnarchivePlan {
     export type RequestParams = {
       id: string;
     };
@@ -14237,7 +14264,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. Archiving is one-way, and the code is free for a new plan.
+     * @description Nobody new can get the plan, and no room offers it any more. Memberships on it go on and renew as before. The code is free for a new plan. POST /plans/:id/unarchive sells it again.
      *
      * @tags Plans
      * @name ArchivePlan
@@ -14257,6 +14284,33 @@ export class HsService<SecurityDataType extends unknown> {
     archivePlan: (id: string, params: RequestParams = {}) =>
       this.http.request<PlanDto, ResponseErrorDto | PlanDto>({
         path: `/api/v1/plans/${id}/archive`,
+        method: "POST",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The same plan with its price, benefits, extras and discounts. Its code is null when another plan took it meanwhile. No room offers it until it is chosen there again.
+     *
+     * @tags Plans
+     * @name UnarchivePlan
+     * @summary Sell an archived plan again
+     * @request POST:/api/v1/plans/{id}/unarchive
+     * @secure
+     * @response `200` `(PlanDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `PlanDto`
+     */
+    unarchivePlan: (id: string, params: RequestParams = {}) =>
+      this.http.request<PlanDto, ResponseErrorDto | PlanDto>({
+        path: `/api/v1/plans/${id}/unarchive`,
         method: "POST",
         secure: true,
         format: "json",

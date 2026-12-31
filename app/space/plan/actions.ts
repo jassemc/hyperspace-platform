@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { archivePlan, createPlan, getPlan, updatePlan } from "@/lib/service"
+import { archivePlan, createPlan, getPlan, unarchivePlan, updatePlan } from "@/lib/service"
 import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
 import { withoutUnchangedTerms, type PlanTerms } from "./plan-changes"
 import { readBenefits } from "./plan-includes"
@@ -87,7 +87,7 @@ export async function updatePlanAction(prevState: ActionState, formData: FormDat
   }
 }
 
-/** Takes a plan off sale for good. Memberships on it go on. */
+/** Takes a plan off sale. Memberships on it go on. */
 export async function archivePlanAction(id: string): Promise<ActionState> {
   try {
     await archivePlan(id)
@@ -97,5 +97,18 @@ export async function archivePlanAction(id: string): Promise<ActionState> {
     return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be taken off sale.")
+  }
+}
+
+export type SellAgainState = ActionState & { code?: string | null }
+
+/** Puts a plan that is no longer sold back on sale. `code` is the one it has now. */
+export async function unarchivePlanAction(id: string): Promise<SellAgainState> {
+  try {
+    const { code } = await unarchivePlan(id)
+    revalidatePath("/space/plan")
+    return { success: true, code }
+  } catch (error) {
+    return problem(error, "The plan could not be put on sale again.")
   }
 }

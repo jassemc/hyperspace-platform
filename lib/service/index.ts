@@ -228,6 +228,10 @@ export async function archivePlan(id: string, params?: RequestParams) {
   return hsService.api.archivePlan(id, params);
 }
 
+export async function unarchivePlan(id: string, params?: RequestParams) {
+  return hsService.api.unarchivePlan(id, params);
+}
+
 export async function getListPlanCategories(query: ListPlanCategoriesParams, params?: RequestParams) {
   return hsService.api.listPlanCategories(query, params);
 }

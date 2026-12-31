@@ -316,6 +316,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "POST",
+      usage: "unarchivePlan",
+      path: "/api/v1/plans/${id}/unarchive",
+      functionName: "unarchivePlan",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(PlanDto)",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "listPlanCategories",
       path: "/api/v1/plan-categories",
