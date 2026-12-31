@@ -29,7 +29,7 @@ async function createPaidTicket(memberId: string | undefined, chargeIds: string[
     const unsure = unsureAfter(error)
     return {
       ...problem(error, "The ticket could not be created."),
-      ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of invoices before you try again." }),
+      ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of tickets before you try again." }),
       unsure,
     }
   }

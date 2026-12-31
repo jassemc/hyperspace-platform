@@ -17,12 +17,15 @@ import { InvoiceRowMenu } from "./invoice-row-menu"
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
+  /** The list of tickets, which are always paid in full: no Paid column. */
+  tickets?: boolean
   /** Decides what a row's menu offers. */
   role: StaffRole | null
 }
 
 export const createColumns = ({
   hideCustomer = false,
+  tickets = false,
   role,
 }: ColumnsProps): ColumnDef<InvoiceDto>[] => {
   // Stacked, the customer takes the second line and moves the rest down.
@@ -60,7 +63,7 @@ export const createColumns = ({
   },
   {
     accessorKey: "issuedAt",
-    header: "Dates",
+    header: tickets ? "Date" : "Dates",
     meta: { stacked: `col-start-1 ${second}` },
     cell: ({ row }) => {
       const invoice = row.original
@@ -137,5 +140,8 @@ export const createColumns = ({
     cell: ({ row }) => <InvoiceRowMenu invoice={row.original} role={role} />,
   },
   ]
-  return columns.filter((column) => !(hideCustomer && column.id === "billedTo"))
+  return columns.filter(
+    (column) =>
+      !(hideCustomer && column.id === "billedTo") && !(tickets && "accessorKey" in column && column.accessorKey === "paid"),
+  )
 }

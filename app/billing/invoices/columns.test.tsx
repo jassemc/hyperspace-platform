@@ -21,7 +21,23 @@ const row = (original: InvoiceDto) =>
     </>,
   )
 
+describe("the columns of the tickets", () => {
+  const ids = (tickets: boolean) =>
+    createColumns({ role: "staff", tickets }).map((column) => column.id ?? (column as { accessorKey?: string }).accessorKey)
+
+  it("leave out what is paid and what is left, for a ticket is always paid in full", () => {
+    expect(ids(true)).toEqual(["number", "billedTo", "issuedAt", "totalTtc", "status", "actions"])
+    expect(ids(false)).toContain("paid")
+  })
+})
+
 describe("a row of the list", () => {
+  it("shows a refund ticket below zero, with its tag", () => {
+    const html = row({ ...ticket, totalTtc: -119, paid: 0, refunded: 119 })
+    expect(html).toContain("-119 TND TTC")
+    expect(html).toContain("Refunded")
+  })
+
   it("has no due date on a ticket, which is paid as it is made", () => {
     expect(row(ticket)).not.toContain("due ")
     expect(row({ ...ticket, kind: "invoice" })).toContain("due ")
