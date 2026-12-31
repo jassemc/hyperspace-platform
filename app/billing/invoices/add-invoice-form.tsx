@@ -21,8 +21,8 @@ import { dueWithoutChoice } from "./due-date"
 import { invoiceTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice or a ticket. The list below is up to date again.",
-  charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
+  charges_already_invoiced: "Someone just put one of these charges on an invoice or a ticket. The list is up to date again.",
+  charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
   ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
@@ -88,8 +88,16 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
+  // Kept here, and closed below, without waiting for the save to settle: it waits for the
+  // page behind the form to be redrawn.
+  const [answer, setAnswer] = useState<CreatedState>()
   const { save, pending, error, state } = useFormSave<CreatedState>({
-    action: createInvoiceAction,
+    action: async (previous, data) => {
+      const next = await createInvoiceAction(previous, data)
+      setAnswer(next)
+      if (next.success) onClose()
+      return next
+    },
     done: ({ dueAt: due, ticket }) => (ticket ? "Ticket created" : due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
@@ -117,8 +125,11 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
     <FormDialog
       title={isTicket ? "New ticket" : "New invoice"}
       // Closed while it saves, nobody would hear that a paid ticket failed.
-      onClose={() => !pending && onClose()}
-      onSubmit={save}
+      onClose={() => (!pending || answer) && onClose()}
+      onSubmit={(data) => {
+        setAnswer(undefined)
+        save(data)
+      }}
       aside={
         <>
           <SummaryFacts
@@ -140,7 +151,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
             label={isTicket ? "Create ticket" : "Create invoice"}
             pending={pending}
             missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document, waiting: charges })}
-            error={error}
+            error={error ?? (answer?.unsure ? (answer.error ?? null) : null)}
           />
         </>
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DEPOSIT_PROBLEMS, depositAmount, depositAmountProblem, depositHeld, uninvoicedChargesHref } from "./deposit-return"
+import { BILL_WHAT_GOES_BACK, DEPOSIT_PROBLEMS, depositAmount, depositAmountProblem, depositHeld, uninvoicedChargesHref } from "./deposit-return"
 
 describe("depositHeld", () => {
   it("is what the API says is held, and nothing when it says nothing", () => {
@@ -45,4 +45,8 @@ describe("the API's refusals", () => {
   it.each(["no_deposit_held", "deposit_return_exceeds_held"])("has plain words for %s", (code) =>
     expect(DEPOSIT_PROBLEMS[code]).toMatch(/^[A-Z].*\.$/),
   )
+})
+
+it("says for both documents how the money going back is recorded", () => {
+  expect(BILL_WHAT_GOES_BACK).toMatch(/ticket.*at once.*credit note.*record the refund/)
 })

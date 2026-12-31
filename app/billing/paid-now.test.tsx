@@ -5,6 +5,7 @@ import { NewMembershipForm } from "@/app/community/memberships/new-membership-fo
 import { SellPassForm } from "@/app/community/passes/sell-pass-form"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useIsStudent } from "@/components/form/use-is-student"
+import { createInvoiceAction } from "./invoices/actions"
 import { AddInvoiceForm } from "./invoices/add-invoice-form"
 
 const { dialog, plan } = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const { dialog, plan } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({}))
+vi.mock("./invoices/actions", () => ({ createInvoiceAction: vi.fn() }))
 vi.mock("@/lib/locations", () => ({}))
 vi.mock("@/components/form/use-is-student", () => ({ useIsStudent: vi.fn() }))
 vi.mock("@/components/form/use-form-save", () => ({ useFormSave: vi.fn() }))
@@ -81,6 +83,19 @@ describe("New invoice", () => {
     saving(false)
     renderToStaticMarkup(<AddInvoiceForm isOpen onClose={onClose} />)
     dialog.close()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it("closes with the answer, not with the page behind it, and stays open after a refusal", async () => {
+    const onClose = vi.fn()
+    renderToStaticMarkup(<AddInvoiceForm isOpen onClose={onClose} />)
+    const { action } = vi.mocked(useFormSave).mock.lastCall![0]
+    vi.mocked(createInvoiceAction).mockResolvedValue({ success: false, problemType: "charge_not_found" })
+    await action({}, new FormData())
+    expect(onClose).not.toHaveBeenCalled()
+
+    vi.mocked(createInvoiceAction).mockResolvedValue({ success: true, ticket: true })
+    expect(await action({}, new FormData())).toEqual({ success: true, ticket: true })
     expect(onClose).toHaveBeenCalledOnce()
   })
 })
