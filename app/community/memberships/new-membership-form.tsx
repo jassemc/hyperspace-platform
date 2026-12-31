@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
-import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { documentText, paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
@@ -27,7 +26,8 @@ import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
 import { membershipPayer, payerInvoicesPath } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
-import { agreedAmount as amount, firstBill, membershipPrice } from "./membership-price"
+import { agreedAmount as amount, firstBill, quotePrice } from "./quote-price"
+import { useMembershipQuote } from "./use-quote"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanDiscounts } from "./use-plan-discounts"
@@ -54,7 +54,6 @@ export function NewMembershipForm({
   const [endsAt, setEndsAt] = useState("")
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "", setupFee: "" })
   const discounts = usePlanDiscounts()
-  const stampDuty = useStampDuty()
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn.
   const [made, setMade] = useState<CreatedMembershipState["made"]>()
@@ -76,15 +75,20 @@ export function NewMembershipForm({
   const extras = offered.filter(({ id }) => extraIds.includes(id))
   const fitting = plan ? discounts.forPlan(plan.id) : []
   const discount = fitting.find(({ id }) => id === discountId)
-  const price = plan
-    ? membershipPrice(plan, {
-        extras,
-        discount,
-        priceHt: amount(agreed.priceHt),
-        deposit: amount(agreed.deposit),
-        setupFee: amount(agreed.setupFee),
-      })
-    : null
+  const priced = useMembershipQuote(
+    plan && startsAt
+      ? {
+          planId: plan.id,
+          startsAt,
+          extraIds: extras.map(({ id }) => id),
+          discountId: discount?.id,
+          priceHt: amount(agreed.priceHt),
+          deposit: amount(agreed.deposit),
+          setupFee: amount(agreed.setupFee),
+        }
+      : null
+  )
+  const price = priced.quote ? quotePrice(priced.quote, extras.map(({ name }) => name)) : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
   const payer = membershipPayer({ customer, seatId, billTo })
   const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? null, later: true, unpaidAllowed: true })
@@ -286,9 +290,13 @@ export function NewMembershipForm({
               { label: "Payment", value: documentText(document, paidBy) },
             ]}
           />
+          {plan && !price && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
           {plan && price && (
             <SummarySection>
-              <SummaryPrice lines={price.lines} totalLabel={everyTime(plan.cycleMonths)} total={price.total} />
+              <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
+                <SummaryPrice lines={price.lines} totalLabel={everyTime(plan.cycleMonths)} total={price.total} />
+              </div>
+              {priced.error && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
               {price.once.length > 0 && (
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {price.once.map((line) => (
@@ -310,9 +318,8 @@ export function NewMembershipForm({
           {price && document !== "later" && (
             <SummarySection>
               <SummaryPrice
-                {...firstBill(price, { document, paidBy, stampDuty: stampDuty ?? 0 })}
+                {...firstBill(price, { document, paidBy })}
                 paid={paidNowText(document, paidBy)}
-                note={document === "invoice" && stampDuty === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
           )}

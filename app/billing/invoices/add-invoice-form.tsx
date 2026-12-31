@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
+import { usePaymentDays } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
@@ -18,7 +18,8 @@ import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
-import { invoiceTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
+import { documentTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
+import { useDocumentQuote } from "./use-document-quote"
 
 const PROBLEMS: Record<string, string> = {
   charges_already_invoiced: "Someone just put one of these charges on an invoice or a receipt. The list is up to date again.",
@@ -85,7 +86,6 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
-  const stampDuty = useStampDuty()
   const due = dueWithoutChoice(usePaymentDays(), businessToday())
   const [tickedIds, setTickedIds] = useState<string[]>([])
   const [dueAt, setDueAt] = useState("")
@@ -110,7 +110,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const total = totalOf(ticked)
   const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked), startsOn })
   const isTicket = document === "ticket"
-  const timbre = isTicket ? 0 : stampDuty
+  const priced = useDocumentQuote(ticked.map(({ id }) => id), isTicket ? "ticket" : "invoice")
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
@@ -139,13 +139,13 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
               ...(isTicket ? [] : [{ label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label }]),
             ]}
           />
-          {ticked.length > 0 && (
+          {ticked.length > 0 && !priced.quote && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
+          {ticked.length > 0 && priced.quote && (
             <SummarySection>
-              <SummaryPrice
-                {...invoiceTotals(ticked, timbre ?? 0)}
-                paid={isTicket ? paidNowText(document, paidBy, total < 0) : null}
-                note={timbre === undefined && "Without the timbre, which could not be loaded."}
-              />
+              <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
+                <SummaryPrice {...documentTotals(priced.quote)} paid={isTicket ? paidNowText(document, paidBy, total < 0) : null} />
+              </div>
+              {priced.error && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
             </SummarySection>
           )}
           <SaveBlock

@@ -16,6 +16,7 @@ export function RoomFormPlans({
   sameType,
   savedIds,
   leftover,
+  partOf,
   picked,
   onChange,
 }: Readonly<{
@@ -28,6 +29,8 @@ export function RoomFormPlans({
   savedIds: string[]
   /** The type is not sold through plans, but the room is. */
   leftover: boolean
+  /** Said first when it goes with the room around it, so plans are rarely wanted. */
+  partOf: string | null
   picked: string[]
   onChange: (picked: string[]) => void
 }>) {
@@ -51,7 +54,7 @@ export function RoomFormPlans({
       hint={
         leftover
           ? `${typeName} is not sold through plans. These stay, and the website still shows them, until you take them off.`
-          : "The website shows it with these plans, and you can give it to someone who has one. Nothing is given out by itself."
+          : (partOf ?? "The website shows it with these plans, and you can give it to someone who has one. Nothing is given out by itself.")
       }
       failed={failed}
       message={listMessage({

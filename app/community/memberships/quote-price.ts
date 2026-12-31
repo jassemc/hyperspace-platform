@@ -1,0 +1,74 @@
+import type { DocumentQuoteDto, MembershipQuoteDto } from "@/lib/service/HsService"
+import { formatSum, formatTtc } from "@/lib/format"
+import type { DeskMethod, SaleDocument } from "@/components/form/document"
+
+interface PriceLine {
+  label: string
+  amount: string
+}
+
+export interface MembershipPrice {
+  /** What is paid every time, before VAT, then the VAT. */
+  lines: PriceLine[]
+  total: string
+  /** Paid one time only, with VAT. */
+  once: PriceLine[]
+  /** All that is charged when the membership is created. */
+  first: string
+  /** The same as a number, with VAT and without the timbre. */
+  firstTotal: number
+  /** What an invoice for it adds on top. */
+  stampDuty: number
+}
+
+/** An agreed amount; empty, or not a number, keeps the plan's own. */
+export const agreedAmount = (typed: string) => (typed.trim() === "" || !Number.isFinite(Number(typed)) ? undefined : Number(typed))
+
+/**
+ * The server's quote as the summary shows it. Every figure is the server's: only the
+ * labels are made here. The fee lines are the plan, then the extras in the order asked.
+ */
+export function quotePrice(quote: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
+  const fees = quote.lines.filter(({ kind }) => kind === "plan_fee")
+  const lines = fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt) }))
+  if (quote.discount) lines.push({ label: `Discount ${quote.discount.code}`, amount: formatSum(quote.cycleDiscountHt) })
+  if (quote.cycleVat !== 0) lines.push({ label: "VAT", amount: formatSum(quote.cycleVat) })
+
+  const once: PriceLine[] = []
+  if (quote.depositTtc > 0) once.push({ label: "Deposit", amount: formatTtc(quote.depositTtc) })
+  if (quote.setupFeeTtc > 0) once.push({ label: "Setup fee", amount: formatTtc(quote.setupFeeTtc) })
+
+  return {
+    lines,
+    total: formatSum(quote.cycleTtc),
+    once,
+    first: formatSum(quote.dueAtCreationTtc),
+    firstTotal: quote.dueAtCreationTtc,
+    stampDuty: quote.stampDuty,
+  }
+}
+
+/** What the first bill comes to. Only an invoice has a timbre, and the quote says how much. */
+export function firstBill(
+  { first, firstTotal, stampDuty }: Pick<MembershipPrice, "first" | "firstTotal" | "stampDuty">,
+  { document, paidBy }: { document: SaleDocument; paidBy: DeskMethod | null }
+) {
+  const timbre = document === "invoice" ? stampDuty : 0
+  return {
+    lines: [{ label: "First time", amount: first }, ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : [])],
+    totalLabel: paidBy ? "To pay now" : "To pay",
+    total: formatSum(Math.round((firstTotal + timbre) * 1000) / 1000),
+  }
+}
+
+/** A sale's quote as the totals of the document made for it. A ticket has no timbre. */
+export function saleTotals(quote: MembershipQuoteDto, document: SaleDocument): DocumentQuoteDto {
+  const stampDuty = document === "invoice" ? quote.stampDuty : 0
+  return {
+    lineCount: quote.lines.length,
+    totalHt: quote.dueAtCreationHt,
+    totalVat: quote.dueAtCreationVat,
+    stampDuty,
+    totalTtc: Math.round((quote.dueAtCreationTtc + stampDuty) * 1000) / 1000,
+  }
+}

@@ -22,7 +22,7 @@ import { childChanges, type RoomChoice } from "./room-form-place"
 import { RoomFormPlans } from "./room-form-plans"
 import { RoomFormPrices } from "./room-form-prices"
 import { RoomFormRelatives } from "./room-form-relatives"
-import { lostText, sectionsOf, typeChangeNote, typeHint, whatIsSent } from "./room-form-sections"
+import { lostText, partOfNote, sectionsOf, typeChangeNote, typeHint, whatIsSent } from "./room-form-sections"
 import { RoomHours } from "./room-hours"
 import { type BookingRules, RoomRules, rulesProblem } from "./room-rules"
 
@@ -120,7 +120,9 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const hadInside = room ? (rooms.items ?? []).filter((one) => one.parentId === room.id).map(({ id }) => id) : []
   const childIds = changedChildIds ?? hadInside
   const inside = childChanges(hadInside, childIds)
-  const parentName = rooms.items?.find(({ id }) => id === parentId)?.name
+  const parent = rooms.items?.find(({ id }) => id === parentId)
+  const parentName = parent?.name
+  const partOf = partOfNote(parent && { name: parent.name, type: types.items?.find(({ id }) => id === parent.resourceTypeId) })
 
   const typeName = type?.name ?? "This type"
   const sections = sectionsOf({ type, typeId, room })
@@ -260,6 +262,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
                 sameType={rooms.failed ? null : rooms.items?.filter(({ resourceTypeId }) => resourceTypeId === typeId)}
                 savedIds={room?.targetPlanIds ?? []}
                 leftover={sections.plans === "leftover"}
+                partOf={partOf}
                 picked={planIds}
                 onChange={setPlanIds}
               />

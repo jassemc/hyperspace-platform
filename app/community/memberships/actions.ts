@@ -19,6 +19,7 @@ import {
   dropMembershipPlanChange,
   previewMembershipPlanChange,
   previewMembershipPriceChange,
+  quoteMembership,
 } from "@/lib/service"
 import type {
   ChangePlanDto,
@@ -28,7 +29,9 @@ import type {
   CreateMembershipDto,
   CreateMembershipPauseDto,
   MembershipDto,
+  MembershipQuoteDto,
   PlanChangeDto,
+  QuoteMembershipDto,
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
@@ -252,6 +255,15 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
     return { success: true, returnedHt, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
   } catch (error) {
     return problem(error, "The deposit could not be given back.")
+  }
+}
+
+/** What a sale would charge. The reason it cannot be priced comes back as a value, since a thrown one loses its message. */
+export async function quoteMembershipAction(input: QuoteMembershipDto): Promise<{ quote?: MembershipQuoteDto; error?: string }> {
+  try {
+    return { quote: (await quoteMembership(input)) as MembershipQuoteDto }
+  } catch (error) {
+    return { error: problem(error, "The price could not be worked out.").error }
   }
 }
 

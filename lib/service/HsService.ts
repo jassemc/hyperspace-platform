@@ -2115,7 +2115,7 @@ export interface InvoiceDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
-  /** `ticket`: a till receipt of a person, always paid in full and without a timbre. */
+  /** `ticket`: a till receipt, always paid in full and without a timbre. */
   kind: InvoiceKind;
   /** @format uuid */
   memberId?: string | null;
@@ -2244,6 +2244,34 @@ export interface CreateInvoiceDto {
    * @default false
    */
   draft?: boolean;
+}
+
+export interface DocumentQuoteDto {
+  /** @example 2 */
+  lineCount: number;
+  /** @example 320 */
+  totalHt: number;
+  /**
+   * Rounded line by line, then added up.
+   * @example 60.8
+   */
+  totalVat: number;
+  /**
+   * 0 on a ticket, and when there is nothing to pay.
+   * @example 1
+   */
+  stampDuty: number;
+  /**
+   * With VAT and the timbre; negative when money goes back.
+   * @example 381.8
+   */
+  totalTtc: number;
+}
+
+export interface QuoteDocumentDto {
+  chargeIds: Array<string>;
+  /** A ticket never carries the timbre. */
+  kind: InvoiceKind;
 }
 
 /** How the whole ticket is paid; `withholding` is not a way to pay a ticket. */
@@ -2779,6 +2807,35 @@ export interface MembershipDiscountDto {
   planFeeOnly?: boolean;
 }
 
+export interface MembershipCycleDto {
+  /** @example 200 */
+  planListHt: number;
+  /**
+   * What the discount takes off the plan, 0 or negative.
+   * @example -20
+   */
+  planDiscountHt: number;
+  /** @example 180 */
+  planHt: number;
+  /**
+   * The extras at list price.
+   * @example 20
+   */
+  extrasHt: number;
+  /**
+   * What the discount takes off the extras, 0 or negative.
+   * @example 0
+   */
+  extrasDiscountHt: number;
+  /** @example -20 */
+  discountHt: number;
+  /**
+   * Plan and extras less the discount.
+   * @example 200
+   */
+  totalHt: number;
+}
+
 export interface MembershipResourceDto {
   /** @format uuid */
   id: string;
@@ -2869,6 +2926,8 @@ export interface MembershipDto {
   discountId?: string | null;
   /** Snapshot copy of the applied discount (planSnapshot.plan.discount ?? null). */
   discount?: MembershipDiscountDto | null;
+  /** The cycle as charged: forms and lists show it and never work it out (DECISIONS #243). */
+  cycle: MembershipCycleDto;
   /**
    * The day the next cycle is to be billed, past when its renewal is overdue. Null when
    * none will come (one-off, cancelled, ended); absent from write responses.
@@ -3469,6 +3528,33 @@ export interface BookingDiscountDto {
   rateScope?: DiscountRateScopeDto | null;
 }
 
+export interface BookingValueDto {
+  /**
+   * The room before the discount; null when free or covered by credits.
+   * @example 100
+   */
+  roomListHt: number | null;
+  /**
+   * What the discount takes off the room, 0 or negative; on a PENDING one, what it would take.
+   * @example -10
+   */
+  discountHt: number;
+  /**
+   * The room after the discount; null when free or covered by credits.
+   * @example 90
+   */
+  roomHt: number | null;
+  /** @example 10 */
+  extrasHt: number;
+  /** @example 11.9 */
+  extrasTtc: number;
+  /**
+   * Room after the discount plus extras.
+   * @example 100
+   */
+  totalHt: number;
+}
+
 export type BookingFreeReason = "partnership" | "internal_event" | "goodwill" | "staff";
 
 export interface BookingDto {
@@ -3542,6 +3628,8 @@ export interface BookingDto {
   requestedDiscountCode?: string | null;
   /** The resource-rate discount staff applied at confirm, or null (spec §5.4). */
   discount?: BookingDiscountDto | null;
+  /** Room, discount and extras added up: lists and pages show it and never work it out (DECISIONS #243). */
+  value: BookingValueDto;
   /**
    * Complimentary: no credits, no charges (spec 2026-08-28).
    * @example false
@@ -4753,12 +4841,35 @@ export interface OnboardLeadDto {
   creditBookingIds?: Array<string>;
 }
 
+export interface MembershipQuotePricedLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+  /**
+   * The VAT of this line in dinars, rounded as an invoice rounds it; negative on a discount.
+   * @example 171
+   */
+  vat: number;
+}
+
 export interface MembershipQuoteDto {
   /** @example "Private Office" */
   planName: string;
   /** The plan discount that will be snapshotted onto the membership, or null. */
   discount?: MembershipDiscountDto | null;
-  lines: Array<MembershipQuoteLineDto>;
+  lines: Array<MembershipQuotePricedLineDto>;
   /**
    * Plan fee + extras at list price, first cycle.
    * @example 940
@@ -4786,6 +4897,41 @@ export interface MembershipQuoteDto {
    * @example 1652
    */
   dueAtCreationHt: number;
+  /**
+   * VAT of the first cycle, after the discount.
+   * @example 136.8
+   */
+  cycleVat: number;
+  /**
+   * The first cycle with its VAT: cycleNetHt + cycleVat.
+   * @example 856.8
+   */
+  cycleTtc: number;
+  /**
+   * The deposits with their VAT.
+   * @example 1071
+   */
+  depositTtc: number;
+  /**
+   * The setup fee with its VAT.
+   * @example 0
+   */
+  setupFeeTtc: number;
+  /**
+   * VAT of everything charged at creation.
+   * @example 307.8
+   */
+  dueAtCreationVat: number;
+  /**
+   * Everything charged at creation with VAT, without the timbre: what a ticket comes to.
+   * @example 1927.8
+   */
+  dueAtCreationTtc: number;
+  /**
+   * The timbre an invoice for it adds on top; 0 when there is nothing to pay.
+   * @example 1
+   */
+  stampDuty: number;
 }
 
 export interface OnboardingQuoteDto {
@@ -4865,6 +5011,41 @@ export interface CreateMembershipDto {
   creditBookingIds?: Array<string>;
   /** The member's open leads this sale answers, marked won with it. Others are left alone. */
   wonOpportunityIds?: Array<string>;
+}
+
+export interface QuoteMembershipDto {
+  /** @format uuid */
+  planId: string;
+  /** Plan extras selected at creation (must be attached to the plan). */
+  extraIds?: Array<string>;
+  /**
+   * Overrides the plan price for this membership only; null/omitted = plan price.
+   * VAT, deposit and extras are unaffected.
+   * @example 180
+   */
+  priceHt?: number;
+  /**
+   * Overrides the plan's deposit for THIS membership only (0 = waived); extras'
+   * deposits are unaffected.
+   * @example 100
+   */
+  deposit?: number;
+  /**
+   * Overrides the plan's one-time setup fee for THIS membership only (0 = waived);
+   * charged once at creation.
+   * @example 0
+   */
+  setupFee?: number;
+  /**
+   * Plan discount to apply on every cycle (spec §5.2).
+   * @format uuid
+   */
+  discountId?: string;
+  /**
+   * First day of the membership; defaults to today (Africa/Tunis).
+   * @example "2026-09-01"
+   */
+  startsAt?: string;
 }
 
 export interface CoverableBookingsQueryDto {
@@ -9574,6 +9755,30 @@ export namespace Api {
   }
 
   /**
+   * @description What a document for these charges would come to: the sum before VAT, the VAT rounded line by line, the timbre and the total. A ticket has no timbre, and neither has a document with nothing to pay. Nothing is written, and whether the lines may go on one document is only checked when it is made.
+   * @tags Billing
+   * @name QuoteDocument
+   * @summary Price chosen charges as an invoice or a ticket (dry-run)
+   * @request POST:/api/v1/invoices/quote
+   * @secure
+   * @response `200` `(DocumentQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DocumentQuoteDto`
+   */
+  export namespace QuoteDocument {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = QuoteDocumentDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = DocumentQuoteDto;
+  }
+
+  /**
    * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
    * @tags Billing
    * @name IssueInvoice
@@ -9875,7 +10080,7 @@ export namespace Api {
    * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. What a booking gives back goes on one ticket: a line on a draft counts as left out, so discard the draft first. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
    * @tags Billing
    * @name CreateTicket
-   * @summary Bill a person with a ticket (till receipt)
+   * @summary Bill a customer with a ticket (till receipt)
    * @request POST:/api/v1/tickets
    * @secure
    * @response `201` `(InvoiceDto)` 201
@@ -9924,7 +10129,7 @@ export namespace Api {
   }
 
   /**
-   * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+   * @description Makes an invoice of today for the same customer, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
    * @tags Billing
    * @name TicketToInvoice
    * @summary Switch a ticket to an invoice
@@ -11974,6 +12179,30 @@ export namespace Api {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = OnboardingQuoteDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipQuoteDto;
+  }
+
+  /**
+   * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+   * @tags Memberships
+   * @name QuoteMembership
+   * @summary Price a membership sale (dry-run, nothing persisted)
+   * @request POST:/api/v1/memberships/quote
+   * @secure
+   * @response `200` `(MembershipQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MembershipQuoteDto`
+   */
+  export namespace QuoteMembership {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = QuoteMembershipDto;
     export type RequestHeaders = {};
     export type ResponseBody = MembershipQuoteDto;
   }
@@ -15514,6 +15743,34 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description What a document for these charges would come to: the sum before VAT, the VAT rounded line by line, the timbre and the total. A ticket has no timbre, and neither has a document with nothing to pay. Nothing is written, and whether the lines may go on one document is only checked when it is made.
+     *
+     * @tags Billing
+     * @name QuoteDocument
+     * @summary Price chosen charges as an invoice or a ticket (dry-run)
+     * @request POST:/api/v1/invoices/quote
+     * @secure
+     * @response `200` `(DocumentQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DocumentQuoteDto`
+     */
+    quoteDocument: (data: QuoteDocumentDto, params: RequestParams = {}) =>
+      this.http.request<DocumentQuoteDto, ResponseErrorDto | DocumentQuoteDto>({
+        path: `/api/v1/invoices/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
      *
      * @tags Billing
@@ -15763,7 +16020,7 @@ export class HsService<SecurityDataType extends unknown> {
      *
      * @tags Billing
      * @name CreateTicket
-     * @summary Bill a person with a ticket (till receipt)
+     * @summary Bill a customer with a ticket (till receipt)
      * @request POST:/api/v1/tickets
      * @secure
      * @response `201` `(InvoiceDto)` 201
@@ -15817,7 +16074,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+     * @description Makes an invoice of today for the same customer, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
      *
      * @tags Billing
      * @name TicketToInvoice
@@ -17593,6 +17850,34 @@ export class HsService<SecurityDataType extends unknown> {
     quoteOnboarding: (data: OnboardingQuoteDto, params: RequestParams = {}) =>
       this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
         path: `/api/v1/onboarding/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+     *
+     * @tags Memberships
+     * @name QuoteMembership
+     * @summary Price a membership sale (dry-run, nothing persisted)
+     * @request POST:/api/v1/memberships/quote
+     * @secure
+     * @response `200` `(MembershipQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MembershipQuoteDto`
+     */
+    quoteMembership: (data: QuoteMembershipDto, params: RequestParams = {}) =>
+      this.http.request<MembershipQuoteDto, ResponseErrorDto | MembershipQuoteDto>({
+        path: `/api/v1/memberships/quote`,
         method: "POST",
         body: data,
         secure: true,

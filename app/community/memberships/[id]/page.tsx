@@ -38,10 +38,9 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
       <AccountBand>
         <BandItem
           label="Price"
-          value={value.planListHt === null ? "Unknown" : formatHt(value.totalHt)}
-          light={value.planListHt === null ? undefined : cycleWords(snapshot.plan?.cycleMonths)}
+          value={formatHt(value.totalHt)}
+          light={cycleWords(snapshot.plan?.cycleMonths)}
         >
-          {value.planListHt === null && <p>The plan&apos;s terms were not recorded.</p>}
           {value.discount && value.discountHt !== 0 && (
             <p>
               {formatPriceHt(-value.discountHt)} off with {value.discount.code}
@@ -115,13 +114,6 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
  * own line, the way the API bills them each cycle.
  */
 function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot: MembershipSnapshot }>) {
-  if (value.planListHt === null) {
-    return (
-      <RecordSection title="What it costs">
-        <Nothing>Unknown. The plan&apos;s price was not recorded with this membership.</Nothing>
-      </RecordSection>
-    )
-  }
   const withTax = (priceHt: number, rate: number | null | undefined) =>
     rate != null && (
       <span className="block text-muted-foreground">

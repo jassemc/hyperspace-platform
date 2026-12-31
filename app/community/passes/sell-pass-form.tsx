@@ -4,9 +4,10 @@ import { useState } from "react"
 import { FullNow, useSeats } from "@/app/booking/checkins/visit-hints"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { AnsweredLeads, HasPlanAlready } from "@/app/community/memberships/buyer-records"
-import { invoiceTotals, totalOf } from "@/app/billing/invoices/invoice-selection"
+import { documentTotals } from "@/app/billing/invoices/invoice-selection"
+import { saleTotals } from "@/app/community/memberships/quote-price"
+import { useMembershipQuote } from "@/app/community/memberships/use-quote"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
-import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
@@ -22,7 +23,7 @@ import { businessToday, formatPriceHt } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 import { sellPassAction, type SaleState } from "./actions"
-import { passCharges, passesOf } from "./pass-sale"
+import { passesOf } from "./pass-sale"
 
 const PROBLEMS: Record<string, string> = {
   member_email_taken: EMAIL_TAKEN,
@@ -45,15 +46,13 @@ export function SellPassForm({
   const pass = passes.find(({ id }) => id === chosen) ?? passes[0]
   const today = businessToday()
   const seats = useSeats(today)
-  const stampDuty = useStampDuty()
   const memberId = buyer?.kind === "member" ? buyer.id : undefined
-  const charges = pass ? passCharges(pass) : []
+  const priced = useMembershipQuote(pass ? { planId: pass.id, startsAt: today } : null)
   const { document, paidBy, choice } = useDocumentChoice({
     payer: buyer,
-    total: pass ? totalOf(charges) : null,
+    total: priced.quote?.dueAtCreationTtc ?? null,
     unpaidAllowed: true,
   })
-  const timbre = document === "ticket" ? 0 : stampDuty
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn, and on a person's page that could take for ever.
   const [sold, setSold] = useState<SaleState["sold"]>()
@@ -103,13 +102,13 @@ export function SellPassForm({
               { label: "Pass", value: pass?.name },
             ]}
           />
-          {pass && (
+          {pass && !priced.quote && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
+          {pass && priced.quote && (
             <SummarySection>
-              <SummaryPrice
-                {...invoiceTotals(charges, timbre ?? 0)}
-                paid={paidNowText(document, paidBy)}
-                note={timbre === undefined && "Without the timbre, which could not be loaded."}
-              />
+              <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
+                <SummaryPrice {...documentTotals(saleTotals(priced.quote, document))} paid={paidNowText(document, paidBy)} />
+              </div>
+              {priced.error && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
             </SummarySection>
           )}
           <SaveBlock

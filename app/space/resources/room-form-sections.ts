@@ -22,18 +22,13 @@ interface Chosen {
   room?: SavedRoom | null
 }
 
-/** The seats inside a private office. The API marks them like dedicated desks, so only the name of the type tells them apart. */
-const OFFICE_DESK = "office_desk"
-
-const comesWithPlans = ({ canBook, slug }: ResourceTypeDto) => !canBook && slug !== OFFICE_DESK
-
-/** Which sections go with a type: what is booked by time has prices and hours, the rest is sold through plans. */
+/** Which sections go with a type: what is booked by time has prices and hours, the rest can be sold through plans. */
 export function sectionsOf({ type, typeId, room }: Chosen): Sections {
   const saved = type && room?.resourceTypeId === typeId ? room : null
   const state = (used: boolean | undefined, has: boolean): SectionState => (used ? "used" : has ? "leftover" : "hidden")
   return {
     prices: state(type?.canBook, Boolean(saved?.rates?.length)),
-    plans: state(type && comesWithPlans(type), Boolean(saved?.targetPlanIds.length)),
+    plans: state(type && !type.canBook, Boolean(saved?.targetPlanIds.length)),
     hours: state(type?.canBook, Boolean(saved?.bookingTimes)),
   }
 }
@@ -41,8 +36,17 @@ export function sectionsOf({ type, typeId, room }: Chosen): Sections {
 /** Why the form has the sections it has. */
 export function typeHint(type: ResourceTypeDto): string {
   if (type.canBook) return "Booked by time, so it has prices and opening hours."
-  if (comesWithPlans(type)) return "Comes with a plan, so it has no prices or opening hours of its own."
-  return "Goes with its office, so it has no prices, plans or opening hours of its own."
+  return "Comes with a plan, so it has no prices or opening hours of its own."
+}
+
+/**
+ * What to know before picking plans for a room inside another. A desk in an office that is
+ * given to a membership goes with it; one in an open space is sold by its own plans.
+ */
+export function partOfNote(around: { name: string; type: Pick<ResourceTypeDto, "canAssign"> | undefined } | undefined): string | null {
+  return around?.type?.canAssign
+    ? `It is part of ${around.name} and is taken with it. Leave this empty unless it is sold on its own.`
+    : null
 }
 
 /** What changing the type does to the bookings of a room, or null. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { lostText, pickRate, priceRows, sectionsOf, typeChangeNote, whatIsSent, splitPlans } from "./room-form-sections"
+import { lostText, partOfNote, pickRate, priceRows, sectionsOf, typeChangeNote, typeHint, whatIsSent, splitPlans } from "./room-form-sections"
 
 const type = (id: string, canBook: boolean, canAssign = false) =>
   ({ id, slug: id, name: id, canBook, canAssign, bookingMode: canBook ? "hourly" : "none" }) as ResourceTypeDto
@@ -28,8 +28,8 @@ describe("sectionsOf", () => {
     expect(of(office)).toEqual({ prices: "hidden", plans: "used", hours: "hidden" })
   })
 
-  it("gives neither to a desk inside an office", () => {
-    expect(of(officeDesk)).toEqual({ prices: "hidden", plans: "hidden", hours: "hidden" })
+  it("gives plans to a desk inside an office too, to pick or to leave empty", () => {
+    expect(of(officeDesk)).toEqual({ prices: "hidden", plans: "used", hours: "hidden" })
   })
 
   it("hides them all until there is a type", () => {
@@ -44,6 +44,30 @@ describe("sectionsOf", () => {
 
   it("hides it once the type is changed", () => {
     expect(sectionsOf({ type: booth, typeId: booth.id, room: room(meeting, { targetPlanIds: ["p"] }) }).plans).toBe("hidden")
+  })
+})
+
+describe("typeHint", () => {
+  it("says the same of every type that is not booked by time, whatever its name", () => {
+    expect(typeHint(officeDesk)).toBe(typeHint(office))
+    expect(typeHint(officeDesk)).not.toBe(typeHint(meeting))
+  })
+})
+
+describe("partOfNote", () => {
+  it("says a room inside one that is given to a membership is taken with it", () => {
+    expect(partOfNote({ name: "Office 1", type: office })).toBe(
+      "It is part of Office 1 and is taken with it. Leave this empty unless it is sold on its own.",
+    )
+  })
+
+  it("says nothing inside an open space, where each desk has its own plans", () => {
+    expect(partOfNote({ name: "Open space", type: hot })).toBeNull()
+  })
+
+  it("says nothing for a room that stands on its own, or while the type of the room around it is not known", () => {
+    expect(partOfNote(undefined)).toBeNull()
+    expect(partOfNote({ name: "Office 1", type: undefined })).toBeNull()
   })
 })
 
