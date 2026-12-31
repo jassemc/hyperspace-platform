@@ -5,7 +5,7 @@ import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { refreshSale } from "@/app/billing/refresh"
 import { unfinishedBy, type Unfinished } from "@/app/billing/sale-steps"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
-import { postedPerson, postedSegment } from "@/components/form/new-person"
+import { postedPerson } from "@/components/form/new-person"
 import { DESK_METHODS } from "@/components/form/document"
 import { problem, text, textList, type ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
@@ -42,7 +42,7 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
     if (!planId) return { ...previous, success: false, error: "Choose a pass." }
     if (document === "ticket" && !asEnum(method, DESK_METHODS.map(({ value }) => value))) return { ...previous, success: false, error: "Choose how it is paid." }
     if (person) {
-      added = await addPerson({ ...person, segment: postedSegment(formData) }, added)
+      added = await addPerson(person, added)
       memberId = added.memberId
     }
     if (!memberId) return { ...previous, success: false, error: "Choose who buys it." }

@@ -121,7 +121,7 @@ export function SellPassForm({
         </>
       }
     >
-      <CustomerPicker only="member" addNew askSegment value={buyer} onChange={setBuyer} />
+      <CustomerPicker only="member" addNew value={buyer} onChange={setBuyer} />
 
       <SelectField name="planId" label="Pass" value={pass?.id ?? ""} onChange={(event) => setChosen(event.target.value)} hint={plansMessage ?? "It starts today."} disabled={passes.length === 0}>
         {passes.map(({ id, name, priceHt }) => (

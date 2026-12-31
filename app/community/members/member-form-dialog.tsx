@@ -5,12 +5,21 @@ import { CustomerPicker, openingCustomer } from "@/components/form/customer-pick
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { EMAIL_TAKEN } from "@/components/form/new-person"
-import { SEGMENT_OPTIONS } from "@/components/form/segments"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
-import type { MemberDto } from "@/lib/service/HsService"
+import type { MemberDto, MemberSegment } from "@/lib/service/HsService"
 import { createMemberAction, updateMemberAction } from "./actions"
+
+const SEGMENT_OPTIONS: { value: MemberSegment; label: string }[] = [
+  { value: "student", label: "Student" },
+  { value: "freelancer", label: "Freelancer" },
+  { value: "remote_employee", label: "Remote employee" },
+  { value: "entrepreneur", label: "Entrepreneur" },
+  { value: "company_team", label: "Company team" },
+  { value: "visiting_professional", label: "Visiting professional" },
+  { value: "other", label: "Other" },
+]
 
 const PROBLEMS: Record<string, string> = {
   member_company_role_requires_company: "Only someone with a company can get its invoices or be its contact. Choose the company first.",

@@ -42,7 +42,6 @@ export function CustomerPicker({
   onChange,
   only,
   addNew = false,
-  askSegment,
   hint,
   locked,
 }: Readonly<{
@@ -52,8 +51,6 @@ export function CustomerPicker({
   only?: "member" | "company"
   /** Someone who is not found can be added on the spot. */
   addNew?: boolean
-  /** Also asks what a new person does: it decides the document the form starts on. */
-  askSegment?: boolean
   /** Said while nothing is typed, after how to search. */
   hint?: string
   locked?: string
@@ -102,7 +99,6 @@ export function CustomerPicker({
       <NewPersonFields
         label={kind.label}
         person={value.person}
-        askSegment={askSegment}
         onChange={(person) => onChange(newCustomer(person))}
         onChoose={(customer) => {
           setCameBack(true)
