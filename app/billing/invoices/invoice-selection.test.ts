@@ -32,7 +32,11 @@ describe("invoiceTotals", () => {
     expect(totals.lines).toHaveLength(2)
   })
   it("leaves the timbre off a credit note", () => {
-    expect(invoiceTotals([{ amountHt: -10, vat: -1.9 }], 1).total).toBe("-11.9 TND")
+    expect(invoiceTotals([{ amountHt: -10, vat: -1.9 }], 1).total).toBe("11.9 TND")
+  })
+  it("says that money goes back below zero, and how much", () => {
+    expect(invoiceTotals([{ amountHt: -100, vat: -19 }], 0)).toMatchObject({ totalLabel: "To give back", total: "119 TND" })
+    expect(invoiceTotals([{ amountHt: 100, vat: 19 }], 0).totalLabel).toBe("To pay")
   })
   it("is zero with nothing ticked", () => {
     expect(invoiceTotals([], 1).total).toBe("0 TND")
@@ -40,8 +44,8 @@ describe("invoiceTotals", () => {
 })
 
 const charge = (fields: Partial<ChargeDto>) => ({ kind: "booking", amountHt: 100, vat: 19, reversesKind: null, ...fields }) as ChargeDto
-const ticketRefund = charge({ amountHt: -100, vat: -19, reversesKind: "ticket" })
-const invoiceRefund = charge({ amountHt: -50, vat: -9.5, reversesKind: "invoice" })
+const ticketRefund = charge({ description: "Room, taken back", amountHt: -100, vat: -19, reversesKind: "ticket" })
+const invoiceRefund = charge({ description: "Deposit, taken back", amountHt: -50, vat: -9.5, reversesKind: "invoice" })
 
 describe("the document refunds need", () => {
   it("is free for ordinary lines", () => {
@@ -54,11 +58,40 @@ describe("the document refunds need", () => {
     expect(selectionProblem([ticketRefund])).toBeNull()
   })
   it("cannot be both", () => {
-    expect(selectionProblem([ticketRefund, invoiceRefund])).toBe("Bill these refunds separately: one belongs to a ticket, the other to an invoice.")
+    expect(selectionProblem([ticketRefund, invoiceRefund])).toBe(
+      "These refunds cannot go on one document. Untick “Deposit, taken back” and bill it on an invoice of its own.",
+    )
   })
   it("cannot be a ticket over nothing", () => {
-    expect(selectionProblem([ticketRefund, charge({})])).toBe("A ticket cannot be zero. Tick or untick a charge.")
+    expect(selectionProblem([ticketRefund, charge({ description: "Room" })])).toBe(
+      "A ticket cannot be zero. Untick “Room” and bill it on a document of its own.",
+    )
     expect(selectionProblem([invoiceRefund, charge({ amountHt: 50, vat: 9.5 })])).toBeNull()
+  })
+})
+
+describe("a refund that is not known to come from a ticket", () => {
+  const unlinked = charge({ description: "Old room, taken back", amountHt: -50, vat: -9.5 })
+
+  it("cannot go on a ticket, but on an invoice", () => {
+    expect(unfitDocuments([unlinked])).toEqual(["ticket"])
+    expect(selectionProblem([unlinked])).toBeNull()
+  })
+  it("can be on a ticket that takes money, or whose own refund is the reason it gives some back", () => {
+    expect(unfitDocuments([unlinked, charge({})])).toEqual([])
+    expect(unfitDocuments([unlinked, ticketRefund, charge({ amountHt: 60, vat: 11.4 })])).toEqual(["invoice"])
+  })
+  it("fits nowhere beside the refund of a ticket, and is named as the line to untick", () => {
+    expect(unfitDocuments([ticketRefund, unlinked]).toSorted()).toEqual(["invoice", "ticket"])
+    expect(selectionProblem([ticketRefund, unlinked])).toBe(
+      "A ticket only gives back what was paid on a ticket. Untick “Old room, taken back” and bill it on an invoice of its own.",
+    )
+  })
+  it("names each line once, also when several have to go", () => {
+    const other = charge({ description: "Desk, taken back", amountHt: -10, vat: -1.9 })
+    expect(selectionProblem([ticketRefund, unlinked, unlinked, other])).toBe(
+      "A ticket only gives back what was paid on a ticket. Untick “Old room, taken back” and “Desk, taken back” and bill them on an invoice of their own.",
+    )
   })
 })
 

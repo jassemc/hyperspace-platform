@@ -5,6 +5,7 @@ import { ArrowLeft, Download } from "lucide-react"
 
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from "@/lib/service/HsService"
+import { memberPath } from "@/app/community/members/[id]/member-route"
 import { apiString } from "@/lib/api-value"
 import { currentRole } from "@/lib/auth/role"
 import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
@@ -67,6 +68,7 @@ export default async function InvoicePage({
     const { replacedBy, replaces } = invoice
     // A ticket is settled as it is made. Of a replaced document, the new one says what is paid.
     const showsDebt = !ticket && !replacedBy
+    const refundWaits = ticket && !replacedBy && invoice.takenBack.waiting !== 0
     const creditNote = isCreditNote(invoice)
     // A credit note that is void or still a draft owes nothing back.
     const outstanding = creditNote ? (invoice.status === "sent" ? owedBack(invoice) : 0) : leftToPay(invoice)
@@ -118,6 +120,15 @@ export default async function InvoicePage({
                                 {customerLabel(invoice)} {billedTo}
                             </p>
                             {replacedBy && <OtherDocument words="Replaced by" document={replacedBy} />}
+                            {refundWaits && memberId && (
+                                <p className="pt-1 text-sm">
+                                    The refund still has to be billed. Use New invoice under{" "}
+                                    <Link href={memberPath(memberId, "invoices")} prefetch={false} className="font-semibold underline underline-offset-4">
+                                        their invoices
+                                    </Link>
+                                    .
+                                </p>
+                            )}
                             {replaces && <OtherDocument words="Replaces" document={replaces} />}
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-2">

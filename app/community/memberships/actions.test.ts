@@ -97,6 +97,16 @@ describe("createMembershipAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/community/memberships")
   })
 
+  it.each([new Error("timeout"), new HttpError("x", 502, { type: "x", detail: "x" })])("says to look first when no clear answer came back: %s", async (error) => {
+    vi.mocked(createMembership).mockRejectedValue(error)
+    const state = await createMembershipAction({}, form({ ...PERSON, document: "ticket", method: "cash" }))
+    expect(state).toMatchObject({
+      success: false,
+      error: "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again.",
+    })
+    nothingBilled()
+  })
+
   it("bills nothing when the membership was refused", async () => {
     vi.mocked(createMembership).mockRejectedValue(new HttpError("x", 422, { type: "plan_archived", detail: "x" }))
     const state = await createMembershipAction({}, form({ ...PERSON, document: "ticket", method: "cash" }))

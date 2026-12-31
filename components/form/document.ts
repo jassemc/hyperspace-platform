@@ -64,9 +64,10 @@ export const withMethod = (answers: DocumentAnswers, method: DeskMethod): Docume
   picked: method === "" ? "invoice" : answers.picked,
 })
 
-/** For a summary, e.g. "Ticket, bank transfer". */
-export function documentText(document: SaleDocument, paidBy: DeskMethod): string {
+/** For a summary, e.g. "Ticket, bank transfer". `paidBy` is null when there is nothing to pay. */
+export function documentText(document: SaleDocument, paidBy: DeskMethod | null): string {
   if (document === "later") return "Later"
+  if (paidBy === null) return "Invoice"
   const paid = DESK_METHODS.find(({ value }) => value === paidBy)?.label.toLowerCase() ?? "not paid yet"
   return `${document === "ticket" ? "Ticket" : "Invoice"}, ${paid}`
 }

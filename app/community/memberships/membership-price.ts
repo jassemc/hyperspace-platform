@@ -74,7 +74,7 @@ export function membershipPrice(
 /** What the first bill comes to. Only an invoice has a timbre, and only when there is something to pay. */
 export function firstBill(
   { first, firstTotal }: Pick<MembershipPrice, "first" | "firstTotal">,
-  { document, paidBy, stampDuty }: { document: SaleDocument; paidBy: DeskMethod; stampDuty: number }
+  { document, paidBy, stampDuty }: { document: SaleDocument; paidBy: DeskMethod | null; stampDuty: number }
 ) {
   const timbre = document === "invoice" && firstTotal > 0 ? stampDuty : 0
   return {

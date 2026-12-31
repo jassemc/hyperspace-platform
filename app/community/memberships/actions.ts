@@ -31,6 +31,7 @@ import type {
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num, textList } from "@/lib/action-state"
 import { billSale } from "@/app/billing/bill-sale"
+import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { REFUND_METHODS } from "@/app/billing/invoices/payment-methods"
 import type { Unfinished } from "@/app/billing/sale-steps"
 import type { SaleDocument } from "@/components/form/document"
@@ -129,7 +130,8 @@ export async function createMembershipAction(
     if (document !== "later") refreshBilling()
     return unfinished.length === 0 ? { success: true } : { success: false, made: { membershipId, unfinished } }
   } catch (error) {
-    return problem(error, "Failed to create membership")
+    const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
+    return { ...problem(error, "Failed to create membership"), ...(mayBeSaved(error) && { error: unsure }) }
   }
 }
 

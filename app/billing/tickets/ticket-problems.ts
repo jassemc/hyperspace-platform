@@ -1,6 +1,11 @@
 const SETTINGS =
   "The details of your business are not complete, so no new document can be made yet. An administrator fills in the legal name, tax number and address in Settings, Business."
 
+const GONE = "This document no longer exists. Reload the list."
+
+/** Refusals that prove the page behind is out of date. */
+export const OUT_OF_DATE = ["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket"]
+
 /** Met after a booking on it was moved or cancelled, or after an earlier refund. */
 const changed = (document: "ticket" | "invoice") =>
   `Part of this ${document} was already given back or changed, so it stays ${document === "ticket" ? "a ticket" : "an invoice"}.`
@@ -12,6 +17,7 @@ export const REFUND_TICKET_PROBLEMS: Record<string, string> = {
   document_replaced: "An invoice replaced this ticket. Reload the page and open the invoice.",
   document_already_reversed:
     "This ticket was already refunded, or a part of it was given back or changed, so it cannot be refunded as a whole. Look at the charges and documents of this person for what is still to give back.",
+  invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,
 }
 
@@ -24,6 +30,7 @@ export const TO_INVOICE_PROBLEMS: Record<string, string> = {
   refund_document_mismatch: changed("ticket"),
   stamp_method_required: "This invoice needs a timbre. Choose how it is paid. If you are not asked, reload the page and try again.",
   member_not_found: "The person on this ticket could not be found, so it stays a ticket.",
+  invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,
 }
 
@@ -39,5 +46,6 @@ export const TO_TICKET_PROBLEMS: Record<string, string> = {
   document_already_reversed: changed("invoice"),
   refund_document_mismatch: changed("invoice"),
   switch_admin_only: "Only an administrator can switch an invoice that was sent. Ask one to do it.",
+  invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,
 }

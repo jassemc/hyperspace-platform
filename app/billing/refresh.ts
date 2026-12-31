@@ -13,7 +13,7 @@ export function refreshMoney() {
 
 /** Everything that shows an invoice, a ticket or what is paid on them. */
 export function refreshBilling() {
-  for (const path of ["/today", "/reports", "/billing/invoices", "/billing/tickets", "/billing/payments", "/billing/charges"]) {
+  for (const path of ["/today", "/reports", "/billing/invoices", "/billing/tickets", "/billing/payments", "/billing/charges", "/booking/bookings"]) {
     revalidatePath(path)
   }
   revalidatePath("/billing/invoices/[id]", "page")

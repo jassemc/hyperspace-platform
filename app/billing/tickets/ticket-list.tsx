@@ -35,7 +35,7 @@ export function TicketList({
       serverSearch
       searchPlaceholder="Find a number or person"
       keepParams={["month", "from", "to"]}
-      emptyText={dates.includes(" to ") ? `No tickets from ${dates}.` : `No tickets in ${dates}.`}
+      emptyText={`No tickets for ${dates}.`}
       tools={<PeriodButton period={period} today={today} />}
       stacked
       framed

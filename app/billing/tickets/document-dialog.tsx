@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { referenceField, type RefundMethod } from "@/app/billing/invoices/payment-methods"
@@ -9,6 +9,7 @@ import { SelectField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import type { DocumentState } from "./actions"
+import { OUT_OF_DATE } from "./ticket-problems"
 
 type NewDocument = NonNullable<DocumentState["document"]>
 
@@ -48,11 +49,16 @@ export function DocumentDialog({
 }>) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
+  // Beside the state, which only counts once it is drawn: a second click can come before.
+  const saving = useRef(false)
+  const outOfDate = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [method, setMethod] = useState<RefundMethod>("cash")
   const [reference, setReference] = useState("")
 
   const submit = async () => {
+    if (saving.current) return
+    saving.current = true
     setPending(true)
     setError(null)
     const formData = new FormData()
@@ -62,6 +68,7 @@ export function DocumentDialog({
       if (method !== "cash" && reference) formData.set("reference", reference)
     }
     const result = await action({}, formData).catch((): DocumentState => ({ unsure: true }))
+    saving.current = false
     setPending(false)
 
     if (result.success && result.document) {
@@ -74,8 +81,17 @@ export function DocumentDialog({
       onClose()
       router.refresh()
     } else {
+      outOfDate.current ||= OUT_OF_DATE.includes(result.problemType ?? "")
       setError(problems[result.problemType ?? ""] ?? result.error ?? fallback)
     }
+  }
+
+  const close = () => {
+    // The answer decides what happens next, so it cannot be closed before.
+    if (saving.current) return
+    onClose()
+    // Only now: a list read again under the dialog could drop the row that holds it, and the message with it.
+    if (outOfDate.current) router.refresh()
   }
 
   return (
@@ -83,8 +99,7 @@ export function DocumentDialog({
       small
       title={title}
       description={description}
-      // The answer decides what happens next, so it cannot be closed before.
-      onClose={() => !pending && onClose()}
+      onClose={close}
       onSubmit={submit}
       aside={<SaveBlock label={save} pending={pending} error={error} />}
     >

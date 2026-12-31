@@ -28,15 +28,26 @@ export const canRecordRefund = (invoice: Money): boolean =>
 export const canVoid = ({ status, refunded }: Pick<InvoiceDto, "status" | "refunded">): boolean =>
   status === "sent" && !(refunded > 0)
 
+type Standing = Pick<InvoiceDto, "kind" | "status" | "totalTtc" | "replacedBy" | "takenBack">
+
+/** How a ticket stands of which something was taken back; null for any other document. */
+function takenBackTag({ kind, totalTtc, replacedBy, takenBack }: Standing): { label: string; tone: StatusTone } | null {
+  if (kind !== "ticket" || totalTtc < 0 || replacedBy || !(takenBack.total > 0)) return null
+  if (takenBack.waiting !== 0) return { label: "Refund waiting", tone: "waiting" }
+  return { label: takenBack.total >= totalTtc ? "Refunded" : "Partly refunded", tone: "good" }
+}
+
 /** The status in a word. The API calls a credit note given back in full "paid". */
-export function invoiceStatusLabel(invoice: Pick<InvoiceDto, "status" | "totalTtc" | "replacedBy">): string {
+export function invoiceStatusLabel(invoice: Standing): string {
   if (invoice.replacedBy) return "Replaced"
+  const takenBack = takenBackTag(invoice)
+  if (takenBack) return takenBack.label
   return isCreditNote(invoice) && invoice.status === "paid" ? "Refunded" : (INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status)
 }
 
 /** A replaced document is void for the API, but nothing went wrong: the sale is on the new one. */
-export const invoiceStatusTone = ({ status, replacedBy }: Pick<InvoiceDto, "status" | "replacedBy">): StatusTone =>
-  replacedBy ? "off" : (INVOICE_STATUS_TONES[status] ?? "off")
+export const invoiceStatusTone = (invoice: Standing): StatusTone =>
+  invoice.replacedBy ? "off" : (takenBackTag(invoice)?.tone ?? INVOICE_STATUS_TONES[invoice.status] ?? "off")
 
 /** What stands before the customer's name. */
 export function customerLabel(invoice: Pick<InvoiceDto, "kind" | "totalTtc">): string {
@@ -46,7 +57,7 @@ export function customerLabel(invoice: Pick<InvoiceDto, "kind" | "totalTtc">): s
 
 /** How an invoice stands, as its tag in a list. Only an invoice the customer pays can be overdue. */
 export function invoiceStatusTag(
-  invoice: Pick<InvoiceDto, "status" | "totalTtc" | "dueAt" | "replacedBy">,
+  invoice: Standing & Pick<InvoiceDto, "dueAt">,
   today: string,
 ): { label: string; tone: StatusTone } {
   if (invoice.totalTtc > 0 && dueWords(invoice, today).late) return { label: "Overdue", tone: "bad" }

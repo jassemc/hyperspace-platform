@@ -11,7 +11,7 @@ vi.mock("@/app/booking/bookings/lookups", () => ({ bookingLookups: vi.fn() }))
 
 it("finds invoices and tickets in one group that names both", async () => {
   vi.mocked(getListInvoices).mockResolvedValue({
-    results: [{ id: "t-1", kind: "ticket", number: "T-2027-0001", memberName: "Person One", totalTtc: 119, status: "paid", replacedBy: null }],
+    results: [{ id: "t-1", kind: "ticket", number: "T-2027-0001", memberName: "Person One", totalTtc: 119, status: "paid", replacedBy: null, takenBack: { total: 0, waiting: 0 } }],
   } as never)
   const groups = await searchAction("T-2027")
   expect(vi.mocked(getListInvoices).mock.calls[0][0]).not.toHaveProperty("kind")

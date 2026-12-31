@@ -9,7 +9,7 @@ import {
 } from "./invoice-actions"
 
 // Of a company, which never gets a ticket: the switch has tests of its own.
-const invoice = { kind: "invoice", companyId: "co-1", replacedBy: null, status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
+const invoice = { kind: "invoice", takenBack: { total: 0, waiting: 0 }, companyId: "co-1", replacedBy: null, status: "sent", totalTtc: 238, paid: 0, refunded: 0 } as const
 const creditNote = { ...invoice, totalTtc: -47.6 } as const
 const personal = { ...invoice, companyId: null } as const
 const ticket = { ...personal, kind: "ticket", status: "paid", totalTtc: 119, paid: 119 } as const
@@ -47,6 +47,13 @@ describe("what a ticket offers", () => {
     expect(invoiceActions({ ...ticket, totalTtc: -119, paid: 0, refunded: 119 }, "admin")).toEqual(["download"])
     const replacedBy = { id: "i-2", number: "HS-2027-0042", issuedAt: "2027-01-06" }
     expect(invoiceActions({ ...ticket, status: "void", paid: 0, replacedBy }, "admin")).toEqual(["download"])
+  })
+})
+
+describe("a document of which something was taken back", () => {
+  it.each([{ total: 119, waiting: 0 }, { total: 20, waiting: 0 }, { total: 119, waiting: 119 }])("is not refunded or switched again: %o", (takenBack) => {
+    expect(invoiceActions({ ...ticket, takenBack }, "admin")).toEqual(["download"])
+    expect(invoiceActions({ ...personal, takenBack }, "admin")).not.toContain("to-ticket")
   })
 })
 

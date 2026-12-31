@@ -107,6 +107,7 @@ describe("documentText", () => {
   it("says what is made and how it is paid", () => {
     expect(documentText("later", "cash")).toBe("Later")
     expect(documentText("invoice", "")).toBe("Invoice, not paid yet")
+    expect(documentText("invoice", null)).toBe("Invoice")
     expect(documentText("ticket", "virement")).toBe("Ticket, bank transfer")
   })
 })

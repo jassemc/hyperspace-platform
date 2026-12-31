@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { primaryLocation } from "@/lib/locations"
 import { checkIn, createInvoice, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import { sellPassAction } from "./actions"
 
@@ -46,6 +47,17 @@ describe("sellPassAction", () => {
   it("sells nothing on a ticket that is not paid", async () => {
     expect(await sellPassAction({}, form({ document: "ticket", method: "" }))).toMatchObject({ success: false, error: "Choose how it is paid." })
     expect(createMembership).not.toHaveBeenCalled()
+  })
+
+  it("sells nothing on a ticket paid by withholding", async () => {
+    expect(await sellPassAction({}, form({ document: "ticket", method: "withholding" }))).toMatchObject({ success: false, error: "Choose how it is paid." })
+    expect(createMembership).not.toHaveBeenCalled()
+  })
+
+  it("never loses a sold pass to the location, which is read before the sale", async () => {
+    vi.mocked(primaryLocation).mockResolvedValueOnce({ id: "l-1" } as never).mockRejectedValue(new Error("down"))
+    expect(await sellPassAction({}, form({ document: "ticket", method: "cash", checkIn: "on" }))).toEqual({ success: true })
+    expect(checkIn).toHaveBeenCalledExactlyOnceWith({ memberId: "m-1", locationId: "l-1" })
   })
 
   it("still checks them in when the ticket failed", async () => {

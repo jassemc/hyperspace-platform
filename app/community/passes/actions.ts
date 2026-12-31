@@ -6,11 +6,13 @@ import { refreshSale } from "@/app/billing/refresh"
 import { unfinishedBy, type Unfinished } from "@/app/billing/sale-steps"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
+import { DESK_METHODS } from "@/components/form/document"
 import { problem, text, textList, type ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
 import { primaryLocation } from "@/lib/locations"
+import { asEnum } from "@/lib/search-params"
 import { checkIn, createMembership } from "@/lib/service"
-import type { MembershipDto, PaymentMethod } from "@/lib/service/HsService"
+import type { LocationDto, MembershipDto, PaymentMethod } from "@/lib/service/HsService"
 
 export interface SaleState extends ActionState {
   /** Added for this sale, so a second try after a refusal does not add them again. */
@@ -33,19 +35,22 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
   let added = previous.added
   let memberId = text(formData, "memberId")
   let membership: MembershipDto
+  // Read before the sale: a failure after it would lose the pass that is sold.
+  let location: LocationDto | null
 
   try {
     if (!planId) return { ...previous, success: false, error: "Choose a pass." }
-    if (document === "ticket" && !method) return { ...previous, success: false, error: "Choose how it is paid." }
+    if (document === "ticket" && !asEnum(method, DESK_METHODS.map(({ value }) => value))) return { ...previous, success: false, error: "Choose how it is paid." }
     if (person) {
       added = await addPerson(person, added)
       memberId = added.memberId
     }
     if (!memberId) return { ...previous, success: false, error: "Choose who buys it." }
+    location = await primaryLocation()
     membership = (await createMembership({
       memberId,
       planId,
-      startsAt: businessToday((await primaryLocation())?.timezone),
+      startsAt: businessToday(location?.timezone),
       extraIds: [],
       wonOpportunityIds: textList(formData, "wonOpportunityIds"),
     })) as MembershipDto
@@ -56,7 +61,7 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
 
   const unfinished = await billSale({ memberId, membershipId: membership.id, document, method, reference: text(formData, "reference") })
   if (formData.has("checkIn")) {
-    await checkIn({ memberId, locationId: (await primaryLocation())?.id }).catch((error) =>
+    await checkIn({ memberId, locationId: location?.id }).catch((error) =>
       unfinished.push(unfinishedBy("check-in", error))
     )
   }

@@ -16,7 +16,7 @@ const invoice = {
   id: "i-1", kind: "invoice", number: "HS-2027-0042", memberId: "m-1", companyId: null, status: "sent",
   issuedAt: "2027-01-05", dueAt: "2027-02-04", createdAt: "2027-01-05T09:00:00Z",
   totalHt: 100, totalVat: 19, stampDuty: 1, totalTtc: 120, paid: 0, refunded: 0,
-  autoRenewal: false, replacedBy: null, replaces: null, charges: [line],
+  autoRenewal: false, takenBack: { total: 0, waiting: 0 }, replacedBy: null, replaces: null, charges: [line],
 } as unknown as InvoiceDto
 const ticket = { ...invoice, id: "t-1", kind: "ticket", number: "T-2027-0001", status: "paid", stampDuty: 0, totalTtc: 119, paid: 119 } as InvoiceDto
 
@@ -45,6 +45,23 @@ describe("the page of a ticket", () => {
     expect(html).not.toContain("Still to give back")
     expect(html).not.toContain("Refund this ticket")
     expect(html).not.toContain("Switch to invoice")
+  })
+})
+
+describe("a ticket of which something was taken back", () => {
+  it("says that the refund still has to be billed, and links to where that is done", async () => {
+    const html = await page({ ...ticket, takenBack: { total: 119, waiting: 119 } })
+    expect(html).toContain("Refund waiting")
+    expect(html).toContain("The refund still has to be billed.")
+    expect(html).toContain('href="/community/members/m-1?tab=invoices"')
+    expect(html).not.toContain("Refund this ticket")
+    expect(html).not.toContain("Switch to invoice")
+  })
+
+  it("asks for nothing more once it is billed", async () => {
+    const html = await page({ ...ticket, takenBack: { total: 20, waiting: 0 } })
+    expect(html).toContain("Partly refunded")
+    expect(html).not.toContain("still has to be billed")
   })
 })
 

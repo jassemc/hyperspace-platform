@@ -4,14 +4,19 @@ import { canRecordPayment, canRecordRefund, canVoid, isCreditNote } from "./cred
 
 export type InvoiceAction = "pay" | "refund" | "download" | "issue" | "discard" | "void" | "refund-ticket" | "to-invoice" | "to-ticket"
 
-type Standing = Pick<InvoiceDto, "kind" | "companyId" | "replacedBy" | "status" | "totalTtc" | "paid" | "refunded">
+type Standing = Pick<InvoiceDto, "kind" | "companyId" | "replacedBy" | "status" | "totalTtc" | "paid" | "refunded" | "takenBack">
+
+/** The API refuses to switch or refund a document once a line takes something of it back. */
+const untouched = ({ takenBack }: Standing): boolean => !(takenBack.total > 0)
 
 /**
  * A ticket is a person's and paid at once, so only an unpaid sale to one can become it.
  * It voids a sent invoice, which the API leaves to an administrator.
  */
-const canBecomeTicket = ({ status, companyId, totalTtc, paid }: Standing, role: StaffRole | null): boolean =>
-  !companyId && totalTtc > 0 && !(paid > 0) && (status === "draft" || (status === "sent" && role === "admin"))
+const canBecomeTicket = (invoice: Standing, role: StaffRole | null): boolean => {
+  const { status, companyId, totalTtc, paid } = invoice
+  return !companyId && totalTtc > 0 && !(paid > 0) && untouched(invoice) && (status === "draft" || (status === "sent" && role === "admin"))
+}
 
 /**
  * What can be done with an invoice or a ticket, for its menu in a list and for its own page.
@@ -21,7 +26,7 @@ const canBecomeTicket = ({ status, companyId, totalTtc, paid }: Standing, role: 
  */
 export function invoiceActions(invoice: Standing, role: StaffRole | null): InvoiceAction[] {
   if (invoice.kind === "ticket") {
-    const stands = invoice.status === "paid" && !invoice.replacedBy && !isCreditNote(invoice)
+    const stands = invoice.status === "paid" && !invoice.replacedBy && !isCreditNote(invoice) && untouched(invoice)
     return stands ? ["refund-ticket", "to-invoice", "download"] : ["download"]
   }
   const toTicket: InvoiceAction[] = canBecomeTicket(invoice, role) ? ["to-ticket"] : []

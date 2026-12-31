@@ -26,6 +26,7 @@ const PROBLEMS: Record<string, string> = {
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
   ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
   ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
+  refund_not_from_ticket: "A ticket only gives back what was paid on a ticket. Untick the other refunds, or make an invoice.",
   refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
 }
 
@@ -127,7 +128,6 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
             <SummarySection>
               <SummaryPrice
                 {...invoiceTotals(ticked, timbre ?? 0)}
-                totalLabel="To pay"
                 note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>

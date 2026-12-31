@@ -26,7 +26,7 @@ import { useSeats } from "@/app/booking/checkins/visit-hints"
 import { Notice } from "@/components/form/notice"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
-import { membershipCustomer, payerOf } from "./membership-customer"
+import { membershipPayer } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
 import { agreedAmount as amount, firstBill, membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
@@ -87,15 +87,8 @@ export function NewMembershipForm({
       })
     : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
-  const holder =
-    customer && membershipCustomer({ memberId: memberId || undefined, companyId: customer.kind === "company" ? customer.id : undefined, billTo })
-  const { memberId: payingMember, companyId: payingCompany } = holder ? payerOf(holder) : {}
-  const payer = payingMember
-    ? { id: payingMember, kind: "member" as const }
-    : payingCompany
-      ? { id: payingCompany, kind: "company" as const }
-      : null
-  const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? 0, later: true, unpaidAllowed: true })
+  const payer = membershipPayer({ customer, seatId, billTo })
+  const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? null, later: true, unpaidAllowed: true })
   const seats = useSeats(startsAt)
   const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"

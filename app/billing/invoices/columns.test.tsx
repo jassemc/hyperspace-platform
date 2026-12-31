@@ -8,7 +8,7 @@ vi.mock("./invoice-row-menu", () => ({ InvoiceRowMenu: () => null }))
 
 const ticket = {
   id: "t-1", kind: "ticket", number: "T-2027-0001", status: "paid", totalTtc: 119, paid: 119, refunded: 0,
-  issuedAt: "2027-01-05", dueAt: "2027-01-05", autoRenewal: false, replacedBy: null,
+  issuedAt: "2027-01-05", dueAt: "2027-01-05", autoRenewal: false, takenBack: { total: 0, waiting: 0 }, replacedBy: null,
 } as unknown as InvoiceDto
 
 /** One row, as the cells of the list show it. */

@@ -1,3 +1,4 @@
+import type { Customer } from "@/components/form/customer-picker"
 import type { CreateMembershipDto } from "@/lib/service/HsService"
 
 export type MembershipCustomer = Pick<CreateMembershipDto, "memberId" | "companyId" | "billTo">
@@ -23,3 +24,19 @@ export function membershipCustomer(chosen: {
 /** Whose name the bill is in: the person or the company, never both. */
 export const payerOf = ({ memberId, companyId, billTo }: MembershipCustomer): Pick<MembershipCustomer, "memberId" | "companyId"> =>
   billTo === "member" ? { memberId } : { companyId }
+
+/** Who pays, from the answers of the form: whether a ticket is offered follows them, not who uses it. */
+export function membershipPayer({
+  customer,
+  seatId,
+  billTo,
+}: {
+  customer: Pick<Customer, "id" | "kind"> | null
+  /** Who in the company uses it; empty is the whole company. */
+  seatId: string
+  billTo: "company" | "member"
+}): Pick<Customer, "id" | "kind"> | null {
+  if (!customer) return null
+  if (customer.kind === "company" && seatId && billTo === "member") return { id: seatId, kind: "member" }
+  return { id: customer.id, kind: customer.kind }
+}

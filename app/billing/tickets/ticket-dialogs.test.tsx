@@ -11,7 +11,7 @@ import { SwitchToTicketDialog } from "./switch-to-ticket-dialog"
 
 const { router, form } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
-  form: { submit: async () => {} },
+  form: { submit: async () => {}, close: () => {} },
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -19,8 +19,9 @@ vi.mock("./actions", () => ({ refundTicketAction: vi.fn(), ticketToInvoiceAction
 vi.mock("@/components/form/billing-defaults", () => ({ useStampDuty: vi.fn() }))
 // The real dialog needs a browser.
 vi.mock("@/components/form/form-dialog", () => ({
-  FormDialog: ({ title, description, aside, children, onSubmit }: Record<string, ReactNode> & { onSubmit: () => Promise<void> }) => {
+  FormDialog: ({ title, description, aside, children, onSubmit, onClose }: Record<string, ReactNode> & { onSubmit: () => Promise<void>; onClose: () => void }) => {
     form.submit = onSubmit
+    form.close = onClose
     return <>{title}{description}{children}{aside}</>
   },
 }))
@@ -116,10 +117,39 @@ describe("after the answer", () => {
   })
 
   it.each(DIALOGS)("keeps %s open after a refusal, as nothing was saved", async (_, dialog, action) => {
-    vi.mocked(action).mockResolvedValue({ success: false, unsure: false, problemType: "document_replaced" })
+    vi.mocked(action).mockResolvedValue({ success: false, unsure: false, problemType: "business_settings_incomplete" })
     await submit(dialog)
     expect(onClose).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
+    form.close()
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(router.refresh).not.toHaveBeenCalled()
+  })
+
+  it.each(["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket"])(
+    "keeps the message of %s open, and reads the page again as it closes",
+    async (problemType) => {
+      vi.mocked(invoiceToTicketAction).mockResolvedValue({ success: false, unsure: false, problemType })
+      await submit(DIALOGS[2][1])
+      expect(onClose).not.toHaveBeenCalled()
+      form.close()
+      expect(onClose).toHaveBeenCalledOnce()
+      expect(router.refresh).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each(DIALOGS)("does not close %s or send it twice while it saves", async (_, dialog, action) => {
+    let answer: (state: { success: boolean; problemType: string }) => void = () => {}
+    vi.mocked(action).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const saving = submit(dialog)
+    void form.submit()
+    form.close()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(action).toHaveBeenCalledOnce()
+    answer({ success: false, problemType: "business_settings_incomplete" })
+    await saving
+    form.close()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it.each(DIALOGS.slice(1))("opens the new document after %s", async (_, dialog, action) => {

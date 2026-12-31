@@ -2069,6 +2069,19 @@ export interface CreateChargeDto {
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
 
+export interface TakenBackDto {
+  /**
+   * Everything taken back, billed or not.
+   * @example 119
+   */
+  total: number;
+  /**
+   * The part of `total` that is on no document yet, or only on a draft.
+   * @example 0
+   */
+  waiting: number;
+}
+
 export interface InvoiceRefDto {
   /** @format uuid */
   id: string;
@@ -2160,6 +2173,11 @@ export interface InvoiceDto {
    * @example 0
    */
   refunded: number;
+  /**
+   * What later lines take back from this document: a refund, a cancelled booking, a deposit
+   * returned. Above 0, a switch and "refund this ticket" answer 409 `document_already_reversed`.
+   */
+  takenBack: TakenBackDto;
   /**
    * true when the automatic renewal of a membership made this invoice, as a draft for staff
    * to issue or discard; it stays true once issued.
@@ -2563,9 +2581,15 @@ export interface TicketReportDto {
   sales: TicketReportSumDto;
   /** The deposit lines of the tickets of the period. */
   deposits: TicketReportSumDto;
-  /** Part of `sales` that an invoice has since replaced, whenever it did; without deposits. */
+  /**
+   * Part of `sales` that an invoice has since replaced, whenever it did; without deposits.
+   * A ticket can be in this sum and in `replacedEarlierInvoice`.
+   */
   replacedByInvoice: TicketReportSumDto;
-  /** Part of `sales` whose tickets replaced an invoice of an earlier month; without deposits. */
+  /**
+   * Part of `sales` whose tickets replaced an invoice of an earlier month; without deposits.
+   * A ticket can be in this sum and in `replacedByInvoice`.
+   */
   replacedEarlierInvoice: TicketReportSumDto;
 }
 
@@ -8967,7 +8991,7 @@ export namespace Api {
   }
 
   /**
-   * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced.
+   * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced. Those of a cancelled booking are deleted with the uninvoiced lines that take them back: nothing was received, so nothing is given back.
    * @tags Billing
    * @name VoidInvoice
    * @summary Admin only (§5) — enforced by the roles list, not just permissions.
@@ -9202,7 +9226,7 @@ export namespace Api {
   }
 
   /**
-   * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) say what an invoice counts too, and are taken off `sales` to count that VAT once.
+   * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) each show sales that an invoice counts too. A ticket can be in both. The accountant decides in which month that VAT is declared.
    * @tags Billing
    * @name GetTicketReport
    * @summary Tickets of a period with their VAT (admin only)
@@ -9238,7 +9262,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+   * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
    * @tags Billing
    * @name CreateTicket
    * @summary Bill a person with a ticket (till receipt)
@@ -9299,7 +9323,7 @@ export namespace Api {
    * @response `200` `(InvoiceDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -14439,7 +14463,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced.
+     * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced. Those of a cancelled booking are deleted with the uninvoiced lines that take them back: nothing was received, so nothing is given back.
      *
      * @tags Billing
      * @name VoidInvoice
@@ -14631,7 +14655,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) say what an invoice counts too, and are taken off `sales` to count that VAT once.
+     * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) each show sales that an invoice counts too. A ticket can be in both. The accountant decides in which month that VAT is declared.
      *
      * @tags Billing
      * @name GetTicketReport
@@ -14657,7 +14681,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+     * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
      *
      * @tags Billing
      * @name CreateTicket
@@ -14725,7 +14749,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(InvoiceDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests

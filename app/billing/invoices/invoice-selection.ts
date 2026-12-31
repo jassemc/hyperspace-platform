@@ -21,24 +21,54 @@ export function invoiceTotals(charges: Amounts[], stampDuty: number) {
       { label: "VAT", amount: formatSum(vat) },
       ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : []),
     ],
-    total: formatSum(net + vat + timbre),
+    totalLabel: net + vat < 0 ? "To give back" : "To pay",
+    total: formatSum(Math.abs(net + vat + timbre)),
   }
 }
 
-const refundKinds = (charges: Pick<ChargeDto, "reversesKind">[]) => new Set(charges.flatMap(({ reversesKind }) => reversesKind ?? []))
+type Line = Amounts & Pick<ChargeDto, "reversesKind" | "description">
 
-/** The document these lines cannot go on: a refund follows the kind its sale was on. */
-export function unfitDocuments(charges: Pick<ChargeDto, "reversesKind">[]): SaleDocument[] {
+const refundKinds = (charges: Pick<ChargeDto, "reversesKind">[]) => new Set(charges.flatMap(({ reversesKind }) => reversesKind ?? []))
+const notOfTicket = <T extends Pick<ChargeDto, "reversesKind">>(charges: T[]) => charges.filter(({ reversesKind }) => reversesKind !== "ticket")
+
+/** The API's rule: a ticket never gives back more than its lines take back from tickets. */
+const paysTooMuchBack = (charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]) =>
+  totalOf(charges) < 0 && totalOf(notOfTicket(charges)) < 0
+
+/** The documents these lines cannot go on: a refund follows the kind its sale was on. */
+export function unfitDocuments(charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]): SaleDocument[] {
   const kinds = refundKinds(charges)
-  if (kinds.size !== 1) return []
-  return kinds.has("ticket") ? ["invoice"] : ["ticket"]
+  // Two kinds fit nowhere: `selectionProblem` says so.
+  if (kinds.size > 1) return []
+  const unfit: SaleDocument[] = []
+  if (kinds.has("ticket")) unfit.push("invoice")
+  if (kinds.has("invoice") || paysTooMuchBack(charges)) unfit.push("ticket")
+  return unfit
 }
 
-/** Why these lines fit on no document together, or null. */
-export function selectionProblem(charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]): string | null {
+/** Which lines to untick, and where they go instead. */
+function untick(charges: Line[], document: "a document" | "an invoice"): string {
+  const names = [...new Set(charges.map(({ description }) => `“${description}”`))]
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]
+  return names.length > 1
+    ? `Untick ${list} and bill them on ${document} of their own.`
+    : `Untick ${list} and bill it on ${document} of its own.`
+}
+
+/** Why these lines fit on no document together, and what to untick, or null. */
+export function selectionProblem(charges: Line[]): string | null {
   const kinds = refundKinds(charges)
-  if (kinds.size > 1) return "Bill these refunds separately: one belongs to a ticket, the other to an invoice."
-  return kinds.has("ticket") && totalOf(charges) === 0 ? "A ticket cannot be zero. Tick or untick a charge." : null
+  if (kinds.size > 1) {
+    return `These refunds cannot go on one document. ${untick(charges.filter(({ reversesKind }) => reversesKind === "invoice"), "an invoice")}`
+  }
+  if (!kinds.has("ticket")) return null
+  const others = notOfTicket(charges)
+  if (paysTooMuchBack(charges)) {
+    return `A ticket only gives back what was paid on a ticket. ${untick(others.filter(({ amountHt }) => amountHt < 0), "an invoice")}`
+  }
+  if (totalOf(charges) !== 0) return null
+  const sales = others.filter(({ amountHt }) => amountHt > 0)
+  return `A ticket cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
 }
 
 /** A discount is below zero too, but it takes nothing back. */

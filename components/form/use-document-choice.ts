@@ -18,8 +18,8 @@ export function useDocumentChoice({
 }: {
   /** Who pays, not who uses it. */
   payer: Pick<Customer, "id" | "kind"> | null
-  /** With VAT and without the timbre. */
-  total: number
+  /** With VAT and without the timbre. Null while nothing is chosen that has a price. */
+  total: number | null
   /** The form can leave the billing for another day. */
   later?: boolean
   /** Shown, but the lines cannot go on it. */
@@ -32,17 +32,21 @@ export function useDocumentChoice({
   if (answers !== kept) setAnswers(answers)
 
   const student = useIsStudent(payer?.kind === "member" ? payer.id : undefined)
-  const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total, later })
+  const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total: total ?? 0, later })
   const fitting = offered.filter((document) => !disabled.includes(document))
   const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered, student)
 
+  // An invoice over nothing takes no money, so nothing is asked about it.
+  const free = total !== null && Math.round(total * 1000) === 0
+
   return {
     document,
-    paidBy: methodFor(answers.method, document, unpaidAllowed),
+    paidBy: free ? null : methodFor(answers.method, document, unpaidAllowed),
     choice: {
       offered,
       disabled,
       unpaidAllowed,
+      payTicketOnly: free,
       value: document,
       onChange: (picked: SaleDocument) => setAnswers({ ...answers, picked }),
       method: answers.method,

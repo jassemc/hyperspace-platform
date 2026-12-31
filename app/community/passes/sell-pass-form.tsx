@@ -4,7 +4,7 @@ import { useState } from "react"
 import { FullNow, useSeats } from "@/app/booking/checkins/visit-hints"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { AnsweredLeads, HasPlanAlready } from "@/app/community/memberships/buyer-records"
-import { invoiceTotals } from "@/app/billing/invoices/invoice-selection"
+import { invoiceTotals, totalOf } from "@/app/billing/invoices/invoice-selection"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
@@ -49,7 +49,7 @@ export function SellPassForm({
   const charges = pass ? passCharges(pass) : []
   const { document, choice } = useDocumentChoice({
     payer: buyer,
-    total: charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0),
+    total: pass ? totalOf(charges) : null,
     unpaidAllowed: true,
   })
   const timbre = document === "ticket" ? 0 : stampDuty
@@ -106,7 +106,6 @@ export function SellPassForm({
             <SummarySection>
               <SummaryPrice
                 {...invoiceTotals(charges, timbre ?? 0)}
-                totalLabel="To pay"
                 note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
