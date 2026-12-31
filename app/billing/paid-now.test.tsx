@@ -35,6 +35,19 @@ vi.mock("@/app/community/memberships/use-plan-picker", () => ({
     picker: { placeholder: "", chosen: null, onChoose: () => {}, onClear: () => {}, term: "", onTermChange: () => {}, options: [], message: null },
   }),
 }))
+// The price is the server's answer: here what it gives for the plan above.
+vi.mock("@/app/community/memberships/use-quote", () => ({
+  useMembershipQuote: () => ({
+    quote: {
+      planName: plan.name, discount: null, lines: [{ kind: "plan_fee", description: plan.name, amountHt: 100, vatRate: 19, vat: 19, discountCode: null }],
+      cycleListHt: 100, cycleDiscountHt: 0, cycleNetHt: 100, cycleVat: 19, cycleTtc: 119,
+      depositHt: 0, depositTtc: 0, setupFeeHt: 0, setupFeeTtc: 0,
+      dueAtCreationHt: 100, dueAtCreationVat: 19, dueAtCreationTtc: 119, stampDuty: 1,
+    },
+    error: null,
+    settled: true,
+  }),
+}))
 // The real dialog needs a browser. Only its summary is drawn: on a phone the questions can be on another tab.
 vi.mock("@/components/form/form-dialog", () => ({
   FormDialog: ({ aside, onClose }: { aside: ReactNode; onClose: () => void }) => {

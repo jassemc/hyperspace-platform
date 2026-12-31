@@ -11,7 +11,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { businessToday, formatSum, formatTtc } from "@/lib/format"
+import { businessToday } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
@@ -20,6 +20,7 @@ import { openEnd, runs } from "../memberships/membership-dates"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
+import { quotePrice } from "@/app/community/memberships/quote-price"
 import { useConversionQuote } from "./use-conversion-quote"
 
 type CodeMode = "keep" | "offer" | "drop" | "replace"
@@ -92,21 +93,9 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     onClose,
   })
 
-  const withVat = (kinds: (kind: string) => boolean) =>
-    (quote?.lines ?? []).filter(({ kind }) => kinds(kind)).reduce((sum, { amountHt, vatRate }) => sum + amountHt + Math.round(amountHt * vatRate * 10) / 1000, 0)
-  const isOnce = (kind: string) => kind === "deposit" || kind === "setup_fee"
-  const fees = quote?.lines.filter(({ kind }) => kind === "plan_fee") ?? []
   const asked = opportunity.requestedExtras ?? []
-  const vat = withVat((kind) => !isOnce(kind)) - (quote?.cycleNetHt ?? 0)
-  const lines = quote
-    ? [
-        ...fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (asked[index - 1]?.name ?? "Extra"), amount: formatSum(amountHt) })),
-        ...(quote.discount ? [{ label: `Discount ${quote.discount.code}`, amount: formatSum(quote.cycleDiscountHt) }] : []),
-        ...(vat !== 0 ? [{ label: "VAT", amount: formatSum(vat) }] : []),
-        ...(quote.depositHt > 0 ? [{ label: "Deposit", amount: formatTtc(withVat((kind) => kind === "deposit")) }] : []),
-        ...(quote.setupFeeHt > 0 ? [{ label: "Setup fee", amount: formatTtc(withVat((kind) => kind === "setup_fee")) }] : []),
-      ]
-    : []
+  const price = quote ? quotePrice(quote, asked.map(({ name }) => name)) : null
+  const lines = price ? [...price.lines, ...price.once] : []
 
   const codes: Choice<CodeMode>[] = [
     ...(theirCode ? [{ value: "keep" as const, label: theirCode, detail: "The code they gave" }] : []),
@@ -238,7 +227,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
           {quote ? (
             <SummarySection>
               <div className={settled && !quoteError ? undefined : "opacity-50"}>
-                <SummaryPrice lines={lines} totalLabel="First payment" total={formatSum(withVat(() => true))} />
+                <SummaryPrice lines={lines} totalLabel="First payment" total={price?.first ?? ""} />
               </div>
               {!settled && <p className="mt-1 text-sm text-muted-foreground">Working out the price…</p>}
             </SummarySection>
