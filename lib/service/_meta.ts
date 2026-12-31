@@ -863,6 +863,19 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "quoteDocument",
+      path: "/api/v1/invoices/quote",
+      functionName: "quoteDocument",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "QuoteDocumentDto" },
+      responseType: "(DocumentQuoteDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "issueInvoice",
       path: "/api/v1/invoices/${id}/issue",
       functionName: "issueInvoice",

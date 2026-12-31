@@ -101,6 +101,7 @@ import type {
   PublicListPlansParams,
   PublicListResourcesParams,
   PublicResourceAvailabilityParams,
+  QuoteDocumentDto,
   QuoteMembershipDto,
   RefundTicketDto,
   RelocateAssignmentDto,
@@ -395,6 +396,10 @@ export async function getInvoice(id: string, params?: RequestParams) {
 
 export async function deleteDraftInvoice(id: string, params?: RequestParams) {
   return hsService.api.deleteDraftInvoice(id, params);
+}
+
+export async function quoteDocument(data: QuoteDocumentDto, params?: RequestParams) {
+  return hsService.api.quoteDocument(data, params);
 }
 
 export async function issueInvoice(id: string, params?: RequestParams) {

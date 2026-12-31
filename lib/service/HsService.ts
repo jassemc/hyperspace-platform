@@ -2246,6 +2246,34 @@ export interface CreateInvoiceDto {
   draft?: boolean;
 }
 
+export interface DocumentQuoteDto {
+  /** @example 2 */
+  lineCount: number;
+  /** @example 320 */
+  totalHt: number;
+  /**
+   * Rounded line by line, then added up.
+   * @example 60.8
+   */
+  totalVat: number;
+  /**
+   * 0 on a ticket, and when there is nothing to pay.
+   * @example 1
+   */
+  stampDuty: number;
+  /**
+   * With VAT and the timbre; negative when money goes back.
+   * @example 381.8
+   */
+  totalTtc: number;
+}
+
+export interface QuoteDocumentDto {
+  chargeIds: Array<string>;
+  /** A ticket never carries the timbre. */
+  kind: InvoiceKind;
+}
+
 /** How the whole ticket is paid; `withholding` is not a way to pay a ticket. */
 export type RefundMethod = "cash" | "virement" | "card" | "check";
 
@@ -9665,6 +9693,30 @@ export namespace Api {
   }
 
   /**
+   * @description What a document for these charges would come to: the sum before VAT, the VAT rounded line by line, the timbre and the total. A ticket has no timbre, and neither has a document with nothing to pay. Nothing is written, and whether the lines may go on one document is only checked when it is made.
+   * @tags Billing
+   * @name QuoteDocument
+   * @summary Price chosen charges as an invoice or a ticket (dry-run)
+   * @request POST:/api/v1/invoices/quote
+   * @secure
+   * @response `200` `(DocumentQuoteDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DocumentQuoteDto`
+   */
+  export namespace QuoteDocument {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = QuoteDocumentDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = DocumentQuoteDto;
+  }
+
+  /**
    * @description Draws the sequential number, stamps today as the issue date and re-freezes the totals, with the timbre, from the charges as they stand now. Both parties are copied, and the invoice becomes immutable.
    * @tags Billing
    * @name IssueInvoice
@@ -15625,6 +15677,34 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/invoices/${id}`,
         method: "DELETE",
         secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description What a document for these charges would come to: the sum before VAT, the VAT rounded line by line, the timbre and the total. A ticket has no timbre, and neither has a document with nothing to pay. Nothing is written, and whether the lines may go on one document is only checked when it is made.
+     *
+     * @tags Billing
+     * @name QuoteDocument
+     * @summary Price chosen charges as an invoice or a ticket (dry-run)
+     * @request POST:/api/v1/invoices/quote
+     * @secure
+     * @response `200` `(DocumentQuoteDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DocumentQuoteDto`
+     */
+    quoteDocument: (data: QuoteDocumentDto, params: RequestParams = {}) =>
+      this.http.request<DocumentQuoteDto, ResponseErrorDto | DocumentQuoteDto>({
+        path: `/api/v1/invoices/quote`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
         ...params,
       }),
 
