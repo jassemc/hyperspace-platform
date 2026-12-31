@@ -1,7 +1,10 @@
 import type { ChargeDto } from "@/lib/service/HsService"
 import { formatSum } from "@/lib/format"
 
-/** What the invoice will come to. Like the API, it gets a timbre only when there is something to pay. */
+/**
+ * What the document will come to. Like the API, an invoice gets a timbre only when
+ * there is something to pay. A ticket never has one: give it a `stampDuty` of 0.
+ */
 export function invoiceTotals(charges: Pick<ChargeDto, "amountHt" | "vat">[], stampDuty: number) {
   const net = charges.reduce((sum, { amountHt }) => sum + amountHt, 0)
   const vat = charges.reduce((sum, charge) => sum + charge.vat, 0)

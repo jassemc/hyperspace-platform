@@ -1,0 +1,80 @@
+"use client"
+
+import { DESK_METHODS, methodFor, type DeskMethod, type SaleDocument } from "./document"
+import { Choices, SelectField, TextField, type Choice } from "./fields"
+
+const DOCUMENTS: Record<SaleDocument, Choice<SaleDocument>> = {
+  later: { value: "later", label: "Later" },
+  invoice: { value: "invoice", label: "Invoice" },
+  ticket: { value: "ticket", label: "Ticket (till receipt)" },
+}
+
+/**
+ * Invoice or ticket, and how it is paid. Posts `document`, `method` and
+ * `reference`. `value` has to be one of `offered`: `currentDocument` sees to it.
+ */
+export function DocumentChoice({
+  offered,
+  value,
+  onChange,
+  method,
+  onMethodChange,
+  reference,
+  onReferenceChange,
+  unpaidAllowed = false,
+}: Readonly<{
+  offered: SaleDocument[]
+  value: SaleDocument
+  onChange: (document: SaleDocument) => void
+  method: DeskMethod
+  onMethodChange: (method: DeskMethod) => void
+  reference: string
+  onReferenceChange: (reference: string) => void
+  /** An invoice can stay open. */
+  unpaidAllowed?: boolean
+}>) {
+  const paidBy = methodFor(method, value, unpaidAllowed)
+
+  return (
+    <>
+      {offered.length > 1 ? (
+        <Choices
+          label="Document"
+          name="document"
+          value={value}
+          onChange={onChange}
+          options={offered.map((document) => DOCUMENTS[document])}
+          className={offered.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}
+        />
+      ) : (
+        <input type="hidden" name="document" value={value} />
+      )}
+
+      {value !== "later" && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <SelectField
+            name="method"
+            label="Paid by"
+            value={paidBy}
+            onChange={(event) => onMethodChange(event.target.value as DeskMethod)}
+            hint={paidBy ? "The whole amount, now." : "The invoice stays open."}
+          >
+            {DESK_METHODS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+            {value === "invoice" && unpaidAllowed && <option value="">Not paid yet</option>}
+          </SelectField>
+          {paidBy !== "" && paidBy !== "cash" && (
+            <TextField
+              name="reference"
+              label="Reference"
+              hint="The number of the transfer or the receipt."
+              value={reference}
+              onChange={(event) => onReferenceChange(event.target.value)}
+            />
+          )}
+        </div>
+      )}
+    </>
+  )
+}

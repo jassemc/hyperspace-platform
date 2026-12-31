@@ -19,6 +19,12 @@ describe("invoiceTotals", () => {
     expect(totals.total).toBe("1,191 TND")
     expect(totals.lines).toContainEqual({ label: "Timbre fiscal", amount: "1 TND" })
   })
+  it("has no timbre line for a ticket, which passes 0", () => {
+    const totals = invoiceTotals([{ amountHt: 100, vat: 19 }], 0)
+    expect(totals.lines.map(({ label }) => label)).toEqual(["1 charge", "VAT"])
+    expect(totals.total).toBe("119 TND")
+  })
+
   it("leaves the timbre off when there is nothing to pay", () => {
     const totals = invoiceTotals([{ amountHt: 10, vat: 1.9 }, { amountHt: -10, vat: -1.9 }], 1)
     expect(totals.total).toBe("0 TND")

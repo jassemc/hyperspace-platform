@@ -876,6 +876,19 @@ const meta = {
     {
       namespace: "api",
       method: "POST",
+      usage: "invoiceToTicket",
+      path: "/api/v1/invoices/${id}/to-ticket",
+      functionName: "invoiceToTicket",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "InvoiceToTicketDto" },
+      responseType: "(InvoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
       usage: "recordPayment",
       path: "/api/v1/invoices/${id}/payments",
       functionName: "recordPayment",
@@ -936,6 +949,58 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(WithholdingReportDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getTicketReport",
+      path: "/api/v1/tickets/report",
+      functionName: "getTicketReport",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "GetTicketReportParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(TicketReportDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "createTicket",
+      path: "/api/v1/tickets",
+      functionName: "createTicket",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CreateTicketDto" },
+      responseType: "(InvoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "refundTicket",
+      path: "/api/v1/tickets/${id}/refund",
+      functionName: "refundTicket",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "RefundTicketDto" },
+      responseType: "(InvoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "ticketToInvoice",
+      path: "/api/v1/tickets/${id}/to-invoice",
+      functionName: "ticketToInvoice",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "TicketToInvoiceDto" },
+      responseType: "(InvoiceDto)",
     },
 
     {
