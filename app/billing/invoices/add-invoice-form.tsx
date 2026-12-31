@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
+import { paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -27,6 +28,7 @@ const PROBLEMS: Record<string, string> = {
   ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
   ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
   refund_not_from_ticket: "A ticket only gives back what was paid on a ticket. Untick the other refunds, or make an invoice.",
+  refund_lines_incomplete: "What a booking gives back goes on one ticket. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
   refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
 }
 
@@ -97,24 +99,25 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
   const total = totalOf(ticked)
-  const { document, choice } = useDocumentChoice({ payer: customer, total, disabled: unfitDocuments(ticked) })
+  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total, disabled: unfitDocuments(ticked) })
   const isTicket = document === "ticket"
   const timbre = isTicket ? 0 : stampDuty
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
-    if (!customer) return "Choose a customer to see what they have not been invoiced for."
+    if (!customer) return "Choose a customer to see what is not billed yet."
     if (!open) return "Loading their charges…"
     if (!open.charges) return "Their charges could not be loaded. Choose the customer again to retry."
-    if (charges.length === 0) return "Everything is invoiced already. There is nothing to put on an invoice."
-    if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Invoice these, then come back for the rest.`
+    if (charges.length === 0) return "Everything is billed already. There is nothing to put on an invoice or a ticket."
+    if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Bill these, then come back for the rest.`
     return null
   }
 
   return (
     <FormDialog
       title={isTicket ? "New ticket" : "New invoice"}
-      onClose={onClose}
+      // Closed while it saves, nobody would hear that a paid ticket failed.
+      onClose={() => !pending && onClose()}
       onSubmit={save}
       aside={
         <>
@@ -128,6 +131,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
             <SummarySection>
               <SummaryPrice
                 {...invoiceTotals(ticked, timbre ?? 0)}
+                paid={isTicket ? paidNowText(document, paidBy, total < 0) : null}
                 note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
@@ -135,7 +139,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           <SaveBlock
             label={isTicket ? "Create ticket" : "Create invoice"}
             pending={pending}
-            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked)}
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document, waiting: charges })}
             error={error}
           />
         </>
@@ -151,7 +155,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
 
       <div role="group" aria-labelledby="invoice-charges">
         <div className="flex min-h-11 items-center justify-between gap-4">
-          <p id="invoice-charges" className="text-lg font-bold">Not invoiced yet</p>
+          <p id="invoice-charges" className="text-lg font-bold">Not billed yet</p>
           {charges.length > 1 && (
             <Button
               type="button"

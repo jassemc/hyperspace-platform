@@ -1,3 +1,5 @@
+import { companyPath } from "@/app/community/companies/[id]/company-route"
+import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { Customer } from "@/components/form/customer-picker"
 import type { CreateMembershipDto } from "@/lib/service/HsService"
 
@@ -24,6 +26,10 @@ export function membershipCustomer(chosen: {
 /** Whose name the bill is in: the person or the company, never both. */
 export const payerOf = ({ memberId, companyId, billTo }: MembershipCustomer): Pick<MembershipCustomer, "memberId" | "companyId"> =>
   billTo === "member" ? { memberId } : { companyId }
+
+/** Where the documents of who pays are, and what is left to bill can be billed. */
+export const payerInvoicesPath = ({ memberId, companyId }: Pick<MembershipCustomer, "memberId" | "companyId">): string =>
+  memberId ? memberPath(memberId, "invoices") : companyPath(companyId ?? "", "invoices")
 
 /** Who pays, from the answers of the form: whether a ticket is offered follows them, not who uses it. */
 export function membershipPayer({

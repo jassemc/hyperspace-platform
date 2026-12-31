@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { membershipCustomer, membershipPayer, payerOf } from "./membership-customer"
+import { membershipCustomer, membershipPayer, payerInvoicesPath, payerOf } from "./membership-customer"
 
 describe("membershipCustomer", () => {
   it("keeps the company of a company's own membership and makes up no member", () => {
@@ -48,5 +48,12 @@ describe("membershipPayer", () => {
   })
   it("is nobody before a customer is chosen", () => {
     expect(membershipPayer({ customer: null, seatId: "", billTo: "company" })).toBeNull()
+  })
+})
+
+describe("payerInvoicesPath", () => {
+  it("opens the invoices of who pays", () => {
+    expect(payerInvoicesPath({ memberId: "m-1" })).toBe("/community/members/m-1?tab=invoices")
+    expect(payerInvoicesPath({ companyId: "co-1" })).toBe("/community/companies/co-1?tab=invoices")
   })
 })

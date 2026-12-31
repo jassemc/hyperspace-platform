@@ -126,7 +126,7 @@ describe("after the answer", () => {
     expect(router.refresh).not.toHaveBeenCalled()
   })
 
-  it.each(["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket"])(
+  it.each(["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket", "invoice_has_payments", "invoice_not_found"])(
     "keeps the message of %s open, and reads the page again as it closes",
     async (problemType) => {
       vi.mocked(invoiceToTicketAction).mockResolvedValue({ success: false, unsure: false, problemType })

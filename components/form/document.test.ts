@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { answersFor, currentDocument, documentsFor, documentText, methodFor, startAnswers, startDocument, withMethod } from "./document"
+import { answersFor, currentDocument, documentsFor, documentText, methodFor, paidNowText, startAnswers, startDocument, withMethod } from "./document"
 
 describe("documentsFor", () => {
   it("offers a person everything", () => {
@@ -109,5 +109,20 @@ describe("documentText", () => {
     expect(documentText("invoice", "")).toBe("Invoice, not paid yet")
     expect(documentText("invoice", null)).toBe("Invoice")
     expect(documentText("ticket", "virement")).toBe("Ticket, bank transfer")
+  })
+})
+
+describe("paidNowText", () => {
+  it("says what is made and that the money is recorded at once", () => {
+    expect(paidNowText("ticket", "cash")).toBe("Ticket, cash. Recorded as paid now.")
+    expect(paidNowText("invoice", "virement")).toBe("Invoice, bank transfer. Recorded as paid now.")
+  })
+  it("says given back for a refund", () => {
+    expect(paidNowText("ticket", "cash", true)).toBe("Ticket, cash. Recorded as given back now.")
+  })
+  it("says nothing when no money is recorded", () => {
+    expect(paidNowText("later", "cash")).toBeNull()
+    expect(paidNowText("invoice", "")).toBeNull()
+    expect(paidNowText("invoice", null)).toBeNull()
   })
 })

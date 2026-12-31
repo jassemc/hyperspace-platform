@@ -92,9 +92,16 @@ describe("createMembershipAction", () => {
     vi.mocked(createTicket).mockRejectedValue(new HttpError("x", 422, { type: "x", detail: "Not possible." }))
     expect(await createMembershipAction({}, form({ ...PERSON, document: "ticket", method: "cash" }))).toEqual({
       success: false,
-      made: { membershipId: "ms-1", unfinished: [{ step: "ticket", reason: "Not possible." }] },
+      made: { memberId: "m-1", unfinished: [{ step: "ticket", reason: "Not possible." }] },
     })
     expect(revalidatePath).toHaveBeenCalledWith("/community/memberships")
+  })
+
+  it("names the company when it pays, as its page has what is left", async () => {
+    vi.mocked(createInvoice).mockRejectedValue(new HttpError("x", 422, { type: "x", detail: "Not possible." }))
+    const { made } = await createMembershipAction({}, form({ ...SEAT, billTo: "company", document: "invoice", method: "cash" }))
+    expect(made).toMatchObject({ companyId: "co-1", unfinished: [{ step: "invoice" }] })
+    expect(made?.memberId).toBeUndefined()
   })
 
   it.each([new Error("timeout"), new HttpError("x", 502, { type: "x", detail: "x" })])("says to look first when no clear answer came back: %s", async (error) => {

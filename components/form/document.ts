@@ -71,3 +71,7 @@ export function documentText(document: SaleDocument, paidBy: DeskMethod | null):
   const paid = DESK_METHODS.find(({ value }) => value === paidBy)?.label.toLowerCase() ?? "not paid yet"
   return `${document === "ticket" ? "Ticket" : "Invoice"}, ${paid}`
 }
+
+/** Said beside the total when saving records the money, e.g. "Ticket, cash. Recorded as paid now." Null when it does not. */
+export const paidNowText = (document: SaleDocument, paidBy: DeskMethod | null, refund = false): string | null =>
+  document === "later" || !paidBy ? null : `${documentText(document, paidBy)}. Recorded as ${refund ? "given back" : "paid"} now.`

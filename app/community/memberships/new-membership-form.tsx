@@ -6,7 +6,7 @@ import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { documentText } from "@/components/form/document"
+import { documentText, paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
@@ -19,14 +19,13 @@ import { useFormSave } from "@/components/form/use-form-save"
 import { businessToday } from "@/lib/format"
 import { getListMembers } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
-import { membershipPath } from "./[id]/membership-route"
 import { createMembershipAction, type CreatedMembershipState } from "./actions"
 import { fullForPlan } from "@/app/booking/checkins/seats"
 import { useSeats } from "@/app/booking/checkins/visit-hints"
 import { Notice } from "@/components/form/notice"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
-import { membershipPayer } from "./membership-customer"
+import { membershipPayer, payerInvoicesPath } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
 import { agreedAmount as amount, firstBill, membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
@@ -264,7 +263,7 @@ export function NewMembershipForm({
         title="Membership created, but not finished"
         description="Do not create it again. Do what is left by hand."
         unfinished={made.unfinished}
-        link={{ href: membershipPath(made.membershipId), label: "Open the membership" }}
+        link={{ href: payerInvoicesPath(made), label: "Open their invoices" }}
         onClose={onClose}
       />
     )
@@ -312,6 +311,7 @@ export function NewMembershipForm({
             <SummarySection>
               <SummaryPrice
                 {...firstBill(price, { document, paidBy, stampDuty: stampDuty ?? 0 })}
+                paid={paidNowText(document, paidBy)}
                 note={document === "invoice" && stampDuty === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>

@@ -4,7 +4,7 @@ const SETTINGS =
 const GONE = "This document no longer exists. Reload the list."
 
 /** Refusals that prove the page behind is out of date. */
-export const OUT_OF_DATE = ["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket"]
+export const OUT_OF_DATE = ["document_replaced", "document_already_reversed", "invoice_already_void", "already_a_ticket", "invoice_has_payments", "invoice_not_found"]
 
 /** Met after a booking on it was moved or cancelled, or after an earlier refund. */
 const changed = (document: "ticket" | "invoice") =>
@@ -45,6 +45,8 @@ export const TO_TICKET_PROBLEMS: Record<string, string> = {
   booking_not_billable: "A booking on this invoice is cancelled or not confirmed yet, so it cannot go on a ticket. Look at the booking first.",
   document_already_reversed: changed("invoice"),
   refund_document_mismatch: changed("invoice"),
+  refund_lines_incomplete:
+    "A line of the same booking is missing here, and what a booking gives back goes on one ticket. Discard this draft, then bill all lines of the booking on one ticket.",
   switch_admin_only: "Only an administrator can switch an invoice that was sent. Ask one to do it.",
   invoice_not_found: GONE,
   business_settings_incomplete: SETTINGS,

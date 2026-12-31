@@ -11,8 +11,8 @@ export function cancelText(
   if (new Date(startsAt) > now) return `${label} will be released and the slot freed for others.`
   if (isFree || status === "pending") return `${label} has already started. Nothing was charged for it.`
   return (
-    `${label} has already started. Its price is removed, or taken off a later invoice if it was ` +
-    "invoiced, and credits it used go back to the customer. If the customer did not come, mark it as a " +
+    `${label} has already started. Its price is removed, or taken off a later invoice or ticket if it ` +
+    "was billed, and credits it used go back to the customer. If the customer did not come, mark it as a " +
     "no-show instead: that keeps the price."
   )
 }

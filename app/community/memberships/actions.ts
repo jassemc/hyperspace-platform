@@ -82,7 +82,7 @@ export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[
 
 export interface CreatedMembershipState extends ActionState {
   /** The membership is made although its billing failed: creating it again would charge twice. */
-  made?: { membershipId: string; unfinished: Unfinished[] }
+  made?: ReturnType<typeof payerOf> & { unfinished: Unfinished[] }
 }
 
 export async function createMembershipAction(
@@ -128,7 +128,7 @@ export async function createMembershipAction(
     const unfinished = await billSale({ ...payer, membershipId, document, method, reference: text(formData, "reference") })
     revalidate()
     if (document !== "later") refreshBilling()
-    return unfinished.length === 0 ? { success: true } : { success: false, made: { membershipId, unfinished } }
+    return unfinished.length === 0 ? { success: true } : { success: false, made: { ...payer, unfinished } }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
     return { ...problem(error, "Failed to create membership"), ...(mayBeSaved(error) && { error: unsure }) }

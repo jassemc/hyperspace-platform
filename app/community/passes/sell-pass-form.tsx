@@ -8,6 +8,7 @@ import { invoiceTotals, totalOf } from "@/app/billing/invoices/invoice-selection
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
+import { paidNowText } from "@/components/form/document"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -47,7 +48,7 @@ export function SellPassForm({
   const stampDuty = useStampDuty()
   const memberId = buyer?.kind === "member" ? buyer.id : undefined
   const charges = pass ? passCharges(pass) : []
-  const { document, choice } = useDocumentChoice({
+  const { document, paidBy, choice } = useDocumentChoice({
     payer: buyer,
     total: pass ? totalOf(charges) : null,
     unpaidAllowed: true,
@@ -75,7 +76,7 @@ export function SellPassForm({
         title={`${pass?.name ?? "Pass"} sold, but not finished`}
         description="Do not sell it again. Do what is left by hand."
         unfinished={sold.unfinished}
-        link={{ href: memberPath(sold.memberId), label: "Open their page" }}
+        link={{ href: memberPath(sold.memberId, "invoices"), label: "Open their invoices" }}
         onClose={onClose}
       />
     )
@@ -106,6 +107,7 @@ export function SellPassForm({
             <SummarySection>
               <SummaryPrice
                 {...invoiceTotals(charges, timbre ?? 0)}
+                paid={paidNowText(document, paidBy)}
                 note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>

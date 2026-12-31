@@ -95,6 +95,35 @@ describe("a refund that is not known to come from a ticket", () => {
   })
 })
 
+describe("what a booking gives back goes on one ticket", () => {
+  const refund = { ...ticketRefund, bookingId: "b-1" }
+  const discount = charge({ description: "Discount, taken back", kind: "discount", amountHt: 10, vat: 1.9, reversesKind: "ticket", bookingId: "b-1" })
+  const waiting = [
+    refund,
+    discount,
+    charge({ description: "Deposit, taken back", amountHt: -5, vat: -0.95, reversesKind: "invoice", bookingId: "b-1" }),
+    charge({ description: "New price", bookingId: "b-1" }),
+    { ...ticketRefund, description: "Another booking", bookingId: "b-2" },
+    { ...ticketRefund, description: "No booking" },
+  ]
+
+  it("names the line that was unticked, whichever it is", () => {
+    expect(selectionProblem([refund], { document: "ticket", waiting })).toBe(
+      "What a booking gives back goes on one ticket. Tick “Discount, taken back” too.",
+    )
+    expect(selectionProblem([discount], { document: "ticket", waiting })).toContain("Tick “Room, taken back” too.")
+  })
+  it("asks for no credit note line, new sale or other booking", () => {
+    expect(selectionProblem([refund, discount], { document: "ticket", waiting })).toBeNull()
+  })
+  it("asks for nothing beside an ordinary line of the booking", () => {
+    expect(selectionProblem([charge({ bookingId: "b-1" })], { document: "ticket", waiting })).toBeNull()
+  })
+  it("asks for nothing on an invoice", () => {
+    expect(selectionProblem([refund], { document: "invoice", waiting })).toBeNull()
+  })
+})
+
 describe("tickCharge", () => {
   const list = [
     charge({ id: "sale", bookingId: "b-1" }),
