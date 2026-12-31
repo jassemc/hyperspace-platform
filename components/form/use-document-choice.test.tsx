@@ -4,8 +4,7 @@ import { DocumentChoice } from "./document-choice"
 import { useDocumentChoice } from "./use-document-choice"
 
 type Asked = Parameters<typeof useDocumentChoice>[0]
-const PERSON = { id: "m-1", kind: "member" } as const
-const COMPANY = { id: "co-1", kind: "company" } as const
+const PERSON = { id: "m-1" }
 
 function Form({ asked }: { asked: Asked }) {
   const { document, paidBy, choice } = useDocumentChoice(asked)
@@ -14,7 +13,7 @@ function Form({ asked }: { asked: Asked }) {
 const draw = (asked: Asked) => renderToStaticMarkup(<Form asked={asked} />)
 
 describe("useDocumentChoice", () => {
-  it("offers every person a ticket and leaves the choice to staff", () => {
+  it("offers a ticket and leaves the choice to staff", () => {
     const html = draw({ payer: PERSON, total: 100, later: true })
     expect(html).toContain("Now: later")
     expect(html).toContain('value="ticket"')
@@ -27,10 +26,8 @@ describe("useDocumentChoice", () => {
     expect(html).not.toContain('value="ticket"')
   })
 
-  it("offers a company that pays no ticket", () => {
-    const html = draw({ payer: COMPANY, total: 100, later: true })
-    expect(html).toContain("Now: later")
-    expect(html).not.toContain('value="ticket"')
+  it("offers a ticket before a customer and a price are chosen", () => {
+    expect(draw({ payer: null, total: null, later: true })).toContain('value="ticket"')
   })
 
   it("asks for no payment of an invoice over nothing", () => {

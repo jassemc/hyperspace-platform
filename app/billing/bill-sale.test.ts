@@ -44,6 +44,12 @@ describe("billSale", () => {
       expect(recordPayment).not.toHaveBeenCalled()
     })
 
+    it("makes one for a company too", async () => {
+      expect(await billSale({ companyId: "co-1", membershipId: "ms-1", document: "ticket", method: "cash" })).toEqual([])
+      expect(createTicket).toHaveBeenCalledExactlyOnceWith({ companyId: "co-1", chargeIds: ["c-1", "c-2"], method: "cash" })
+      expect(createInvoice).not.toHaveBeenCalled()
+    })
+
     it("asks to look first when no clear answer came back", async () => {
       vi.mocked(createTicket).mockRejectedValue(new Error("timeout"))
       expect(await billSale({ ...SALE, document: "ticket", method: "cash" })).toEqual([{ step: "ticket", reason: UNCLEAR }])
@@ -64,7 +70,6 @@ describe("billSale", () => {
     it.each([
       ["nobody said how it was paid", { ...SALE }],
       ["tax was withheld", { ...SALE, method: "withholding" as const }],
-      ["a company buys", { companyId: "co-1", membershipId: "ms-1", method: "cash" as const }],
     ])("is not sent when %s", async (_, sale) => {
       expect(await billSale({ ...sale, document: "ticket" })).toMatchObject([{ step: "ticket" }])
       nothingBilled()

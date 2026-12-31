@@ -36,10 +36,10 @@ export async function billSale({
     if (chargeIds.length === 0) return []
 
     if (document === "ticket") {
-      if (!memberId || !method || method === "withholding") {
-        return [{ step: "ticket", reason: "A ticket is for a person who pays all of it now." }]
+      if (!method || method === "withholding") {
+        return [{ step: "ticket", reason: "A ticket is paid in full at once, so choose how it is paid." }]
       }
-      await createTicket({ memberId, chargeIds, method, reference })
+      await createTicket({ memberId, companyId, chargeIds, method, reference })
       return []
     }
 

@@ -4,18 +4,18 @@ import { canRecordPayment, canRecordRefund, canVoid, isCreditNote } from "./cred
 
 export type InvoiceAction = "pay" | "refund" | "download" | "issue" | "discard" | "void" | "refund-ticket" | "to-invoice" | "to-ticket"
 
-type Standing = Pick<InvoiceDto, "kind" | "companyId" | "replacedBy" | "status" | "totalTtc" | "paid" | "refunded" | "takenBack">
+type Standing = Pick<InvoiceDto, "kind" | "replacedBy" | "status" | "totalTtc" | "paid" | "refunded" | "takenBack">
 
 /** The API refuses to switch or refund a document once a line takes something of it back. */
 const untouched = ({ takenBack }: Standing): boolean => !(takenBack.total > 0)
 
 /**
- * A ticket is a person's and paid at once, so only an unpaid sale to one can become it.
+ * A ticket is paid at once, so only an unpaid sale can become it.
  * It voids a sent invoice, which the API leaves to an administrator.
  */
 const canBecomeTicket = (invoice: Standing, role: StaffRole | null): boolean => {
-  const { status, companyId, totalTtc, paid } = invoice
-  return !companyId && totalTtc > 0 && !(paid > 0) && untouched(invoice) && (status === "draft" || (status === "sent" && role === "admin"))
+  const { status, totalTtc, paid } = invoice
+  return totalTtc > 0 && !(paid > 0) && untouched(invoice) && (status === "draft" || (status === "sent" && role === "admin"))
 }
 
 /**

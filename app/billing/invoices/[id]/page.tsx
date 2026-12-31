@@ -6,7 +6,7 @@ import { ArrowLeft, Download } from "lucide-react"
 
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from "@/lib/service/HsService"
-import { memberPath } from "@/app/community/members/[id]/member-route"
+import { payerInvoicesPath } from "@/app/community/memberships/membership-customer"
 import { apiString } from "@/lib/api-value"
 import { currentRole } from "@/lib/auth/role"
 import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
@@ -122,10 +122,10 @@ export default async function InvoicePage({
                                 {customerLabel(invoice)} {billedTo}
                             </p>
                             {replacedBy && <OtherDocument words="Replaced by" document={replacedBy} />}
-                            {refundWaits && memberId && (
+                            {refundWaits && (
                                 <p className="pt-1 text-sm">
                                     The refund still has to be billed. Use New invoice under{" "}
-                                    <Link href={memberPath(memberId, "invoices")} prefetch={false} className="font-semibold underline underline-offset-4">
+                                    <Link href={payerInvoicesPath({ memberId: memberId ?? undefined, companyId: companyId ?? undefined })} prefetch={false} className="font-semibold underline underline-offset-4">
                                         their invoices
                                     </Link>
                                     .
