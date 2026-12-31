@@ -3,7 +3,7 @@ import type { BookingDto } from "@/lib/service/HsService"
 import { askedCode, bookingValue, discountName, usedDiscount } from "./booking-value"
 
 const discount = { discountId: "d1", code: "TEN", percentOff: 10, amountOffHt: null }
-// Not what a 10 % discount gives: the figures shown have to be the API's.
+// Not what a 10% discount gives: the figures shown have to be the API's.
 const value = { roomListHt: 120, discountHt: -30, roomHt: 90, extrasHt: 15, extrasTtc: 17.85, totalHt: 105 }
 const booking = (over: Partial<BookingDto> = {}) =>
   bookingValue({ status: "confirmed", isFree: false, priceHt: 90, roomListHt: 120, discount, extras: [], value, ...over } as BookingDto)

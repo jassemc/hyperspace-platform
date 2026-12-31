@@ -83,7 +83,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   const what = forPlans ? (count === 1 ? "plan" : "plans") : count === 1 ? "room price" : "room prices"
   const amount = free
     ? Number(freeCount) > 0 && formatDiscountValue({ freeCount: Number(freeCount), freeUnit })
-    : Number(off) > 0 && (valueType === "percent" ? `${Number(off)} %` : formatHt(Number(off)))
+    : Number(off) > 0 && (valueType === "percent" ? `${Number(off)}%` : formatHt(Number(off)))
   const cycles = lasts === "one" ? 1 : lasts === "some" ? Number(bills) || null : null
   const lasting = free ? lastsWords({ freeCount: 1 }) : (lasts !== "some" || cycles) && lastsWords({ durationCycles: cycles })
   const typeName = (id: string) => types.items?.find((type) => type.id === id)?.name

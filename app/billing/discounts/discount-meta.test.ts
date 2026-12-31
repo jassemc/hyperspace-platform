@@ -47,7 +47,7 @@ describe("formatDiscountValue", () => {
     expect(formatDiscountValue({ freeCount: 10, freeUnit: "day" })).toBe("10 free days")
   })
   it("keeps the words for a percent", () => {
-    expect(formatDiscountValue({ percentOff: 20, freeCount: null, freeUnit: null })).toBe("20 %")
+    expect(formatDiscountValue({ percentOff: 20, freeCount: null, freeUnit: null })).toBe("20%")
   })
 })
 

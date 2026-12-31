@@ -76,7 +76,7 @@ function BookingForm({
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
   const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
   // Said beside the price when a larger one wins.
-  const [discountCode, setDiscountCode] = useState<string>()
+  const [discountCode, setDiscountCode] = useState(editingBooking?.discount?.code)
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))

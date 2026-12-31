@@ -4,7 +4,7 @@ import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
 
 export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount" | "freeUnit">): string {
   if (d.freeCount && d.freeUnit) return `${d.freeCount} free ${d.freeUnit}${d.freeCount === 1 ? "" : "s"}`
-  if (d.percentOff !== null && d.percentOff !== undefined) return `${d.percentOff} %`
+  if (d.percentOff !== null && d.percentOff !== undefined) return `${d.percentOff}%`
   if (d.amountOffHt !== null && d.amountOffHt !== undefined) return `${formatPriceHt(d.amountOffHt)} off`
   return "—"
 }

@@ -23,7 +23,7 @@ export function bookingPrice(booking: BookingDto): {
   if (extras.length > 0 || discount) {
     lines.push(creditCovered ? "Room paid with credits" : `Room ${formatPriceHt(value.roomListHt)} HT`)
     if (discount && value.discountHt !== 0) {
-      const percent = discount.percentOff ? ` (${discount.percentOff} %)` : ""
+      const percent = discount.percentOff ? ` (${discount.percentOff}%)` : ""
       lines.push(`${discount.name}${percent}: −${formatPriceHt(-value.discountHt)} HT`)
     }
   }

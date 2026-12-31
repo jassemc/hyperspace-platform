@@ -43,7 +43,7 @@ describe("bookingPrice", () => {
   it("says what the room costs without its extras, which have their own list", () => {
     const discount = { code: "TEN", percentOff: 10, amountOffHt: null } as BookingDto["discount"]
     const price = bookingPrice(booking({ priceHt: 108, roomListHt: 120, discount, extras: [catering], value: cost({ discountHt: -12, roomHt: 108, extrasHt: 15, extrasTtc: 17.85, totalHt: 123 }) }))
-    expect(price).toEqual({ price: "123 TND", estimate: false, lines: ["Room 120 TND HT", "TEN (10 %): −12 TND HT"] })
+    expect(price).toEqual({ price: "123 TND", estimate: false, lines: ["Room 120 TND HT", "TEN (10%): −12 TND HT"] })
   })
 
   it("names a discount of the membership that staff did not choose", () => {
