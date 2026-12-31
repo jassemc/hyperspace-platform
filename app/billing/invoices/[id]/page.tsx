@@ -8,7 +8,7 @@ import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from
 import { payerInvoicesPath } from "@/app/community/memberships/membership-customer"
 import { apiString } from "@/lib/api-value"
 import { currentRole } from "@/lib/auth/role"
-import { formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
+import { businessToday, formatDate, formatPriceHt, formatSum, formatVatRate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import {
     Table,
@@ -18,7 +18,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { customerLabel, invoiceStatusLabel, invoiceStatusTone, isCreditNote, owedBack } from "../credit-note"
+import { customerLabel, invoiceStatusTag, isCreditNote, owedBack } from "../credit-note"
 import { autoRenewalTag, invoiceActions, invoiceTitle } from "../invoice-actions"
 import { InvoiceRowMenu } from "../invoice-row-menu"
 import { leftToPay } from "../left-to-pay"
@@ -75,6 +75,7 @@ export default async function InvoicePage({
     const role = await currentRole()
     const offered = invoiceActions(invoice, role)
     const renewalTag = autoRenewalTag(invoice)
+    const status = invoiceStatusTag(invoice, businessToday())
 
     return (
         <div className="w-full py-6">
@@ -111,9 +112,7 @@ export default async function InvoicePage({
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                             {renewalTag && <StatusTag tone="plain">{renewalTag}</StatusTag>}
-                            <StatusTag tone={invoiceStatusTone(invoice)}>
-                                {invoiceStatusLabel(invoice)}
-                            </StatusTag>
+                            <StatusTag tone={status.tone}>{status.label}</StatusTag>
                         </div>
                     </div>
 

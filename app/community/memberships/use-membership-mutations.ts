@@ -50,6 +50,7 @@ function messageFor(result: ActionState, fallback: string): string {
     case "membership_end_reached": return "This membership has reached its end date and cannot be renewed."
     case "plan_change_not_due": return "A change is planned for the next renewal, so it cannot be renewed before that day."
     case "membership_cancelled": return "A cancelled membership cannot be renewed."
+    case "membership_paused": return "This membership is paused. Resume it before you renew."
     case "membership_not_pausable": return "Only an active membership can be paused."
     case "pause_outside_membership": return "The pause must fall inside the membership's term."
     case "pause_end_before_start": return "It cannot run again before the pause starts. Choose a later day."

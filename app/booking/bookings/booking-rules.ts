@@ -27,6 +27,12 @@ export function cancelWords(status: BookingDto["status"]) {
 /** The message after an answer. "This booking" reads well in a question, not here. */
 export const doneText = (title: string | null | undefined, done: string) => `${title || "Booking"} ${done}`
 
+/** What to know before a request is confirmed whose time has begun; null while it is still to come. */
+export function confirmWarning({ startsAt, endsAt }: Pick<BookingDto, "startsAt" | "endsAt">, now: Date = new Date()): string | null {
+  if (new Date(startsAt) > now) return null
+  return new Date(endsAt) > now ? "This time has already started." : "This time is already over. Confirm only if they came."
+}
+
 /** Whether an edit really changes the extras. Sent unchanged they count as a change, which a closed booking refuses. */
 export function extrasChanged(booked: string[], picked: string[]): boolean {
   const next = new Set(picked)
@@ -35,7 +41,7 @@ export function extrasChanged(booked: string[], picked: string[]): boolean {
 
 export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "arrival" | "credits"
 
-const PROBLEMS: Record<string, string> = {
+export const PROBLEMS: Record<string, string> = {
   no_show_requires_staff: "Only staff can flag a no-show.",
   no_show_before_start: "A booking can only be flagged as a no-show after its start time.",
   booking_conflict: "Another booking has the room at this time. Move one of the two, or decline this one.",

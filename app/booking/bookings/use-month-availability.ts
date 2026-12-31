@@ -5,6 +5,7 @@ import { MAX_RANGE_MS } from "@/components/booking/calendar/types"
 import { toAvailability, type Availability } from "@/lib/availability"
 import { getResourceAvailability } from "@/lib/service"
 import { wallClockToUtcMs } from "@/lib/slots"
+import { availabilityOf, wholeMonth } from "./open-times"
 
 export const monthOf = (date: string) => date.slice(0, 7)
 
@@ -67,11 +68,14 @@ export function useMonthAvailability({
     getResourceAvailability({ id: resourceId, from, to, excludeBookingId })
       .then((data) => {
         if (cancelled) return
-        setAvailability(toAvailability(data))
+        const loaded = toAvailability(data)
+        setAvailability({ ...loaded, days: wholeMonth(loaded.days, month) })
       })
       .catch((error) => {
         if (cancelled) return
         console.error("Failed to load availability", error)
+        // What was loaded before can be wrong by now, and would stop a good time.
+        setAvailability(null)
         setFailed(true)
       })
       .finally(() => {
@@ -82,5 +86,5 @@ export function useMonthAvailability({
     }
   }, [resourceId, month, timeZone, excludeBookingId, reloadOn])
 
-  return { availability, loading, failed }
+  return { availability: availabilityOf(availability, resourceId), loading, failed }
 }

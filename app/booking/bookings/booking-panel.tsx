@@ -18,6 +18,7 @@ import { bookedExtras, bookingPrice } from "./booking-price"
 import { creditsLeft } from "./credit-question"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS, BOOKING_STATUS_TONES } from "./booking-status"
 import { bookingDuration, bookingWhen } from "./booking-when"
+import { HoldLapsed } from "./hold-lapsed"
 
 export const customerOf = (booking: BookingDto) =>
   booking.member?.fullName ?? booking.company?.name ?? "No customer"
@@ -215,6 +216,9 @@ export function BookingPanel({
             {typed?.company && `, for ${typed.company}`}
           </PanelNote>
           <PanelNote>{formatDateTime(booking.createdAt, timeZone)}</PanelNote>
+          <PanelNote>
+            <HoldLapsed booking={booking} />
+          </PanelNote>
         </PanelRow>
         {booking.guests.length > 0 && (
           <PanelText label={`Guests (${booking.guests.length})`}>{booking.guests.join("\n")}</PanelText>

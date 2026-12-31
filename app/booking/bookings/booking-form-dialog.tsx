@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CustomerPicker } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
-import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
+import { newPersonGap } from "@/components/form/new-person"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
 import { wallClockToUtcMs } from "@/lib/slots"
@@ -14,6 +14,7 @@ import { seedCustomer, seedSlot, type BookingPrefill } from "./booking-form-seed
 import { BookingMoreFields } from "./booking-more-fields"
 import { FreeBooking, type FreeReasonChoice } from "./free-booking"
 import { CreditQuestionDialog } from "./credit-question-dialog"
+import { blockingProblem, BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
 import { pastQuestion } from "./booking-rules"
@@ -40,17 +41,8 @@ interface BookingFormDialogProps {
   timeZone: string
 }
 
-const PROBLEMS: Record<string, string> = {
-  booking_conflict: "That time was just taken. Pick another time or another room.",
-  room_blocked: "The room is blocked at this time. Pick another time, or remove the block on the card of the room.",
-  member_email_taken: EMAIL_TAKEN,
-  booking_already_cancelled: "This booking was cancelled in the meantime. Reload to see how it stands now.",
-  // A new time, extras or discount together with a no-show mark, or after one.
-  booking_not_reschedulable: "The time, extras and discount of a no-show cannot be changed. Its title and notes can.",
-}
-
 function messageFor(state: ActionState, fallback: string): string {
-  return (state.problemType && PROBLEMS[state.problemType]) || state.error || fallback
+  return (state.problemType && BOOKING_FORM_PROBLEMS[state.problemType]) || state.error || fallback
 }
 
 /** New and edited bookings. Mount it only while open: it starts from its props once. */
@@ -71,7 +63,7 @@ function BookingForm({
   const { save, pending, error, state } = useFormSave<ActionState>({
     action: editing ? updateBookingAction : createBookingAction,
     done: editing ? "Booking saved" : "Booking created",
-    problems: PROBLEMS,
+    problems: BOOKING_FORM_PROBLEMS,
     fallback: "The booking could not be saved.",
     onClose,
   })
@@ -80,6 +72,7 @@ function BookingForm({
   const [resourceId, setResourceId] = useState(editingBooking?.resourceId ?? prefill?.resourceId ?? "")
   const [customer, setCustomer] = useState(() => seedCustomer(editingBooking, prefill, members, companies))
   const [slot, setSlot] = useState<SlotDraft | null>(() => seedSlot(editingBooking, prefill, timeZone))
+  const [timeWrong, setTimeWrong] = useState<string | null>(null)
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
   const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
   const [title, setTitle] = useState(editingBooking?.title ?? "")
@@ -110,7 +103,8 @@ function BookingForm({
   const [answer, setAnswer] = useState<{ asked: string; result: ActionState } | null>(null)
   const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null }) ?? newPersonGap(customer?.person)
   const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), discountId])
-  const asked = editing || missing ? null : choices
+  // Nothing to price at a time the form already marks wrong.
+  const asked = editing || missing || timeWrong ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
   const refusal = savedWith === choices ? error : null
@@ -135,7 +129,7 @@ function BookingForm({
   }, [asked, check])
 
   const priceCheck = (): PriceCheck | null => {
-    if (editing) return null
+    if (editing || timeWrong) return null
     if (!asked) return { state: "idle" }
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
@@ -196,7 +190,7 @@ function BookingForm({
           customer={customer?.title ?? null}
           when={when()}
           price={priceCheck()}
-          missing={missing ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
+          missing={missing ?? blockingProblem(timeWrong, { editing, timesChanged }) ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
           error={refusal}
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
@@ -265,6 +259,7 @@ function BookingForm({
         onChange={setSlot}
         excludeBookingId={editingBooking?.id}
         reloadOn={state}
+        onProblem={setTimeWrong}
       />
 
       <BookingExtras

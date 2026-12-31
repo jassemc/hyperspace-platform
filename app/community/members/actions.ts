@@ -14,6 +14,7 @@ import type {
   UpdateMemberDto,
 } from "@/lib/service/HsService"
 import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
+import { memberGap } from "./member-gap"
 import { MEMBER_ROUTE_PATTERN } from "./[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 
@@ -65,6 +66,9 @@ export async function createMemberAction(
   try {
     const companyId = text(formData, "companyId")
     const payload = parseMemberPayload(formData)
+
+    const gap = memberGap({ fullName: payload.fullName ?? "", phone: payload.phone ?? "", email: payload.email ?? "" }, true)
+    if (gap) return { success: false, error: gap }
 
     const roleError = roleWithoutCompany(payload, companyId)
     if (roleError) return roleError
