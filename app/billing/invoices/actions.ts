@@ -21,7 +21,7 @@ async function createPaidTicket(payer: Pick<CreateTicketDto, "memberId" | "compa
   if (!method) return { success: false, error: "Choose how it is paid." }
 
   try {
-    await createTicket({ ...payer, chargeIds, method, reference: text(formData, "reference") })
+    await createTicket({ ...payer, chargeIds, method, reference: text(formData, "reference"), expectedTotalTtc: num(formData, "expectedTotalTtc") })
     refreshBilling()
     return { success: true, ticket: true }
   } catch (error) {

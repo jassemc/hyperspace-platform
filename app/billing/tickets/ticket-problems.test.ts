@@ -13,6 +13,10 @@ describe.each(Object.entries(CODES))("the refusals of %s", (_, [problems, codes]
   })
 })
 
+it("names the lines a draft is missing as the list of charges marks them", () => {
+  expect(TO_TICKET_PROBLEMS.refund_lines_incomplete).toContain("Refund, goes on a receipt")
+})
+
 describe("something was already given back or changed", () => {
   it.each(["document_already_reversed", "refund_document_mismatch"])("says for %s that the document stays what it is", (code) => {
     expect(TO_INVOICE_PROBLEMS[code]).toMatch(/already given back or changed.*stays a receipt/)

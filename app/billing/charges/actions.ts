@@ -1,13 +1,19 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
+import { refreshBilling } from "@/app/billing/refresh"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { num, problem, text, type ActionState } from "@/lib/action-state"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
-import { createCharge } from "@/lib/service"
+import { num, problem, text, textOrNull, type ActionState } from "@/lib/action-state"
+import { createCharge, deleteCharge, updateCharge } from "@/lib/service"
 import type { CreateChargeDto } from "@/lib/service/HsService"
 import { CREATABLE_CHARGE_KINDS, type CreatableChargeKind } from "./charge-meta"
+
+function refreshCharges() {
+  refreshBilling()
+  // Member and company status consider charges.
+  revalidateTag(STATS_CACHE_TAGS.members)
+  revalidateTag(STATS_CACHE_TAGS.companies)
+}
 
 export async function createChargeAction(
   prevState: ActionState,
@@ -38,16 +44,39 @@ export async function createChargeAction(
     }
 
     await createCharge(data)
-    revalidatePath("/billing/charges")
-    revalidatePath("/billing/invoices")
-    revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-    revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-    // Member and company status consider charges.
-    revalidateTag("stats:members")
-    revalidateTag("stats:companies")
-    revalidateTag(STATS_CACHE_TAGS.charges)
+    refreshCharges()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to create charge")
+  }
+}
+
+/** The customer stays: a charge typed for the wrong one is deleted and added again. */
+export async function updateChargeAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "The charge could not be saved. Reload and try again." }
+
+    await updateCharge(id, {
+      kind: text(formData, "kind") as CreatableChargeKind | undefined,
+      description: text(formData, "description"),
+      amountHt: num(formData, "amountHt"),
+      vatRate: num(formData, "vatRate"),
+      accountingCode: textOrNull(formData, "accountingCode"),
+    })
+    refreshCharges()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "The charge could not be saved.")
+  }
+}
+
+export async function deleteChargeAction(id: string): Promise<ActionState> {
+  try {
+    await deleteCharge(id)
+    refreshCharges()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Could not delete the charge. Reload the page and try again.")
   }
 }

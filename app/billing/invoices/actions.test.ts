@@ -183,3 +183,11 @@ describe("createInvoiceAction with a ticket", () => {
     expect(recordPayment).not.toHaveBeenCalled()
   })
 })
+
+describe("a receipt from the form", () => {
+  it("sends the total that was on the screen, so another one is refused", async () => {
+    vi.mocked(createTicket).mockResolvedValue({} as never)
+    await createInvoiceAction({}, form({ memberId: "m1", chargeIds: "c1", document: "ticket", method: "cash", expectedTotalTtc: "-47.6" }))
+    expect(createTicket).toHaveBeenLastCalledWith(expect.objectContaining({ expectedTotalTtc: -47.6 }))
+  })
+})

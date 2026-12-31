@@ -784,6 +784,32 @@ const meta = {
 
     {
       namespace: "api",
+      method: "PATCH",
+      usage: "updateCharge",
+      path: "/api/v1/charges/${id}",
+      functionName: "updateCharge",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdateChargeDto" },
+      responseType: "(ChargeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "DELETE",
+      usage: "deleteCharge",
+      path: "/api/v1/charges/${id}",
+      functionName: "deleteCharge",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "void",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "listInvoices",
       path: "/api/v1/invoices",
@@ -975,6 +1001,32 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(WithholdingReportDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PATCH",
+      usage: "updatePayment",
+      path: "/api/v1/payments/${id}",
+      functionName: "updatePayment",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdatePaymentDto" },
+      responseType: "(PaymentDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "DELETE",
+      usage: "deletePayment",
+      path: "/api/v1/payments/${id}",
+      functionName: "deletePayment",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "void",
     },
 
     {

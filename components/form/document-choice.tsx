@@ -10,6 +10,12 @@ const DOCUMENTS: Record<SaleDocument, Choice<SaleDocument>> = {
   ticket: { value: "ticket", label: "Receipt" },
 }
 
+/** Why a document is greyed out. */
+function refundsElsewhere(document: SaleDocument, disabled: SaleDocument[]): string {
+  if (disabled.length > 1) return "Not possible: the ticked refunds go on different documents"
+  return `Not possible: the ticked refunds go on a ${document === "ticket" ? "credit note" : "receipt"}`
+}
+
 /**
  * Invoice or ticket, and how it is paid. Posts `document`, `method` and
  * `reference`. `value` has to be one of `offered`: `currentDocument` sees to it.
@@ -56,7 +62,7 @@ export function DocumentChoice({
           value={value}
           onChange={onChange}
           options={offered.map((document) =>
-            disabled.includes(document) ? { ...DOCUMENTS[document], disabled: true, detail: "Not for these refunds" } : DOCUMENTS[document]
+            disabled.includes(document) ? { ...DOCUMENTS[document], disabled: true, detail: refundsElsewhere(document, disabled) } : DOCUMENTS[document]
           )}
           className={offered.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}
         />

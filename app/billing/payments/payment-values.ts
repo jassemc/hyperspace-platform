@@ -36,6 +36,10 @@ export function paymentPeriodText(range: DateRange, today: string): { name: stri
   return { name, when: name.includes(" to ") ? `from ${name}` : `in ${name}` }
 }
 
+/** The payments of one document. The list shows today unless told, so this names the days they can be on: tax withheld can be dated before the invoice. */
+export const documentPaymentsPath = (number: string, createdAt: string, today: string): string =>
+  `/billing/payments?${new URLSearchParams({ name: number, from: `${Number(createdAt.slice(0, 4)) - 1}-01-01`, to: today })}`
+
 /** Money given back counts against the money that came in. */
 export const signedAmount = ({ kind, amount }: Pick<PaymentListItemDto, "kind" | "amount">): number =>
   kind === "refund" ? -amount : amount

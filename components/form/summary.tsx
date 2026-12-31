@@ -69,6 +69,7 @@ export function SaveBlock({
   pendingLabel = "Saving…",
   missing = null,
   onRetry,
+  missingTone = "quiet",
   error,
 }: Readonly<{
   label: string
@@ -78,6 +79,8 @@ export function SaveBlock({
   missing?: string | null
   /** Set when `missing` is a failure that may pass. */
   onRetry?: () => void
+  /** Strong where it says what to change, not only what is still empty. */
+  missingTone?: "quiet" | "strong"
   error: string | null
 }>) {
   const block = useRef<HTMLDivElement>(null)
@@ -107,7 +110,7 @@ export function SaveBlock({
           {error}
         </p>
       )}
-      {missing && <p className="mb-2 text-sm text-muted-foreground">{missing}</p>}
+      {missing && <p className={cn("mb-2 text-sm", missingTone === "strong" ? "font-medium text-foreground" : "text-muted-foreground")}>{missing}</p>}
       {missing && onRetry && (
         <Button type="button" variant="outline" size="touch" className="mb-2 w-full" onClick={onRetry}>
           Try again

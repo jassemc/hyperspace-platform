@@ -16,6 +16,7 @@ vi.mock("@/components/record/record-menu", () => ({
 }))
 vi.mock("@/components/ui/dropdown-menu", () => ({ DropdownMenuItem: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
 vi.mock("@/app/billing/tickets/actions", () => ({}))
+vi.mock("@/components/form/customer-search", () => ({}))
 
 const line = { id: "c-1", kind: "plan_fee", description: "Day pass", amountHt: 100, vatRate: 19, vat: 19 }
 const invoice = {
@@ -55,11 +56,11 @@ describe("the page of a ticket", () => {
 })
 
 describe("a ticket of which something was taken back", () => {
-  it("says that the refund still has to be billed, and links to where that is done", async () => {
+  it("says that the refund goes on a receipt, and offers to make it", async () => {
     const html = await page({ ...ticket, takenBack: { total: 119, waiting: 119 } })
     expect(html).toContain("Refund waiting")
-    expect(html).toContain("The refund still has to be billed.")
-    expect(html).toContain('href="/community/members/m-1?tab=invoices"')
+    expect(html).toContain("The refund still has to be given back on a receipt.")
+    expect(html).toMatch(/<button[^>]*>.*New receipt<\/button>/)
     expect(html).not.toContain("Refund this receipt")
     expect(html).not.toContain("Switch to invoice")
   })
@@ -67,7 +68,8 @@ describe("a ticket of which something was taken back", () => {
   it("asks for nothing more once it is billed", async () => {
     const html = await page({ ...ticket, takenBack: { total: 20, waiting: 0 } })
     expect(html).toContain("Partly refunded")
-    expect(html).not.toContain("still has to be billed")
+    expect(html).not.toContain("still has to be given back")
+    expect(html).not.toContain("New receipt")
   })
 })
 
@@ -128,5 +130,30 @@ describe("the page of an invoice", () => {
     expect(await page(invoice)).toContain("Switch to receipt")
     vi.mocked(currentRole).mockResolvedValue("staff")
     expect(await page({ ...invoice, number: null, status: "draft" })).toContain("Switch to receipt")
+  })
+})
+
+describe("the money of an invoice", () => {
+  const removed = {
+    id: "x-1", action: "removed", kind: "payment", amount: 60, method: "cash", reference: null, paidAt: "2027-01-06T10:00:00Z",
+    correctedAt: "2027-01-08T10:00:00Z", recordedBy: null, correctedBy: { id: "u-1", email: "staff@hscowork.com" },
+  } as const
+
+  it("links to its payments, over all the days they can be on", async () => {
+    const html = await page({ ...invoice, paid: 50 })
+    expect(html).toMatch(/<a[^>]*href="\/billing\/payments\?name=HS-2027-0042&amp;from=2026-01-01&amp;to=\d{4}-\d\d-\d\d"[^>]*>See its payments<\/a>/)
+    expect(await page(invoice)).not.toContain("See its payments")
+  })
+
+  it("lists what was corrected, with the old values and by whom", async () => {
+    const html = await page({ ...invoice, paymentCorrections: [removed, { ...removed, id: "x-2", action: "changed", amount: 119, correctedBy: null }] })
+    expect(html).toContain("Corrected payments")
+    expect(html).toContain("60 TND, cash, 6 Jan 2027: removed by staff on 8 Jan 2027")
+    expect(html).toContain("119 TND, cash, 6 Jan 2027: changed on 8 Jan 2027")
+  })
+
+  it("calls them refunds on a credit note, and says nothing when nothing was corrected", async () => {
+    expect(await page({ ...invoice, totalTtc: -119, paymentCorrections: [{ ...removed, kind: "refund" }] })).toContain("Corrected refunds")
+    expect(await page({ ...invoice, paymentCorrections: [] })).not.toContain("Corrected")
   })
 })
