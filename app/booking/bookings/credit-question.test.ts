@@ -68,7 +68,7 @@ describe("creditQuestion", () => {
     )
     expect(asked.have).toBe("They have 1 room hour left on Part time and 5 room hours left on Team.")
     expect(asked.invoice).toBe(
-      "The room is already on T-2026-0018. Using credits adds a correction to the next invoice or ticket.",
+      "The room is already on T-2026-0018. Using credits adds a correction to the next invoice or receipt.",
     )
     expect(asked.withoutCredits).toBeNull()
   })

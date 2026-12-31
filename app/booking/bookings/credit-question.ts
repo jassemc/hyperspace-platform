@@ -47,7 +47,7 @@ export function creditQuestion(choice: BookingCreditChoiceDto, customer: string 
     /** Null when the room has no price: only credits can pay for it. */
     withoutCredits: withoutCredits && answerPrice(withoutCredits),
     invoice: invoiceNumber
-      ? `The room is already on ${invoiceNumber}. Using credits adds a correction to the next invoice or ticket.`
+      ? `The room is already on ${invoiceNumber}. Using credits adds a correction to the next invoice or receipt.`
       : null,
     use: spendLabel(choice),
   }

@@ -30,6 +30,12 @@ export const CATALOG = [
   { title: "Expense categories", url: "/settings/expense-categories" },
 ]
 
+/** Staff call a ticket a receipt; the API and the addresses keep "ticket". */
+export const DOCUMENTS = [
+  { title: "Invoices", url: "/billing/invoices" },
+  { title: "Receipts", url: "/billing/tickets" },
+]
+
 export const navigation: NavGroup[] = [
   {
     items: [
@@ -53,8 +59,7 @@ export const navigation: NavGroup[] = [
   {
     title: "Billing",
     items: [
-      { title: "Invoices", url: "/billing/invoices" },
-      { title: "Tickets", url: "/billing/tickets" },
+      { title: "Invoices & receipts", url: DOCUMENTS[0].url, pages: DOCUMENTS },
       { title: "Payments", url: "/billing/payments" },
       { title: "Charges", url: "/billing/charges" },
       { title: "Expenses", url: "/billing/expenses" },

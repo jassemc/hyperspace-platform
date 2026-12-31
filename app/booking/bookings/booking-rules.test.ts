@@ -12,7 +12,7 @@ describe("cancelText", () => {
   it("says what happens to the money once it has started, and names the no-show", () => {
     const text = cancelText(started, "Workshop", now)
     expect(text).toContain("price is removed")
-    expect(text).toContain("invoice or ticket")
+    expect(text).toContain("invoice or receipt")
     expect(text).toContain("credits")
     expect(text).toContain("no-show")
     expect(text).not.toContain("slot")

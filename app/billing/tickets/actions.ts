@@ -30,7 +30,7 @@ export async function refundTicketAction(prevState: DocumentState, formData: For
   const method = deskMethod(formData)
   if (!id) return { success: false, error: RELOAD }
   if (!method) return { success: false, error: "Choose how the money is given back." }
-  return answer(refundTicket(id, { method, reference: text(formData, "reference") }), "The ticket could not be refunded.")
+  return answer(refundTicket(id, { method, reference: text(formData, "reference") }), "The receipt could not be refunded.")
 }
 
 /** `method` pays the timbre, and is left out when there is none. */
@@ -41,7 +41,7 @@ export async function ticketToInvoiceAction(prevState: DocumentState, formData: 
   if (!stampMethod && text(formData, "method")) return { success: false, error: "Choose how the timbre is paid." }
   return answer(
     ticketToInvoice(id, { stampMethod, stampReference: text(formData, "reference") }),
-    "The ticket could not be switched to an invoice.",
+    "The receipt could not be switched to an invoice.",
   )
 }
 
@@ -50,5 +50,5 @@ export async function invoiceToTicketAction(prevState: DocumentState, formData: 
   const method = deskMethod(formData)
   if (!id) return { success: false, error: RELOAD }
   if (!method) return { success: false, error: "Choose how it is paid." }
-  return answer(invoiceToTicket(id, { method, reference: text(formData, "reference") }), "The invoice could not be switched to a ticket.")
+  return answer(invoiceToTicket(id, { method, reference: text(formData, "reference") }), "The invoice could not be switched to a receipt.")
 }

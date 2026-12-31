@@ -9,14 +9,14 @@ const booking = line({ kind: "booking", description: "Meeting room", bookingId: 
 describe("refundWords", () => {
   it("says it gives back everything and leaves the pass as it is", () => {
     expect(refundWords({ totalTtc: 119, charges: [pass] })).toBe(
-      "This gives back the whole ticket, 119 TND. It does not cancel the pass or the membership.",
+      "This gives back the whole receipt, 119 TND. It does not cancel the pass or the membership.",
     )
   })
 
   it("names what is on the ticket", () => {
     expect(refundWords({ totalTtc: 119, charges: [booking] })).toMatch(/It does not cancel the booking\.$/)
     expect(refundWords({ totalTtc: 119, charges: [pass, booking] })).toMatch(/It does not cancel the pass, the membership or the booking\.$/)
-    expect(refundWords({ totalTtc: 119, charges: [line({})] })).toBe("This gives back the whole ticket, 119 TND.")
+    expect(refundWords({ totalTtc: 119, charges: [line({})] })).toBe("This gives back the whole receipt, 119 TND.")
   })
 })
 

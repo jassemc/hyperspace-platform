@@ -1,11 +1,12 @@
 import type { ReactNode } from "react"
+import { PageTabs } from "@/components/shell/page-tabs"
 import { StaffShell } from "@/components/shell/staff-shell"
-import { CatalogTabs } from "./catalog-tabs"
+import { CATALOG } from "@/lib/navigation-config"
 
 export default function SettingsLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <StaffShell>
-      <CatalogTabs />
+      <PageTabs label="Catalog" pages={CATALOG} />
       {children}
     </StaffShell>
   )

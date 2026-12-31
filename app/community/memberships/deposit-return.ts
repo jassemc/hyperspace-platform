@@ -27,7 +27,7 @@ export function uninvoicedChargesHref(charges: Pick<ChargeDto, "companyId" | "me
 
 /** What to do with a line below zero, whichever document it goes on. */
 export const BILL_WHAT_GOES_BACK =
-  "Bill it under New invoice. On a ticket the money is recorded as given back at once; on a credit note, record the refund when you hand it over."
+  "Bill it under New invoice. On a receipt the money is recorded as given back at once; on a credit note, record the refund when you hand it over."
 
 /** The API's refusals for giving a deposit back, in the UI's words. */
 export const DEPOSIT_PROBLEMS: Record<string, string> = {

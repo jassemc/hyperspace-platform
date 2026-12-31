@@ -27,8 +27,8 @@ async function createPaidTicket(payer: Pick<CreateTicketDto, "memberId" | "compa
   } catch (error) {
     const unsure = unsureAfter(error)
     return {
-      ...problem(error, "The ticket could not be created."),
-      ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of tickets before you try again." }),
+      ...problem(error, "The receipt could not be created."),
+      ...(unsure && { error: "No clear answer came back, so the receipt may or may not be made. Look at the list of receipts before you try again." }),
       unsure,
     }
   }

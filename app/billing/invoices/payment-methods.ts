@@ -23,7 +23,7 @@ export const REFERENCE_LENGTH = 255
 export function referenceField(method: PaymentMethod): { label: string; hint: string } {
   return method === "withholding"
     ? { label: "Certificate number", hint: "On the certificate the client gives you." }
-    : { label: "Reference", hint: "The number of the transfer or the receipt." }
+    : { label: "Reference", hint: "The number of the transfer, check or card slip." }
 }
 
 /** What the amount starts with. Tax withheld is only a part, so its amount has to be typed. */

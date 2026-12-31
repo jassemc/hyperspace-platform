@@ -22,13 +22,13 @@ import { documentTotals, selectionProblem, tickCharge, totalOf, unfitDocuments }
 import { useDocumentQuote } from "./use-document-quote"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice or a ticket. The list is up to date again.",
+  charges_already_invoiced: "Someone just put one of these charges on an invoice or a receipt. The list is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
-  ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
-  refund_not_from_ticket: "A ticket only gives back what was paid on a ticket. Untick the other refunds, or make an invoice.",
-  refund_lines_incomplete: "What a booking gives back goes on one ticket. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
+  ticket_total_zero: "A receipt cannot be zero. Tick or untick a charge.",
+  refund_not_from_ticket: "A receipt only gives back what was paid on a receipt. Untick the other refunds, or make an invoice.",
+  refund_lines_incomplete: "What a booking gives back goes on one receipt. Tick all waiting lines of this booking. If one is on a draft invoice, discard that draft first.",
   refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
 }
 
@@ -37,6 +37,8 @@ interface AddInvoiceFormProps {
   defaultMemberId?: string
   defaultCompanyId?: string
   defaultCustomerName?: string
+  /** The document it opens on. */
+  startsOn?: "invoice" | "ticket"
   isOpen: boolean
   onClose: () => void
 }
@@ -80,7 +82,7 @@ function useOpenCharges(customer: Customer | null, reloadOn: unknown) {
   return answer && answer.of === id ? answer : null
 }
 
-function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustomerName }: Readonly<AddInvoiceFormProps>) {
+function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustomerName, startsOn }: Readonly<AddInvoiceFormProps>) {
   const [customer, setCustomer] = useState(() =>
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
@@ -97,7 +99,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
       if (next.success) onClose()
       return next
     },
-    done: ({ dueAt: due, ticket }) => (ticket ? "Ticket created" : due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
+    done: ({ dueAt: due, ticket }) => (ticket ? "Receipt created" : due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
     onClose,
@@ -106,7 +108,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
   const total = totalOf(ticked)
-  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked) })
+  const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked), startsOn })
   const isTicket = document === "ticket"
   const priced = useDocumentQuote(ticked.map(({ id }) => id), isTicket ? "ticket" : "invoice")
   const allTicked = charges.length > 0 && ticked.length === charges.length
@@ -115,14 +117,14 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
     if (!customer) return "Choose a customer to see what is not billed yet."
     if (!open) return "Loading their charges…"
     if (!open.charges) return "Their charges could not be loaded. Choose the customer again to retry."
-    if (charges.length === 0) return "Everything is billed already. There is nothing to put on an invoice or a ticket."
+    if (charges.length === 0) return "Everything is billed already. There is nothing to put on an invoice or a receipt."
     if (open.total > charges.length) return `These are the first ${charges.length} of ${open.total}. Bill these, then come back for the rest.`
     return null
   }
 
   return (
     <FormDialog
-      title={isTicket ? "New ticket" : "New invoice"}
+      title={isTicket ? "New receipt" : "New invoice"}
       // Closed while it saves, nobody would hear that a paid ticket failed.
       onClose={() => (!pending || answer) && onClose()}
       onSubmit={(data) => {
@@ -147,7 +149,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
             </SummarySection>
           )}
           <SaveBlock
-            label={isTicket ? "Create ticket" : "Create invoice"}
+            label={isTicket ? "Create receipt" : "Create invoice"}
             pending={pending}
             missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document, waiting: charges })}
             error={error ?? (answer?.unsure ? (answer.error ?? null) : null)}

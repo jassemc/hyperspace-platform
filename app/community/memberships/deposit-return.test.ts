@@ -48,5 +48,5 @@ describe("the API's refusals", () => {
 })
 
 it("says for both documents how the money going back is recorded", () => {
-  expect(BILL_WHAT_GOES_BACK).toMatch(/ticket.*at once.*credit note.*record the refund/)
+  expect(BILL_WHAT_GOES_BACK).toMatch(/receipt.*at once.*credit note.*record the refund/)
 })

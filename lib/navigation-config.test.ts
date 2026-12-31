@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { existsSync } from "node:fs"
-import { activeUrl, CATALOG, isOpen, navigation, phoneTabs, roomTypeUrl, roomUrl } from "./navigation-config"
+import { activeUrl, CATALOG, DOCUMENTS, isOpen, navigation, phoneTabs, roomTypeUrl, roomUrl } from "./navigation-config"
 
 const entries = navigation.flatMap((group) => group.items)
 
@@ -11,7 +11,7 @@ describe("navigation", () => {
       ["Operations", ["Bookings", "Check-ins", "Opportunities", "People", "Companies", "Memberships", "Day passes"]],
       [
         "Billing",
-        ["Invoices", "Tickets", "Payments", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
+        ["Invoices & receipts", "Payments", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
       ],
       ["Space", ["Rooms and desks"]],
       ["Settings", ["Business", "Location & hours", "Billing", "Catalog"]],
@@ -20,15 +20,16 @@ describe("navigation", () => {
 
   // #74 (S-10): twenty entries once pointed at "#". A dead link cannot come back unnoticed.
   it("points every entry at a page that exists", () => {
-    const dead = [...entries, ...CATALOG, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
+    const dead = [...entries, ...CATALOG, ...DOCUMENTS, ...phoneTabs].filter((item) => !existsSync(`app${item.url}/page.tsx`))
 
     expect(dead).toEqual([])
   })
 })
 
 describe("admin entries", () => {
-  it("leave the tickets to everyone at the desk", () => {
-    expect(entries.find((item) => item.url === "/billing/tickets")?.adminOnly).toBeFalsy()
+  it("leave the invoices and receipts to everyone at the desk", () => {
+    expect(entries.find((item) => item.url === activeUrl("/billing/tickets"))).toMatchObject({ title: "Invoices & receipts" })
+    expect(entries.find((item) => item.url === activeUrl("/billing/tickets"))?.adminOnly).toBeFalsy()
   })
 
   it("are the money totals and nothing else", () => {
@@ -58,6 +59,12 @@ describe("activeUrl", () => {
   it("does not take one entry for another that starts with the same letters", () => {
     expect(activeUrl("/community/memberships")).toBe("/community/memberships")
     expect(activeUrl("/space/planning")).toBeUndefined()
+  })
+})
+
+describe("invoices and receipts", () => {
+  it("share one entry, also on the page of either", () => {
+    for (const path of ["/billing/invoices", "/billing/tickets", "/billing/invoices/42"]) expect(activeUrl(path)).toBe("/billing/invoices")
   })
 })
 

@@ -170,7 +170,7 @@ describe("createInvoiceAction with a ticket", () => {
     vi.mocked(createTicket).mockRejectedValue(new TypeError("fetch failed"))
     expect(await createInvoiceAction({}, ticket({ memberId: "m1", method: "cash" }))).toMatchObject({
       success: false,
-      error: "No clear answer came back, so the ticket may or may not be made. Look at the list of tickets before you try again.",
+      error: "No clear answer came back, so the receipt may or may not be made. Look at the list of receipts before you try again.",
     })
   })
 

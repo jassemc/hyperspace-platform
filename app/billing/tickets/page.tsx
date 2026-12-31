@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Download } from "lucide-react"
 import { periodOf, periodText } from "@/app/billing/expenses/expense-values"
+import { AddInvoiceButton } from "@/app/billing/invoices/add-invoice-button"
 import { ListHeader } from "@/components/list-page"
 import { Button } from "@/components/ui/button"
 import { loadOrNull } from "@/lib/auth/load-or-null"
@@ -13,7 +14,7 @@ import type { InvoiceDto, TicketReportDto } from "@/lib/service/HsService"
 import { TicketList } from "./ticket-list"
 import { TicketTotals } from "./ticket-totals"
 
-export const metadata: Metadata = { title: "Tickets" }
+export const metadata: Metadata = { title: "Receipts" }
 
 export default async function TicketsPage({ searchParams }: Readonly<ListPageProps>) {
   const params = await resolveSearchParams(searchParams)
@@ -28,7 +29,7 @@ export default async function TicketsPage({ searchParams }: Readonly<ListPagePro
   // Undefined for everyone but an admin: the API refuses them the sums. Null when they could not be loaded.
   const loadReport = async () => {
     if ((await currentRole()) !== "admin") return undefined
-    return loadOrNull<TicketReportDto>("the ticket report", getTicketReport(period))
+    return loadOrNull<TicketReportDto>("the receipt report", getTicketReport(period))
   }
 
   const [role, { results, total }, report] = await Promise.all([
@@ -44,15 +45,16 @@ export default async function TicketsPage({ searchParams }: Readonly<ListPagePro
 
   return (
     <div className="w-full pt-6 pb-8">
-      <ListHeader title="Tickets">
+      <ListHeader title="Receipts">
         {sold && (
-          <Button asChild size="touch">
+          <Button asChild size="touch" variant="outline">
             <a href={`/api/tickets/download?${new URLSearchParams({ ...period })}`}>
               <Download aria-hidden className="size-4" />
               Download for Excel
             </a>
           </Button>
         )}
+        <AddInvoiceButton startsOn="ticket" />
       </ListHeader>
       <TicketList tickets={results} count={total} role={role} period={period} today={today} />
       {sold && <TicketTotals report={sold} dates={dates} />}
