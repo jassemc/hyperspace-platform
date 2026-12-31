@@ -1,10 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { DocumentChoice } from "./document-choice"
 import { useDocumentChoice } from "./use-document-choice"
-import { useIsStudent } from "./use-is-student"
-
-vi.mock("./use-is-student", () => ({ useIsStudent: vi.fn() }))
 
 type Asked = Parameters<typeof useDocumentChoice>[0]
 const PERSON = { id: "m-1", kind: "member" } as const
@@ -17,23 +14,23 @@ function Form({ asked }: { asked: Asked }) {
 const draw = (asked: Asked) => renderToStaticMarkup(<Form asked={asked} />)
 
 describe("useDocumentChoice", () => {
-  beforeEach(() => vi.mocked(useIsStudent).mockImplementation((id) => id === "m-1"))
-
-  it("starts a student who pays on a ticket", () => {
-    expect(draw({ payer: PERSON, total: 100, later: true })).toContain("Now: ticket")
+  it("offers every person a ticket and leaves the choice to staff", () => {
+    const html = draw({ payer: PERSON, total: 100, later: true })
+    expect(html).toContain("Now: later")
+    expect(html).toContain('value="ticket"')
+    expect(draw({ payer: PERSON, total: 100 })).toContain("Now: invoice")
   })
 
-  it("leaves a plan at 0 for later, also for a student", () => {
+  it("leaves a plan at 0 for later", () => {
     const html = draw({ payer: PERSON, total: 0, later: true })
     expect(html).toContain("Now: later")
     expect(html).not.toContain('value="ticket"')
   })
 
-  it("offers a company that pays no ticket, and asks nobody whether it is a student", () => {
+  it("offers a company that pays no ticket", () => {
     const html = draw({ payer: COMPANY, total: 100, later: true })
     expect(html).toContain("Now: later")
     expect(html).not.toContain('value="ticket"')
-    expect(useIsStudent).toHaveBeenCalledWith(undefined)
   })
 
   it("asks for no payment of an invoice over nothing", () => {
@@ -49,9 +46,7 @@ describe("useDocumentChoice", () => {
   })
 
   it("starts on the only document the refund lines fit", () => {
-    vi.mocked(useIsStudent).mockReturnValue(false)
     expect(draw({ payer: PERSON, total: -100, disabled: ["invoice"] })).toContain("Now: ticket")
-    vi.mocked(useIsStudent).mockReturnValue(true)
     expect(draw({ payer: PERSON, total: -100, disabled: ["ticket"] })).toContain("Now: invoice")
   })
 })

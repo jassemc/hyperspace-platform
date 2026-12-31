@@ -26,43 +26,30 @@ describe("documentsFor", () => {
 })
 
 describe("startDocument", () => {
-  it("is a ticket for a student", () => {
-    expect(startDocument(["later", "invoice", "ticket"], true)).toBe("ticket")
-  })
-
-  it("is later, or else an invoice, for everybody else", () => {
-    expect(startDocument(["later", "invoice", "ticket"], false)).toBe("later")
-    expect(startDocument(["invoice", "ticket"], false)).toBe("invoice")
-  })
-
-  it("is no ticket for a student when none is offered", () => {
-    expect(startDocument(["later", "invoice"], true)).toBe("later")
-    expect(startDocument(["invoice"], true)).toBe("invoice")
+  it("is later, or else an invoice", () => {
+    expect(startDocument(["later", "invoice", "ticket"])).toBe("later")
+    expect(startDocument(["invoice", "ticket"])).toBe("invoice")
   })
 
   it("is the only document offered", () => {
-    expect(startDocument(["ticket"], false)).toBe("ticket")
+    expect(startDocument(["ticket"])).toBe("ticket")
   })
 })
 
 describe("currentDocument", () => {
   const person = documentsFor({ customer: "person", total: 100, later: false })
 
-  it("follows the student answer while nothing was chosen by hand", () => {
-    expect(currentDocument(null, person, false)).toBe("invoice")
-    expect(currentDocument(null, person, true)).toBe("ticket")
-  })
-
-  it("keeps a choice made by hand when the student answer arrives late", () => {
-    expect(currentDocument("invoice", person, false)).toBe("invoice")
-    expect(currentDocument("invoice", person, true)).toBe("invoice")
+  it("is what staff chose", () => {
+    expect(currentDocument(null, person)).toBe("invoice")
+    expect(currentDocument("ticket", person)).toBe("ticket")
+    expect(currentDocument("invoice", person)).toBe("invoice")
   })
 
   it("falls back when the choice is no longer offered", () => {
     const company = documentsFor({ customer: "company", total: 100, later: false })
-    expect(currentDocument("ticket", company, false)).toBe("invoice")
+    expect(currentDocument("ticket", company)).toBe("invoice")
     const free = documentsFor({ customer: "person", total: 0, later: true })
-    expect(currentDocument("ticket", free, true)).toBe("later")
+    expect(currentDocument("ticket", free)).toBe("later")
   })
 })
 
@@ -92,9 +79,9 @@ describe("the answers about one payer", () => {
     expect(answersFor(given, undefined)).toEqual(startAnswers())
   })
 
-  it("count “Not paid yet” as an invoice chosen by hand, so a late student answer changes nothing", () => {
+  it("count “Not paid yet” as an invoice chosen by hand, whatever the form starts on", () => {
     const { picked, method } = withMethod(startAnswers("m-1"), "")
-    expect(currentDocument(picked, offered, true)).toBe("invoice")
+    expect(currentDocument(picked, offered)).toBe("invoice")
     expect(methodFor(method, "invoice", true)).toBe("")
   })
 
