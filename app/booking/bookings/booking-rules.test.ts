@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { arrival, bookingMessage, cancelText, cancelWords, doneText, extrasChanged, pastQuestion } from "./booking-rules"
+import { arrival, bookingMessage, cancelText, cancelWords, confirmWarning, doneText, extrasChanged, pastQuestion } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -29,6 +29,20 @@ describe("cancelWords", () => {
   })
   it("cancels one that was confirmed", () => {
     expect(cancelWords("confirmed")).toMatchObject({ title: "Cancel this booking?", button: "Cancel booking" })
+  })
+})
+
+describe("confirmWarning", () => {
+  const at = (startsAt: string, endsAt: string) => confirmWarning({ startsAt: `2026-12-28T${startsAt}Z`, endsAt: `2026-12-28T${endsAt}Z` }, now)
+  it("says nothing for a time to come", () => {
+    expect(at("13:00:00", "14:00:00")).toBeNull()
+  })
+  it("says the time has started, from its first minute", () => {
+    expect(at("11:00:00", "13:00:00")).toBe("This time has already started.")
+    expect(at("12:00:00", "13:00:00")).toBe("This time has already started.")
+  })
+  it("says the time is over", () => {
+    expect(at("09:00:00", "10:00:00")).toBe("This time is already over. Confirm only if they came.")
   })
 })
 
