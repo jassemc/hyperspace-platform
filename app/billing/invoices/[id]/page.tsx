@@ -2,7 +2,7 @@ import { MenuEntry } from "@/components/shell/menu-entry"
 import { StatusTag } from "@/components/status-tag"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, Download } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 
 import { getInvoice, getMember, getCompany } from "@/lib/service"
 import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from "@/lib/service/HsService"
@@ -21,10 +21,8 @@ import {
 } from "@/components/ui/table"
 import { customerLabel, invoiceStatusLabel, invoiceStatusTone, isCreditNote, owedBack } from "../credit-note"
 import { autoRenewalTag, invoiceActions, invoiceTitle } from "../invoice-actions"
+import { InvoiceRowMenu } from "../invoice-row-menu"
 import { leftToPay } from "../left-to-pay"
-import { DraftButtons } from "./draft-buttons"
-import { RefundButton } from "./refund-button"
-import { TicketButtons } from "./ticket-buttons"
 
 /** VAT is a percentage, so the per-line tax is derived when not sent. */
 function lineVat(charge: ChargeDto): number {
@@ -75,7 +73,8 @@ export default async function InvoicePage({
     const outstanding = creditNote ? (invoice.status === "sent" ? owedBack(invoice) : 0) : leftToPay(invoice)
     const withholdings = invoice.withholdings ?? []
     const withheld = withholdings.reduce((sum, { amount }) => sum + amount, 0)
-    const offered = invoiceActions(invoice, await currentRole())
+    const role = await currentRole()
+    const offered = invoiceActions(invoice, role)
     const renewalTag = autoRenewalTag(invoice)
 
     return (
@@ -89,28 +88,7 @@ export default async function InvoicePage({
                     </Link>
                 </Button>
 
-                {/*
-                 * The PDF is rendered by the API — a French VAT facture, with
-                 * void invoices marked ANNULÉE, or a till receipt. This is a plain link so the
-                 * browser handles the download.
-                 */}
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                    <TicketButtons invoice={invoice} offered={offered} />
-                    {offered.includes("issue") && <DraftButtons draft={{ id: invoice.id, autoRenewal: invoice.autoRenewal }} />}
-                    {offered.includes("refund") && (
-                        <RefundButton
-                            creditNote={{ id: invoice.id, label: invoice.number ?? "this credit note", owed: owedBack(invoice) }}
-                        />
-                    )}
-                    {offered.includes("download") && (
-                        <Button asChild>
-                            <a href={`/api/invoices/${invoice.id}/download`}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Download PDF
-                            </a>
-                        </Button>
-                    )}
-                </div>
+                <InvoiceRowMenu invoice={invoice} role={role} onPage />
             </div>
 
             <div className="space-y-6 px-4">
