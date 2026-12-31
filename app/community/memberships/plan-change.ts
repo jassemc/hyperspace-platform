@@ -3,13 +3,27 @@ import { formatSum } from "@/lib/format"
 import type { MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
 import { membershipSnapshot } from "./membership-snapshot"
 
-/** Why this membership cannot move to another plan; null when it can. */
+/** Why this membership cannot get another plan or price; null when it can. */
 export function planChangeBlocker(membership: MembershipDto): string | null {
-  if (membership.cancelledAt) return "A cancelled membership keeps its plan"
-  if (membership.status === "ended") return "An ended membership keeps its plan"
-  if (membershipSnapshot(membership).plan?.kind !== "recurring") return "Only a membership that renews can change plan"
+  if (membership.cancelledAt) return "A cancelled membership keeps its plan and price"
+  if (membership.status === "ended") return "An ended membership keeps its plan and price"
+  if (membershipSnapshot(membership).plan?.kind !== "recurring") return "Only for a membership that renews"
   return null
 }
+
+/** Why this price cannot be saved while another change waits; null when only the API can tell. */
+export function priceChangeBlocker(membership: MembershipDto, priceHt: number | undefined): string | null {
+  const planned = membership.plannedChange
+  if (!planned) return null
+  if (!planned.priceOnly) return `A move to ${planned.planName} is planned. Drop it first.`
+  return priceHt === membershipSnapshot(membership).plan?.priceHt
+    ? "This is the price they pay already. To keep it, drop the planned change."
+    : null
+}
+
+/** What the membership keeps once its planned change is dropped. */
+export const keptAfterDrop = ({ plannedChange }: MembershipDto): string =>
+  plannedChange?.priceOnly ? "keeps its price" : "keeps its plan"
 
 const sumOf = (change: PlanChangeDto, kind: string) =>
   change.lines.filter((line) => line.kind === kind).reduce((sum, { amountHt }) => sum + amountHt, 0)
@@ -39,15 +53,17 @@ export const planChangeCredits = ({ credits }: PlanChangeDto): string[] =>
     return used > 0 ? `${left}, ${granted} from the new plan less ${used} already used` : left
   })
 
-/** The API's refusals for a change of plan, in the UI's words. */
+/** The API's refusals for a change of plan or price, in the UI's words. */
 export const PLAN_CHANGE_PROBLEMS: Record<string, string> = {
   membership_renewal_due: "The current period is not billed yet. Choose the next renewal, then renew the membership.",
   membership_billed_ahead: "The next period is already billed. Choose the next renewal.",
   plan_cycle_over: "One period of this plan would already be over. Choose the next renewal.",
   membership_end_reached: "This membership ends before its next renewal. Move its last day first.",
   membership_ended: "This membership is cancelled or has ended.",
-  membership_not_recurring: "Only a membership that renews can change plan.",
+  membership_not_recurring: "Only a membership that renews can change plan or price.",
   plan_not_recurring: "This plan is sold once. Choose one that renews.",
+  price_unchanged: "This is the price they pay already.",
+  plan_change_planned: "A move to another plan is planned. Drop it first.",
   plan_archived: "That plan is no longer sold. Choose another one.",
   extra_not_on_plan: "One of the extras is no longer offered with this plan. Close the form and open it again.",
   discount_not_eligible: "This discount cannot be used for this plan any more.",

@@ -316,6 +316,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "POST",
+      usage: "unarchivePlan",
+      path: "/api/v1/plans/${id}/unarchive",
+      functionName: "unarchivePlan",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(PlanDto)",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "listPlanCategories",
       path: "/api/v1/plan-categories",
@@ -1182,6 +1195,32 @@ const meta = {
       requestParams: [],
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "ChangePlanDto" },
+      responseType: "(PlanChangeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "changeMembershipPrice",
+      path: "/api/v1/memberships/${id}/price-change",
+      functionName: "changeMembershipPrice",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ChangePriceDto" },
+      responseType: "(PlanChangeDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "previewMembershipPriceChange",
+      path: "/api/v1/memberships/${id}/price-change/preview",
+      functionName: "previewMembershipPriceChange",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ChangePriceDto" },
       responseType: "(PlanChangeDto)",
     },
 

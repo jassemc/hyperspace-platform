@@ -11,6 +11,7 @@ import type { MembershipDto } from "@/lib/service/HsService"
 import { updateMembershipAction } from "./actions"
 import { runs } from "./membership-dates"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { planChangeBlocker } from "./plan-change"
 import { usePlanDiscounts } from "./use-plan-discounts"
 
 /** The API lets only the name, discount, last day and notes change. */
@@ -81,7 +82,7 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
     <FormDialog
       tabs={tabs}
       title="Edit membership"
-      description="The plan and its price stay as agreed. For another plan, sell a new membership."
+      description={`The plan and its price stay as agreed.${planChangeBlocker(membership) ? "" : " To change them, use Change plan or Change price."}`}
       onClose={onClose}
       onSubmit={save}
       aside={
