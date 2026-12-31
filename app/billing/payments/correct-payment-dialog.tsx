@@ -10,7 +10,7 @@ import type { ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
 import type { PaymentListItemDto, PaymentMethod } from "@/lib/service/HsService"
 import { updatePaymentAction } from "./actions"
-import { changedFields, CORRECTION_PROBLEMS, startCorrection } from "./payment-correction"
+import { changedFields, CORRECTION_PROBLEMS, startCorrection, withCorrectedMethod } from "./payment-correction"
 
 /** Render it only while it is open, so it always starts from what is recorded now. */
 export function CorrectPaymentDialog({
@@ -32,14 +32,10 @@ export function CorrectPaymentDialog({
     onClose,
   })
 
-  const chooseMethod = (next: PaymentMethod) =>
-    // A transfer's reference never becomes a certificate number, or the other way round.
-    setFields({ ...fields, method: next, reference: referenceField(next).label === referenceField(method).label ? reference : "" })
-
   const missing = () => {
     if (amount.trim() === "" || !(Number(amount) > 0)) return "Type an amount above 0."
     if (withholding && !reference.trim()) return "Type the certificate number."
-    if (!day) return "Choose the date."
+    if (!day) return withholding ? "Choose the date on the certificate." : "Choose the date."
     return Object.keys(changes).length === 0 ? "Nothing is changed yet." : null
   }
 
@@ -64,7 +60,7 @@ export function CorrectPaymentDialog({
           value={amount}
           onChange={(event) => setFields({ ...fields, amount: event.target.value })}
         />
-        <SelectField name="method" label={refund ? "Given back by" : "Paid by"} value={method} onChange={(event) => chooseMethod(event.target.value as PaymentMethod)}>
+        <SelectField name="method" label={refund ? "Given back by" : "Paid by"} value={method} onChange={(event) => setFields(withCorrectedMethod(fields, event.target.value as PaymentMethod, start))}>
           {(refund ? REFUND_METHODS : PAYMENT_METHODS).map(({ value, label }) => (
             <option key={value} value={value}>{label}</option>
           ))}
@@ -79,6 +75,7 @@ export function CorrectPaymentDialog({
       />
       <DayField
         label={withholding ? "Date on the certificate" : refund ? "Date given back" : "Date paid"}
+        hint={withholding && "It decides the month and year your accountant counts it in."}
         name="day"
         value={day}
         onChange={(next) => setFields({ ...fields, day: next })}

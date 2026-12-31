@@ -26,7 +26,8 @@ import { neededDocument, REFUND_PROBLEMS, refundTag } from "./refund-words"
 import { useDocumentQuote } from "./use-document-quote"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice or a receipt. The list is up to date again.",
+  charges_already_invoiced: "Someone just billed or changed one of these charges. The list is up to date again, so check the amounts.",
+  ticket_total_changed: "Someone just changed one of these charges, so the total is another one now. Check it before you take the money.",
   charge_not_found: "One of these charges no longer exists. The list is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
@@ -113,7 +114,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked), startsOn })
   // The refund of a receipt stays one at a total of zero too, where no receipt is offered and nothing can be saved.
   const isTicket = (neededDocument(ticked) ?? document) === "ticket"
-  const priced = useDocumentQuote(ticked.map(({ id }) => id), isTicket ? "ticket" : "invoice")
+  const priced = useDocumentQuote(ticked, isTicket ? "ticket" : "invoice")
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
@@ -155,12 +156,13 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
             label={isTicket ? "Create receipt" : "Create invoice"}
             pending={pending}
             missingTone="strong"
-            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document: isTicket ? "ticket" : document, waiting: charges })}
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked, { document: isTicket ? "ticket" : document, waiting: charges }) ?? (isTicket && !priced.settled ? "Working out the price…" : null)}
             error={error ?? (answer?.unsure ? (answer.error ?? null) : null)}
           />
         </>
       }
     >
+      {isTicket && priced.settled && priced.quote && !priced.error && <input type="hidden" name="expectedTotalTtc" value={priced.quote.totalTtc} />}
       <CustomerPicker
         value={customer}
         onChange={(next) => {

@@ -85,7 +85,8 @@ function ChargeForm({ charge, onClose, defaultMemberId, defaultCompanyId, defaul
           name="amountHt"
           label="Amount, in TND HT"
           type="number"
-          inputMode="decimal"
+          // The number pad of an iPhone has no minus.
+          inputMode={givesBack ? "text" : "decimal"}
           min={givesBack ? undefined : "0.001"}
           max={givesBack ? "-0.001" : undefined}
           step="0.001"

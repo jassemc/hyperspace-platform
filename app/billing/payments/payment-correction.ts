@@ -1,6 +1,6 @@
-import { paidAtOf, type PaymentFields } from "@/app/billing/invoices/payment-methods"
+import { paidAtOf, type PaymentFields, referenceField } from "@/app/billing/invoices/payment-methods"
 import { dayKey } from "@/lib/format"
-import type { PaymentListItemDto, UpdatePaymentDto } from "@/lib/service/HsService"
+import type { PaymentListItemDto, PaymentMethod, UpdatePaymentDto } from "@/lib/service/HsService"
 
 /** The API's refusals for correcting or removing a payment or a refund, in the UI's words. */
 export const CORRECTION_PROBLEMS: Record<string, string> = {
@@ -23,6 +23,15 @@ export const startCorrection = (payment: PaymentListItemDto, timeZone: string): 
   reference: payment.reference ?? "",
   day: dayKey(payment.paidAt, timeZone),
 })
+
+/**
+ * A transfer's reference never becomes a certificate number, or its day the one on the certificate,
+ * which decides the month the accountant counts it in. Nor the other way round.
+ */
+export function withCorrectedMethod(fields: CorrectionFields, method: PaymentMethod, start: CorrectionFields): CorrectionFields {
+  if (referenceField(method).label === referenceField(fields.method).label) return { ...fields, method }
+  return { ...fields, method, reference: "", day: method === "withholding" ? "" : start.day }
+}
 
 /** Only what is different, so the hour of a payment stays when its day does. */
 export function changedFields(before: CorrectionFields, after: CorrectionFields): UpdatePaymentDto {
