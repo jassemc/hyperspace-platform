@@ -5606,7 +5606,7 @@ export interface ExpectedReasonDto {
   /** @format uuid */
   membershipId: string | null;
   /**
-   * False only for a day pass whose invoice is not paid yet.
+   * False only for a day pass that is not paid yet; true once it was refunded.
    * @example true
    */
   paid: boolean;
@@ -12344,7 +12344,7 @@ export namespace Api {
   }
 
   /**
-   * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
+   * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. Tickets, and invoices that replaced a ticket, are left out: they were paid at the till. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
    * @tags Analytics
    * @name AnalyticsCollection
    * @summary Days clients take to pay, and late invoices by age (admin)
@@ -17807,7 +17807,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
+     * @description The average covers invoices whose last payment, withholdings included, falls in the range; one paid before its issue day counts 0 days. Tickets, and invoices that replaced a ticket, are left out: they were paid at the till. `late` is as of today, whatever the range, and adds up to `overdueTtc` of GET /invoices/stats.
      *
      * @tags Analytics
      * @name AnalyticsCollection
