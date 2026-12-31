@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { dueRenewal, runs, stillRuns, termEnd } from "./membership-dates"
+import { dueRenewal, renewWords, runs, stillRuns, termEnd } from "./membership-dates"
 
 it("says how long a membership runs", () => {
   expect(runs("2026-12-26", "")).toBe("26 Dec 2026 until cancelled")
@@ -19,6 +19,25 @@ describe("dueRenewal", () => {
     expect(dueRenewal(membership({ nextRenewalAt: "2027-01-01" }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ nextRenewalAt: null }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ status: "paused" }), "2026-12-29")).toBeNull()
+  })
+})
+
+describe("renewWords", () => {
+  it("names the day the added cycle starts", () => {
+    expect(renewWords({ nextRenewalAt: "2026-12-15" }, "2026-12-31")).toEqual({
+      adds: "It adds the cycle that starts on 15 December, and its charge.",
+      ahead: null,
+    })
+    expect(renewWords({ nextRenewalAt: "2026-12-31" }, "2026-12-31").ahead).toBeNull()
+  })
+  it("warns when that cycle has not started", () => {
+    expect(renewWords({ nextRenewalAt: "2027-02-01" }, "2026-12-31")).toEqual({
+      adds: "It adds the cycle that starts on 1 February 2027, and its charge.",
+      ahead: "This cycle has not started yet. Renew now only to bill it ahead.",
+    })
+  })
+  it("has no day to name without a next renewal", () => {
+    expect(renewWords({ nextRenewalAt: null }, "2026-12-31")).toEqual({ adds: "It adds one more billing cycle, and its charge.", ahead: null })
   })
 })
 

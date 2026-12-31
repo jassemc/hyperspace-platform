@@ -10,30 +10,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Notice } from "@/components/form/notice"
+import { businessToday } from "@/lib/format"
+import type { MembershipDto } from "@/lib/service/HsService"
+import { renewWords } from "./membership-dates"
 
 /** Renewing only appends a cycle, so it is a plain confirmation, not a destructive one. */
 export function RenewMembershipAlert({
   open,
   onOpenChange,
-  label,
+  membership,
   pending,
   onConfirm,
 }: Readonly<{
   open: boolean
   onOpenChange: (open: boolean) => void
-  label: string
+  membership: MembershipDto
   pending: boolean
   onConfirm: () => void
 }>) {
+  const { adds, ahead } = renewWords(membership, businessToday())
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Renew this membership?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {label} gets another billing cycle appended to its term.
-          </AlertDialogDescription>
+          <AlertDialogTitle>Renew {membership.name || "this membership"}?</AlertDialogTitle>
+          <AlertDialogDescription>{adds}</AlertDialogDescription>
         </AlertDialogHeader>
+        {ahead && <Notice>{ahead}</Notice>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <Button disabled={pending} onClick={onConfirm}>

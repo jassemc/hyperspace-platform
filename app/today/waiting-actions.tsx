@@ -41,7 +41,7 @@ export function Renew({ membership }: Readonly<{ membership: MembershipDto }>) {
       <RenewMembershipAlert
         open={open}
         onOpenChange={setOpen}
-        label={label}
+        membership={membership}
         pending={pending === "renew"}
         onConfirm={async () => {
           if (await renew()) setOpen(false)

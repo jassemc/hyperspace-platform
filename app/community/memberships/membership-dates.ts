@@ -22,6 +22,15 @@ export function dueRenewal({ status, nextRenewalAt }: MembershipDto, today: stri
   return nextRenewalAt === today ? "Renewal due today" : `Renewal due since ${dayAndMonth(nextRenewalAt, today)}`
 }
 
+/** What Renew adds, and a warning when that cycle has not started. The day it ends is the API's to work out. */
+export function renewWords({ nextRenewalAt }: Pick<MembershipDto, "nextRenewalAt">, today: string): { adds: string; ahead: string | null } {
+  if (!nextRenewalAt) return { adds: "It adds one more billing cycle, and its charge.", ahead: null }
+  return {
+    adds: `It adds the cycle that starts on ${dayAndMonth(nextRenewalAt, today)}, and its charge.`,
+    ahead: nextRenewalAt > today ? "This cycle has not started yet. Renew now only to bill it ahead." : null,
+  }
+}
+
 /** How its term ends, under its first day in a list. */
 export function termEnd(membership: Pick<MembershipDto, "startsAt" | "endsAt" | "cancelledAt">): string {
   if (calledOff(membership)) return "never started"
