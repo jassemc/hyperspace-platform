@@ -65,7 +65,6 @@ export function RequestAnswer({
           onOpenChange={(open) => !open && ask(null)}
           booking={booking}
           pending={pending === "confirm"}
-          partnerTagged={false}
           onConfirm={async (opts) => {
             const answer = await confirm(opts)
             if (answer === true) ask(null)

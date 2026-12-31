@@ -149,7 +149,6 @@ export function BookingActions({
           onOpenChange={close}
           booking={booking}
           pending={pending === "confirm"}
-          partnerTagged={false}
           onConfirm={(opts) => answer(confirm(opts))}
         />
       )}

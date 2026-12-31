@@ -1,10 +1,8 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { CheckField, Field, MoreFields, TextArea, TextField } from "@/components/form/fields"
-import { NativeSelect } from "@/components/ui/native-select"
+import { Field, MoreFields, TextArea, TextField } from "@/components/form/fields"
 import { guestsProblem } from "./guests"
-import { FREE_REASON_LABELS } from "./free-reason"
 
 /** What most bookings leave alone, folded away. Folded fields are still posted. */
 export function BookingMoreFields({
@@ -26,8 +24,8 @@ export function BookingMoreFields({
   /** One name per line. */
   guests: string
   onGuestsChange: (guests: string) => void
-  /** Absent on an edit: only a new booking can be made free. */
-  free?: { checked: boolean; onChange: (checked: boolean) => void }
+  /** Absent on an edit, as only a new booking can be made free, and when it stands next to the customer. */
+  free?: ReactNode
   /** The discount. */
   children: ReactNode
 }>) {
@@ -54,20 +52,7 @@ export function BookingMoreFields({
           <TextArea id="notes" name="notes" value={notes} onChange={(event) => onNotesChange(event.target.value)} />
         </Field>
       </div>
-      {free && (
-        <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
-          <CheckField name="isFree" checked={free.checked} onChange={(event) => free.onChange(event.target.checked)}>
-            Free booking: no credits, no charge
-          </CheckField>
-          {free.checked && (
-            <NativeSelect name="freeReason" aria-label="Why it is free" defaultValue="partnership" className="h-11 md:text-base">
-              {Object.entries(FREE_REASON_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </NativeSelect>
-          )}
-        </div>
-      )}
+      {free}
     </MoreFields>
   )
 }

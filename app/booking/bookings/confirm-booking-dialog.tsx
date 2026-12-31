@@ -5,30 +5,27 @@ import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import { getListDiscounts, getResource } from "@/lib/service"
-import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason, DiscountDto } from "@/lib/service/HsService"
+import type { BookingCreditChoiceDto, BookingDto, DiscountDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
 import { CreditQuestionDialog } from "./credit-question-dialog"
-import { FREE_REASON_LABELS } from "./free-reason"
+import { FreeReasonField, type FreeReasonChoice } from "./free-booking"
 import { liveFirstByCode } from "./discount-lookup"
 import type { ConfirmOptions, ConfirmResult } from "./use-booking-mutations"
 
 /**
  * Confirming a website request prices it and writes the charge, so the
- * one question worth asking first is "is this one on the house?" — a
- * partner's request usually is. Pre-ticked when the company is tagged
- * `partner`, which is the only hint the row carries.
+ * one question worth asking first is "is this one on the house?".
  */
-export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm, partnerTagged }: Readonly<{
+export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm }: Readonly<{
   onOpenChange: (open: boolean) => void
   booking: BookingDto
   pending: boolean
-  partnerTagged: boolean
   /** Closes this when it is confirmed; can answer with a question instead. */
   onConfirm: (opts: ConfirmOptions) => Promise<ConfirmResult>
 }>) {
-  const [isFree, setIsFree] = useState(partnerTagged)
+  const [isFree, setIsFree] = useState(false)
   const [question, setQuestion] = useState<BookingCreditChoiceDto | null>(null)
-  const [reason, setReason] = useState<BookingFreeReason>("partnership")
+  const [reason, setReason] = useState<FreeReasonChoice>("")
   const [discounts, setDiscounts] = useState<DiscountDto[]>([])
   const [discountId, setDiscountId] = useState("")
   const [loading, setLoading] = useState(true)
@@ -132,7 +129,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
 
   const confirm = async (useCredits?: boolean) => {
     const answer = await onConfirm({
-      ...(isFree ? { isFree, freeReason: reason } : { isFree: false }),
+      ...(isFree ? { isFree, freeReason: reason || undefined } : { isFree: false }),
       // A free booking keeps no discount, so none is sent.
       ...(!isFree && discountId ? { discountId } : {}),
       ...(useCredits === undefined ? {} : { useCredits }),
@@ -162,7 +159,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
           pending={pending}
           pendingLabel="Confirming…"
           // Confirmed before they are here, a code they were promised would be lost.
-          missing={loading && !isFree ? "Loading the discounts…" : null}
+          missing={isFree ? (reason ? null : "Choose why it is free.") : loading ? "Loading the discounts…" : null}
           error={null}
         />
       }
@@ -181,11 +178,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
         It is free: no charge and no credits used
       </CheckField>
       {isFree ? (
-        <SelectField name="freeReason" label="Why is it free" value={reason} onChange={(event) => setReason(event.target.value as BookingFreeReason)}>
-          {Object.entries(FREE_REASON_LABELS).map(([value, text]) => (
-            <option key={value} value={value}>{text}</option>
-          ))}
-        </SelectField>
+        <FreeReasonField value={reason} onChange={setReason} />
       ) : (
         <SelectField
           name="discountId"

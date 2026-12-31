@@ -12,6 +12,7 @@ import { BookingDiscount } from "./booking-discount"
 import { BookingExtras } from "./booking-extras"
 import { seedCustomer, seedSlot, type BookingPrefill } from "./booking-form-seed"
 import { BookingMoreFields } from "./booking-more-fields"
+import { FreeBooking, type FreeReasonChoice } from "./free-booking"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { BookingRoomPicker } from "./booking-room-picker"
@@ -85,6 +86,7 @@ function BookingForm({
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))
   const [isFree, setIsFree] = useState(false)
+  const [freeReason, setFreeReason] = useState<FreeReasonChoice>("")
   // What was sent when the question came back: the answer goes with the same fields.
   const [sent, setSent] = useState<FormData | null>(null)
   /** Waits for a yes, because its time has passed. */
@@ -114,7 +116,10 @@ function BookingForm({
   const refusal = savedWith === choices ? error : null
   const check = useCallback(async (question: string, isCancelled: () => boolean) => {
     if (!formRef.current) return
-    const result = await validateBookingAction({}, new FormData(formRef.current)).catch(
+    const data = new FormData(formRef.current)
+    // The check gives the normal price, also while a free booking has no reason yet.
+    data.delete("isFree")
+    const result = await validateBookingAction({}, data).catch(
       (): ActionState => ({ error: "The price could not be checked." })
     )
     if (!isCancelled()) setAnswer({ asked: question, result })
@@ -165,6 +170,20 @@ function BookingForm({
   const passed = () => (period && period.endsAt > period.startsAt && (!editing || timesChanged) ? pastQuestion(period) : null)
   const heldQuestion = held && passed()
 
+  // Companies are who gets rooms for free, so there it stands in sight.
+  const forCompany = customer?.kind === "company"
+  const changeCustomer = (next: typeof customer) => {
+    // The question moves out of sight with the company, and its answer must not stay behind.
+    if (forCompany !== (next?.kind === "company")) {
+      setIsFree(false)
+      setFreeReason("")
+    }
+    setCustomer(next)
+  }
+  const freeBooking = editing ? undefined : (
+    <FreeBooking checked={isFree} onCheckedChange={setIsFree} reason={freeReason} onReasonChange={setFreeReason} />
+  )
+
   return (
     <FormDialog
       title={editing ? "Edit booking" : "New booking"}
@@ -177,7 +196,7 @@ function BookingForm({
           customer={customer?.title ?? null}
           when={when()}
           price={priceCheck()}
-          missing={missing ?? (guestsProblem(guests) && "Correct the list of guests.")}
+          missing={missing ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
           error={refusal}
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
@@ -234,9 +253,10 @@ function BookingForm({
           locked={editing ? "To change the room, cancel this booking and make a new one." : undefined}
         />
         {(customer || !editing) && (
-          <CustomerPicker addNew value={customer} onChange={setCustomer} locked={editing ? "The customer stays the same." : undefined} />
+          <CustomerPicker addNew value={customer} onChange={changeCustomer} locked={editing ? "The customer stays the same." : undefined} />
         )}
       </div>
+      {forCompany && freeBooking}
 
       <BookingTimeField
         resourceId={resourceId}
@@ -276,7 +296,7 @@ function BookingForm({
         onNotesChange={setNotes}
         guests={guests}
         onGuestsChange={setGuests}
-        free={editing ? undefined : { checked: isFree, onChange: setIsFree }}
+        free={forCompany ? undefined : freeBooking}
       >
         <BookingDiscount
           room={room}

@@ -65,20 +65,15 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
         }}
       />
 
-      {/* Mounted only while open: ConfirmBookingDialog seeds its checkbox
-          state from `partnerTagged` once, on mount, and the data table
-          reuses this component instance for whichever row sits at this
-          position — without the gate, a previous booking's free choice
-          would survive into the next row's dialog. */}
+      {/* Mounted only while open: the data table reuses this component
+          instance for whichever row sits at this position — without the
+          gate, a previous booking's free choice would survive into the
+          next row's dialog. */}
       {asking === "confirm" && (
         <ConfirmBookingDialog
           onOpenChange={close}
           booking={booking}
           pending={pending === "confirm"}
-          // BookingCompanyDto on the row only carries id/name — no `tags` —
-          // so there is no partner hint to pre-tick from here. A `tags`
-          // field on that summary DTO would enable it; out of scope here.
-          partnerTagged={false}
           onConfirm={async (opts) => {
             const answer = await confirm(opts)
             if (answer === true) setAsking(null)
