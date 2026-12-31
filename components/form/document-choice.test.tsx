@@ -64,4 +64,24 @@ describe("DocumentChoice", () => {
     expect(draw({ method: "cash" })).not.toContain('name="reference"')
     expect(draw({ method: "" })).not.toContain('name="reference"')
   })
+
+  it("asks how the money is given back when the total is below zero", () => {
+    const html = draw({ value: "ticket", refund: true })
+    expect(html).toContain("Given back by")
+    expect(html).toContain("The whole amount is given back now.")
+    expect(html).not.toContain("Paid by")
+  })
+
+  it("shows a document that does not fit, but nobody can choose it", () => {
+    const html = draw({ offered: ["invoice", "ticket"], value: "ticket", disabled: ["invoice"] })
+    const radio = (value: string) => html.match(new RegExp(`<input[^>]*value="${value}"[^>]*>`))?.[0]
+    expect(radio("invoice")).toContain("disabled")
+    expect(radio("ticket")).not.toContain("disabled")
+    expect(html).toContain("Not for these refunds")
+  })
+
+  it("asks for the payment of a ticket only, where the form records none for an invoice", () => {
+    expect(draw({ offered: ["invoice"], payTicketOnly: true })).toBe('<input type="hidden" name="document" value="invoice"/>')
+    expect(draw({ value: "ticket", payTicketOnly: true })).toContain('name="method"')
+  })
 })

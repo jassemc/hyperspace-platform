@@ -1,6 +1,7 @@
 import type { DiscountDto, ExtraDto, PlanDto } from "@/lib/service/HsService"
 import { formatSum, formatTtc } from "@/lib/format"
 import { applyDiscount } from "@/lib/pricing/discount-math"
+import type { DeskMethod, SaleDocument } from "@/components/form/document"
 
 interface PriceLine {
   label: string
@@ -15,6 +16,8 @@ export interface MembershipPrice {
   once: PriceLine[]
   /** All that is charged when the membership is created. */
   first: string
+  /** The same as a number, with VAT and without the timbre. */
+  firstTotal: number
 }
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000
@@ -64,5 +67,19 @@ export function membershipPrice(
   if (deposit > 0) once.push({ label: "Deposit", amount: formatTtc(deposit) })
   if (setupFee > 0) once.push({ label: "Setup fee", amount: formatTtc(setupFee) })
 
-  return { lines, total: formatSum(total), once, first: formatSum(total + deposit + setupFee) }
+  const firstTotal = round3(total + deposit + setupFee)
+  return { lines, total: formatSum(total), once, first: formatSum(firstTotal), firstTotal }
+}
+
+/** What the first bill comes to. Only an invoice has a timbre, and only when there is something to pay. */
+export function firstBill(
+  { first, firstTotal }: Pick<MembershipPrice, "first" | "firstTotal">,
+  { document, paidBy, stampDuty }: { document: SaleDocument; paidBy: DeskMethod; stampDuty: number }
+) {
+  const timbre = document === "invoice" && firstTotal > 0 ? stampDuty : 0
+  return {
+    lines: [{ label: "First time", amount: first }, ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : [])],
+    totalLabel: paidBy ? "To pay now" : "To pay",
+    total: formatSum(firstTotal + timbre),
+  }
 }

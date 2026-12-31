@@ -1,0 +1,54 @@
+"use client"
+
+import { useState } from "react"
+import type { Customer } from "./customer-picker"
+import { answersFor, currentDocument, documentsFor, methodFor, startAnswers, withMethod, type SaleDocument } from "./document"
+import { useIsStudent } from "./use-is-student"
+
+/**
+ * The document of a form and how it is paid, starting again when the payer
+ * changes. Spread `choice` on `DocumentChoice`.
+ */
+export function useDocumentChoice({
+  payer,
+  total,
+  later = false,
+  disabled = [],
+  unpaidAllowed = false,
+}: {
+  /** Who pays, not who uses it. */
+  payer: Pick<Customer, "id" | "kind"> | null
+  /** With VAT and without the timbre. */
+  total: number
+  /** The form can leave the billing for another day. */
+  later?: boolean
+  /** Shown, but the lines cannot go on it. */
+  disabled?: SaleDocument[]
+  /** An invoice can stay open. */
+  unpaidAllowed?: boolean
+}) {
+  const [kept, setAnswers] = useState(() => startAnswers(payer?.id))
+  const answers = answersFor(kept, payer?.id)
+  if (answers !== kept) setAnswers(answers)
+
+  const student = useIsStudent(payer?.kind === "member" ? payer.id : undefined)
+  const offered = documentsFor({ customer: payer && (payer.kind === "company" ? "company" : "person"), total, later })
+  const fitting = offered.filter((document) => !disabled.includes(document))
+  const document = currentDocument(answers.picked, fitting.length > 0 ? fitting : offered, student)
+
+  return {
+    document,
+    paidBy: methodFor(answers.method, document, unpaidAllowed),
+    choice: {
+      offered,
+      disabled,
+      unpaidAllowed,
+      value: document,
+      onChange: (picked: SaleDocument) => setAnswers({ ...answers, picked }),
+      method: answers.method,
+      onMethodChange: (method: typeof answers.method) => setAnswers(withMethod(answers, method)),
+      reference: answers.reference,
+      onReferenceChange: (reference: string) => setAnswers({ ...answers, reference }),
+    },
+  }
+}

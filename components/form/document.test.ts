@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { currentDocument, documentsFor, methodFor, startDocument } from "./document"
+import { answersFor, currentDocument, documentsFor, documentText, methodFor, startAnswers, startDocument, withMethod } from "./document"
 
 describe("documentsFor", () => {
   it("offers a person everything", () => {
@@ -76,5 +76,37 @@ describe("methodFor", () => {
   it("keeps a method that was chosen", () => {
     expect(methodFor("card", "ticket", true)).toBe("card")
     expect(methodFor("card", "invoice", true)).toBe("card")
+  })
+})
+
+describe("the answers about one payer", () => {
+  const offered = documentsFor({ customer: "person", total: 100, later: false })
+  const given = { payerId: "m-1", picked: "invoice", method: "card", reference: "R-1" } as const
+
+  it("stay while it is the same payer, also when a new person gets another name", () => {
+    expect(answersFor(given, "m-1")).toBe(given)
+  })
+
+  it("start again for somebody else, or for nobody", () => {
+    expect(answersFor(given, "m-2")).toEqual({ payerId: "m-2", picked: null, method: "cash", reference: "" })
+    expect(answersFor(given, undefined)).toEqual(startAnswers())
+  })
+
+  it("count “Not paid yet” as an invoice chosen by hand, so a late student answer changes nothing", () => {
+    const { picked, method } = withMethod(startAnswers("m-1"), "")
+    expect(currentDocument(picked, offered, true)).toBe("invoice")
+    expect(methodFor(method, "invoice", true)).toBe("")
+  })
+
+  it("leave the document open when a way of paying is chosen", () => {
+    expect(withMethod(startAnswers("m-1"), "card")).toMatchObject({ picked: null, method: "card" })
+  })
+})
+
+describe("documentText", () => {
+  it("says what is made and how it is paid", () => {
+    expect(documentText("later", "cash")).toBe("Later")
+    expect(documentText("invoice", "")).toBe("Invoice, not paid yet")
+    expect(documentText("ticket", "virement")).toBe("Ticket, bank transfer")
   })
 })

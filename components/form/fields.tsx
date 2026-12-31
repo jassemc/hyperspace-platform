@@ -113,6 +113,8 @@ export interface Choice<T extends string> {
   value: T
   label: string
   detail?: ReactNode
+  /** In sight, but not possible now. */
+  disabled?: boolean
 }
 
 /** One of a few answers, all in sight. */
@@ -139,13 +141,14 @@ export function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2 transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2 transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60"
           >
             <input
               type="radio"
               name={name}
               value={option.value}
               checked={value === option.value}
+              disabled={option.disabled}
               onChange={() => onChange(option.value)}
               className="size-4 shrink-0 accent-primary outline-none"
             />

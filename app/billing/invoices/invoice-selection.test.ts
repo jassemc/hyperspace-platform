@@ -1,5 +1,6 @@
+import type { ChargeDto } from "@/lib/service/HsService"
 import { describe, expect, it } from "vitest"
-import { invoiceTotals } from "./invoice-selection"
+import { invoiceTotals, selectionProblem, tickCharge, unfitDocuments } from "./invoice-selection"
 
 describe("invoiceTotals", () => {
   it("adds VAT, and takes discounts off", () => {
@@ -35,5 +36,56 @@ describe("invoiceTotals", () => {
   })
   it("is zero with nothing ticked", () => {
     expect(invoiceTotals([], 1).total).toBe("0 TND")
+  })
+})
+
+const charge = (fields: Partial<ChargeDto>) => ({ kind: "booking", amountHt: 100, vat: 19, reversesKind: null, ...fields }) as ChargeDto
+const ticketRefund = charge({ amountHt: -100, vat: -19, reversesKind: "ticket" })
+const invoiceRefund = charge({ amountHt: -50, vat: -9.5, reversesKind: "invoice" })
+
+describe("the document refunds need", () => {
+  it("is free for ordinary lines", () => {
+    expect(unfitDocuments([charge({})])).toEqual([])
+    expect(selectionProblem([charge({})])).toBeNull()
+  })
+  it("is the kind of the sale, ordinary lines beside it or not", () => {
+    expect(unfitDocuments([ticketRefund, charge({ amountHt: 20 })])).toEqual(["invoice"])
+    expect(unfitDocuments([invoiceRefund, charge({})])).toEqual(["ticket"])
+    expect(selectionProblem([ticketRefund])).toBeNull()
+  })
+  it("cannot be both", () => {
+    expect(selectionProblem([ticketRefund, invoiceRefund])).toBe("Bill these refunds separately: one belongs to a ticket, the other to an invoice.")
+  })
+  it("cannot be a ticket over nothing", () => {
+    expect(selectionProblem([ticketRefund, charge({})])).toBe("A ticket cannot be zero. Tick or untick a charge.")
+    expect(selectionProblem([invoiceRefund, charge({ amountHt: 50, vat: 9.5 })])).toBeNull()
+  })
+})
+
+describe("tickCharge", () => {
+  const list = [
+    charge({ id: "sale", bookingId: "b-1" }),
+    charge({ id: "refund", bookingId: "b-1", amountHt: -100, reversesKind: "ticket" }),
+    charge({ id: "other", bookingId: "b-2" }),
+    charge({ id: "deposit", kind: "deposit", amountHt: -30, reversesKind: "invoice" }),
+    charge({ id: "plan", kind: "plan_fee" }),
+  ]
+  it("ticks the other lines of the booking with a refund line", () => {
+    expect(tickCharge(list, ["other"], "refund", true).toSorted()).toEqual(["other", "refund", "sale"])
+  })
+  it("does so for a refund line that fits either document", () => {
+    const free = list.map((line) => ({ ...line, reversesKind: null }))
+    expect(tickCharge(free, [], "refund", true).toSorted()).toEqual(["refund", "sale"])
+  })
+  it("ticks an ordinary line alone, a discount included", () => {
+    expect(tickCharge(list, [], "sale", true)).toEqual(["sale"])
+    const discount = charge({ id: "cut", kind: "discount", bookingId: "b-1", amountHt: -10 })
+    expect(tickCharge([...list, discount], [], "cut", true)).toEqual(["cut"])
+  })
+  it("adds nothing to a refund line of no booking", () => {
+    expect(tickCharge(list, [], "deposit", true)).toEqual(["deposit"])
+  })
+  it("unticks one line only", () => {
+    expect(tickCharge(list, ["sale", "refund"], "sale", false)).toEqual(["refund"])
   })
 })

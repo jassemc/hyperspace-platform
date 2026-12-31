@@ -85,6 +85,12 @@ describe("billSale", () => {
       expect(recordPayment).not.toHaveBeenCalled()
     })
 
+    it("records no payment on an invoice that comes to zero", async () => {
+      vi.mocked(createInvoice).mockResolvedValue({ id: "i-1", totalTtc: 0 } as never)
+      expect(await billSale({ ...SALE, document: "invoice", method: "cash" })).toEqual([])
+      expect(recordPayment).not.toHaveBeenCalled()
+    })
+
     it("records no payment when the invoice failed", async () => {
       vi.mocked(createInvoice).mockRejectedValue(refusal("Already billed."))
       expect(await billSale({ ...SALE, document: "invoice", method: "cash" })).toEqual([{ step: "invoice", reason: "Already billed." }])

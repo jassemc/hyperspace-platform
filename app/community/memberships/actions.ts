@@ -23,14 +23,20 @@ import type {
   CoverableBookingsQueryDto,
   CreateMembershipDto,
   CreateMembershipPauseDto,
+  MembershipDto,
   PlanChangeDto,
   ResumeMembershipDto,
   UpdateMembershipDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text, clearableText, num, textList } from "@/lib/action-state"
+import { billSale } from "@/app/billing/bill-sale"
+import { REFUND_METHODS } from "@/app/billing/invoices/payment-methods"
+import type { Unfinished } from "@/app/billing/sale-steps"
+import type { SaleDocument } from "@/components/form/document"
+import { asEnum } from "@/lib/search-params"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
-import { membershipCustomer } from "./membership-customer"
+import { membershipCustomer, payerOf } from "./membership-customer"
 
 
 function revalidate() {
@@ -53,6 +59,13 @@ function revalidate() {
   revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
+/** A membership billed as it is made shows in the billing pages too. */
+function revalidateBilling() {
+  for (const path of ["/reports", "/billing/invoices", "/billing/charges", "/billing/payments"]) revalidatePath(path)
+  revalidateTag(STATS_CACHE_TAGS.payments)
+  revalidateTag(STATS_CACHE_TAGS.invoices)
+}
+
 /** What decides which credits a sale brings. */
 export type SaleTerms = Omit<CoverableBookingsQueryDto, "creditBookingIds">
 
@@ -72,11 +85,18 @@ export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[
   }
 }
 
+export interface CreatedMembershipState extends ActionState {
+  /** The membership is made although its billing failed: creating it again would charge twice. */
+  made?: { membershipId: string; unfinished: Unfinished[] }
+}
+
 export async function createMembershipAction(
-  prevState: ActionState,
+  prevState: CreatedMembershipState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<CreatedMembershipState> {
   try {
+    const document = asEnum<SaleDocument>(text(formData, "document"), ["invoice", "ticket"]) ?? "later"
+    const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
     const planId = text(formData, "planId")
     const startsAt = text(formData, "startsAt")
     const customer = membershipCustomer({
@@ -88,6 +108,9 @@ export async function createMembershipAction(
     if (!planId) return { success: false, error: "Select a plan" }
     if (!startsAt) return { success: false, error: "Start date is required" }
     if (!customer) return { success: false, error: "Choose a person or a company" }
+    const payer = payerOf(customer)
+    if (document === "ticket" && !payer.memberId) return { success: false, error: "A ticket is for a person. Choose an invoice." }
+    if (document === "ticket" && !method) return { success: false, error: "Choose how it is paid." }
 
     const data: CreateMembershipDto = {
       ...customer,
@@ -106,9 +129,11 @@ export async function createMembershipAction(
       wonOpportunityIds: textList(formData, "wonOpportunityIds"),
     }
 
-    await createMembership(data)
+    const { id: membershipId } = (await createMembership(data)) as MembershipDto
+    const unfinished = await billSale({ ...payer, membershipId, document, method, reference: text(formData, "reference") })
     revalidate()
-    return { success: true }
+    if (document !== "later") revalidateBilling()
+    return unfinished.length === 0 ? { success: true } : { success: false, made: { membershipId, unfinished } }
   } catch (error) {
     return problem(error, "Failed to create membership")
   }

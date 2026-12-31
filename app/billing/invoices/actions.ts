@@ -5,7 +5,7 @@ import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
+import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { mayBeSaved } from "./payment-problem"
 import { asEnum } from "@/lib/search-params"
 import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, PaymentMethod } from "@/lib/service/HsService"
@@ -45,8 +45,28 @@ function unsureAfter(error: unknown): boolean {
   return unsure
 }
 
-/** `dueAt` is the date it got, which the form may not have known. */
-export type CreatedState = ActionState & { dueAt?: string }
+/** `dueAt` is the date an invoice got, which the form may not have known. `ticket` says it is a ticket instead. */
+export type CreatedState = PaymentState & { dueAt?: string; ticket?: boolean }
+
+/** A ticket is paid as it is made, so without a clear answer staff have to look before they take money again. */
+async function createPaidTicket(memberId: string | undefined, chargeIds: string[], formData: FormData): Promise<CreatedState> {
+  const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
+  if (!memberId) return { success: false, error: "A ticket is for a person. Choose an invoice." }
+  if (!method) return { success: false, error: "Choose how it is paid." }
+
+  try {
+    await createTicket({ memberId, chargeIds, method, reference: text(formData, "reference") })
+    revalidate()
+    return { success: true, ticket: true }
+  } catch (error) {
+    const unsure = unsureAfter(error)
+    return {
+      ...problem(error, "The ticket could not be created."),
+      ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of invoices before you try again." }),
+      unsure,
+    }
+  }
+}
 
 export async function createInvoiceAction(
   prevState: ActionState,
@@ -65,6 +85,8 @@ export async function createInvoiceAction(
     if (chargeIds.length === 0) {
       return { success: false, error: "Select at least one charge to invoice" }
     }
+
+    if (text(formData, "document") === "ticket") return await createPaidTicket(memberId, chargeIds, formData)
 
     const data: CreateInvoiceDto = {
       memberId,

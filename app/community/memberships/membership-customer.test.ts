@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { membershipCustomer } from "./membership-customer"
+import { membershipCustomer, payerOf } from "./membership-customer"
 
 describe("membershipCustomer", () => {
   it("keeps the company of a company's own membership and makes up no member", () => {
@@ -17,5 +17,16 @@ describe("membershipCustomer", () => {
   })
   it("is nobody without either", () => {
     expect(membershipCustomer({})).toBeNull()
+  })
+})
+
+describe("payerOf", () => {
+  it.each([
+    [{ memberId: "m" }, { memberId: "m" }],
+    [{ companyId: "c" }, { companyId: "c" }],
+    [{ memberId: "m", companyId: "c", billTo: "company" }, { companyId: "c" }],
+    [{ memberId: "m", companyId: "c", billTo: "member" }, { memberId: "m" }],
+  ])("of %o is %o, never both", (chosen, payer) => {
+    expect(payerOf(membershipCustomer(chosen)!)).toEqual(payer)
   })
 })

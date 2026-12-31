@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
+import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createInvoiceAction, discardDraftAction, issueInvoiceAction, recordPaymentAction, recordRefundAction, voidInvoiceAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
-vi.mock("@/lib/service", () => ({ deleteDraftInvoice: vi.fn(), issueInvoice: vi.fn(), createInvoice: vi.fn(), recordPayment: vi.fn(), recordRefund: vi.fn(), voidInvoice: vi.fn() }))
+vi.mock("@/lib/service", () => ({ deleteDraftInvoice: vi.fn(), issueInvoice: vi.fn(), createInvoice: vi.fn(), createTicket: vi.fn(), recordPayment: vi.fn(), recordRefund: vi.fn(), voidInvoice: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData()
@@ -15,6 +15,7 @@ const form = (fields: Record<string, string>) => {
 
 const ACTIONS = [
   ["create", createInvoiceAction, form({ memberId: "m1", chargeIds: "c1" })],
+  ["ticket", createInvoiceAction, form({ memberId: "m1", chargeIds: "c1", document: "ticket", method: "cash" })],
   ["pay", recordPaymentAction, form({ id: "i1", amount: "10", method: "cash" })],
   ["refund", recordRefundAction, form({ id: "i1", amount: "10", method: "cash" })],
   ["void", voidInvoiceAction, form({ id: "i1" })],
@@ -23,7 +24,7 @@ const ACTIONS = [
 ] as const
 
 const failWith = (error: Error) => {
-  for (const call of [createInvoice, recordPayment, recordRefund, voidInvoice, issueInvoice, deleteDraftInvoice]) vi.mocked(call).mockRejectedValue(error)
+  for (const call of [createInvoice, createTicket, recordPayment, recordRefund, voidInvoice, issueInvoice, deleteDraftInvoice]) vi.mocked(call).mockRejectedValue(error)
 }
 
 describe("a refused invoice action", () => {
@@ -84,7 +85,7 @@ describe("the money on Today", () => {
 describe("the money on Today, when no clear answer came back", () => {
   beforeEach(() => vi.resetAllMocks())
 
-  const PAID = ACTIONS.filter(([name]) => name === "pay" || name === "refund")
+  const PAID = ACTIONS.filter(([name]) => name === "pay" || name === "refund" || name === "ticket")
 
   it.each(PAID)("is read again after %s, which may be saved", async (_, action, data) => {
     failWith(new TypeError("fetch failed"))
@@ -129,5 +130,50 @@ describe("a draft invoice", () => {
     expect(await discardDraftAction({}, form({}))).toMatchObject({ success: false })
     expect(issueInvoice).not.toHaveBeenCalled()
     expect(deleteDraftInvoice).not.toHaveBeenCalled()
+  })
+})
+
+describe("createInvoiceAction with a ticket", () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  const ticket = (fields: Record<string, string>) => {
+    const data = form({ document: "ticket", ...fields })
+    data.append("chargeIds", "c1")
+    data.append("chargeIds", "c2")
+    return data
+  }
+
+  it("sends the ticked charges with how they are paid, and no date to pay by", async () => {
+    vi.mocked(createTicket).mockResolvedValue({} as never)
+    const data = ticket({ memberId: "m1", method: "check", reference: "R-1", dueAt: "2027-02-01" })
+    expect(await createInvoiceAction({}, data)).toEqual({ success: true, ticket: true })
+    expect(createTicket).toHaveBeenCalledExactlyOnceWith({ memberId: "m1", chargeIds: ["c1", "c2"], method: "check", reference: "R-1" })
+    expect(createInvoice).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ companyId: "co1", method: "cash" }, "A ticket is for a person. Choose an invoice."],
+    [{ memberId: "m1" }, "Choose how it is paid."],
+    [{ memberId: "m1", method: "withholding" }, "Choose how it is paid."],
+  ])("refuses %j before anything is sent", async (fields, error) => {
+    expect(await createInvoiceAction({}, ticket(fields as Record<string, string>))).toEqual({ success: false, error })
+    expect(createTicket).not.toHaveBeenCalled()
+  })
+
+  it("asks to look first when no clear answer came back", async () => {
+    vi.mocked(createTicket).mockRejectedValue(new TypeError("fetch failed"))
+    expect(await createInvoiceAction({}, ticket({ memberId: "m1", method: "cash" }))).toMatchObject({
+      success: false,
+      error: "No clear answer came back, so the ticket may or may not be made. Look at the list of invoices before you try again.",
+    })
+  })
+
+  it.each([{}, { document: "invoice" }, { document: "later" }])("makes an invoice without a payment for %j", async (fields) => {
+    vi.mocked(createInvoice).mockResolvedValue({ dueAt: "2027-02-01" } as never)
+    const data = form({ memberId: "m1", chargeIds: "c1", dueAt: "2027-02-01", ...(fields as Record<string, string>) })
+    expect(await createInvoiceAction({}, data)).toEqual({ success: true, dueAt: "2027-02-01" })
+    expect(createInvoice).toHaveBeenCalledExactlyOnceWith({ memberId: "m1", chargeIds: ["c1"], dueAt: "2027-02-01" })
+    expect(createTicket).not.toHaveBeenCalled()
+    expect(recordPayment).not.toHaveBeenCalled()
   })
 })

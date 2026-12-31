@@ -1,6 +1,6 @@
 import type { CreateMembershipDto } from "@/lib/service/HsService"
 
-type MembershipCustomer = Pick<CreateMembershipDto, "memberId" | "companyId" | "billTo">
+export type MembershipCustomer = Pick<CreateMembershipDto, "memberId" | "companyId" | "billTo">
 
 /**
  * Who holds a membership and who pays. Three shapes exist, and the API tells
@@ -19,3 +19,7 @@ export function membershipCustomer(chosen: {
   if (memberId) return { memberId, billTo: "member" }
   return null
 }
+
+/** Whose name the bill is in: the person or the company, never both. */
+export const payerOf = ({ memberId, companyId, billTo }: MembershipCustomer): Pick<MembershipCustomer, "memberId" | "companyId"> =>
+  billTo === "member" ? { memberId } : { companyId }

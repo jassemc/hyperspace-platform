@@ -44,7 +44,7 @@ export async function billSale({
     }
 
     const invoice = await createInvoice({ memberId, companyId, chargeIds })
-    if (!method) return []
+    if (!method || invoice.totalTtc <= 0) return []
     try {
       await recordPayment(invoice.id, { amount: invoice.totalTtc, method, reference })
       return []

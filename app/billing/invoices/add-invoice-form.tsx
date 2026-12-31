@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react"
 import { usePaymentDays, useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
+import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { Button } from "@/components/ui/button"
 import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/format"
@@ -15,13 +17,16 @@ import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
-import { invoiceTotals } from "./invoice-selection"
+import { invoiceTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
 
 const PROBLEMS: Record<string, string> = {
-  charges_already_invoiced: "Someone just put one of these charges on an invoice. The list below is up to date again.",
+  charges_already_invoiced: "Someone just put one of these charges on an invoice or a ticket. The list below is up to date again.",
   charge_not_found: "One of these charges no longer exists. The list below is up to date again.",
   booking_not_billable: "One of these charges is for a booking that is cancelled or not confirmed yet. Untick it.",
   business_settings_incomplete: "The business details under Settings, Business are not filled in yet. An administrator has to do that first.",
+  ticket_needs_person: "A ticket is for a person. Make an invoice instead.",
+  ticket_total_zero: "A ticket cannot be zero. Tick or untick a charge.",
+  refund_document_mismatch: "One of these refunds has to go on the other kind of document. The list is up to date again, so look at it once more.",
 }
 
 interface AddInvoiceFormProps {
@@ -82,7 +87,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const [dueAt, setDueAt] = useState("")
   const { save, pending, error, state } = useFormSave<CreatedState>({
     action: createInvoiceAction,
-    done: ({ dueAt: due }) => (due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
+    done: ({ dueAt: due, ticket }) => (ticket ? "Ticket created" : due ? `Invoice created, to pay by ${formatCalendarDate(due)}` : "Invoice created"),
     problems: PROBLEMS,
     fallback: "The invoice could not be created.",
     onClose,
@@ -90,6 +95,10 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const open = useOpenCharges(customer, state)
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
+  const total = totalOf(ticked)
+  const { document, choice } = useDocumentChoice({ payer: customer, total, disabled: unfitDocuments(ticked) })
+  const isTicket = document === "ticket"
+  const timbre = isTicket ? 0 : stampDuty
   const allTicked = charges.length > 0 && ticked.length === charges.length
 
   const message = () => {
@@ -103,7 +112,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
 
   return (
     <FormDialog
-      title="New invoice"
+      title={isTicket ? "New ticket" : "New invoice"}
       onClose={onClose}
       onSubmit={save}
       aside={
@@ -111,22 +120,22 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
           <SummaryFacts
             facts={[
               { label: "Customer", value: customer?.title },
-              { label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label },
+              ...(isTicket ? [] : [{ label: "To pay by", value: dueAt ? formatCalendarDate(dueAt) : due.label }]),
             ]}
           />
           {ticked.length > 0 && (
             <SummarySection>
               <SummaryPrice
-                {...invoiceTotals(ticked, stampDuty ?? 0)}
+                {...invoiceTotals(ticked, timbre ?? 0)}
                 totalLabel="To pay"
-                note={stampDuty === undefined && "Without the timbre, which could not be loaded."}
+                note={timbre === undefined && "Without the timbre, which could not be loaded."}
               />
             </SummarySection>
           )}
           <SaveBlock
-            label="Create invoice"
+            label={isTicket ? "Create ticket" : "Create invoice"}
             pending={pending}
-            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"])}
+            missing={chooseFirst([!customer && "a customer", ticked.length === 0 && "at least one charge"]) ?? selectionProblem(ticked)}
             error={error}
           />
         </>
@@ -165,9 +174,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
                     name="chargeIds"
                     value={charge.id}
                     checked={tickedIds.includes(charge.id)}
-                    onChange={(event) =>
-                      setTickedIds(event.target.checked ? [...tickedIds, charge.id] : tickedIds.filter((id) => id !== charge.id))
-                    }
+                    onChange={(event) => setTickedIds(tickCharge(charges, tickedIds, charge.id, event.target.checked))}
                     className="size-5 shrink-0 accent-primary"
                   />
                   <span className="min-w-0 flex-1">
@@ -185,17 +192,21 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
         <p role="status" className="mt-1.5 text-sm text-muted-foreground">{message()}</p>
       </div>
 
-      <DayField
-        label="To pay by"
-        hint={due.hint}
-        className="sm:max-w-xs"
-        name="dueAt"
-        value={dueAt}
-        onChange={setDueAt}
-        min={businessToday()}
-        placeholder={due.label}
-        clearable
-      />
+      <DocumentChoice {...choice} payTicketOnly refund={total < 0} />
+
+      {!isTicket && (
+        <DayField
+          label="To pay by"
+          hint={due.hint}
+          className="sm:max-w-xs"
+          name="dueAt"
+          value={dueAt}
+          onChange={setDueAt}
+          min={businessToday()}
+          placeholder={due.label}
+          clearable
+        />
+      )}
     </FormDialog>
   )
 }

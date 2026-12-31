@@ -42,3 +42,31 @@ export const currentDocument = (picked: SaleDocument | null, offered: SaleDocume
 /** How it is paid now. Only an invoice can stay unpaid, so "not paid yet" gives way to cash. */
 export const methodFor = (method: DeskMethod, document: SaleDocument, unpaidAllowed: boolean): DeskMethod =>
   method === "" && !(document === "invoice" && unpaidAllowed) ? "cash" : method
+
+/** What was answered by hand about the document of one payer. */
+export interface DocumentAnswers {
+  payerId?: string
+  picked: SaleDocument | null
+  method: DeskMethod
+  reference: string
+}
+
+export const startAnswers = (payerId?: string): DocumentAnswers => ({ payerId, picked: null, method: "cash", reference: "" })
+
+/** Another payer starts again. By id: the name of a new person changes with each letter typed. */
+export const answersFor = (answers: DocumentAnswers, payerId?: string): DocumentAnswers =>
+  answers.payerId === payerId ? answers : startAnswers(payerId)
+
+/** Only an invoice can wait for its money, so "not paid yet" chooses it: a late student answer must not make it a paid ticket. */
+export const withMethod = (answers: DocumentAnswers, method: DeskMethod): DocumentAnswers => ({
+  ...answers,
+  method,
+  picked: method === "" ? "invoice" : answers.picked,
+})
+
+/** For a summary, e.g. "Ticket, bank transfer". */
+export function documentText(document: SaleDocument, paidBy: DeskMethod): string {
+  if (document === "later") return "Later"
+  const paid = DESK_METHODS.find(({ value }) => value === paidBy)?.label.toLowerCase() ?? "not paid yet"
+  return `${document === "ticket" ? "Ticket" : "Invoice"}, ${paid}`
+}

@@ -2,27 +2,33 @@
 
 import { useEffect, useState } from "react"
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
+import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
+import { useStampDuty } from "@/components/form/billing-defaults"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
+import { documentText } from "@/components/form/document"
+import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
-import type { ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
 import { getListMembers } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
-import { createMembershipAction } from "./actions"
+import { membershipPath } from "./[id]/membership-route"
+import { createMembershipAction, type CreatedMembershipState } from "./actions"
 import { fullForPlan } from "@/app/booking/checkins/seats"
 import { useSeats } from "@/app/booking/checkins/visit-hints"
 import { Notice } from "@/components/form/notice"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
+import { membershipCustomer, payerOf } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
-import { agreedAmount as amount, membershipPrice } from "./membership-price"
+import { agreedAmount as amount, firstBill, membershipPrice } from "./membership-price"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanDiscounts } from "./use-plan-discounts"
@@ -41,6 +47,7 @@ export function NewMembershipForm({
   )
   // Who in the company uses it; empty is the whole company.
   const [seatId, setSeatId] = useState("")
+  const [billTo, setBillTo] = useState<BillTo>("company")
   const { plan, planId, picker } = usePlanPicker()
   const [extraIds, setExtraIds] = useState<string[]>([])
   const [discountId, setDiscountId] = useState("")
@@ -48,8 +55,17 @@ export function NewMembershipForm({
   const [endsAt, setEndsAt] = useState("")
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "", setupFee: "" })
   const discounts = usePlanDiscounts()
-  const { save, pending, error } = useFormSave<ActionState>({
-    action: createMembershipAction,
+  const stampDuty = useStampDuty()
+  // Kept here, and closed below, without waiting for the save to settle: it waits for the
+  // page behind the form to be redrawn.
+  const [made, setMade] = useState<CreatedMembershipState["made"]>()
+  const { save, pending, error } = useFormSave<CreatedMembershipState>({
+    action: async (previous, data) => {
+      const next = await createMembershipAction(previous, data)
+      setMade(next.made)
+      if (next.success) onClose()
+      return next
+    },
     done: "Membership created",
     problems: MEMBERSHIP_PROBLEMS,
     fallback: "The membership could not be created.",
@@ -71,6 +87,15 @@ export function NewMembershipForm({
       })
     : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
+  const holder =
+    customer && membershipCustomer({ memberId: memberId || undefined, companyId: customer.kind === "company" ? customer.id : undefined, billTo })
+  const { memberId: payingMember, companyId: payingCompany } = holder ? payerOf(holder) : {}
+  const payer = payingMember
+    ? { id: payingMember, kind: "member" as const }
+    : payingCompany
+      ? { id: payingCompany, kind: "company" as const }
+      : null
+  const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? 0, later: true, unpaidAllowed: true })
   const seats = useSeats(startsAt)
   const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"
@@ -89,6 +114,11 @@ export function NewMembershipForm({
   const missing =
     chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
     (credits.checking ? "Checking their bookings…" : null)
+  const chooseSeat = (id: string) => {
+    setSeatId(id)
+    // The whole company pays for itself, and the next person starts there too.
+    if (!id) setBillTo("company")
+  }
   const changeStart = (day: string) => {
     setStartsAt(day)
     if (endsAt && endsAt < day) setEndsAt("")
@@ -114,7 +144,7 @@ export function NewMembershipForm({
               value={customer}
               onChange={(next) => {
                 setCustomer(next)
-                setSeatId("")
+                chooseSeat("")
               }}
             />
             <div className="min-w-0">
@@ -123,7 +153,7 @@ export function NewMembershipForm({
             </div>
           </div>
 
-          {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={setSeatId} />}
+          {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={chooseSeat} billTo={billTo} onBillTo={setBillTo} />}
 
           {customer && plan && (
             <HasPlanAlready
@@ -210,6 +240,18 @@ export function NewMembershipForm({
       ),
     },
     {
+      value: "payment",
+      label: "Payment",
+      content: (
+        <>
+          <DocumentChoice {...choice} />
+          {document === "later" && (
+            <p className="text-sm text-muted-foreground">The charges wait under “Ready to invoice” on Today.</p>
+          )}
+        </>
+      ),
+    },
+    {
       value: "notes",
       label: "Name and notes",
       content: (
@@ -223,11 +265,24 @@ export function NewMembershipForm({
     },
   ]
 
+  if (made) {
+    return (
+      <UnfinishedSale
+        title="Membership created, but not finished"
+        description="Do not create it again. Do what is left by hand."
+        unfinished={made.unfinished}
+        link={{ href: membershipPath(made.membershipId), label: "Open the membership" }}
+        onClose={onClose}
+      />
+    )
+  }
+
   return (
     <FormDialog
       tabs={tabs}
       title="New membership"
-      onClose={onClose}
+      // Closed while it saves, nobody would hear that the billing failed.
+      onClose={() => !pending && onClose()}
       onSubmit={save}
       aside={
         <>
@@ -236,6 +291,7 @@ export function NewMembershipForm({
               { label: "Customer", value: customer?.title },
               { label: "Plan", value: plan?.name },
               { label: "Runs", value: runs(startsAt, endsAt, once) },
+              { label: "Payment", value: documentText(document, paidBy) },
             ]}
           />
           {plan && price && (
@@ -249,12 +305,22 @@ export function NewMembershipForm({
                       <dd className="tabular-nums">{line.amount}</dd>
                     </div>
                   ))}
-                  <div className="flex justify-between gap-4 font-bold">
-                    <dt>First time</dt>
-                    <dd className="tabular-nums">{price.first}</dd>
-                  </div>
+                  {document === "later" && (
+                    <div className="flex justify-between gap-4 font-bold">
+                      <dt>First time</dt>
+                      <dd className="tabular-nums">{price.first}</dd>
+                    </div>
+                  )}
                 </dl>
               )}
+            </SummarySection>
+          )}
+          {price && document !== "later" && (
+            <SummarySection>
+              <SummaryPrice
+                {...firstBill(price, { document, paidBy, stampDuty: stampDuty ?? 0 })}
+                note={document === "invoice" && stampDuty === undefined && "Without the timbre, which could not be loaded."}
+              />
             </SummarySection>
           )}
           <SaveBlock label="Create membership" pending={pending} missing={missing} error={error} />
@@ -264,12 +330,22 @@ export function NewMembershipForm({
   )
 }
 
+type BillTo = "company" | "member"
+
 /** A company buys for itself, or a seat for one of its people. Posts `memberId` and `billTo`. */
 function CompanySeat({
   companyId,
   memberId,
   onChange,
-}: Readonly<{ companyId: string; memberId: string; onChange: (memberId: string) => void }>) {
+  billTo,
+  onBillTo,
+}: Readonly<{
+  companyId: string
+  memberId: string
+  onChange: (memberId: string) => void
+  billTo: BillTo
+  onBillTo: (billTo: BillTo) => void
+}>) {
   const [people, setPeople] = useState<MemberDto[] | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -301,7 +377,7 @@ function CompanySeat({
         ))}
       </SelectField>
       {memberId && (
-        <SelectField name="billTo" label="Who pays" defaultValue="company">
+        <SelectField name="billTo" label="Who pays" value={billTo} onChange={(event) => onBillTo(event.target.value as BillTo)}>
           <option value="company">The company</option>
           <option value="member">This person</option>
         </SelectField>

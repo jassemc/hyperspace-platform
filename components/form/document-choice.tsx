@@ -22,6 +22,9 @@ export function DocumentChoice({
   reference,
   onReferenceChange,
   unpaidAllowed = false,
+  payTicketOnly = false,
+  disabled = [],
+  refund = false,
 }: Readonly<{
   offered: SaleDocument[]
   value: SaleDocument
@@ -32,8 +35,16 @@ export function DocumentChoice({
   onReferenceChange: (reference: string) => void
   /** An invoice can stay open. */
   unpaidAllowed?: boolean
+  /** The form records no payment for an invoice, so it does not ask for one. */
+  payTicketOnly?: boolean
+  /** Offered, but the refund lines have to go on the other one. */
+  disabled?: SaleDocument[]
+  /** The total is below zero: money goes back. */
+  refund?: boolean
 }>) {
   const paidBy = methodFor(method, value, unpaidAllowed)
+  const asksPayment = value === "ticket" || (value === "invoice" && !payTicketOnly)
+  const wholeAmount = refund ? "The whole amount is given back now." : "The whole amount, now."
 
   return (
     <>
@@ -43,21 +54,23 @@ export function DocumentChoice({
           name="document"
           value={value}
           onChange={onChange}
-          options={offered.map((document) => DOCUMENTS[document])}
+          options={offered.map((document) =>
+            disabled.includes(document) ? { ...DOCUMENTS[document], disabled: true, detail: "Not for these refunds" } : DOCUMENTS[document]
+          )}
           className={offered.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}
         />
       ) : (
         <input type="hidden" name="document" value={value} />
       )}
 
-      {value !== "later" && (
+      {asksPayment && (
         <div className="grid gap-5 sm:grid-cols-2">
           <SelectField
             name="method"
-            label="Paid by"
+            label={refund ? "Given back by" : "Paid by"}
             value={paidBy}
             onChange={(event) => onMethodChange(event.target.value as DeskMethod)}
-            hint={paidBy ? "The whole amount, now." : "The invoice stays open."}
+            hint={paidBy ? wholeAmount : "The invoice stays open."}
           >
             {DESK_METHODS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
