@@ -13,19 +13,3 @@ export function passCharges({ priceHt, setupFee, deposit, vatRate }: Pick<PlanDt
     .filter((amountHt) => amountHt > 0)
     .map((amountHt) => ({ amountHt, vat: Math.round(amountHt * vatRate * 10) / 1000 }))
 }
-
-export type SaleStep = "invoice" | "payment" | "check-in"
-
-/** What a sale did not finish, and why. */
-export interface Unfinished {
-  step: SaleStep
-  reason: string
-}
-
-const STEPS: Record<SaleStep, string> = {
-  invoice: "The invoice was not created, so no payment is recorded.",
-  payment: "The payment was not recorded.",
-  "check-in": "They are not checked in.",
-}
-
-export const unfinishedText = ({ step, reason }: Unfinished) => `${STEPS[step]} ${reason}`

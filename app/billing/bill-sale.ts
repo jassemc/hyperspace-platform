@@ -1,0 +1,57 @@
+import type { SaleDocument } from "@/components/form/document"
+import { createInvoice, createTicket, getListCharges, recordPayment } from "@/lib/service"
+import type { ChargeDto, PaymentMethod } from "@/lib/service/HsService"
+import { unfinishedBy, type Unfinished } from "./sale-steps"
+
+/** The charges this sale made. */
+async function chargesOf(membershipId: string): Promise<string[]> {
+  const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, membershipId })
+  return ((page.results ?? []) as ChargeDto[]).map(({ id }) => id)
+}
+
+/**
+ * Bills what was just sold, for a server action. It never throws: the sale is
+ * made, so what failed is reported to be done by hand.
+ */
+export async function billSale({
+  memberId,
+  companyId,
+  membershipId,
+  document,
+  method,
+  reference,
+}: {
+  memberId?: string
+  companyId?: string
+  membershipId: string
+  document: SaleDocument
+  /** Leave it out for an invoice that is not paid yet. */
+  method?: PaymentMethod
+  reference?: string
+}): Promise<Unfinished[]> {
+  if (document === "later") return []
+
+  try {
+    const chargeIds = await chargesOf(membershipId)
+    if (chargeIds.length === 0) return []
+
+    if (document === "ticket") {
+      if (!memberId || !method || method === "withholding") {
+        return [{ step: "ticket", reason: "A ticket is for a person who pays all of it now." }]
+      }
+      await createTicket({ memberId, chargeIds, method, reference })
+      return []
+    }
+
+    const invoice = await createInvoice({ memberId, companyId, chargeIds })
+    if (!method) return []
+    try {
+      await recordPayment(invoice.id, { amount: invoice.totalTtc, method, reference })
+      return []
+    } catch (error) {
+      return [unfinishedBy("payment", error)]
+    }
+  } catch (error) {
+    return [unfinishedBy(document, error)]
+  }
+}

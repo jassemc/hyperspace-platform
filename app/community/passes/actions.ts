@@ -4,15 +4,16 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
+import { billSale } from "@/app/billing/bill-sale"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
+import { unfinishedBy, type Unfinished } from "@/app/billing/sale-steps"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
 import { problem, text, textList, type ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
 import { primaryLocation } from "@/lib/locations"
-import { checkIn, createInvoice, createMembership, getListCharges, recordPayment } from "@/lib/service"
-import type { ChargeDto, MembershipDto, PaymentMethod } from "@/lib/service/HsService"
-import type { Unfinished } from "./pass-sale"
+import { checkIn, createMembership } from "@/lib/service"
+import type { MembershipDto, PaymentMethod } from "@/lib/service/HsService"
 
 export interface SaleState extends ActionState {
   /** Added for this sale, so a second try after a refusal does not add them again. */
@@ -28,26 +29,20 @@ function revalidate() {
   revalidatePath(MEMBER_ROUTE_PATTERN, "page")
   revalidatePath(COMPANY_ROUTE_PATTERN, "page")
   for (const tag of ["stats:memberships", "stats:members", "stats:opportunities"]) revalidateTag(tag)
-  // A pass sold is charged, invoiced and often paid at once.
+  // A pass sold is charged, billed and often paid at once.
   for (const tag of [STATS_CACHE_TAGS.payments, STATS_CACHE_TAGS.invoices, STATS_CACHE_TAGS.charges]) revalidateTag(tag)
 }
 
-const reason = (error: unknown) =>
-  mayBeSaved(error) ? "No clear answer came back, so look before you do it by hand." : (problem(error, "Do it by hand.").error ?? "")
-
-/** The charges this sale made. */
-async function chargesOf(membershipId: string): Promise<string[]> {
-  const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, membershipId })
-  return ((page.results ?? []) as ChargeDto[]).map(({ id }) => id)
-}
-
 /**
- * Sells a pass that starts today, invoices it, takes the money and checks the
+ * Sells a pass that starts today, bills it, takes the money and checks the
  * person in. The API has no single call for it: once the pass is sold, a step
  * that fails is reported and the ones that do not need it go on.
  */
 export async function sellPassAction(previous: SaleState, formData: FormData): Promise<SaleState> {
   const planId = text(formData, "planId")
+  // Anything but a ticket is an invoice: a pass is never billed later.
+  const document = text(formData, "document") === "ticket" ? "ticket" : "invoice"
+  const method = text(formData, "method") as PaymentMethod | undefined
   const person = postedPerson(formData)
   let added = previous.added
   let memberId = text(formData, "memberId")
@@ -55,6 +50,7 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
 
   try {
     if (!planId) return { ...previous, success: false, error: "Choose a pass." }
+    if (document === "ticket" && !method) return { ...previous, success: false, error: "Choose how it is paid." }
     if (person) {
       added = await addPerson(person, added)
       memberId = added.memberId
@@ -72,24 +68,10 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
     return { ...problem(error, "The pass could not be sold."), ...(mayBeSaved(error) && { error: unsure }), added }
   }
 
-  const unfinished: Unfinished[] = []
-  const method = text(formData, "method") as PaymentMethod | undefined
-  try {
-    const chargeIds = await chargesOf(membership.id)
-    if (chargeIds.length > 0) {
-      const invoice = await createInvoice({ memberId, chargeIds })
-      if (method) {
-        await recordPayment(invoice.id, { amount: invoice.totalTtc, method, reference: text(formData, "reference") }).catch((error) =>
-          unfinished.push({ step: "payment", reason: reason(error) })
-        )
-      }
-    }
-  } catch (error) {
-    unfinished.push({ step: "invoice", reason: reason(error) })
-  }
+  const unfinished = await billSale({ memberId, membershipId: membership.id, document, method, reference: text(formData, "reference") })
   if (formData.has("checkIn")) {
     await checkIn({ memberId, locationId: (await primaryLocation())?.id }).catch((error) =>
-      unfinished.push({ step: "check-in", reason: reason(error) })
+      unfinished.push(unfinishedBy("check-in", error))
     )
   }
 
