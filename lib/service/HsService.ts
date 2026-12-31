@@ -319,7 +319,7 @@ export interface UpdateBusinessSettingsDto {
    */
   stampDuty?: number;
   /**
-   * 1 to 10 letters or digits, stored in upper case; used from the next invoice.
+   * 1 to 10 letters or digits but not `T` (tickets), stored in upper case; used from the next invoice.
    * @example "HS"
    */
   invoicePrefix?: string;
@@ -1945,6 +1945,12 @@ export interface ChargeCompanyDto {
 
 export type ChargeKind = "plan_fee" | "booking" | "store" | "one_off" | "deposit" | "setup_fee" | "discount";
 
+/**
+ * The kind of document this line has to go on, because it takes back a sale made on one;
+ * null when both will do. The other kind is refused with 422 `refund_document_mismatch`.
+ */
+export type InvoiceKind = "invoice" | "ticket";
+
 export interface ChargeDto {
   /**
    * Unique identifier
@@ -1995,6 +2001,11 @@ export interface ChargeDto {
   discountCode?: string | null;
   /** @format uuid */
   invoiceId?: string | null;
+  /**
+   * The kind of document this line has to go on, because it takes back a sale made on one;
+   * null when both will do. The other kind is refused with 422 `refund_document_mismatch`.
+   */
+  reversesKind: InvoiceKind | null;
   /**
    * The date of creation of the resource
    * @format date-time
@@ -2058,6 +2069,31 @@ export interface CreateChargeDto {
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
 
+export interface TakenBackDto {
+  /**
+   * Everything taken back, billed or not.
+   * @example 119
+   */
+  total: number;
+  /**
+   * The part of `total` that is on no document yet, or only on a draft.
+   * @example 0
+   */
+  waiting: number;
+}
+
+export interface InvoiceRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "T-2027-0001" */
+  number: string;
+  /**
+   * @format date
+   * @example "2027-01-14"
+   */
+  issuedAt: string;
+}
+
 export interface WithholdingDto {
   /**
    * The number on the client's certificate.
@@ -2083,6 +2119,8 @@ export interface InvoiceDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
+  /** `ticket`: a till receipt of a person, always paid in full and without a timbre. */
+  kind: InvoiceKind;
   /** @format uuid */
   memberId?: string | null;
   /** @format uuid */
@@ -2136,11 +2174,20 @@ export interface InvoiceDto {
    */
   refunded: number;
   /**
+   * What later lines take back from this document: a refund, a cancelled booking, a deposit
+   * returned. Above 0, a switch and "refund this ticket" answer 409 `document_already_reversed`.
+   */
+  takenBack: TakenBackDto;
+  /**
    * true when the automatic renewal of a membership made this invoice, as a draft for staff
    * to issue or discard; it stays true once issued.
    * @example false
    */
   autoRenewal: boolean;
+  /** The document that took over this one, which is then `void`; null otherwise. */
+  replacedBy: InvoiceRefDto | null;
+  /** The document this one took over; null otherwise. */
+  replaces: InvoiceRefDto | null;
   /** Retenues à la source, part of `paid`; only on `GET /invoices/:id`. */
   withholdings?: Array<WithholdingDto>;
   /** The frozen line items (auditable per-line VAT). */
@@ -2201,6 +2248,19 @@ export interface CreateInvoiceDto {
    * @default false
    */
   draft?: boolean;
+}
+
+/** How the whole ticket is paid; `withholding` is not a way to pay a ticket. */
+export type RefundMethod = "cash" | "virement" | "card" | "check";
+
+export interface InvoiceToTicketDto {
+  /** How the whole ticket is paid; `withholding` is not a way to pay a ticket. */
+  method: RefundMethod;
+  /**
+   * Transfer or check reference, kept on the payment.
+   * @example "VIR-2026-4471"
+   */
+  reference?: string;
 }
 
 /** `payment`: money received on an invoice. `refund`: money given back on a credit note. */
@@ -2292,9 +2352,6 @@ export interface RecordRefundResultDto {
    */
   settled: boolean;
 }
-
-/** How the money went back; `withholding` is not a way to refund. */
-export type RefundMethod = "cash" | "virement" | "card" | "check";
 
 export interface CreateRefundDto {
   /**
@@ -2467,6 +2524,110 @@ export interface WithholdingReportDto {
   total: number;
   /** Every withholding of the range, oldest first. */
   rows: Array<WithholdingRowDto>;
+}
+
+export interface TicketReportRowDto {
+  /**
+   * The day the tickets were made, in Tunis time.
+   * @format date
+   * @example "2026-12-31"
+   */
+  day: string;
+  /**
+   * VAT rate in percent.
+   * @example 19
+   */
+  vatRate: number;
+  /**
+   * True for the deposit lines, which revenue leaves out.
+   * @example false
+   */
+  deposit: boolean;
+  /**
+   * HT in dinars, refunds taken off.
+   * @example 100
+   */
+  ht: number;
+  /**
+   * VAT in dinars, refunds taken off.
+   * @example 19
+   */
+  vat: number;
+  /**
+   * HT + VAT in dinars.
+   * @example 119
+   */
+  ttc: number;
+}
+
+export interface TicketReportSumDto {
+  /**
+   * How many tickets have a line in this sum; a refund ticket counts as one.
+   * @example 3
+   */
+  count: number;
+  /** @example 100 */
+  ht: number;
+  /** @example 19 */
+  vat: number;
+  /** @example 119 */
+  ttc: number;
+}
+
+export interface TicketReportDto {
+  /** One row per day and VAT rate, deposits apart: by day, then rate, then sales first. */
+  rows: Array<TicketReportRowDto>;
+  /** Every ticket of the period, replaced ones too, without deposits. */
+  sales: TicketReportSumDto;
+  /** The deposit lines of the tickets of the period. */
+  deposits: TicketReportSumDto;
+  /**
+   * Part of `sales` that an invoice has since replaced, whenever it did; without deposits.
+   * A ticket can be in this sum and in `replacedEarlierInvoice`.
+   */
+  replacedByInvoice: TicketReportSumDto;
+  /**
+   * Part of `sales` whose tickets replaced an invoice of an earlier month; without deposits.
+   * A ticket can be in this sum and in `replacedByInvoice`.
+   */
+  replacedEarlierInvoice: TicketReportSumDto;
+}
+
+export interface CreateTicketDto {
+  /**
+   * The person billed; a company always gets an invoice.
+   * @format uuid
+   */
+  memberId: string;
+  /** The charges to bill, all of this person; at least one. */
+  chargeIds: Array<string>;
+  /** How the money was paid, or given back when the total is negative; `withholding` is not a way to pay a ticket. */
+  method: RefundMethod;
+  /**
+   * Transfer or check reference, kept on the payment.
+   * @example "VIR-2026-4471"
+   */
+  reference?: string;
+}
+
+export interface RefundTicketDto {
+  /** How the money was given back; it may differ from how the ticket was paid. */
+  method: RefundMethod;
+  /**
+   * Transfer or check reference, kept on the refund.
+   * @example "VIR-2026-4471"
+   */
+  reference?: string;
+}
+
+export interface TicketToInvoiceDto {
+  /** How the timbre is paid; required (422 `stamp_method_required`) while the settings have one. */
+  stampMethod?: RefundMethod;
+  /**
+   * Transfer or check reference, kept on the payment of the timbre.
+   * @example "VIR-2026-4471"
+   */
+  stampReference?: string;
 }
 
 export interface CreditTransactionDto {
@@ -2650,7 +2811,7 @@ export interface PlannedPlanChangeDto {
   cycleMonths: number;
 }
 
-export type DayPassPayment = "not_invoiced" | "open" | "paid";
+export type DayPassPayment = "not_invoiced" | "open" | "paid" | "refunded";
 
 export interface DayPassDto {
   /** @example 2 */
@@ -2977,7 +3138,7 @@ export interface ResumeMembershipDto {
 }
 
 export interface DepositReturnResultDto {
-  /** The negative `deposit` lines written, one per VAT rate, not yet invoiced. */
+  /** The negative `deposit` lines written, one per VAT rate and document, not yet billed. */
   charges: Array<ChargeDto>;
   /**
    * Given back by this call, HT in dinars, above zero.
@@ -6412,6 +6573,20 @@ export interface ListInvoicesParams {
   limit?: number;
   /** The direction to sort the results, either 'ASC' or 'DESC'. */
   sort?: Sort;
+  /** Only invoices, or only tickets; both when left out. */
+  kind?: InvoiceKind;
+  /**
+   * First day of issue listed, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+   * @format date
+   * @example "2026-12-01"
+   */
+  issuedFrom?: string;
+  /**
+   * Last day of issue listed, included, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+   * @format date
+   * @example "2026-12-31"
+   */
+  issuedTo?: string;
   status?: InvoiceStatus;
   /** @format uuid */
   memberId?: string;
@@ -6473,6 +6648,21 @@ export interface PaymentStatsParams {
 }
 
 export interface ListWithholdingsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+}
+
+export interface GetTicketReportParams {
   /**
    * First day counted, `YYYY-MM-DD` in Tunis time.
    * @format date
@@ -9150,7 +9340,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
+ * @description Invoices and tickets; `kind` keeps one of them. Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `issuedFrom` and `issuedTo` bound the day of issue, both included, and leave drafts out; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  * @tags Billing
  * @name ListInvoices
  * @summary List invoices
@@ -9163,7 +9353,7 @@ export namespace Api {
 }` 200
  * @response `401` `(ResponseErrorDto)` 401 Unauthorized
  * @response `403` `((ResponseErrorDto))` 403 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -9185,6 +9375,20 @@ export namespace Api {
       limit?: number;
       /** The direction to sort the results, either 'ASC' or 'DESC'. */
       sort?: Sort;
+      /** Only invoices, or only tickets; both when left out. */
+      kind?: InvoiceKind;
+      /**
+       * First day of issue listed, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+       * @format date
+       * @example "2026-12-01"
+       */
+      issuedFrom?: string;
+      /**
+       * Last day of issue listed, included, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+       * @format date
+       * @example "2026-12-31"
+       */
+      issuedTo?: string;
       status?: InvoiceStatus;
       /** @format uuid */
       memberId?: string;
@@ -9204,7 +9408,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
    * @tags Billing
    * @name CreateInvoice
    * @summary Issue an invoice (§6.4)
@@ -9252,7 +9456,7 @@ export namespace Api {
   }
 
   /**
-   * @description Streams the invoice as a French VAT facture PDF (attachment named after the invoice number, e.g. HS-2026-0042.pdf). Totals are printed from the frozen invoice columns; void invoices are marked ANNULÉE and negative totals render as a facture d’avoir. Member-role callers may only download their own invoices.
+   * @description Streams the invoice as a French VAT facture PDF (attachment named after the invoice number, e.g. HS-2026-0042.pdf). Totals are printed from the frozen invoice columns; void invoices are marked ANNULÉE and negative totals render as a facture d’avoir. A ticket is one page as wide as an 80 mm receipt roll instead (T-2027-0001.pdf); once an invoice replaced it, it names that invoice and prints no lines. Member-role callers may only download their own invoices.
    * @tags Billing
    * @name DownloadInvoicePdf
    * @summary Download an invoice as a PDF
@@ -9358,7 +9562,7 @@ export namespace Api {
   }
 
   /**
-   * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced.
+   * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced. Those of a cancelled booking are deleted with the uninvoiced lines that take them back: nothing was received, so nothing is given back.
    * @tags Billing
    * @name VoidInvoice
    * @summary Admin only (§5) — enforced by the roles list, not just permissions.
@@ -9380,6 +9584,33 @@ export namespace Api {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = InvoiceDto;
+  }
+
+  /**
+   * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket.
+   * @tags Billing
+   * @name InvoiceToTicket
+   * @summary Staff too, for a draft; the service keeps a sent invoice for admins, as void does.
+   * @request POST:/api/v1/invoices/{id}/to-ticket
+   * @secure
+   * @response `200` `(InvoiceDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `InvoiceDto`
+   */
+  export namespace InvoiceToTicket {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = InvoiceToTicketDto;
     export type RequestHeaders = {};
     export type ResponseBody = InvoiceDto;
   }
@@ -9563,6 +9794,121 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = WithholdingReportDto;
+  }
+
+  /**
+   * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) each show sales that an invoice counts too. A ticket can be in both. The accountant decides in which month that VAT is declared.
+   * @tags Billing
+   * @name GetTicketReport
+   * @summary Tickets of a period with their VAT (admin only)
+   * @request GET:/api/v1/tickets/report
+   * @secure
+   * @response `200` `(TicketReportDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `TicketReportDto`
+   */
+  export namespace GetTicketReport {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TicketReportDto;
+  }
+
+  /**
+   * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+   * @tags Billing
+   * @name CreateTicket
+   * @summary Bill a person with a ticket (till receipt)
+   * @request POST:/api/v1/tickets
+   * @secure
+   * @response `201` `(InvoiceDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `InvoiceDto`
+   */
+  export namespace CreateTicket {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateTicketDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = InvoiceDto;
+  }
+
+  /**
+   * @description Writes every line of the ticket again with the opposite amount, puts them on a new refund ticket and records the money given back, all in one save; answers the refund ticket. The pass, the membership or the booking behind the ticket is not cancelled.
+   * @tags Billing
+   * @name RefundTicket
+   * @summary Refund a whole ticket
+   * @request POST:/api/v1/tickets/{id}/refund
+   * @secure
+   * @response `201` `(InvoiceDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `InvoiceDto`
+   */
+  export namespace RefundTicket {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RefundTicketDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = InvoiceDto;
+  }
+
+  /**
+   * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+   * @tags Billing
+   * @name TicketToInvoice
+   * @summary Switch a ticket to an invoice
+   * @request POST:/api/v1/tickets/{id}/to-invoice
+   * @secure
+   * @response `200` `(InvoiceDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `InvoiceDto`
+   */
+  export namespace TicketToInvoice {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TicketToInvoiceDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = InvoiceDto;
   }
 
   /**
@@ -10197,7 +10543,7 @@ export namespace Api {
   }
 
   /**
-   * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No invoice is made: invoice the lines as a credit note, then record the refund on it.
+   * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate and document it was paid on, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No document is made: bill the lines on the kind their `reversesKind` names, a ticket, or a credit note with its refund recorded on it.
    * @tags Memberships
    * @name ReturnMembershipDeposit
    * @summary Writes the negative deposit lines; staff then invoice them as a credit note (DECISIONS #211).
@@ -14881,7 +15227,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
+ * @description Invoices and tickets; `kind` keeps one of them. Staff/admin see all (filters status/customer); member-role callers see their own and their employer company's invoices. `overdue=true` keeps unpaid invoices past their due date, longest overdue first; `issuedFrom` and `issuedTo` bound the day of issue, both included, and leave drafts out; `q` matches the number and the customer name. Each result embeds its frozen charge lines and payment progress.
  *
  * @tags Billing
  * @name ListInvoices
@@ -14895,7 +15241,7 @@ export class HsService<SecurityDataType extends unknown> {
 }` 200
  * @response `401` `(ResponseErrorDto)` 401 Unauthorized
  * @response `403` `((ResponseErrorDto))` 403 403
- * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
  * @response `429` `(ResponseErrorDto)` Too Many Requests
  * @response `500` `(ResponseErrorDto)` Internal Server Error
  * @response `default` `void`
@@ -14917,7 +15263,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422.
+     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
      *
      * @tags Billing
      * @name CreateInvoice
@@ -14971,7 +15317,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Streams the invoice as a French VAT facture PDF (attachment named after the invoice number, e.g. HS-2026-0042.pdf). Totals are printed from the frozen invoice columns; void invoices are marked ANNULÉE and negative totals render as a facture d’avoir. Member-role callers may only download their own invoices.
+     * @description Streams the invoice as a French VAT facture PDF (attachment named after the invoice number, e.g. HS-2026-0042.pdf). Totals are printed from the frozen invoice columns; void invoices are marked ANNULÉE and negative totals render as a facture d’avoir. A ticket is one page as wide as an 80 mm receipt roll instead (T-2027-0001.pdf); once an invoice replaced it, it names that invoice and prints no lines. Member-role callers may only download their own invoices.
      *
      * @tags Billing
      * @name DownloadInvoicePdf
@@ -15075,7 +15421,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced.
+     * @description Requires zero recorded payments. The invoice’s charges are released back to uninvoiced so they can be re-invoiced. Those of a cancelled booking are deleted with the uninvoiced lines that take them back: nothing was received, so nothing is given back.
      *
      * @tags Billing
      * @name VoidInvoice
@@ -15097,6 +15443,35 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/invoices/${id}/void`,
         method: "POST",
         secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Answers the ticket, without a timbre and paid now in full. A draft becomes the ticket itself and keeps its id. A sent invoice, for admins only, becomes `void`, keeps its number and names the new ticket in `replacedBy`; its lines move to the ticket.
+     *
+     * @tags Billing
+     * @name InvoiceToTicket
+     * @summary Staff too, for a draft; the service keeps a sent invoice for admins, as void does.
+     * @request POST:/api/v1/invoices/{id}/to-ticket
+     * @secure
+     * @response `200` `(InvoiceDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `(ResponseErrorDto)` 403 403 Forbidden
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `InvoiceDto`
+     */
+    invoiceToTicket: (id: string, data: InvoiceToTicketDto, params: RequestParams = {}) =>
+      this.http.request<InvoiceDto, ResponseErrorDto | InvoiceDto>({
+        path: `/api/v1/invoices/${id}/to-ticket`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),
@@ -15233,6 +15608,119 @@ export class HsService<SecurityDataType extends unknown> {
         method: "GET",
         query: query,
         secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description By the day each ticket was made, `from` and `to` in Tunis time and both included: HT, VAT and total per day and VAT rate, refund tickets taken off, and the sums of the period. Deposits are apart. A ticket an invoice replaced still counts; `replacedByInvoice` and `replacedEarlierInvoice` (tickets that replaced an invoice of an earlier month) each show sales that an invoice counts too. A ticket can be in both. The accountant decides in which month that VAT is declared.
+     *
+     * @tags Billing
+     * @name GetTicketReport
+     * @summary Tickets of a period with their VAT (admin only)
+     * @request GET:/api/v1/tickets/report
+     * @secure
+     * @response `200` `(TicketReportDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `TicketReportDto`
+     */
+    getTicketReport: (query: GetTicketReportParams, params: RequestParams = {}) =>
+      this.http.request<TicketReportDto, ResponseErrorDto | TicketReportDto>({
+        path: `/api/v1/tickets/report`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Claims the charges as `POST /invoices` does, freezes the totals without a timbre, draws the next T-YYYY-NNNN number and records the payment of the whole total, all in one save: a ticket is always `paid`. A negative total makes a refund ticket, and the money given back is recorded instead; it is never more than the lines take back from sales made on a ticket. Read it with `GET /invoices/:id`, list it with `GET /invoices?kind=ticket`.
+     *
+     * @tags Billing
+     * @name CreateTicket
+     * @summary Bill a person with a ticket (till receipt)
+     * @request POST:/api/v1/tickets
+     * @secure
+     * @response `201` `(InvoiceDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `InvoiceDto`
+     */
+    createTicket: (data: CreateTicketDto, params: RequestParams = {}) =>
+      this.http.request<InvoiceDto, ResponseErrorDto | InvoiceDto>({
+        path: `/api/v1/tickets`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Writes every line of the ticket again with the opposite amount, puts them on a new refund ticket and records the money given back, all in one save; answers the refund ticket. The pass, the membership or the booking behind the ticket is not cancelled.
+     *
+     * @tags Billing
+     * @name RefundTicket
+     * @summary Refund a whole ticket
+     * @request POST:/api/v1/tickets/{id}/refund
+     * @secure
+     * @response `201` `(InvoiceDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `InvoiceDto`
+     */
+    refundTicket: (id: string, data: RefundTicketDto, params: RequestParams = {}) =>
+      this.http.request<InvoiceDto, ResponseErrorDto | InvoiceDto>({
+        path: `/api/v1/tickets/${id}/refund`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Makes an invoice of today for the same person, with a new number and the timbre, and answers it. It takes over the lines and the payment of the ticket, whose amount, day, way of paying and recorder stay; the timbre is a second payment, made now, so the invoice is `paid`. The ticket becomes `void`, keeps its number and totals, and names the invoice in `replacedBy`.
+     *
+     * @tags Billing
+     * @name TicketToInvoice
+     * @summary Switch a ticket to an invoice
+     * @request POST:/api/v1/tickets/{id}/to-invoice
+     * @secure
+     * @response `200` `(InvoiceDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `InvoiceDto`
+     */
+    ticketToInvoice: (id: string, data: TicketToInvoiceDto, params: RequestParams = {}) =>
+      this.http.request<InvoiceDto, ResponseErrorDto | InvoiceDto>({
+        path: `/api/v1/tickets/${id}/to-invoice`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),
@@ -15747,7 +16235,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No invoice is made: invoice the lines as a credit note, then record the refund on it.
+     * @description Held is what the membership’s `deposit` charges add up to, per VAT rate. This writes negative `deposit` charges on the membership, one per VAT rate and document it was paid on, each at the rate it was charged at; a part is taken from the lowest rate first. Without `amountHt` everything held is given back. No document is made: bill the lines on the kind their `reversesKind` names, a ticket, or a credit note with its refund recorded on it.
      *
      * @tags Memberships
      * @name ReturnMembershipDeposit

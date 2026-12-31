@@ -1,12 +1,8 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
+import { refreshBilling, unsureAfter } from "@/app/billing/refresh"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createInvoice, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
-import { mayBeSaved } from "./payment-problem"
+import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
 import type { CreateInvoiceDto, CreatePaymentDto, CreateRefundDto, PaymentMethod } from "@/lib/service/HsService"
 import { REFUND_METHODS } from "./payment-methods"
@@ -16,37 +12,28 @@ export type PaymentState = ActionState & {
   unsure?: boolean
 }
 
-function revalidate() {
-  revalidatePath("/today")
-  revalidatePath("/reports")
-  revalidatePath("/billing/invoices")
-  revalidatePath("/billing/invoices/[id]", "page")
-  revalidatePath("/billing/payments")
-  revalidatePath("/billing/charges")
-  // Whether a pass is paid, and the deposit a membership holds, follow the invoice.
-  revalidatePath("/community/passes")
-  revalidatePath("/community/memberships/[id]", "page")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-  revalidateMoney()
-}
+/** `dueAt` is the date an invoice got, which the form may not have known. `ticket` says it is a ticket instead. */
+export type CreatedState = PaymentState & { dueAt?: string; ticket?: boolean }
 
-/** The money on Today. */
-function revalidateMoney() {
-  revalidateTag(STATS_CACHE_TAGS.payments)
-  revalidateTag(STATS_CACHE_TAGS.invoices)
-  revalidateTag(STATS_CACHE_TAGS.charges)
-}
+/** A ticket is paid as it is made, so without a clear answer staff have to look before they take money again. */
+async function createPaidTicket(memberId: string | undefined, chargeIds: string[], formData: FormData): Promise<CreatedState> {
+  const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
+  if (!memberId) return { success: false, error: "A ticket is for a person. Choose an invoice." }
+  if (!method) return { success: false, error: "Choose how it is paid." }
 
-/** Whether it may be saved all the same: then the money on Today may have changed too. */
-function unsureAfter(error: unknown): boolean {
-  const unsure = mayBeSaved(error)
-  if (unsure) revalidateMoney()
-  return unsure
+  try {
+    await createTicket({ memberId, chargeIds, method, reference: text(formData, "reference") })
+    refreshBilling()
+    return { success: true, ticket: true }
+  } catch (error) {
+    const unsure = unsureAfter(error)
+    return {
+      ...problem(error, "The ticket could not be created."),
+      ...(unsure && { error: "No clear answer came back, so the ticket may or may not be made. Look at the list of tickets before you try again." }),
+      unsure,
+    }
+  }
 }
-
-/** `dueAt` is the date it got, which the form may not have known. */
-export type CreatedState = ActionState & { dueAt?: string }
 
 export async function createInvoiceAction(
   prevState: ActionState,
@@ -66,6 +53,8 @@ export async function createInvoiceAction(
       return { success: false, error: "Select at least one charge to invoice" }
     }
 
+    if (text(formData, "document") === "ticket") return await createPaidTicket(memberId, chargeIds, formData)
+
     const data: CreateInvoiceDto = {
       memberId,
       companyId,
@@ -74,7 +63,7 @@ export async function createInvoiceAction(
     }
 
     const { dueAt } = await createInvoice(data)
-    revalidate()
+    refreshBilling()
     return { success: true, dueAt }
   } catch (error) {
     return problem(error, "Failed to create invoice")
@@ -104,7 +93,7 @@ export async function recordPaymentAction(
     }
 
     await recordPayment(id, data)
-    revalidate()
+    refreshBilling()
     return { success: true }
   } catch (error) {
     return { ...problem(error, "Failed to record payment"), unsure: unsureAfter(error) }
@@ -132,7 +121,7 @@ export async function recordRefundAction(prevState: RefundState, formData: FormD
     }
 
     const { settled } = await recordRefund(id, data)
-    revalidate()
+    refreshBilling()
     return { success: true, settled }
   } catch (error) {
     return { ...problem(error, "The refund could not be recorded."), unsure: unsureAfter(error) }
@@ -148,7 +137,7 @@ export async function issueInvoiceAction(prevState: IssuedState, formData: FormD
     if (!id) return { success: false, error: "The draft could not be issued. Reload and try again." }
 
     const { number } = await issueInvoice(id)
-    revalidate()
+    refreshBilling()
     return { success: true, number }
   } catch (error) {
     return problem(error, "The draft could not be issued.")
@@ -161,7 +150,7 @@ export async function discardDraftAction(prevState: ActionState, formData: FormD
     if (!id) return { success: false, error: "The draft could not be discarded. Reload and try again." }
 
     await deleteDraftInvoice(id)
-    revalidate()
+    refreshBilling()
     return { success: true }
   } catch (error) {
     return problem(error, "The draft could not be discarded.")
@@ -177,7 +166,7 @@ export async function voidInvoiceAction(
     if (!id) return { success: false, error: "Invoice ID is required" }
 
     await voidInvoice(id)
-    revalidate()
+    refreshBilling()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to void invoice")

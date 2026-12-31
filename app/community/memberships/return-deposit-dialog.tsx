@@ -8,7 +8,7 @@ import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import { formatHt } from "@/lib/format"
 import { returnDepositAction } from "./actions"
-import { DEPOSIT_PROBLEMS, depositAmountProblem } from "./deposit-return"
+import { BILL_WHAT_GOES_BACK, DEPOSIT_PROBLEMS, depositAmountProblem } from "./deposit-return"
 
 /** Mount it only while open, so it always starts from what is still held. */
 export function ReturnDepositDialog({
@@ -41,7 +41,7 @@ export function ReturnDepositDialog({
       if (result.success) {
         const href = result.chargesHref
         toast.success(`${formatHt(-(result.returnedHt ?? Number(amount)))} added to the charges for ${label}`, {
-          description: "Invoice it to make the credit note, then record the refund.",
+          description: BILL_WHAT_GOES_BACK,
           duration: 15_000,
           action: href ? { label: "See the charges", onClick: () => router.push(href) } : undefined,
         })
@@ -64,7 +64,7 @@ export function ReturnDepositDialog({
     <FormDialog
       small
       title="Give back deposit"
-      description="A negative line is added to Charges. Invoice it to make the credit note, then record the refund when the money is handed over."
+      description={`A negative line is added to Charges. ${BILL_WHAT_GOES_BACK}`}
       // The answer decides what happens next, so it cannot be closed before.
       onClose={() => !pending && onClose()}
       onSubmit={submit}

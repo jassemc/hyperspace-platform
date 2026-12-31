@@ -9,7 +9,7 @@ import { SaveBlock } from "@/components/form/summary"
 import { businessToday, formatSum } from "@/lib/format"
 import { recordRefundAction } from "./actions"
 import { REFUND_PROBLEMS, refundAmountProblem, refundPaidAt } from "./credit-note"
-import { REFUND_METHODS, referenceField, type RefundMethod } from "./payment-methods"
+import { REFERENCE_LENGTH, REFUND_METHODS, referenceField, type RefundMethod } from "./payment-methods"
 
 export interface CreditNoteToRefund {
   id: string
@@ -113,6 +113,7 @@ export function RecordRefundDialog({
         name="reference"
         {...referenceField(method)}
         value={reference}
+        maxLength={REFERENCE_LENGTH}
         onChange={(event) => setReference(event.target.value)}
       />
       <DayField label="Date given back" name="day" value={day} onChange={setDay} max={today} />

@@ -12,6 +12,7 @@ export const PASS_PAYMENT: Record<DayPassPayment, { label: string; tone: StatusT
   paid: { label: "Paid", tone: "good" },
   open: { label: "Not paid", tone: "waiting" },
   not_invoiced: { label: "Not invoiced", tone: "waiting" },
+  refunded: { label: "Refunded", tone: "off" },
 }
 
 /** "1 of 2 used" */

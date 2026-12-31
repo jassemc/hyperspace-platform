@@ -11,7 +11,7 @@ describe("navigation", () => {
       ["Operations", ["Bookings", "Check-ins", "Opportunities", "People", "Companies", "Memberships", "Day passes"]],
       [
         "Billing",
-        ["Invoices", "Payments", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
+        ["Invoices", "Tickets", "Payments", "Charges", "Expenses", "Retenue à la source", "Plans", "Room prices", "Extras", "Discounts"],
       ],
       ["Space", ["Rooms and desks"]],
       ["Settings", ["Business", "Location & hours", "Billing", "Catalog"]],
@@ -27,6 +27,10 @@ describe("navigation", () => {
 })
 
 describe("admin entries", () => {
+  it("leave the tickets to everyone at the desk", () => {
+    expect(entries.find((item) => item.url === "/billing/tickets")?.adminOnly).toBeFalsy()
+  })
+
   it("are the money totals and nothing else", () => {
     expect(entries.filter((item) => item.adminOnly).map((item) => item.title)).toEqual(["Reports", "Retenue à la source"])
   })

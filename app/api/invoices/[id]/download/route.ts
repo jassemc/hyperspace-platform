@@ -36,7 +36,7 @@ export async function GET(
   } catch (error) {
     console.warn(`Failed to download invoice ${id}`, error)
     const status = typeof error === "object" && error && "status" in error ? Number((error as { status: unknown }).status) : 502
-    return new Response("Could not generate the invoice PDF.", {
+    return new Response("Could not generate the PDF.", {
       status: Number.isFinite(status) && status >= 400 ? status : 502,
     })
   }

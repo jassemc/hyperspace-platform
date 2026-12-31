@@ -57,7 +57,7 @@ export function PaymentList({
         data={payments}
         totalCount={count}
         serverSearch
-        searchPlaceholder="Customer, invoice or reference"
+        searchPlaceholder="Customer, document or reference"
         keepParams={["month", "from", "to"]}
         emptyText={`No payments recorded ${dates.when}.`}
         tools={
@@ -100,7 +100,7 @@ export function PaymentList({
           },
           {
             id: "invoice",
-            header: "Invoice",
+            header: "Document",
             meta: { stacked: "col-start-1 row-start-3 min-w-0" },
             cell: ({ row }) => {
               const { id, number } = row.original.invoice

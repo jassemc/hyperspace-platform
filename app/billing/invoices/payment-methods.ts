@@ -16,6 +16,9 @@ export const REFUND_METHODS = PAYMENT_METHODS.filter(
   (method): method is { value: RefundMethod; label: string } => method.value !== "withholding",
 )
 
+/** The longest reference the API takes. A pass is sold before its payment is recorded, so the field stops here. */
+export const REFERENCE_LENGTH = 255
+
 /** What the reference of a payment is called. Tax the client withheld counts only with its certificate. */
 export function referenceField(method: PaymentMethod): { label: string; hint: string } {
   return method === "withholding"

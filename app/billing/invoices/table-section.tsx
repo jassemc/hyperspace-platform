@@ -17,11 +17,11 @@ export async function InvoiceTableSection({
   const count = (value?: InvoiceTab) =>
     value === tab
       ? undefined
-      : loadCount("invoice count", getListInvoices({ limit: 1, offset: 0, sort: "DESC", q, ...invoiceTab(value).filter }))
+      : loadCount("invoice count", getListInvoices({ kind: "invoice", limit: 1, offset: 0, sort: "DESC", q, ...invoiceTab(value).filter }))
 
   const [role, { results, total }, allCount, ...counted] = await Promise.all([
     currentRole(),
-    loadPage<InvoiceDto>("invoices", getListInvoices({ limit, offset, sort: "DESC", q, ...filter })),
+    loadPage<InvoiceDto>("invoices", getListInvoices({ kind: "invoice", limit, offset, sort: "DESC", q, ...filter })),
     count(),
     ...INVOICE_STATUS_TABS.map(({ value }) => count(value)),
   ])

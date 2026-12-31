@@ -17,6 +17,7 @@ import type { ChangePlanDto, MembershipDto } from "@/lib/service/HsService"
 import { changePlanAction } from "./actions"
 import { agreedAmount } from "./membership-price"
 import { membershipSnapshot } from "./membership-snapshot"
+import { BILL_WHAT_GOES_BACK } from "./deposit-return"
 import { PLAN_CHANGE_PROBLEMS, planChangeBill, planChangeCredits } from "./plan-change"
 import { usePlanChangePreview } from "./use-plan-change-preview"
 import { usePlanDiscounts } from "./use-plan-discounts"
@@ -145,7 +146,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
       )}
       {change?.startsFrom === "now" && change.totalHt < 0 && (
         <Notice warn={false}>
-          The current period is already invoiced. A line of {formatHt(change.totalHt)} is added to Charges: invoice it to make the credit note.
+          The current period is already billed. A line of {formatHt(change.totalHt)} is added to Charges. {BILL_WHAT_GOES_BACK}
         </Notice>
       )}
       {change && change.credits.length > 0 && (
