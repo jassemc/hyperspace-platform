@@ -1,12 +1,14 @@
 import type { ComponentProps, ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { BigFigure } from "@/components/stat-card"
 import { DetailTabs } from "@/components/detail-tabs"
 import { FIGURES_FAILED } from "./figures-text"
 import { PeriodPicker } from "./period-picker"
-import { CardSkeleton, FigureRow, NowCard, ReportCard } from "./report-card"
+import { CardSkeleton, FigureRow, NowCard, ReportCard, StatCards } from "./report-card"
 import { ReportNavigation } from "./report-navigation"
 import { ReportTabs } from "./report-tabs"
+import { plain } from "./tab-markup"
 
 /** Tests run without a browser: the controls hand over what a click would call. */
 const page = vi.hoisted(() => ({
@@ -131,6 +133,14 @@ describe("PeriodPicker", () => {
     expect(markup).toContain("January to December 2026, December so far")
     expect(markup.match(/aria-pressed="true">([^<]*)/)?.[1]).toBe("This year")
     expect(markup.match(/aria-pressed="true"/g)).toHaveLength(1)
+  })
+
+  it("opens this month and last month", () => {
+    show("tab=money")
+    click("Last month")
+    expect(page.push).toHaveBeenLastCalledWith("?tab=money&from=2026-11&to=2026-11")
+    click("This month")
+    expect(page.push).toHaveBeenLastCalledWith("?tab=money&from=2026-12&to=2026-12")
   })
 
   it("does not load again for the period already shown", () => {
@@ -271,10 +281,9 @@ describe("figures", () => {
     { label: "Quiet members", value: "4" },
   ]
 
-  it("says that Now does not follow the period", () => {
-    const markup = renderToStaticMarkup(<NowCard figures={figures} />)
+  it("names the card of today Now", () => {
+    const markup = plain(renderToStaticMarkup(<NowCard figures={figures} />))
     expect(markup).toMatch(/<h2[^>]*>Now<\/h2>/)
-    expect(markup).toContain("As of today, whatever the period.")
     expect(markup).toContain("90 TND")
   })
 
@@ -283,7 +292,6 @@ describe("figures", () => {
     const markup = renderToStaticMarkup(
       <NowCard groups={[{ title: "Money", figures: [late] }, { title: "People", figures: [quiet] }]} />,
     )
-    expect(markup).toContain("As of today, whatever the period.")
     expect(markup).toMatch(/<h3[^>]*>Money<\/h3><div[^>]*><dl.*Late invoices.*<\/dl>.*<h3[^>]*>People<\/h3><div[^>]*><dl.*Quiet members.*<\/dl>/)
     expect(markup.match(/<dl/g)).toHaveLength(2)
     expect(renderToStaticMarkup(<NowCard figures={figures} />)).not.toContain("<h3")
@@ -291,15 +299,26 @@ describe("figures", () => {
 
   it.each([
     [1, []],
-    [2, ["@md:grid-cols-2"]],
-    [3, ["@md:grid-cols-2", "@3xl:grid-cols-3"]],
-    [4, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-4"]],
-    [5, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-5"]],
-    [6, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-6"]],
-    [8, ["@md:grid-cols-2", "@3xl:grid-cols-3", "@7xl:grid-cols-6"]],
+    [2, ["@2xs:grid-cols-2"]],
+    [3, ["@2xs:grid-cols-2", "@3xl:grid-cols-3"]],
+    [4, ["@2xs:grid-cols-2", "@4xl:grid-cols-4"]],
+    [5, ["@2xs:grid-cols-2", "@3xl:grid-cols-6"]],
+    [6, ["@2xs:grid-cols-2", "@3xl:grid-cols-3", "@8xl:grid-cols-6"]],
+    [8, ["@2xs:grid-cols-2", "@3xl:grid-cols-3", "@8xl:grid-cols-6"]],
   ])("never has more columns than its %i figures", (count, columns) => {
     const row = Array.from({ length: count }, (_, index) => ({ label: `Figure ${index}`, value: "1" }))
     expect(renderToStaticMarkup(<FigureRow figures={row} />).match(/@\w+:grid-cols-\d/g) ?? []).toEqual(columns)
+  })
+
+  it("writes the unit of a figure in light type, and keeps a name whole", () => {
+    const write = (value: string) => renderToStaticMarkup(<BigFigure>{value}</BigFigure>)
+    expect(write("1,660 TND HT")).toBe('1,660<span class="font-light"> TND HT</span>')
+    expect(write("-20 TND")).toBe('-20<span class="font-light"> TND</span>')
+    for (const whole of ["+5", "40%", "–", "Alpha Room"]) expect(write(whole)).toBe(whole)
+  })
+
+  it("puts an arrow only on the cards that open something", () => {
+    expect(renderToStaticMarkup(<StatCards figures={figures} />).match(/lucide-arrow-up-right/g)).toHaveLength(1)
   })
 
   it("links a figure only when it leads somewhere", () => {

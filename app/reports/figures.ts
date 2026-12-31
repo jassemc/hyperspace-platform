@@ -14,20 +14,31 @@ import {
   getAnalyticsReceived,
   getAnalyticsRevenue,
   getAnalyticsRunningCosts,
+  getAnalyticsTrialDays,
 } from "@/lib/service"
-import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto, QuietMembersDto } from "@/lib/service/HsService"
+import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto, QuietMembersDto, TrialDaysDto } from "@/lib/service/HsService"
 import { QUIET_DAYS } from "./people"
 import { firstToLastInstant } from "./space"
+
+const isOneMonth = (from: string, to: string) => from.slice(0, 7) === to.slice(0, 7)
+
+/** Days of a single month come with a row each; `month` then holds the day. */
+export const byStep = (from: string, to: string) =>
+  isOneMonth(from, to) ? { from, to, groupBy: "day" as const } : { from, to }
 
 // Read by more than one block: each is asked for once a visit and period.
 // The two dates stay apart, because `cache` compares an object by identity.
 
 export const receivedFigures = cache((from: string, to: string) =>
-  loadOrNull("money received by month", getAnalyticsReceived({ from, to })),
+  loadOrNull("money received by month", getAnalyticsReceived(byStep(from, to))),
 )
 
 export const incomeFigures = cache((from: string, to: string) =>
-  loadOrNull("recurring and one-off income", getAnalyticsIncome({ from, to })),
+  loadOrNull("recurring and one-off income", getAnalyticsIncome(byStep(from, to))),
+)
+
+export const trialDayFigures = cache((from: string, to: string) =>
+  loadOrNull("trial days", getAnalyticsTrialDays(byStep(from, to)) as Promise<TrialDaysDto>),
 )
 
 export const incomeByPlanFigures = cache((from: string, to: string) =>
@@ -35,7 +46,7 @@ export const incomeByPlanFigures = cache((from: string, to: string) =>
 )
 
 export const chargesByMonthFigures = cache((from: string, to: string) =>
-  loadOrNull("charges by month", getAnalyticsRevenue({ from, to, groupBy: "month" })),
+  loadOrNull("charges by month", getAnalyticsRevenue({ from, to, groupBy: isOneMonth(from, to) ? "day" : "month" })),
 )
 
 export const collectionFigures = cache((from: string, to: string) =>
@@ -43,7 +54,7 @@ export const collectionFigures = cache((from: string, to: string) =>
 )
 
 export const runningCostFigures = cache((from: string, to: string) =>
-  loadOrNull("running costs", getAnalyticsRunningCosts({ from, to })),
+  loadOrNull("running costs", getAnalyticsRunningCosts(byStep(from, to))),
 )
 
 export const expenseFigures = cache((from: string, to: string) =>
@@ -51,7 +62,7 @@ export const expenseFigures = cache((from: string, to: string) =>
 )
 
 export const movementFigures = cache((from: string, to: string) =>
-  loadOrNull("memberships started and ended", getAnalyticsMembershipMovement({ from, to })),
+  loadOrNull("memberships started and ended", getAnalyticsMembershipMovement(byStep(from, to))),
 )
 
 /** As of today, so it takes no period. */
@@ -65,11 +76,11 @@ export const quietMemberFigures = cache(() =>
 )
 
 export const dayPassFigures = cache((from: string, to: string) =>
-  loadOrNull("day passes by month", getAnalyticsDayPasses({ from, to }) as Promise<DayPassFiguresDto>),
+  loadOrNull("day passes by month", getAnalyticsDayPasses(byStep(from, to)) as Promise<DayPassFiguresDto>),
 )
 
 export const opportunityFigures = cache((from: string, to: string) =>
-  loadOrNull("what becomes of opportunities", getAnalyticsOpportunities({ from, to })),
+  loadOrNull("what becomes of opportunities", getAnalyticsOpportunities(byStep(from, to))),
 )
 
 export const occupancyFigures = cache((from: string, to: string) =>

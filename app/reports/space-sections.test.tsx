@@ -82,8 +82,8 @@ describe("the Space tab", () => {
     for (const markup of cards.values()) expect(markup).toContain("xl:col-span-2")
   })
 
-  it("asks for the days of the period up to yesterday, and says so", async () => {
-    const card = await openSpaceTab()
+  it("asks for the days of the period up to yesterday", async () => {
+    await openSpaceTab()
     const range = { from: "2026-09-01", to: "2026-10-14" }
     // The Now card and the grid: `cache` makes it one on a server, and remembers nothing here.
     const asked = vi.mocked(getAnalyticsOpenSpace).mock.calls
@@ -93,16 +93,11 @@ describe("the Space tab", () => {
     expect(getAnalyticsOccupancy).toHaveBeenCalledExactlyOnceWith({
       from: "2026-08-31T23:00:00.000Z", to: "2026-10-14T22:59:59.999Z", granularity: "day",
     })
-    for (const title of [GRID, ROOMS, PEOPLE]) expect(card(title)).toContain("from September to October 2026, up to yesterday")
   })
 
   it("asks for a period that is over to its last day", async () => {
-    const card = await openSpaceTab(over)
+    await openSpaceTab(over)
     expect(getAnalyticsRoomTypes).toHaveBeenCalledExactlyOnceWith({ from: "2025-01-01", to: "2025-12-31" })
-    for (const title of [GRID, ROOMS, PEOPLE]) {
-      expect(card(title)).toContain("from January to December 2025")
-      expect(card(title)).not.toContain("yesterday")
-    }
   })
 
   it.each([
@@ -134,8 +129,8 @@ describe("the Space tab", () => {
 describe("Now", () => {
   it("has the seats sold today and the bookings, whatever the period", async () => {
     const now = (await openSpaceTab())("Now")
-    expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>7 of 9<\/dd><dd[^>]*>held by memberships with daily access</)
-    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>100%<\/dd><dd[^>]*>of the hot desks, this month so far</)
+    expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>7 of 9<\/dd>/)
+    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>100%<\/dd><dd[^>]*>of the hot desks</)
     expect(now).toMatch(/Bookings<\/dt><dd[^>]*>42<\/dd>/)
     expect([...now.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(([, title]) => title)).toEqual(["Open space", "Bookings"])
     expect((await openSpaceTab(over))("Now")).toBe(now)
@@ -156,7 +151,7 @@ describe("Now", () => {
     answer(getAnalyticsOpenSpace, openSpace())
     answer(bookingStats, null)
     const other = (await openSpaceTab())("Now")
-    expect(other.match(/could not be loaded/g)).toHaveLength(7)
+    expect(other.match(/could not be loaded/g)).toHaveLength(6)
     expect(other).toContain("7 of 9")
   })
 })
@@ -175,7 +170,6 @@ describe("open space by weekday and hour", () => {
     expect(shadeOf("1.3")).toContain("bg-chart-1/12")
     expect(shadeOf("9")).toEqual(expect.arrayContaining(["bg-chart-1", "text-primary-foreground"]))
     expect(markup).toContain("Reached all 9 seats on 4 of the 30 open days counted. Busiest: Saturday.")
-    expect(markup).toContain("Everyone checked in during an hour counts, whatever they came for.")
   })
 
   it("draws no shade when there are no hot desks", async () => {
@@ -238,21 +232,18 @@ describe("rooms by type", () => {
       ["Meeting Room", "1", "55", "220 (12 blocked)", "25%", "41.5", "10", "3.5", "830 TND"],
       ["Office", "2", "0", "0", "–", "0", "0", "0", "0 TND"],
     ])
-    expect(markup).toContain(
-      "Hours booked from September to October 2026, up to yesterday, split into Paid, Credits and Free. A no-show counts as used. Hours covered by credits or given free bring no income. The bar is drawn against the hours that could be booked.</p>",
-    )
   })
 
   it("fills the bar with the bookable hours, so a room hardly used has a short one", async () => {
     answer(getAnalyticsRoomTypes, [roomType("Office", { bookableHours: 200, paidHours: 2, freeHours: 4 })])
-    expect(barWidths((await openSpaceTab())(ROOMS))).toEqual([1, 0, 2])
+    expect(barWidths((await openSpaceTab())(ROOMS))).toEqual([1, 2])
   })
 
   it.each([[10, "100%"], [0, "–"]])("never overflows when more was booked than the %d hours bookable", async (bookableHours, share) => {
     answer(getAnalyticsRoomTypes, [roomType("Office", { bookableHours, paidHours: 15, creditHours: 5 })])
     const markup = (await openSpaceTab())(ROOMS)
     expect(cells(markup)[0][4]).toBe(share)
-    expect(barWidths(markup)).toEqual([75, 25, 0])
+    expect(barWidths(markup)).toEqual([75, 25])
   })
 
   it("leaves the table open when nothing was booked, and says so when there are no rooms", async () => {
@@ -269,12 +260,21 @@ describe("people in the space", () => {
   it("has a row for each month, and the check-ins of all of them", async () => {
     const markup = (await openSpaceTab())(PEOPLE)
     expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
-      "Month", "Check-ins", "Busiest day", "Most at once", "Share of today&#x27;s hot desks",
+      "Month", "Check-ins", "Busiest day", "Most at once", "Share of the hot desks",
     ])
     const [september, october] = cells(markup)
     expect(september).toEqual(["September 2026", "9", expect.stringMatching(/^Tue,? 8 Sept 2026$/), "6", "67%"])
     expect(october).toEqual(["October 2026, so far", "1,200", expect.stringMatching(/^Wed,? 14 Oct 2026$/), "12", "100%"])
     expect(markup).toContain(">1,209 check-ins</p>")
+  })
+
+  it("has a row for each finished day of a single month", async () => {
+    const markup = (await openSpaceTab(readPeriod("2026-10", "2026-10", TODAY)))(PEOPLE)
+    expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
+      "Day", "Check-ins", "Most at once", "Share of the hot desks",
+    ])
+    expect(cells(markup)).toHaveLength(14)
+    expect(cells(markup)[13]).toEqual(["14 October 2026", "1,200", "12", "100%"])
   })
 
   it("puts a dash where there is no busiest day or no hot desk", async () => {

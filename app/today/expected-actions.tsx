@@ -8,12 +8,11 @@ import { bookingMessage } from "@/app/booking/bookings/booking-rules"
 import { useOpenBooking } from "@/components/shell/open-booking"
 import { Button } from "@/components/ui/button"
 import type { ExpectedCheckIn } from "@/lib/service/HsService"
+import { rowAction } from "./today-row"
 
 const AddCheckinForm = dynamic(() =>
   import("@/app/booking/checkins/add-checkin-form").then((m) => m.AddCheckinForm),
 )
-
-const action = { variant: "outline", size: "touch", className: "max-md:flex-1" } as const
 
 interface Visitor {
   memberId: string
@@ -64,7 +63,7 @@ export function OpenBooking({ id, children }: Readonly<{ id: string; children: R
 export function CheckIn({ visitor }: Readonly<{ visitor: Visitor }>) {
   const open = useContext(Open)
   return (
-    <Button {...action} onClick={() => open.checkIn(visitor)} aria-label={`Check in ${visitor.name}`}>
+    <Button {...rowAction} onClick={() => open.checkIn(visitor)} aria-label={`Check in ${visitor.name}`}>
       Check in
     </Button>
   )
@@ -89,7 +88,7 @@ export function MarkArrived({ bookingId, name }: Readonly<{ bookingId: string; n
     })
 
   return (
-    <Button {...action} disabled={pending} onClick={mark} aria-label={`Mark arrived: ${name}`}>
+    <Button {...rowAction} disabled={pending} onClick={mark} aria-label={`Mark arrived: ${name}`}>
       Mark arrived
     </Button>
   )

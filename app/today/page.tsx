@@ -41,13 +41,13 @@ export default function TodayPage() {
         </div>
         <div className="flex flex-wrap items-start gap-4 px-4 pt-8 pb-6 md:px-8">
           <WaitingForms>
-            <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:order-last max-md:basis-full">
+            <RecordCards className="min-w-0 flex-[3_1_26rem] [&_h2]:text-lg [&_h2]:font-bold max-md:order-last max-md:basis-full">
               <Suspense fallback={<ListSkeleton />}>
                 <AlsoWaiting />
               </Suspense>
             </RecordCards>
           </WaitingForms>
-          <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
+          <RecordCards className="min-w-0 flex-[2_1_19rem] [&_h2]:text-lg [&_h2]:font-bold max-md:basis-full">
             <Suspense fallback={<ListSkeleton />}>
               <ExpectedToday />
             </Suspense>

@@ -1,7 +1,10 @@
+import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { focusRing } from "@/components/form/form-section"
+import { SparkChart, type Spark } from "@/components/spark"
 import { Nothing, RecordCards, RecordSection, SeeAll } from "@/components/record/record-section"
+import { BigFigure, CardArrow } from "@/components/stat-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
@@ -14,11 +17,12 @@ const WIDE = "xl:col-span-2"
 /** One column, two on a wide screen. */
 export function ReportCards({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <RecordCards className="grid grid-cols-1 items-start gap-4 space-y-0 px-4 pt-2 pb-11 xl:grid-cols-2">{children}</RecordCards>
+    <RecordCards className="grid grid-cols-1 items-start gap-4 space-y-0 px-4 pt-2 pb-11 xl:grid-cols-2 [&_h2]:text-lg [&_h2]:font-bold">{children}</RecordCards>
   )
 }
 
 interface CardTable {
+  /** None when the chart already says every figure: there is then no table to open. */
   headers: string[]
   /** Absent when they could not be loaded. */
   rows: ReactNode[][] | null | undefined
@@ -32,6 +36,7 @@ interface CardTable {
 export function ReportCard({
   title,
   subtitle,
+  now = false,
   link,
   figure,
   figureNote,
@@ -42,6 +47,8 @@ export function ReportCard({
 }: Readonly<{
   title: string
   subtitle?: string
+  /** As of today, whatever the period: the card says so. */
+  now?: boolean
   /** The list behind the figure. */
   link?: { href: string; label: string }
   /** The one figure for the whole period, and the line under it. */
@@ -56,15 +63,22 @@ export function ReportCard({
   return (
     <RecordSection
       title={title}
-      aside={link && <SeeAll href={link.href}>{link.label}</SeeAll>}
+      aside={
+        (link || now) && (
+          <span className="flex items-center gap-4">
+            {now && <span className="text-sm text-muted-foreground">Now</span>}
+            {link && <SeeAll href={link.href}>{link.label}</SeeAll>}
+          </span>
+        )
+      }
       className={cn("min-w-0", wide && WIDE)}
     >
       <div className="space-y-4 pb-2.5">
-        {subtitle && <p className="-mt-2 text-muted-foreground">{subtitle}</p>}
+        {subtitle && <p className="-mt-2 text-sm text-muted-foreground">{subtitle}</p>}
         {(figure != null || figureNote) && (
-          <div>
-            {figure != null && <p className="text-[1.75rem] leading-tight font-extrabold tracking-tight tabular-nums">{figure}</p>}
-            {figureNote && <p className="text-muted-foreground">{figureNote}</p>}
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            {figure != null && <p className="text-[1.375rem] leading-tight font-extrabold tracking-tight tabular-nums">{figure}</p>}
+            {figureNote && <p className="text-sm text-muted-foreground">{figureNote}</p>}
           </div>
         )}
         {table ? <ChartAndTable chart={chart} {...table} /> : chart}
@@ -74,9 +88,12 @@ export function ReportCard({
   )
 }
 
-function ChartAndTable({ chart, headers, rows, emptyMessage }: Readonly<CardTable & { chart?: ReactNode }>) {
+/** A chart, and the table that says the same folded under it. */
+export function ChartAndTable({ chart, headers, rows, emptyMessage }: Readonly<CardTable & { chart?: ReactNode }>) {
   if (!rows) return <p className="text-destructive">{FIGURES_FAILED}</p>
   if (rows.length === 0) return <Nothing>{emptyMessage}</Nothing>
+
+  if (headers.length === 0) return chart
 
   const table = <CardRows headers={headers} rows={rows} />
   if (!chart) return table
@@ -85,7 +102,7 @@ function ChartAndTable({ chart, headers, rows, emptyMessage }: Readonly<CardTabl
       {chart}
       <details>
         <summary
-          className={cn("flex min-h-11 w-fit cursor-pointer items-center rounded-md font-bold text-primary hover:underline", focusRing)}
+          className={cn("flex min-h-11 w-fit cursor-pointer items-center rounded-md text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline", focusRing)}
         >
           Show the table
         </summary>
@@ -123,6 +140,11 @@ export interface NowFigure {
   label: string
   value: string
   note?: string
+  spark?: Spark
+  /** The colour of the small chart, when it is not the usual blue. */
+  sparkClassName?: string
+  /** Against the period before, as a fraction: 0.12 for 12% more. */
+  change?: number
   href?: string
   /** When `href` leads to a tab of Reports. */
   tab?: ReportTab
@@ -133,46 +155,72 @@ export interface FigureGroup {
   figures: NowFigure[]
 }
 
-/** Figures that have no past: they stay the same whatever period is chosen. Many of them are easier to read in groups. */
+/** Figures that stand on their own, each in a box: the title is above them, not around them. */
+export function StatSection({
+  title,
+  subtitle,
+  link,
+  children,
+}: Readonly<{ title: string; subtitle?: string; link?: { href: string; label: string }; children: ReactNode }>) {
+  return (
+    <section data-slot="stat-section" className={cn("min-w-0 space-y-3 py-2", WIDE)}>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2>{title}</h2>
+        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+        {link && (
+          <span className="-my-2.5 ml-auto">
+            <SeeAll href={link.href}>{link.label}</SeeAll>
+          </span>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Figures of today: they stay the same whatever period is chosen. Many of them are easier to read in groups. */
 export function NowCard({
   figures,
   groups,
 }: Readonly<{ figures: NowFigure[]; groups?: never } | { figures?: never; groups: FigureGroup[] }>) {
   return (
-    <ReportCard title="Now" subtitle="As of today, whatever the period." wide>
-      {figures && <FigureRow figures={figures} />}
+    <StatSection title="Now">
+      {figures && <StatCards figures={figures} />}
       {groups?.map((group) => (
-        <div key={group.title} className="space-y-3 not-first:pt-2">
-          <h3 className="text-lg leading-tight font-bold">{group.title}</h3>
-          <FigureRow figures={group.figures} />
+        <div key={group.title} className="space-y-2.5 not-first:pt-2">
+          <h3 className="leading-tight font-semibold text-muted-foreground">{group.title}</h3>
+          <StatCards figures={group.figures} />
         </div>
       ))}
-    </ReportCard>
+    </StatSection>
   )
 }
 
-/** Never more columns than figures. Wide enough for a long amount on one line, and none leaves the last of six alone. */
+/** Never more columns than figures, and never one left alone: the last of an odd number is wider. */
 function columnsFor(count: number): string {
   return cn(
-    count > 1 && "@md:grid-cols-2",
-    count > 2 && "@3xl:grid-cols-3",
-    count === 4 && "@7xl:grid-cols-4",
-    count === 5 && "@7xl:grid-cols-5",
-    count > 5 && "@7xl:grid-cols-6",
+    count > 1 && "@2xs:grid-cols-2",
+    count > 1 && count % 2 === 1 && "@max-3xl:[&>:last-child]:col-span-full",
+    count === 3 && "@3xl:grid-cols-3",
+    count === 4 && "@4xl:grid-cols-4",
+    count === 5 && "@3xl:grid-cols-6 @3xl:*:col-span-2 @3xl:[&>:nth-last-child(-n+2)]:col-span-3",
+    count > 5 && "@3xl:grid-cols-3 @8xl:grid-cols-6",
   )
 }
 
-export function FigureRow({ figures }: Readonly<{ figures: NowFigure[] }>) {
+/** One box for each figure. The whole box opens what is behind it. */
+export function StatCards({ figures }: Readonly<{ figures: NowFigure[] }>) {
   return (
     <div className="@container">
-      <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-5", columnsFor(figures.length))}>
-        {figures.map(({ label, value, note, href, tab }) => (
-          <div key={label} className="relative min-w-0">
-            <dt className="font-semibold">
-              <FigureLabel label={label} href={href} tab={tab} />
+      <dl className={cn("grid grid-cols-1 gap-3 md:gap-4", columnsFor(figures.length))}>
+        {figures.map((figure) => (
+          // RecordCards takes the line off the last of a list: this one is a box, and keeps it.
+          <div key={figure.label} className="group/stat relative flex min-w-0 flex-col rounded-xl border border-b! p-3.5 md:p-5">
+            <dt className="flex min-h-7 items-start md:min-h-8 justify-between gap-2 leading-tight font-medium">
+              <FigureLabel {...figure} />
+              {figure.href && <CardArrow />}
             </dt>
-            <dd className="py-0.5 text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-break-word tabular-nums">{value}</dd>
-            {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
+            <FigureBody {...figure} big />
           </div>
         ))}
       </dl>
@@ -180,11 +228,72 @@ export function FigureRow({ figures }: Readonly<{ figures: NowFigure[] }>) {
   )
 }
 
+/** Figures side by side inside a card. */
+export function FigureRow({ figures }: Readonly<{ figures: NowFigure[] }>) {
+  return (
+    <div className="@container">
+      <dl className={cn("grid grid-cols-1 gap-x-4 gap-y-6 @md:gap-x-6", columnsFor(figures.length))}>
+        {figures.map((figure) => (
+          <div key={figure.label} className="relative flex min-w-0 flex-col border-l pl-3 @md:pl-4">
+            <dt className="text-sm text-muted-foreground">
+              <FigureLabel {...figure} />
+            </dt>
+            <FigureBody {...figure} />
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+function FigureBody({ value, note, spark, sparkClassName, change, big = false }: Readonly<Omit<NowFigure, "label"> & { big?: boolean }>) {
+  return (
+    <>
+      <dd
+        className={cn(
+          "flex flex-wrap items-center gap-x-2.5 leading-tight font-extrabold tracking-tight wrap-anywhere tabular-nums",
+          big ? "pt-1 text-xl @2xl:text-[1.75rem]" : "py-0.5 text-lg @md:text-[1.375rem]",
+        )}
+      >
+        <span>
+          <BigFigure>{value}</BigFigure>
+        </span>
+        {change !== undefined && <Change by={change} />}
+      </dd>
+      {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
+      {spark && (
+        <dd className="mt-auto pt-4">
+          <SparkChart spark={spark} className={sparkClassName} />
+        </dd>
+      )}
+    </>
+  )
+}
+
+function Change({ by }: Readonly<{ by: number }>) {
+  const percent = `${Math.abs(Math.round(by * 100))}%`
+  const Arrow = by > 0 ? ArrowUpRight : ArrowDownRight
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-full py-0.5 pr-2 pl-1.5 text-sm font-semibold tracking-normal",
+        by > 0 ? "bg-tint text-later" : "bg-secondary text-muted-foreground",
+      )}
+    >
+      <Arrow aria-hidden="true" className="size-3.5" />
+      <span aria-hidden="true">{percent}</span>
+      <span className="sr-only">
+        {percent} {by > 0 ? "more" : "less"} than before
+      </span>
+    </span>
+  )
+}
+
 function FigureLabel({ label, href, tab }: Readonly<Pick<NowFigure, "label" | "href" | "tab">>) {
   if (!href) return label
   // The whole figure is the target, not only its name.
   const className =
-    "text-primary outline-none after:absolute after:-inset-1 after:rounded-md hover:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+    "outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
   return tab ? (
     <ReportTabLink tab={tab} href={href} className={className}>{label}</ReportTabLink>
   ) : (

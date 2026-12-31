@@ -1,6 +1,5 @@
 import { formatDayLabel } from "@/lib/format"
-import { hasBars } from "./bar-math"
-import { RowBars } from "./bars"
+import { SplitList } from "./bars"
 import { membershipFigures } from "./figures"
 import { percent } from "./figures-text"
 import { ReportCard } from "./report-card"
@@ -14,11 +13,10 @@ export async function ActiveByPlanSection() {
   return (
     <ReportCard
       title="Active memberships by plan"
-      subtitle="Now. Day passes are not counted."
+      now
       chart={
-        plans &&
-        hasBars([{ parts: plans.map(({ activeCount }) => activeCount) }]) && (
-          <RowBars
+        plans && (
+          <SplitList
             unit="count"
             rows={plans.map(({ planName, activeCount }, index) => ({
               // Two plans can share a name, and the answer holds no id.
@@ -30,8 +28,8 @@ export async function ActiveByPlanSection() {
         )
       }
       table={{
-        headers: ["Plan", "Active"],
-        rows: plans?.map(({ planName, activeCount }) => [planName, String(activeCount)]),
+        headers: [],
+        rows: plans?.map(({ planName }) => [planName]),
         emptyMessage: "No active memberships.",
       }}
     />
@@ -43,8 +41,8 @@ export async function EndingSoonSection() {
 
   return (
     <ReportCard
-      title="Memberships ending soon"
-      subtitle="Now. Those that end in the next 30 days."
+      title="Ending in the next 30 days"
+      now
       table={{
         headers: ["Customer", "Plan", "Ends"],
         rows: ending?.map(({ companyName, memberName, planName, endsAt }) => [
@@ -64,7 +62,7 @@ export async function EndedByStartSection() {
   return (
     <ReportCard
       title="How many memberships end"
-      subtitle="Now. Every membership, grouped by the month it started. Day passes are not counted."
+      now
       table={{
         headers: ["Started in", "Started", "Ended since", "Share"],
         rows: cohorts?.map(({ cohort, started, ended, churnRate }) => [

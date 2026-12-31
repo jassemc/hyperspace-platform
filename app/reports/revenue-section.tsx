@@ -1,34 +1,39 @@
 import { formatPriceHt } from "@/lib/format"
+import { hasBars } from "./bar-math"
+import { TrendChart } from "./bars"
 import { chargesByMonthFigures } from "./figures"
 import { ReportCard } from "./report-card"
 import { monthLabel, type ReportPeriod } from "./report-period"
+import { stepHeader, trendRows } from "./trend-rows"
 
 export async function RevenueSection({ period }: Readonly<{ period: ReportPeriod }>) {
-  const { range, months } = period
+  const { range, steps } = period
   const buckets = await chargesByMonthFigures(range.from, range.to)
   const charged = buckets?.some(({ chargeCount }) => chargeCount > 0)
+  const rows =
+    buckets &&
+    (charged ? steps : []).map((month) => {
+      const { totalHt = 0, totalVat = 0, totalTtc = 0, chargeCount = 0 } = buckets.find(({ bucket }) => bucket === month) ?? {}
+      return { month, totalHt, totalVat, totalTtc, chargeCount }
+    })
+  const trend = rows && trendRows(rows, period, ({ totalHt }) => [totalHt])
   const label = monthLabel(period)
 
   return (
     <ReportCard
-      title="Charges by month"
-      subtitle="By the month they were made, whether or not they are invoiced or paid. Deposits are left out."
+      title="Charges"
       wide
       link={{ href: "/billing/charges", label: "Charges" }}
+      chart={trend && hasBars(trend) && <TrendChart legend={["Total HT"]} rows={trend} />}
       table={{
-        headers: ["Month", "Total HT", "VAT", "Total TTC", "Charges"],
-        rows:
-          buckets &&
-          (charged ? months : []).map((month) => {
-            const bucket = buckets.find((row) => row.bucket === month)
-            return [
-              label(month),
-              formatPriceHt(bucket?.totalHt ?? 0),
-              formatPriceHt(bucket?.totalVat ?? 0),
-              formatPriceHt(bucket?.totalTtc ?? 0),
-              String(bucket?.chargeCount ?? 0),
-            ]
-          }),
+        headers: [stepHeader(period), "Total HT", "VAT", "Total TTC", "Charges"],
+        rows: rows?.map(({ month, totalHt, totalVat, totalTtc, chargeCount }) => [
+          label(month),
+          formatPriceHt(totalHt),
+          formatPriceHt(totalVat),
+          formatPriceHt(totalTtc),
+          String(chargeCount),
+        ]),
         emptyMessage: "No charges in this period.",
       }}
     />

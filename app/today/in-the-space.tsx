@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
-import { PersonHexagon } from "@/components/hexagon"
 import { seats as seatWords } from "@/components/booking/calendar/seats"
 import { dayKey, formatTimeOfDay } from "@/lib/format"
 import { pageResult } from "@/lib/search-params"
@@ -10,11 +9,12 @@ import { HoursChart } from "./hours-chart"
 import { RecordSection } from "@/components/record/record-section"
 import { LOAD_FAILED } from "./section"
 import { loadDay, loadOccupancy, loadOpenCheckins } from "./today-data"
+import { rowAction, TodayRow } from "./today-row"
 import { dayMonth } from "./waiting"
 
 const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
   access_24_7: "24/7 access",
-  access_business_hours: "Business hours access",
+  access_business_hours: "Business hours",
   half_day_credit: "Half-day credit",
   visitor: "Visitor",
   trial: "Trial",
@@ -39,8 +39,8 @@ export async function InTheSpace() {
   const seats = buckets?.[0]?.capacity ?? 0
   const since = (at: string) =>
     dayKey(at, timeZone) === date
-      ? formatTimeOfDay(at, timeZone)
-      : `${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
+      ? `since ${formatTimeOfDay(at, timeZone)}`
+      : `since ${dayMonth(dayKey(at, timeZone))}, ${formatTimeOfDay(at, timeZone)}`
 
   return (
     <RecordSection
@@ -51,31 +51,37 @@ export async function InTheSpace() {
     >
       {hours.length > 0 && <HoursChart hours={hours} seats={seats} />}
       {!buckets && <p className="py-2 text-destructive">Could not load how full it was today. Reload to try again.</p>}
-      <ul>
+      <ul className="@container">
         {people.map((checkin) => {
           const name = checkin.member?.fullName || "Unknown person"
           return (
-            <li key={checkin.id} className="flex items-center gap-3.5 py-2">
-              <PersonHexagon name={name} />
-              <div className="min-w-0 flex-1">
-                <Link href={`/community/members/${checkin.memberId}`} prefetch={false} className="font-bold hover:underline">
+            <TodayRow
+              key={checkin.id}
+              name={name}
+              title={
+                <Link href={`/community/members/${checkin.memberId}`} prefetch={false} className="hover:underline">
                   {name}
                 </Link>
-                <div className="text-muted-foreground">
-                  {ENTITLEMENT_LABELS[checkin.entitlementUsed]}, since {since(checkin.checkedInAt)}
-                </div>
-                {checkin.overdueInvoiceId && (
-                  <Link
-                    href={`/billing/invoices/${checkin.overdueInvoiceId}`}
-                    prefetch={false}
-                    className="font-semibold text-destructive underline underline-offset-3"
-                  >
-                    invoice overdue
-                  </Link>
-                )}
-              </div>
-              <CheckoutButton visit={{ id: checkin.id, checkedInAt: checkin.checkedInAt, memberName: name }} />
-            </li>
+              }
+              detail={
+                <>
+                  {ENTITLEMENT_LABELS[checkin.entitlementUsed]} · {since(checkin.checkedInAt)}
+                  {checkin.overdueInvoiceId && (
+                    <>
+                      {" · "}
+                      <Link
+                        href={`/billing/invoices/${checkin.overdueInvoiceId}`}
+                        prefetch={false}
+                        className="font-semibold text-destructive underline underline-offset-3"
+                      >
+                        invoice overdue
+                      </Link>
+                    </>
+                  )}
+                </>
+              }
+              action={<CheckoutButton visit={{ id: checkin.id, checkedInAt: checkin.checkedInAt, memberName: name }} look={rowAction} />}
+            />
           )
         })}
       </ul>

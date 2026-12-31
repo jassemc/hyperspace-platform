@@ -1,4 +1,4 @@
-import { monthsIn, monthYear, wholeMonths, type DateRange } from "./report-range"
+import { daysIn, monthsIn, monthYear, wholeMonths, type DateRange } from "./report-range"
 
 export const REPORT_TABS = ["overview", "money", "running-costs", "people", "opportunities", "space"] as const
 export type ReportTab = (typeof REPORT_TABS)[number]
@@ -22,16 +22,20 @@ export interface ReportPeriod {
   range: DateRange
   /** Oldest first. */
   months: string[]
+  /** One month is read day by day. */
+  daily: boolean
+  /** What a chart has a point for: the days of a single month, else the months. */
+  steps: string[]
   /** The month still running, in the period or not. */
   current: string
   holdsCurrent: boolean
 }
 
-export type QuickChoice = "this-year" | "last-year" | "last-6" | "last-12"
+export type QuickChoice = "this-month" | "last-month" | "this-year" | "last-year" | "last-6" | "last-12"
 
 type Param = string | string[] | undefined
 
-export const QUICK_CHOICES: QuickChoice[] = ["this-year", "last-year", "last-6", "last-12"]
+export const QUICK_CHOICES: QuickChoice[] = ["this-month", "last-month", "this-year", "last-year", "last-6", "last-12"]
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/
 
 const first = (value: Param) => (Array.isArray(value) ? value[0] : value)
@@ -85,13 +89,23 @@ export function readPeriod(from: Param, to: Param, today: string): ReportPeriod 
   const holdsCurrent = toMonth === current
   const range = { from: `${fromMonth}-01`, to: holdsCurrent ? today : lastDayOf(toMonth) }
 
-  return { fromMonth, toMonth, range, months: monthsIn(range), current, holdsCurrent }
+  return { fromMonth, toMonth, range, ...stepsOf(range), current, holdsCurrent }
+}
+
+function stepsOf(range: DateRange): Pick<ReportPeriod, "months" | "daily" | "steps"> {
+  const months = monthsIn(range)
+  const daily = months.length === 1
+  return { months, daily, steps: daily ? daysIn(range) : months }
 }
 
 export function quickChoice(choice: QuickChoice, today: string): { from: string; to: string } {
   const current = today.slice(0, 7)
   const year = yearOf(today)
   switch (choice) {
+    case "this-month":
+      return { from: current, to: current }
+    case "last-month":
+      return { from: monthsLater(current, -1), to: monthsLater(current, -1) }
     case "this-year":
       return { from: `${year}-01`, to: current }
     case "last-year":
@@ -103,7 +117,7 @@ export function quickChoice(choice: QuickChoice, today: string): { from: string;
   }
 }
 
-/** In December, this year and the last 12 months are the same: the first one is marked. */
+/** In January this month and this year are the same: the first one is marked. */
 export function activeChoice({ fromMonth, toMonth }: ReportPeriod, today: string): QuickChoice | null {
   return (
     QUICK_CHOICES.find((choice) => {
@@ -123,30 +137,49 @@ export function periodInWords({ fromMonth, toMonth, holdsCurrent }: ReportPeriod
   return holdsCurrent ? `${words}, ${monthName(toMonth)} so far` : words
 }
 
-/** As it reads inside a sentence: "from January to December 2026", or "in December 2026". */
-export function duringPeriod(period: ReportPeriod): string {
-  const words = periodInWords({ ...period, holdsCurrent: false })
-  return period.fromMonth === period.toMonth ? `in ${words}` : `from ${words}`
+/** What a period is held against: the month before for a single month, else the same months a year before. */
+export function periodBefore({ fromMonth, toMonth, current, range, daily, holdsCurrent }: ReportPeriod): ReportPeriod {
+  const back = daily ? -1 : -12
+  const from = monthsLater(fromMonth, back)
+  const to = monthsLater(toMonth, back)
+  // A month still running is held against the same days, not against a whole month.
+  const sameDay = `${to}${range.to.slice(7)}`
+  const end = holdsCurrent && sameDay < lastDayOf(to) ? sameDay : lastDayOf(to)
+  const earlier = { from: `${from}-01`, to: end }
+
+  return { fromMonth: from, toMonth: to, range: earlier, ...stepsOf(earlier), current, holdsCurrent: false }
 }
 
-/** The same months one year earlier, whole even when the period ends today. */
-export function yearBefore({ fromMonth, toMonth, current }: ReportPeriod): ReportPeriod {
-  const earlier = (month: string) => `${yearOf(month) - 1}${month.slice(4)}`
-  const from = earlier(fromMonth)
-  const to = earlier(toMonth)
-  const range = { from: `${from}-01`, to: lastDayOf(to) }
-
-  return { fromMonth: from, toMonth: to, range, months: monthsIn(range), current, holdsCurrent: false }
+/** "November 2026", or "November 2026, up to 10 November" when only its first days count. */
+export function comparedWith(earlier: ReportPeriod): string {
+  const words = periodInWords(earlier)
+  const { to } = earlier.range
+  return to === lastDayOf(earlier.toMonth) ? words : `${words}, up to ${Number(to.slice(8))} ${monthName(earlier.toMonth)}`
 }
 
+const isDay = (step: string) => step.length > 7
+
+const dayInWords = (day: string) => `${Number(day.slice(8))} ${monthYear(day.slice(0, 7))}`
+
+/** The step before or after a single month, null when it cannot be shown. */
+export function monthBeside({ toMonth, current }: Pick<ReportPeriod, "toMonth" | "current">, count: 1 | -1): string | null {
+  const month = monthsLater(toMonth, count)
+  return month <= current && MONTH.test(month) ? month : null
+}
+
+/** "December 2026", or "5 December 2026" for a day. */
 export function monthLabel({ current }: ReportPeriod): (month: string) => string {
-  return (month) => (month === current ? `${monthYear(month)}, so far` : monthYear(month))
+  return (step) => {
+    if (isDay(step)) return dayInWords(step)
+    return step === current ? `${monthYear(step)}, so far` : monthYear(step)
+  }
 }
 
-/** For a chart's axis: "Jan", or "Jan 26" when the period touches two years. */
+/** For a chart's axis: "Jan", "Jan 26" when the period touches two years, or "5" for a day. */
 export function shortMonthLabel({ fromMonth, toMonth }: ReportPeriod): (month: string) => string {
   const oneYear = yearOf(fromMonth) === yearOf(toMonth)
   return (month) => {
+    if (isDay(month)) return String(Number(month.slice(8)))
     const name = monthName(month).slice(0, 3)
     return oneYear ? name : `${name} ${month.slice(2, 4)}`
   }

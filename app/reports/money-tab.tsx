@@ -17,7 +17,7 @@ export function MoneyTab({ period }: Readonly<{ period: ReportPeriod }>) {
       <Suspense fallback={<CardSkeleton />}><IncomeSection period={period} /></Suspense>
       <Suspense fallback={<CardSkeleton />}><LateInvoicesSection period={period} /></Suspense>
       <Suspense fallback={<CardSkeleton />}><DaysToPaySection period={period} /></Suspense>
-      <Suspense fallback={<CardSkeleton wide />}><IncomeSourcesSection period={period} /></Suspense>
+      <Suspense fallback={<CardSkeleton wide />}><IncomeSourcesSection period={period} wide /></Suspense>
       <Suspense fallback={<CardSkeleton wide />}><RevenueSection period={period} /></Suspense>
     </ReportCards>
   )

@@ -19,9 +19,9 @@ describe("duration", () => {
 
 describe("firstContact", () => {
   it.each([
-    [5.2, 23, "5 hours", "on average, over 23 opportunities, counted since this was added"],
-    [1, 1, "1 hour", "on average, over 1 opportunity, counted since this was added"],
-    [null, 0, "–", "none has been answered since this was added"],
+    [5.2, 23, "5 hours", "over 23 opportunities"],
+    [1, 1, "1 hour", "over 1 opportunity"],
+    [null, 0, "–", "none answered yet"],
   ])("writes %s hours over %d", (hours, counted, value, note) =>
     expect(firstContact(hours, counted)).toEqual({ label: "First contact after", value, note }),
   )
@@ -29,9 +29,9 @@ describe("firstContact", () => {
 
 describe("timeToWon", () => {
   it.each([
-    [8.8, 12, "9 days", "on average, over 12 opportunities"],
-    [0.5, 1, "12 hours", "on average, over 1 opportunity"],
-    [null, 0, "–", "none has been won yet"],
+    [8.8, 12, "9 days", "over 12 opportunities"],
+    [0.5, 1, "12 hours", "over 1 opportunity"],
+    [null, 0, "–", "none won yet"],
   ])("writes %s days over %d", (days, counted, value, note) =>
     expect(timeToWon(days, counted)).toEqual({ label: "Won after", value, note }),
   )

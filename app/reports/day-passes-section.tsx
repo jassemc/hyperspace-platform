@@ -3,46 +3,32 @@ import { passesHref } from "@/app/community/passes/pass-days"
 import { formatDayLabel, formatHt, formatSum } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { hasBars } from "./bar-math"
-import { MonthBars } from "./bars"
+import { TrendChart } from "./bars"
 import { dayPassFigures } from "./figures"
 import { sumPasses } from "./people"
 import { ReportCard } from "./report-card"
-import { daysOf, monthLabel, shortMonthLabel, type ReportPeriod } from "./report-period"
+import { daysOf, monthLabel, type ReportPeriod } from "./report-period"
+import { stepHeader, trendRows } from "./trend-rows"
 
 export async function DayPassesSection({ period }: Readonly<{ period: ReportPeriod }>) {
-  const { range, current } = period
+  const { range, daily } = period
   const months = (await dayPassFigures(range.from, range.to))?.months
   const busy = months && (months.some(({ sold }) => sold > 0) ? months : [])
   const total = months && sumPasses(months)
-  const label = shortMonthLabel(period)
+  const rows = busy && trendRows(busy, period, ({ sold }) => [sold])
   const longLabel = monthLabel(period)
 
   return (
     <ReportCard
       title="Day passes"
-      subtitle="By the day the pass is for. Passes cancelled before their day are not counted."
       link={{ href: passesHref(range), label: "Day passes" }}
       figure={total && `${total.sold} sold`}
-      figureNote={total && `${total.paid} paid, income ${formatHt(total.incomeHt)}`}
-      chart={
-        busy &&
-        hasBars(busy.map(({ sold }) => ({ parts: [sold] }))) && (
-          <MonthBars
-            unit="count"
-            legend="Sold"
-            rows={busy.map(({ month, sold }) => ({
-              label: label(month),
-              longLabel: longLabel(month),
-              value: sold,
-              unfinished: month === current,
-            }))}
-          />
-        )
-      }
+      figureNote={total && `${total.paid} paid, ${formatHt(total.incomeHt)}`}
+      chart={rows && hasBars(rows) && <TrendChart unit="count" legend={["Sold"]} rows={rows} />}
       table={{
-        headers: ["Month", "Sold", "Paid", "Income HT"],
+        headers: [stepHeader(period), "Sold", "Paid", "Income HT"],
         rows: busy?.map(({ month, sold, paid, incomeHt }) => [
-          <Link key="month" href={passesHref(daysOf(month, period))} prefetch={false} className="underline underline-offset-3">
+          <Link key="month" href={passesHref(daily ? { from: month, to: month } : daysOf(month, period))} prefetch={false} className="underline underline-offset-3">
             {longLabel(month)}
           </Link>,
           String(sold),
@@ -62,7 +48,8 @@ export async function RegularBuyersSection({ period: { range } }: Readonly<{ per
   return (
     <ReportCard
       title="Regular day pass buyers"
-      subtitle="Now. Three or more in the last 30 days and no membership today. At most 20 people are listed."
+      subtitle="Three or more in the last 30 days, and no membership."
+      now
       table={{
         headers: ["Person", "Bought in 30 days", "Paid HT", "Last visit"],
         rows: figures?.regulars.map(({ memberId, memberName, bought, paidHt, lastCheckinAt }) => [
