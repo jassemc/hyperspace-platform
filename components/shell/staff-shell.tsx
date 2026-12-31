@@ -7,6 +7,7 @@ import { roomTypes } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { NewLeadsBadge, OperationsBadge, PendingBookingsBadge } from "./counts"
 import { MainNav, PhoneNav } from "./main-nav"
+import { MenuEntryProvider } from "./menu-entry"
 import { TopBar } from "./top-bar"
 
 /** Menu, top bar and page, the same around every section. */
@@ -52,18 +53,20 @@ export async function StaffShell({
 
   return (
     <BillingDefaults settings={billing}>
-      <div className="flex min-h-dvh">
-        <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
-          <MainNav {...nav} />
-        </aside>
-        {/* min-w-0: without it a wide child, such as the booking calendar's
-            24-hour track, stretches the page instead of scrolling inside it. */}
-        <div className="flex min-w-0 flex-1 flex-col pb-14 md:pb-0">
-          <TopBar />
-          <main className={cn("flex-1", !flush && "md:px-4")}>{children}</main>
+      <MenuEntryProvider>
+        <div className="flex min-h-dvh">
+          <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 overflow-y-auto md:block lg:w-66">
+            <MainNav {...nav} />
+          </aside>
+          {/* min-w-0: without it a wide child, such as the booking calendar's
+              24-hour track, stretches the page instead of scrolling inside it. */}
+          <div className="flex min-w-0 flex-1 flex-col pb-14 md:pb-0">
+            <TopBar />
+            <main className={cn("flex-1", !flush && "md:px-4")}>{children}</main>
+          </div>
+          <PhoneNav {...nav} />
         </div>
-        <PhoneNav {...nav} />
-      </div>
+      </MenuEntryProvider>
     </BillingDefaults>
   )
 }

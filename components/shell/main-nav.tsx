@@ -12,6 +12,7 @@ import { activeUrl, isOpen, isWithin, navigation, phoneTabs, roomTypeUrl, ROOMS_
 import type { RoomType } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
 import { QuickActions } from "./quick-actions"
+import { useMenuEntry } from "./menu-entry"
 import { useChosenSections } from "./use-chosen-sections"
 
 interface MainNavProps {
@@ -126,7 +127,10 @@ function Group({
 }
 
 /** The menu entry of this page; the rooms of one type have an entry of their own. */
-const useActiveUrl = () => activeUrl(usePathname(), useSearchParams().get("type"))
+function useActiveUrl() {
+  const byAddress = activeUrl(usePathname(), useSearchParams().get("type"))
+  return useMenuEntry() ?? byAddress
+}
 
 export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProps>) {
   const active = useActiveUrl()
