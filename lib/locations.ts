@@ -1,3 +1,5 @@
+import { cache } from "react"
+import { loadOrNull } from "@/lib/auth/load-or-null"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { cachedStats } from "@/lib/cached-stats"
 import { getListLocations } from "@/lib/service"
@@ -11,6 +13,15 @@ import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 export const primaryLocation = cachedStats(STATS_CACHE_TAGS.locations, async (params): Promise<LocationDto | null> => {
   const page = await getListLocations({ limit: 1, offset: 0, sort: "ASC" }, params)
   return ((page?.results ?? []) as LocationDto[])[0] ?? null
+})
+
+/**
+ * Whether there is no location at all. Ask it when a figure of the space did not load:
+ * the API refuses those without a location. `primaryLocation` cannot tell, as it is also null in an outage.
+ */
+export const noLocationYet = cache(async (): Promise<boolean> => {
+  const page = await loadOrNull("locations", getListLocations({ limit: 1, offset: 0, sort: "ASC" }))
+  return page?.results?.length === 0
 })
 
 /**

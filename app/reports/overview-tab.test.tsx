@@ -13,6 +13,7 @@ import {
   getAnalyticsRevenue,
   getAnalyticsRunningCosts,
 } from "@/lib/service"
+import { noLocationYet } from "@/lib/locations"
 import { FIGURES_FAILED } from "./figures-text"
 import { OverviewTab } from "./overview-tab"
 import { readPeriod } from "./report-period"
@@ -52,7 +53,7 @@ vi.mock("@/app/community/members/stats", async () => ({
 }))
 vi.mock("@/app/community/opportunities/stats", () => ({ opportunityStats: vi.fn() }))
 vi.mock("./report-navigation", () => ({ useReportNavigation: () => ({ go: () => {} }) }))
-vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
+vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis", noLocationYet: vi.fn() }))
 
 const TODAY = "2026-10-15"
 const running = readPeriod("2026-09", "2026-10", TODAY)
@@ -112,6 +113,7 @@ beforeEach(() => {
     averageDaysToPay: 12, invoicesCounted: 3,
     late: [{ age: "1-30", count: 3, owedTtc: 386.75 }, { age: "61+", count: 1, owedTtc: 90 }],
   })
+  answer(noLocationYet, false)
   answer(getAnalyticsOpenSpace, { seats: 9, seatsSoldToday: 7 })
   answer(getAnalyticsQuietMembers, { total: 63, rows: [] })
   answer(opportunityStats, { byStage: [{ stage: "new", count: 4, expectedValue: 240 }], bySource: [], byWeek: [] })
@@ -242,4 +244,13 @@ describe("the Overview tab", () => {
     answer(opportunityStats, null)
     expect(figures((await open())("Now"))[4]).toEqual(["Open opportunities", "–", "could not be loaded"])
   })
+})
+
+it("leads from the seats sold to the locations when there is none yet", async () => {
+  fail(getAnalyticsOpenSpace)
+  answer(noLocationYet, true)
+  const now = (await open())("Now")
+  expect(figures(now)).toContainEqual(["Seats sold today", "–", "no location yet, add one"])
+  expect(links(now)).toContain("/settings/locations")
+  expect(now).not.toContain("could not be loaded")
 })

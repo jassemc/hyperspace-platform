@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { noLocationYet } from "@/lib/locations"
 import { memberStats, memberTotals } from "@/app/community/members/stats"
 import { opportunityTotals } from "@/app/community/opportunities/opportunity-meta"
 import { opportunityStats } from "@/app/community/opportunities/stats"
@@ -64,7 +65,7 @@ async function OverviewNow({ period }: Readonly<{ period: ReportPeriod }>) {
         activeMembershipsNow(movement),
         { ...quietMembersNow(quiet, members ? memberTotals(members).countFor("active") : undefined), ...tabLink("people", period) },
         openOpportunitiesNow(opportunities && opportunityTotals(opportunities)),
-        seatsSoldNow(space),
+        seatsSoldNow(space, !space && (await noLocationYet())),
       ]}
     />
   )

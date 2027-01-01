@@ -4,6 +4,7 @@ import { hasBars } from "./bar-math"
 import { TrendChart } from "./bars"
 import { occupancyFigures } from "./figures"
 import { percent } from "./figures-text"
+import { withoutLocation } from "./no-location"
 import { ReportCard } from "./report-card"
 import { monthLabel, type ReportPeriod } from "./report-period"
 import { stepHeader, trendRows } from "./trend-rows"
@@ -20,6 +21,9 @@ export async function OccupancySection({ period }: Readonly<{ period: ReportPeri
   const rows = trendRows(visited, period, ({ checkins, mostAtOnce }) => [checkins, mostAtOnce])
   const label = monthLabel(period)
 
+  const failed = range !== null && !months
+  const failure = await withoutLocation(failed)
+
   return (
     <ReportCard
       title="People in the space"
@@ -28,7 +32,7 @@ export async function OccupancySection({ period }: Readonly<{ period: ReportPeri
       chart={hasBars(rows) && <TrendChart unit="count" legend={["Check-ins", "Most at once"]} rows={rows} />}
       table={{
         headers: [stepHeader(period), "Check-ins", ...(period.daily ? [] : ["Busiest day"]), "Most at once", "Share of the hot desks"],
-        rows: range && !months ? null : visited.map((row) => [
+        rows: failed ? null : visited.map((row) => [
           label(row.month),
           formatAmount(row.checkins),
           ...(period.daily ? [] : [row.busiestDay ? formatDayLabel(row.busiestDay, "UTC") : "–"]),
@@ -36,6 +40,7 @@ export async function OccupancySection({ period }: Readonly<{ period: ReportPeri
           row.share === null ? "–" : percent(row.share),
         ]),
         emptyMessage: NO_CHECKINS,
+        failure,
       }}
     />
   )

@@ -2,6 +2,7 @@ import type { bookingTotals } from "@/app/booking/bookings/totals"
 import type { memberTotals } from "@/app/community/members/totals"
 import type { membershipTotals } from "@/app/community/memberships/totals"
 import { OPEN_STAGES, type OpportunityTotals } from "@/app/community/opportunities/opportunity-meta"
+import { LOCATIONS_URL } from "@/components/no-location"
 import type { Spark } from "@/components/spark"
 import { formatAmount, formatHt, formatSum, formatTtc } from "@/lib/format"
 import type { CollectionDto, IncomeDto, MembershipMovementDto, OpenSpaceDto, QuietMembersDto } from "@/lib/service/HsService"
@@ -11,6 +12,7 @@ import { sumLate } from "./money"
 import type { FigureGroup, NowFigure } from "./report-card"
 
 export const NOT_LOADED = { value: "–", note: "could not be loaded" }
+const NO_LOCATION = { value: "–", note: "no location yet, add one", href: LOCATIONS_URL }
 
 /** Unknown is not zero: a figure that did not load is a dash. */
 function figure(label: string, value: number | undefined, { note, spark }: { note?: string; spark?: Spark } = {}): NowFigure {
@@ -143,19 +145,19 @@ function winRate({ winRate, won, lost }: OpportunityTotals): Omit<NowFigure, "la
     : { value: `${winRate}%`, spark: gauge(winRate, 100, { part: `${won} won`, whole: `${lost} lost` }) }
 }
 
-/** As of today, whatever days the open space was asked for. */
-export function seatsSoldNow(space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday"> | null): NowFigure {
+/** As of today, whatever days the open space was asked for. `noLocation`: why it did not load. */
+export function seatsSoldNow(space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday"> | null, noLocation = false): NowFigure {
   const label = "Seats sold today"
-  if (!space) return { label, ...NOT_LOADED }
+  if (!space) return { label, ...(noLocation ? NO_LOCATION : NOT_LOADED) }
   return space.seats > 0
     ? { label, value: `${space.seatsSoldToday} of ${space.seats}`, spark: gauge(space.seatsSoldToday, space.seats) }
     : { label, value: "–", note: "no hot desks yet" }
 }
 
 /** As of today too. */
-export function fullestHourNow(space: Pick<OpenSpaceDto, "seats" | "peakShareThisMonth"> | null): NowFigure {
+export function fullestHourNow(space: Pick<OpenSpaceDto, "seats" | "peakShareThisMonth"> | null, noLocation = false): NowFigure {
   const label = "Fullest hour this month"
-  if (!space) return { label, ...NOT_LOADED }
+  if (!space) return { label, ...(noLocation ? NO_LOCATION : NOT_LOADED) }
   return space.seats > 0 && space.peakShareThisMonth !== null
     ? { label, value: percent(space.peakShareThisMonth), note: "of the hot desks", spark: gauge(space.peakShareThisMonth, 1) }
     : { label, value: "–", note: "no hot desks" }
@@ -186,8 +188,9 @@ export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): No
 export const spaceNow = (
   space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday" | "peakShareThisMonth"> | null,
   bookings: ReturnType<typeof bookingTotals> | null,
+  noLocation = false,
 ): FigureGroup[] => [
-  { title: "Open space", figures: [seatsSoldNow(space), fullestHourNow(space)] },
+  { title: "Open space", figures: [seatsSoldNow(space, noLocation), fullestHourNow(space, noLocation)] },
   { title: "Bookings", figures: bookingsNow(bookings) },
 ]
 

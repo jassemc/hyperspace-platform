@@ -3,6 +3,7 @@ import { formatSum } from "@/lib/format"
 import { getAnalyticsRoomTypes } from "@/lib/service"
 import { hasBars } from "./bar-math"
 import { SplitRowBars } from "./bars"
+import { withoutLocation } from "./no-location"
 import { ReportCard } from "./report-card"
 import type { ReportPeriod } from "./report-period"
 import { reportToday } from "./report-today"
@@ -18,6 +19,8 @@ export async function RoomTypesSection({ period }: Readonly<{ period: ReportPeri
     share: usedShare(type),
     total: Math.max(type.bookableHours, bookedHours(type)),
   }))
+
+  const failure = await withoutLocation(!types)
 
   return (
     <ReportCard
@@ -40,6 +43,7 @@ export async function RoomTypesSection({ period }: Readonly<{ period: ReportPeri
           formatSum(type.incomeHt),
         ]),
         emptyMessage: range ? "There is no room to book." : "No day of this period is over yet.",
+        failure,
       }}
     />
   )
