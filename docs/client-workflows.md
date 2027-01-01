@@ -127,16 +127,17 @@ The `plan_fee` charge is already waiting in **Billing → Charges** (filter
 at the cycle's end) and writes the next `plan_fee` charge. Cycles are anchored to
 `startsAt`. Recurring plans only.
 
-**Or let the system do it.** An admin ticks **Renew memberships automatically**
-in **Settings → Billing**. From that day, every hour, each recurring membership
-whose next cycle has started is renewed exactly as the button would, one cycle
-at a time, and its new charges are put on a **draft invoice** (tagged *Automatic
-renewal*) for staff to check and issue. See [Drafts](#drafts).
+**Or let the system do it.** **Renew automatically** is ticked when you create a
+membership, and can be changed later with **Edit**. Every hour, each ticked
+membership whose next cycle has started is renewed exactly as the button would,
+one cycle at a time, and its new charges are put on a **draft invoice** (tagged
+*Automatic renewal*) for staff to check and issue. See [Drafts](#drafts).
 
-Cycles that were already due before the switch was turned on are **not** billed
-by it. They stay in the renewals-due lists: renew those by hand. Switching it
-off and on again starts from the new day. The **Renew** button works the same
-either way.
+Without the tick the membership does not end: its next cycle waits in the
+renewals-due lists until someone presses **Renew**. Cycles that started before
+the day it was ticked also wait there, for example after a sale with a first day
+in the past. Renew those by hand, and it goes on by itself from the next one.
+The **Renew** button works the same either way.
 
 ### 6. Close it
 **Cancel** on the membership row. This sets `cancelledAt = today` and computes

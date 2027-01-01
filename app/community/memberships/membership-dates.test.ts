@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { dueRenewal, renewWords, runs, stillRuns, termEnd } from "./membership-dates"
+import { dueRenewal, renewalWords, renewWords, runs, stillRuns, termEnd } from "./membership-dates"
 
 it("says how long a membership runs", () => {
   expect(runs("2026-12-26", "")).toBe("26 Dec 2026 until cancelled")
@@ -19,6 +19,26 @@ describe("dueRenewal", () => {
     expect(dueRenewal(membership({ nextRenewalAt: "2027-01-01" }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ nextRenewalAt: null }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ status: "paused" }), "2026-12-29")).toBeNull()
+  })
+})
+
+describe("renewalWords", () => {
+  const words = (autoRenew: boolean, nextRenewalAt: string | null, status: MembershipDto["status"] = "active") =>
+    renewalWords({ autoRenew, nextRenewalAt, status }, "2026-12-29")
+  it("says how a membership renews", () => {
+    expect(words(true, "2027-01-01")).toBe("Renews automatically")
+    expect(words(true, "2026-12-29")).toBe("Renews automatically")
+    expect(words(false, "2027-01-01")).toBe("Renewed by hand")
+    expect(words(false, "2026-12-01")).toBe("Renewed by hand")
+  })
+  it("asks for one click when a period from before is still open", () => {
+    expect(words(true, "2026-12-01")).toBe("Renew it by hand this time, then it renews automatically")
+  })
+  it("does not ask for it while paused, as a paused membership is not billed", () => {
+    expect(words(true, "2026-12-01", "paused")).toBe("Renews automatically")
+  })
+  it("says nothing when no renewal will come", () => {
+    expect(words(true, null)).toBeNull()
   })
 })
 

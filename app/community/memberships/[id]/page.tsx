@@ -10,7 +10,7 @@ import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
 import { depositHeld } from "../deposit-return"
-import { dueRenewal } from "../membership-dates"
+import { dueRenewal, renewalWords } from "../membership-dates"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
 import { codesOf, membershipValue, type MembershipValue } from "../membership-value"
 import { DiscountsSection } from "./discounts-section"
@@ -56,7 +56,10 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
                 : `Started ${longDate(membership.startsAt, today)}`}
           </p>
           {membership.nextRenewalAt && (
-            <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
+            <>
+              <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
+              <p>{renewalWords(membership, today)}</p>
+            </>
           )}
           {membership.plannedChange && (
             <p>
