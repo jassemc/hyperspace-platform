@@ -49,6 +49,10 @@ export async function findCode(typed: string, kind: DiscountKind, reusable: stri
   }
 }
 
+/** What is read out once a code is looked up: nothing when the form refused it. */
+export const addedWords = (found: FoundCode, added: boolean): string =>
+  added ? ("voucher" in found ? `Voucher ${found.voucher.code} added.` : `${found.discount.code} added.`) : ""
+
 /** Adds what a typed code stands for: a voucher, or a discount from the list. */
 export function VoucherField({
   kind,
@@ -59,9 +63,10 @@ export function VoucherField({
 }: Readonly<{
   /** What is sold: a plan, or a room. */
   kind: DiscountKind
-  onFound: (voucher: VoucherDto) => void
+  /** Says if the form took it. */
+  onFound: (voucher: VoucherDto) => boolean
   /** The code was the one of a discount. */
-  onDiscount: (discount: DiscountDto) => void
+  onDiscount: (discount: DiscountDto) => boolean
   /** What the form has against the code that was added last. */
   message: string | null
   /** Used vouchers that can be used again, as the planned change that holds them is replaced. */
@@ -97,9 +102,7 @@ export function VoucherField({
     if ("problem" in found) return setSaid(found)
     setTyped("")
     setSaid({ problem: null })
-    setAdded("voucher" in found ? `Voucher ${found.voucher.code} added.` : `${found.discount.code} added.`)
-    if ("voucher" in found) latest.current.onFound(found.voucher)
-    else latest.current.onDiscount(found.discount)
+    setAdded(addedWords(found, "voucher" in found ? latest.current.onFound(found.voucher) : latest.current.onDiscount(found.discount)))
   }
 
   const wrong = said && (said.problem ?? message)
@@ -134,7 +137,7 @@ export function VoucherField({
         <Button type="button" variant="outline" size="touch" aria-disabled={asking} onClick={add}>
           {asking ? "Checking…" : "Add"}
         </Button>
-        <span role="status" className="sr-only">{wrong ? "" : added}</span>
+        <span role="status" className="sr-only">{added}</span>
       </div>
     </Field>
   )

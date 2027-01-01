@@ -62,10 +62,11 @@ export function useChosenDiscounts({
     problem,
   })
   const addFound = (found: FoundCode) => {
-    if (!plan) return
+    if (!plan) return false
     const { value: next, refused } = withFound(single ? [] : value, found, { offered, taken, plan })
     setRefusal(refused ? { planId: plan.id, refused } : null)
     if (next) setChosen(next)
+    return next !== undefined
   }
   const change = (next: ChosenDiscount[]) => {
     setRefusal(null)

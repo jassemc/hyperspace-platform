@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { getLookUpDiscountCode } from "@/lib/service"
 import type { DiscountCodeDto, DiscountDto, VoucherDto } from "@/lib/service/HsService"
-import { codeProblem, findCode, VoucherField } from "./voucher-field"
+import { addedWords, codeProblem, findCode, VoucherField } from "./voucher-field"
 
 vi.mock("@/lib/service", () => ({ getLookUpDiscountCode: vi.fn() }))
 
@@ -68,6 +68,14 @@ describe("findCode", () => {
   it.each([new Error("timeout"), new HttpError("x", 502, { type: "x", detail: "x" })])("asks to try again when there is no answer: %s", async (error) => {
     asked.mockRejectedValue(error)
     expect(await findCode("K7PM-4XQ2", "plan")).toEqual({ problem: "The code could not be checked. Try again." })
+  })
+})
+
+describe("addedWords", () => {
+  it("names what was added, and nothing that the form refused", () => {
+    expect(addedWords({ voucher: voucher() }, true)).toBe("Voucher K7PM-4XQ2 added.")
+    expect(addedWords({ discount: discount() }, true)).toBe("STUDENT added.")
+    expect(addedWords({ voucher: voucher() }, false)).toBe("")
   })
 })
 

@@ -7,6 +7,9 @@ type Amounts = Pick<ChargeDto, "amountHt" | "vat">
 /** With VAT and without the timbre, from what the API says each line is. Only tells which documents fit: the price shown is the server's. */
 export const totalOf = (charges: Amounts[]) => Math.round(charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0) * 1000) / 1000
 
+/** Before VAT, which decides if there is anything to pay: VAT is rounded line by line, which can leave 0.001 over. */
+export const totalHtOf = (charges: Pick<Amounts, "amountHt">[]) => Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000) / 1000
+
 /** The server's totals for a document as the summary shows them. Nothing is worked out here. */
 export function documentTotals({ lineCount, totalHt, totalVat, stampDuty, totalTtc }: DocumentQuoteDto) {
   return {
@@ -75,7 +78,7 @@ export function selectionProblem(
   if (paysTooMuchBack(charges)) {
     return `A receipt only gives back what was paid on a receipt. ${untick(others.filter(({ amountHt }) => amountHt < 0), "an invoice")}`
   }
-  if (totalOf(charges) !== 0) return null
+  if (totalHtOf(charges) !== 0) return null
   const sales = others.filter(({ amountHt }) => amountHt > 0)
   return `The refund of a receipt goes on a receipt, which cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
 }

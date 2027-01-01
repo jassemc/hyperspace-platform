@@ -1,6 +1,6 @@
 import type { ChargeDto } from "@/lib/service/HsService"
 import { describe, expect, it } from "vitest"
-import { documentTotals, selectionProblem, tickCharge, unfitDocuments } from "./invoice-selection"
+import { documentTotals, selectionProblem, tickCharge, totalHtOf, unfitDocuments } from "./invoice-selection"
 
 const quoted = (totalHt: number, totalVat: number, stampDuty = 0, lineCount = 1) => ({
   lineCount,
@@ -28,6 +28,18 @@ describe("documentTotals", () => {
   it("says that money goes back below zero, and how much", () => {
     expect(documentTotals(quoted(-100, -19))).toMatchObject({ totalLabel: "To give back", total: "119 TND" })
     expect(documentTotals(quoted(100, 19)).totalLabel).toBe("To pay")
+  })
+})
+
+describe("totalHtOf", () => {
+  it("is zero for lines that add up to nothing before VAT, whatever rounding leaves of the VAT", () => {
+    const lines = [
+      { amountHt: 8.403, vat: 1.597 },
+      { amountHt: -1.681, vat: -0.319 },
+      { amountHt: -6.722, vat: -1.277 },
+    ]
+    expect(totalHtOf(lines)).toBe(0)
+    expect(totalHtOf([{ amountHt: 100 }, { amountHt: -40 }])).toBe(60)
   })
 })
 

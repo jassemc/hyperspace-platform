@@ -14,7 +14,7 @@ export function documentsFor({
   total,
   later,
 }: {
-  /** With VAT and without the timbre. Below zero for a refund, null while it is not known. */
+  /** Before VAT, and without the timbre. Below zero for a refund, null while it is not known. */
   total: number | null
   /** The form can leave the billing for another day. */
   later: boolean
