@@ -222,7 +222,7 @@ describe("nobodyFact", () => {
 
   it("does not offer a desk everybody sits at as if it stood empty", () => {
     expect(nobodyFact(seat)).toEqual({ value: "Nobody", note: "Shared with everybody" })
-    expect(nobodyFact({ ...seat, status: "occupied" })).toEqual({ value: "Nobody", note: "The open space is full" })
+    expect(nobodyFact({ ...seat, status: "occupied" })).toEqual({ value: "Nobody", note: "All shared desks are taken" })
   })
 
   it("offers a desk that every plan of it promises to one member", () => {

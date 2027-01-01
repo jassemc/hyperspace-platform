@@ -55,7 +55,7 @@ describe("the days with every seat taken", () => {
 
   it("says so when there are no hot desks", () => {
     expect(allSeatsTaken(openSpace({ seats: 0, daysAtAllSeats: 0 }))).toBe(
-      "There are no hot desks, so no hour can be full. Busiest: Tuesday.",
+      "There are no desks, so no hour can be full. Busiest: Tuesday.",
     )
   })
 })

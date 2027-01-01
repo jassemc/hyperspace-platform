@@ -31,7 +31,7 @@ export async function OccupancySection({ period }: Readonly<{ period: ReportPeri
       figure={checkins === null ? null : `${formatAmount(checkins)} ${checkins === 1 ? "check-in" : "check-ins"}`}
       chart={hasBars(rows) && <TrendChart unit="count" legend={["Check-ins", "Most at once"]} rows={rows} />}
       table={{
-        headers: [stepHeader(period), "Check-ins", ...(period.daily ? [] : ["Busiest day"]), "Most at once", "Share of the hot desks"],
+        headers: [stepHeader(period), "Check-ins", ...(period.daily ? [] : ["Busiest day"]), "Most at once", "Share of the desks"],
         rows: failed ? null : visited.map((row) => [
           label(row.month),
           formatAmount(row.checkins),

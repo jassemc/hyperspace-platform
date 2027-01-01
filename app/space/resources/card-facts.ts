@@ -65,7 +65,7 @@ export function nobodyFact({
 }: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds"> & { plans: Pick<ResourcePlanDto, "ownDesk">[] }): Fact {
   const ownDesk = plans.length > 0 && plans.every((plan) => plan.ownDesk)
   const note = isDesk(room) && !ownDesk
-    ? { available: "Shared with everybody", occupied: "The open space is full" }
+    ? { available: "Shared with everybody", occupied: "All shared desks are taken" }
     : // A desk inside an office is under no plan: it goes with the office.
       { available: "Free to give", occupied: room.targetPlanIds.length > 0 ? "Sold, but not given yet" : null }
   return { value: "Nobody", note: active && (status === "available" || status === "occupied") ? note[status] : null }

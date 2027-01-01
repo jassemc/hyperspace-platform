@@ -151,7 +151,7 @@ export function seatsSoldNow(space: Pick<OpenSpaceDto, "seats" | "seatsSoldToday
   if (!space) return { label, ...(noLocation ? NO_LOCATION : NOT_LOADED) }
   return space.seats > 0
     ? { label, value: `${space.seatsSoldToday} of ${space.seats}`, spark: gauge(space.seatsSoldToday, space.seats) }
-    : { label, value: "–", note: "no hot desks yet" }
+    : { label, value: "–", note: "no desks yet" }
 }
 
 /** As of today too. */
@@ -159,8 +159,8 @@ export function fullestHourNow(space: Pick<OpenSpaceDto, "seats" | "peakShareThi
   const label = "Fullest hour this month"
   if (!space) return { label, ...(noLocation ? NO_LOCATION : NOT_LOADED) }
   return space.seats > 0 && space.peakShareThisMonth !== null
-    ? { label, value: percent(space.peakShareThisMonth), note: "of the hot desks", spark: gauge(space.peakShareThisMonth, 1) }
-    : { label, value: "–", note: "no hot desks" }
+    ? { label, value: percent(space.peakShareThisMonth), note: "of the desks", spark: gauge(space.peakShareThisMonth, 1) }
+    : { label, value: "–", note: "no desks" }
 }
 
 export function bookingsNow(totals: ReturnType<typeof bookingTotals> | null): NowFigure[] {

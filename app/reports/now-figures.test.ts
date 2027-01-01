@@ -135,9 +135,9 @@ describe("opportunitiesNow", () => {
 
 describe("fullestHourNow", () => {
   it.each([
-    [{ seats: 9, peakShareThisMonth: 0.714 }, "71%", "of the hot desks"],
-    [{ seats: 9, peakShareThisMonth: 0 }, "0%", "of the hot desks"],
-    [{ seats: 0, peakShareThisMonth: null }, "–", "no hot desks"],
+    [{ seats: 9, peakShareThisMonth: 0.714 }, "71%", "of the desks"],
+    [{ seats: 9, peakShareThisMonth: 0 }, "0%", "of the desks"],
+    [{ seats: 0, peakShareThisMonth: null }, "–", "no desks"],
     [null, "–", "could not be loaded"],
   ])("writes %o as %s", (space, value, note) =>
     expect(fullestHourNow(space)).toMatchObject({ label: "Fullest hour this month", value, note }))

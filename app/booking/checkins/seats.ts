@@ -14,8 +14,8 @@ export function openSpaceUse({ id, benefits }: Pick<PlanDto, "id" | "benefits">,
 export function fullForPlan(plan: Pick<PlanDto, "id" | "benefits">, seats: SeatsDto, startsToday: boolean): string | null {
   const use = openSpaceUse(plan, seats)
   if (!use || seats.capacity === 0) return null
-  if (use === "daily" && seats.held >= seats.capacity) {
-    return `All ${seats.capacity} seats of the open space are already sold on the first day.`
+  if (use === "daily" && seats.soldOutPlanIds.includes(plan.id)) {
+    return "Every desk this plan can have is already sold on the first day."
   }
   return startsToday ? fullNow(seats) : null
 }

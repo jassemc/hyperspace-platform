@@ -4055,6 +4055,8 @@ export interface SeatsDto {
   held: number;
   /** Plans on sale whose membership takes a desk without one being given. */
   dailyPlanIds: Array<string>;
+  /** Those of `dailyPlanIds` with no desk left that day, whatever other plans still have. */
+  soldOutPlanIds: Array<string>;
 }
 
 export interface BookingResourceDto {
