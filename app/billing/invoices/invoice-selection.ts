@@ -25,6 +25,17 @@ type Line = Amounts & Pick<ChargeDto, "reversesKind" | "description" | "bookingI
 const refundKinds = (charges: Pick<ChargeDto, "reversesKind">[]) => new Set(charges.flatMap(({ reversesKind }) => reversesKind ?? []))
 const notOfTicket = <T extends Pick<ChargeDto, "reversesKind">>(charges: T[]) => charges.filter(({ reversesKind }) => reversesKind !== "ticket")
 
+/**
+ * What the lines come to, and zero when there is nothing to pay: VAT is rounded line by line, which can leave 0.001
+ * of each over. A receipt that gives money back is checked by the API to the last 0.001, so there nothing is left out.
+ */
+export function totalToPay(charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]): number {
+  const total = totalOf(charges)
+  const beforeVat = Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000)
+  const onlyRounding = beforeVat === 0 && Math.abs(Math.round(total * 1000)) <= charges.length
+  return onlyRounding && !refundKinds(charges).has("ticket") ? 0 : total
+}
+
 /** The API's rule: a ticket never gives back more than its lines take back from tickets. */
 const paysTooMuchBack = (charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]) =>
   totalOf(charges) < 0 && totalOf(notOfTicket(charges)) < 0

@@ -160,6 +160,7 @@ function ArchiveDiscount({ discount, onClose }: Readonly<{ discount: DiscountDto
           <AlertDialogTitle>Archive {discount?.code}?</AlertDialogTitle>
           <AlertDialogDescription>
             Memberships and charges that have it keep it. Nobody can use the code for something new, and it cannot be brought back.
+            Vouchers already made still work. Cancel them under Vouchers.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

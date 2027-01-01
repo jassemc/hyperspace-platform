@@ -20,6 +20,7 @@ const membership = {
 }
 const room = { ...membership, kind: "resource_rate", valueType: "amount", amountOffHt: "5" }
 const freeWeek = { ...membership, valueType: "free", freeCount: "1", freeUnit: "week" }
+const freeHours = { ...room, valueType: "free", freeCount: "2", freeUnit: "hour" }
 const common = { name: "Welcome", code: "FREEWEEK", appliesToAll: true, planIds: [], resourceRateIds: [] }
 
 describe("createBody", () => {
@@ -46,10 +47,16 @@ describe("createBody", () => {
       body: { ...common, kind: "resource_rate", isPublic: false, amountOffHt: 5 },
     })
   })
+  it("sends free hours for rooms", () => {
+    expect(createBody(form(freeHours))).toStrictEqual({
+      body: { ...common, kind: "resource_rate", isPublic: false, freeCount: 2, freeUnit: "hour" },
+    })
+  })
   it("asks for what is missing", () => {
-    expect(createBody(form({ ...room, valueType: "free", freeCount: "1", freeUnit: "day" }))).toEqual({ error: "Free time is only for memberships." })
     expect(createBody(form({ ...freeWeek, freeCount: "1.5" }))).toEqual({ error: "Enter a whole number of free time, from 1 to 366." })
     expect(createBody(form({ ...freeWeek, freeUnit: "" }))).toEqual({ error: "Choose days, weeks or months." })
+    expect(createBody(form({ ...freeWeek, freeUnit: "hour" }))).toEqual({ error: "Choose days, weeks or months." })
+    expect(createBody(form({ ...freeHours, freeUnit: "week" }))).toEqual({ error: "Choose hours or days." })
     expect(createBody(form({ ...membership, lasts: "some" }))).toEqual({ error: "Enter a whole number of bills, from 1 to 120." })
     expect(createBody(form({ ...membership, percentOff: "" }))).toEqual({ error: "Enter how much it takes off." })
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DiscountDto, MembershipDto } from "@/lib/service/HsService"
-import { addableDiscounts, addedDiscountWords, lastDayHint } from "./added-discount"
+import { addableDiscounts, addedDiscountWords, lastDayHint, takenDiscounts } from "./added-discount"
 
 const discount = (code: string, over: Partial<DiscountDto> = {}) => ({ id: `d-${code}`, code, kind: "plan", percentOff: 20, ...over }) as DiscountDto
 const student = discount("STUDENT")
@@ -21,6 +21,10 @@ describe("addableDiscounts", () => {
   it("leaves out those the membership has, but free time can be given twice", () => {
     expect(codes([])).toEqual(["STUDENT", "FREEWEEK", "ROOM10"])
     expect(codes([student, week])).toEqual(["FREEWEEK", "ROOM10"])
+  })
+
+  it("knows which cannot be given again, by a voucher either", () => {
+    expect(takenDiscounts(membership([student, week]))).toEqual(["d-STUDENT"])
   })
 
   it("has only those for rooms once the only bill of a plan is made", () => {

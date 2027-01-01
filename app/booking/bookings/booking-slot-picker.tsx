@@ -86,6 +86,7 @@ export function BookingSlotPicker({
   onChange,
   excludeBookingId,
   reloadOn,
+  maybeSaved,
   onProblem,
 }: Readonly<{
   resourceId: string
@@ -96,6 +97,8 @@ export function BookingSlotPicker({
   excludeBookingId?: string
   /** Reads the free times again when it changes. */
   reloadOn?: unknown
+  /** An earlier try to save this new booking got no answer. */
+  maybeSaved?: boolean
   /** Hears what is wrong with the time, and null once nothing is. */
   onProblem?: (problem: string | null) => void
 }>) {
@@ -259,7 +262,7 @@ export function BookingSlotPicker({
       endsAt: toWallClock(slot.endUtc, timeZone),
     })
 
-  const problem = timeProblem(availability, value, timeZone)
+  const problem = timeProblem(availability, value, timeZone, maybeSaved)
   useEffect(() => onProblem?.(problem), [problem, onProblem])
 
   if (!resourceId) {

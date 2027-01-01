@@ -46,7 +46,7 @@ describe("quietFor", () => {
 })
 
 describe("thenPlan", () => {
-  const planned = { planId: "p1", planName: "Full time", cycleNetHt: 300, cycleMonths: 1, priceOnly: false }
+  const planned = { planId: "p1", planName: "Full time", cycleNetHt: 300, cycleMonths: 1, priceOnly: false, addedDiscounts: [], removedDiscountIds: [] }
 
   it("says nothing without a planned change", () => {
     expect(thenPlan(null)).toBe("")

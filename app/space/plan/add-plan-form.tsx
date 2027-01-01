@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { BadgePercent } from "lucide-react"
-import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
+import { discountsForPlan, formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { ExtrasField } from "@/components/form/extras-field"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
@@ -228,7 +228,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
               name="rateDiscountIds"
               mark={BadgePercent}
               tags={
-                roomDiscounts.items?.map((discount) => ({ id: discount.id, name: discount.name, detail: formatDiscountValue(discount) })) ??
+                (roomDiscounts.items && discountsForPlan(roomDiscounts.items, (plan?.rateDiscounts ?? []).map(({ id }) => id)))?.map((discount) => ({ id: discount.id, name: discount.name, detail: formatDiscountValue(discount) })) ??
                 (plan?.rateDiscounts ?? []).map(({ id, code }) => ({ id, name: code }))
               }
               loading={roomDiscounts.items === null}

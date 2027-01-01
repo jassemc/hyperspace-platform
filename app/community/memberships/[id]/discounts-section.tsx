@@ -40,6 +40,7 @@ export function DiscountsSection({ membership, today }: Readonly<{ membership: M
                 <span className="font-bold">{title}</span>
                 <span>{value}</span>
                 <span className="text-muted-foreground">{lasts}</span>
+                {discount.voucherCode && <span className="text-sm text-muted-foreground sm:col-span-3">from voucher {discount.voucherCode}</span>}
                 {discount.note && <span className="text-sm text-muted-foreground sm:col-span-3">{discount.note}</span>}
               </div>
               {removable && (

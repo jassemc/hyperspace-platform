@@ -7,7 +7,7 @@ import type { MembershipDto } from "@/lib/service/HsService"
 import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "../members/[id]/member-route"
 import { membershipPath } from "../memberships/[id]/membership-route"
-import { halfDaysUsed, PASS_PAYMENT } from "./pass-words"
+import { halfDaysUsed, passPayment } from "./pass-words"
 
 export const columns: ColumnDef<MembershipDto>[] = [
   {
@@ -54,7 +54,7 @@ export const columns: ColumnDef<MembershipDto>[] = [
     cell: ({ row }) => {
       const { dayPass } = row.original
       if (!dayPass) return <NoValue />
-      const { label, tone } = PASS_PAYMENT[dayPass.payment]
+      const { label, tone } = passPayment(dayPass)
       return <StatusTag tone={tone}>{label}</StatusTag>
     },
   },

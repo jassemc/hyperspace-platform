@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { BookingQuoteDto } from "@/lib/service/HsService"
-import { missingParts, quoteSummary } from "./booking-quote"
+import { missingParts, quoteSummary, unusedVoucher } from "./booking-quote"
 
 const quote = (over: Partial<BookingQuoteDto> = {}) =>
   ({
@@ -33,7 +33,7 @@ describe("quoteSummary", () => {
     const { lines } = quoteSummary(
       quote({
         priceHt: 30,
-        discount: { discountId: "d", code: "WELCOME", source: "code", amountHt: -10 },
+        discount: { discountId: "d", code: "WELCOME", source: "code", voucherCode: null, amountHt: -10 },
         extras: [{ extraId: "e", name: "Coffee", priceHt: 5, vatRate: 19, totalTtc: 5.95 }],
         grandTotalHt: 35,
         grandTotalTtc: 41.65,
@@ -49,9 +49,24 @@ describe("quoteSummary", () => {
   })
 
   it("says which discount won, and over which one", () => {
-    const own = quote({ discount: { discountId: "d", code: "MEMBER10", source: "membership", amountHt: -10 } })
+    const own = quote({ discount: { discountId: "d", code: "MEMBER10", source: "membership", voucherCode: null, amountHt: -10 } })
     expect(quoteSummary(own, false).lines[1]).toEqual({ label: "Discount MEMBER10, from their membership", amount: "-10 TND" })
     expect(quoteSummary(own, false, "LOYAL5").lines[1].label).toBe("Discount MEMBER10, from their membership, larger than LOYAL5")
+  })
+
+  it("names the voucher that is used", () => {
+    const used = quote({ voucherApplies: true, discount: { discountId: "d", code: "2FREEHOURS", source: "voucher", voucherCode: "K7PM-4XQ2", amountHt: -40 } })
+    expect(quoteSummary(used, false).lines[1].label).toBe("Discount 2FREEHOURS, from voucher K7PM-4XQ2")
+    expect(quoteSummary(used, false).note).toBeNull()
+  })
+
+  it("says that the voucher stays open when their own discount is larger", () => {
+    const own = quote({ voucherApplies: false, discount: { discountId: "d", code: "MEMBER50", source: "membership", voucherCode: null, amountHt: -20 } })
+    expect(quoteSummary(own, false).note).toBe("Their own discount is larger, so the voucher stays open.")
+  })
+
+  it("says that a free booking does not need the voucher", () => {
+    expect(quoteSummary(quote({ voucherApplies: true }), true).note).toBe("Normally 47.6 TND TTC. A free booking does not use the voucher.")
   })
 
   it("says when credits pay for the whole room", () => {
@@ -76,6 +91,35 @@ describe("quoteSummary", () => {
 
   it("does not claim a normal price when credits would have covered it", () => {
     expect(quoteSummary(quote({ priceHt: null, grandTotalHt: 0, grandTotalTtc: 0 }), true).note).toBeNull()
+  })
+})
+
+describe("unusedVoucher", () => {
+  const saved = (over: object) => ({ voucherCode: null, appliedDiscount: null, priceHt: 40, ...over }) as Parameters<typeof unusedVoucher>[0]
+  const own = { discountId: "d", code: "MEMBER50", source: "membership" as const, voucherCode: null, amountHt: -20 }
+
+  it("is silent when none was sent, or it was used", () => {
+    expect(unusedVoucher(saved({ appliedDiscount: own }), {})).toBeNull()
+    expect(unusedVoucher(saved({ voucherCode: "K7PM-4XQ2" }), { voucherCode: "K7PM-4XQ2" })).toBeNull()
+  })
+
+  it("says why it stays open", () => {
+    const sent = { voucherCode: "K7PM-4XQ2" }
+    expect(unusedVoucher(saved({ appliedDiscount: own }), sent)).toBe("Their own discount is larger, so the voucher stays open.")
+    expect(unusedVoucher(saved({ priceHt: null }), sent)).toBe("Credits pay for the room, so the voucher stays open.")
+    expect(unusedVoucher(saved({ priceHt: 0 }), sent)).toBe("There is nothing to take off, so the voucher stays open.")
+  })
+
+  it("says that a free booking uses none", () => {
+    const sent = { voucherCode: "K7PM-4XQ2" }
+    expect(unusedVoucher(saved({ isFree: true, priceHt: null }), sent)).toBe("The booking is free, so the voucher stays open.")
+    expect(unusedVoucher(saved({ isFree: true, priceHt: null }), { ...sent, before: "K7PM-4XQ2" })).toBe("The booking is free, so the voucher is not used any more.")
+  })
+
+  it("says that the one the booking had is used no more", () => {
+    expect(unusedVoucher(saved({ appliedDiscount: own }), { voucherCode: "K7PM-4XQ2", before: "K7PM-4XQ2" })).toBe(
+      "Their own discount is larger, so the voucher is not used any more.",
+    )
   })
 })
 

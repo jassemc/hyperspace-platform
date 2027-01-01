@@ -1,5 +1,6 @@
 "use client"
 
+import { opensAgain } from "@/app/billing/discounts/voucher-meta"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -28,6 +29,7 @@ export function RemoveDiscountAlert({
             {discount.kind === "plan"
               ? "It comes off from the next bill on. Bills already made stay."
               : "New room bookings no longer get it. Bookings already made stay."}
+            {discount.voucherCode && ` ${opensAgain([discount.voucherCode])}`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

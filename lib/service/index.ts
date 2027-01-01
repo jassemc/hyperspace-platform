@@ -55,6 +55,7 @@ import type {
   CreateResourceTypeDto,
   CreateRoomBlockDto,
   CreateTicketDto,
+  CreateVouchersDto,
   EndAssignmentDto,
   ExpenseStatsParams,
   FileDto,
@@ -94,6 +95,7 @@ import type {
   ListResourceTypesParams,
   ListResourcesParams,
   ListRoomBlocksParams,
+  ListVouchersParams,
   ListWithholdingsParams,
   MemberStatsParams,
   MembershipStatsParams,
@@ -365,6 +367,22 @@ export async function updateDiscount(id: string, data: UpdateDiscountDto, params
 
 export async function archiveDiscount(id: string, params?: RequestParams) {
   return hsService.api.archiveDiscount(id, params);
+}
+
+export async function getListVouchers(query: ListVouchersParams, params?: RequestParams) {
+  return hsService.api.listVouchers(query, params);
+}
+
+export async function createVouchers(data: CreateVouchersDto, params?: RequestParams) {
+  return hsService.api.createVouchers(data, params);
+}
+
+export async function cancelVoucher(id: string, params?: RequestParams) {
+  return hsService.api.cancelVoucher(id, params);
+}
+
+export async function getLookUpDiscountCode(code: string, params?: RequestParams) {
+  return hsService.api.lookUpDiscountCode(code, params);
 }
 
 export async function getListCharges(query: ListChargesParams, params?: RequestParams) {

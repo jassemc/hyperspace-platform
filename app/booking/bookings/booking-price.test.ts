@@ -47,7 +47,7 @@ describe("bookingPrice", () => {
   })
 
   it("names a discount of the membership that staff did not choose", () => {
-    const appliedDiscount = { discountId: "d", code: "MEMBER10", source: "membership" as const, amountHt: -12 }
+    const appliedDiscount = { discountId: "d", code: "MEMBER10", source: "membership" as const, voucherCode: null, amountHt: -12 }
     expect(bookingPrice(booking({ discount: null, appliedDiscount, value: cost({ discountHt: -12, roomHt: 108, totalHt: 108 }) })).lines).toEqual([
       "Room 120 TND HT",
       "MEMBER10, from their membership: −12 TND HT",

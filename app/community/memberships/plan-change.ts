@@ -26,6 +26,21 @@ export function priceChangeBlocker(membership: MembershipDto, priceHt: number | 
 export const keptAfterDrop = ({ plannedChange }: MembershipDto): string =>
   plannedChange?.priceOnly ? "keeps its price" : "keeps its plan"
 
+/** The discounts a planned change ends and adds, a line for each. */
+export function plannedDiscounts({ discounts, plannedChange }: Pick<MembershipDto, "discounts" | "plannedChange">): string[] {
+  if (!plannedChange) return []
+  // An older API sends neither.
+  const gone = plannedChange.removedDiscountIds ?? []
+  const added = plannedChange.addedDiscounts ?? []
+  const ends = discounts.filter(({ id }) => gone.includes(id)).map(({ code }) => code)
+  const adds = added.map(({ code, voucherCode }) => (voucherCode ? `${code} from voucher ${voucherCode}` : code))
+  return [...(ends.length > 0 ? [`Ends ${ends.join(", ")}`] : []), ...(adds.length > 0 ? [`Adds ${adds.join(", ")}`] : [])]
+}
+
+/** The vouchers a planned change holds. They open again when it is replaced. */
+export const plannedVouchers = ({ plannedChange }: Pick<MembershipDto, "plannedChange">): string[] =>
+  (plannedChange?.addedDiscounts ?? []).flatMap(({ voucherCode }) => voucherCode ?? [])
+
 const sumOf = (change: PlanChangeDto, kind: string) =>
   change.lines.filter((line) => line.kind === kind).reduce((sum, { amountHt }) => sum + amountHt, 0)
 

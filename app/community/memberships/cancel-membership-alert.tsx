@@ -10,17 +10,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { businessToday } from "@/lib/format"
+import type { MembershipDto } from "@/lib/service/HsService"
+import { cancelledVouchers } from "./cancelled-vouchers"
 
 /** Cancelling stops renewal for good, so it asks first. */
 export function CancelMembershipAlert({
   open,
   onOpenChange,
+  membership,
   label,
   pending,
   onConfirm,
 }: Readonly<{
   open: boolean
   onOpenChange: (open: boolean) => void
+  membership: MembershipDto
   label: string
   pending: boolean
   onConfirm: () => void
@@ -31,7 +36,7 @@ export function CancelMembershipAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel this membership?</AlertDialogTitle>
           <AlertDialogDescription>
-            {label} will stop renewing. Its rooms and desks are free again once it ends. Charges already raised are not affected.
+            {label} will stop renewing. Its rooms and desks are free again once it ends. Charges already raised are not affected. {cancelledVouchers(membership, businessToday())}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

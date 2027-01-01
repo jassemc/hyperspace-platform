@@ -16,7 +16,7 @@ import { formatHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
-import { isLimited, startingLasts, startingValueType } from "./discount-body"
+import { FREE_UNITS, isLimited, startingLasts, startingValueType } from "./discount-body"
 import { formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 interface AddDiscountFormProps {
@@ -30,16 +30,14 @@ const loadPlans = () => getListPlans(PAGE)
 const loadRates = () => getListResourceRates(PAGE)
 const loadTypes = () => getListResourceTypes(PAGE)
 
+const FREE_ROOM_TIME = "For one booking, by voucher or chosen by staff. For free hours every month, use the credits of a plan."
+
 const KINDS = [
   { value: "plan" as const, label: "Memberships", detail: "Chosen when a membership is made. It lowers what they pay." },
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
 
-const FREE_UNITS: { value: FreeTimeUnit; label: string }[] = [
-  { value: "day", label: "Days" },
-  { value: "week", label: "Weeks" },
-  { value: "month", label: "Months" },
-]
+const FREE_KINDS = KINDS.map((option) => (option.value === "resource_rate" ? { ...option, detail: FREE_ROOM_TIME } : option))
 
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
@@ -48,10 +46,10 @@ export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
 function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscountFormProps>) {
   const [code, setCode] = useState(discount?.code ?? "")
   const [kind, setKind] = useState<DiscountKind>(discount?.kind ?? "plan")
-  const [chosenType, setValueType] = useState(() => startingValueType(discount))
+  const [valueType, setValueType] = useState(() => startingValueType(discount))
   const [off, setOff] = useState(String(discount?.percentOff ?? discount?.amountOffHt ?? ""))
   const [freeCount, setFreeCount] = useState(String(discount?.freeCount ?? ""))
-  const [freeUnit, setFreeUnit] = useState<FreeTimeUnit>(discount?.freeUnit ?? "week")
+  const [chosenUnit, setFreeUnit] = useState<FreeTimeUnit | null>(discount?.freeUnit ?? null)
   const [lasts, setLasts] = useState(startingLasts(discount?.durationCycles))
   const [bills, setBills] = useState(lasts === "some" ? String(discount?.durationCycles) : "")
   const [combinable, setCombinable] = useState(discount?.combinable ?? true)
@@ -62,8 +60,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   const [validFrom, setValidFrom] = useState(discount?.validFrom ?? "")
   const [validUntil, setValidUntil] = useState(discount?.validUntil ?? "")
   const forPlans = kind === "plan"
-  // Rooms have no free time, so the choice made for memberships does not follow.
-  const valueType = !forPlans && chosenType === "free" ? "percent" : chosenType
+  const units = FREE_UNITS[kind]
+  // A unit that rooms and memberships do not share does not follow the choice of kind.
+  const freeUnit = units.find(({ value }) => value === chosenUnit)?.value ?? (forPlans ? "week" : "hour")
   const free = valueType === "free"
   const limited = isLimited(kind, valueType, lasts)
   const plans = useList<PlanDto>(forPlans ? loadPlans : null)
@@ -134,7 +133,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               <p className="text-sm text-muted-foreground">This cannot change. For the other kind, add a new discount.</p>
             </div>
           ) : (
-            <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={KINDS} className="sm:grid-cols-2" />
+            <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={free ? FREE_KINDS : KINDS} className="sm:grid-cols-2" />
           )}
 
           {forPlans && (
@@ -174,9 +173,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               options={[
                 { value: "percent" as const, label: "A part of the price" },
                 { value: "amount" as const, label: "A fixed amount" },
-                ...(forPlans ? [{ value: "free" as const, label: "Free time" }] : []),
+                { value: "free" as const, label: "Free time" },
               ]}
-              className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
+              className="sm:grid-cols-3"
             />
             {free ? (
               <TextField
@@ -217,10 +216,11 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               name="freeUnit"
               value={freeUnit}
               onChange={setFreeUnit}
-              options={FREE_UNITS}
-              className="sm:grid-cols-3"
+              options={units}
+              className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
             />
           )}
+          {free && !forPlans && <p className="text-sm text-muted-foreground">{FREE_ROOM_TIME}</p>}
           {forPlans && !free && (
             <div className="grid gap-3">
               <Choices
@@ -342,6 +342,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               { label: "Can be given", value: validity({ validFrom, validUntil }) },
             ]}
           />
+          {discount && <p className="text-sm text-muted-foreground">Changes do not reach vouchers already made.</p>}
           <SaveBlock
             label={discount ? "Save changes" : "Add discount"}
             pending={pending}

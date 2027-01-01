@@ -8,6 +8,8 @@ interface SaveState {
   error?: string
   /** The API's own name for a refusal, e.g. "already_checked_in". */
   problemType?: string
+  /** It may be saved although it failed. */
+  unsure?: boolean
 }
 
 /**
@@ -41,7 +43,7 @@ export function useFormSave<S extends SaveState>({
         return next
       } catch (error) {
         console.error("The form could not be sent", error)
-        return { error: "No answer came back, so this may or may not be saved. Check the list before you try again." } as S
+        return { error: "No answer came back, so this may or may not be saved. Check the list before you try again.", unsure: true } as S
       }
     },
     {} as Awaited<S>

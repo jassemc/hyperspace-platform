@@ -33,6 +33,11 @@ it("shows each discount, the next bill and the usual price", () => {
   expect(html()).toContain('aria-label="Remove STUDENT"')
 })
 
+it("names the voucher a discount came from", () => {
+  expect(html({ discounts: [{ ...student, voucherCode: "K7PM-4XQ2" }] })).toContain("from voucher K7PM-4XQ2")
+  expect(html()).not.toContain("voucher")
+})
+
 it("says that no bill will come", () => {
   expect(html({ nextBill: null })).toContain("None will come")
   expect(html({ discounts: [] })).toContain("No discounts.")

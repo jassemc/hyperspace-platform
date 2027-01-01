@@ -26,13 +26,13 @@ export function BookingMoreFields({
   onGuestsChange: (guests: string) => void
   /** Absent when it stands next to the customer. */
   free?: ReactNode
-  /** The discount. */
+  /** The discount or voucher. */
   children: ReactNode
 }>) {
   return (
     <MoreFields
       defaultOpen={defaultOpen}
-      label={free ? "Title, guests, notes, discount or free booking" : "Title, guests, notes and discount"}
+      label={free ? "Title, guests, notes, discount, voucher or free booking" : "Title, guests, notes, discount and voucher"}
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField

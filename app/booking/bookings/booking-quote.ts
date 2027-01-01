@@ -1,4 +1,4 @@
-import type { BookingQuoteDto } from "@/lib/service/HsService"
+import type { BookingDto, BookingQuoteDto } from "@/lib/service/HsService"
 import { chooseFirst } from "@/components/form/missing"
 import { formatSum as money } from "@/lib/format"
 import { discountName } from "./booking-value"
@@ -15,11 +15,30 @@ function credits(quote: BookingQuoteDto): string {
   return `${quote.creditsCovered} ${unit}${quote.creditsCovered === 1 ? "" : "s"} of credit`
 }
 
+/** Why a voucher that was sent is not used. */
+function whyUnused({ isFree, discount, priceHt }: { isFree?: boolean; discount?: unknown; priceHt?: number | null }): string {
+  if (isFree) return "The booking is free"
+  if (discount) return "Their own discount is larger"
+  return priceHt === null || priceHt === undefined ? "Credits pay for the room" : "There is nothing to take off"
+}
+
+/** What staff are told once a booking is saved and the voucher sent with it was not used, or null. `before` is the one it had. */
+export function unusedVoucher(
+  { isFree, voucherCode: used, appliedDiscount, priceHt }: Pick<BookingDto, "isFree" | "voucherCode" | "appliedDiscount" | "priceHt">,
+  { voucherCode: sent, before }: { voucherCode?: string | null; before?: string },
+): string | null {
+  if (!sent || used) return null
+  return `${whyUnused({ isFree, discount: appliedDiscount, priceHt })}, so the voucher ${sent === before ? "is not used any more" : "stays open"}.`
+}
+
 /** The price check as lines a person can read out to the customer. `chosenCode` is the discount staff chose. */
 export function quoteSummary(quote: BookingQuoteDto, isFree: boolean, chosenCode?: string): QuoteSummary {
   if (isFree) {
-    const normal = quote.grandTotalTtc > 0 ? `Normally ${money(quote.grandTotalTtc)} TTC.` : null
-    return { lines: [], total: "Free", note: normal }
+    const notes = [
+      quote.grandTotalTtc > 0 && `Normally ${money(quote.grandTotalTtc)} TTC.`,
+      typeof quote.voucherApplies === "boolean" && "A free booking does not use the voucher.",
+    ].filter(Boolean)
+    return { lines: [], total: "Free", note: notes.join(" ") || null }
   }
 
   const lines: QuoteSummary["lines"] = []
@@ -35,11 +54,11 @@ export function quoteSummary(quote: BookingQuoteDto, isFree: boolean, chosenCode
   const vat = quote.grandTotalTtc - quote.grandTotalHt
   if (vat > 0) lines.push({ label: "VAT", amount: money(vat) })
 
-  return {
-    lines,
-    total: money(quote.grandTotalTtc),
-    note: quote.creditsCovered > 0 && quote.grandTotalTtc === 0 ? "Paid with credits." : null,
+  const note = () => {
+    if (quote.voucherApplies === false) return `${whyUnused(quote)}, so the voucher stays open.`
+    return quote.creditsCovered > 0 && quote.grandTotalTtc === 0 ? "Paid with credits." : null
   }
+  return { lines, total: money(quote.grandTotalTtc), note: note() }
 }
 
 /** What still has to be chosen before the booking can be made, or null. */

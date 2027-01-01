@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { canBeGiven, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
+import type { DiscountDto } from "@/lib/service/HsService"
+import { canBeGiven, discountsForPlan, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 const today = "2027-01-10"
 const active = { status: "active" as const, validFrom: null, validUntil: null }
@@ -38,6 +39,9 @@ describe("canBeGiven", () => {
   it("takes one for rooms with any plan", () => {
     expect(canBeGiven({ ...always, kind: "resource_rate", appliesToAll: false }, "p-1", true, today)).toBe(true)
   })
+  it("has no free time in a room, which a membership would give at every booking", () => {
+    expect(canBeGiven({ ...always, kind: "resource_rate", freeCount: 2 }, "p-1", false, today)).toBe(false)
+  })
 })
 
 describe("formatDiscountValue", () => {
@@ -45,6 +49,8 @@ describe("formatDiscountValue", () => {
     expect(formatDiscountValue({ freeCount: 1, freeUnit: "week" })).toBe("1 free week")
     expect(formatDiscountValue({ freeCount: 2, freeUnit: "month" })).toBe("2 free months")
     expect(formatDiscountValue({ freeCount: 10, freeUnit: "day" })).toBe("10 free days")
+    expect(formatDiscountValue({ freeCount: 2, freeUnit: "hour" })).toBe("2 free hours")
+    expect(formatDiscountValue({ freeCount: 1, freeUnit: "day" })).toBe("1 free day")
   })
   it("keeps the words for a percent", () => {
     expect(formatDiscountValue({ percentOff: 20, freeCount: null, freeUnit: null })).toBe("20%")
@@ -56,4 +62,13 @@ it("says how long it lasts", () => {
   expect(lastsWords({ durationCycles: 1 })).toBe("on one bill")
   expect(lastsWords({ durationCycles: 3 })).toBe("on 3 bills")
   expect(lastsWords({ durationCycles: null, freeCount: 1 })).toBe("until used up")
+})
+
+describe("discountsForPlan", () => {
+  const room = (id: string, freeCount: number | null = null) => ({ id, freeCount }) as DiscountDto
+  it("leaves out free hours and days, which a plan would give at every booking, but keeps one it has", () => {
+    const all = [room("ten"), room("two-hours", 2), room("one-day", 1)]
+    expect(discountsForPlan(all, []).map(({ id }) => id)).toEqual(["ten"])
+    expect(discountsForPlan(all, ["one-day"]).map(({ id }) => id)).toEqual(["ten", "one-day"])
+  })
 })

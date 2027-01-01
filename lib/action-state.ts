@@ -10,6 +10,8 @@ export type ActionState = {
     /** RFC 9457 `type`, e.g. "membership_already_cancelled" — so the UI can react, not just report. */
     problemType?: string
     status?: number
+    /** No clear answer came back, now or at an earlier try, so it may be saved all the same. */
+    unsure?: boolean
 }
 
 /** Refusals whose own words mean nothing to the person at the desk. */
@@ -34,6 +36,16 @@ export function problem(error: unknown, fallback: string): ActionState {
         problemType: refusal?.type,
         status,
     }
+}
+
+/**
+ * After a try without a clear answer, a refusal named in `doubts` can mean that it went through. It then loses its
+ * name, so no form says its usual words. The doubt goes on with every further try of the same form.
+ */
+export function withDoubt<S extends ActionState>(state: S, unsure: boolean | undefined, doubts: Record<string, string>): S {
+    if (!unsure || state.success) return state
+    const error = doubts[state.problemType ?? ""]
+    return { ...state, unsure: true, ...(error && { error, problemType: undefined }) }
 }
 
 /** A server that broke down (5xx) gives no reason staff could act on. */

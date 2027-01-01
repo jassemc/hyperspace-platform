@@ -3,12 +3,15 @@ import type { DiscountDto, MembershipDto, MembershipNextBillDto } from "@/lib/se
 
 const isSoldOnce = (membership: MembershipDto): boolean => cycleMonthsOf(membership) === null
 
+/** The ids of its discounts that cannot be given again. Free time can be earned twice. */
+export const takenDiscounts = ({ discounts }: Pick<MembershipDto, "discounts">): string[] =>
+  discounts.flatMap(({ discountId, freeCount }) => (discountId && !freeCount ? [discountId] : []))
+
 /** Of the discounts that fit the plan, those this membership can still be given. */
 export function addableDiscounts(fitting: DiscountDto[], membership: MembershipDto): DiscountDto[] {
   // The only bill of a plan sold once is made, so only one for rooms can still count.
   const once = isSoldOnce(membership)
-  // Free time can be earned twice.
-  const taken = membership.discounts.flatMap(({ discountId, freeCount }) => (discountId && !freeCount ? [discountId] : []))
+  const taken = takenDiscounts(membership)
   return fitting.filter(({ id, kind }) => !taken.includes(id) && (!once || kind === "resource_rate"))
 }
 

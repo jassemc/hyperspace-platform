@@ -12,7 +12,7 @@ const refusal = (detail: string) => new HttpError("No", 422, { type: "refused", 
 describe("billSale", () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.mocked(getListCharges).mockResolvedValue({ results: [{ id: "c-1" }, { id: "c-2" }] } as never)
+    vi.mocked(getListCharges).mockResolvedValue({ results: [{ id: "c-1", amountHt: 100, vat: 19 }, { id: "c-2", amountHt: 1, vat: 0 }] } as never)
     vi.mocked(createInvoice).mockResolvedValue({ id: "i-1", totalTtc: 120 } as never)
     vi.mocked(recordPayment).mockResolvedValue({} as never)
   })
@@ -31,6 +31,19 @@ describe("billSale", () => {
 
   it.each(["invoice", "ticket"] as const)("makes no %s when the sale has no charges", async (document) => {
     vi.mocked(getListCharges).mockResolvedValue({ results: [] } as never)
+    expect(await billSale({ ...SALE, document, method: "cash" })).toEqual([])
+    nothingBilled()
+  })
+
+  it.each(["invoice", "ticket"] as const)("makes no %s when the charges add up to nothing", async (document) => {
+    vi.mocked(getListCharges).mockResolvedValue({ results: [{ id: "c-1", amountHt: 14.3, vat: 2.717 }, { id: "c-2", amountHt: -14.3, vat: -2.717 }] } as never)
+    expect(await billSale({ ...SALE, document, method: "cash" })).toEqual([])
+    nothingBilled()
+  })
+
+  it.each(["invoice", "ticket"] as const)("makes no %s when only the rounding of the VAT is left", async (document) => {
+    const charges = [{ id: "c-1", amountHt: 8.403, vat: 1.597 }, { id: "c-2", amountHt: -1.681, vat: -0.319 }, { id: "c-3", amountHt: -6.722, vat: -1.277 }]
+    vi.mocked(getListCharges).mockResolvedValue({ results: charges } as never)
     expect(await billSale({ ...SALE, document, method: "cash" })).toEqual([])
     nothingBilled()
   })

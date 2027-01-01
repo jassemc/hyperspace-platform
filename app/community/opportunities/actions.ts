@@ -2,12 +2,13 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
+import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { postedDiscounts } from "@/components/form/chosen-discounts"
 import { postedPerson } from "@/components/form/new-person"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import { postedBookings } from "../memberships/credit-booking-options"
-import { withDiscountWords } from "../memberships/membership-problems"
+import { keepDoubt, withDiscountWords } from "../memberships/membership-problems"
 import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import type {
@@ -207,7 +208,14 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
     revalidateTag(STATS_CACHE_TAGS.charges)
     return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
-    return withDiscountWords(problem(error, "The membership could not be created."))
+    const unsure = "No clear answer came back, so the membership may or may not be made. Look at the person’s page before you try again."
+    const refused = withDiscountWords(problem(error, "The membership could not be created."))
+    const state = {
+      ...refused,
+      ...(refused.problemType === "opportunity_already_closed" && { error: "This opportunity is already closed. Set its stage back to an open one first." }),
+      ...(mayBeSaved(error) && { error: unsure, unsure: true }),
+    }
+    return keepDoubt(state, prevState.unsure)
   }
 }
 
@@ -220,12 +228,13 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
  */
 export async function quoteOnboardingAction(
   input: OnboardingQuoteDto
-): Promise<{ quote?: MembershipQuoteDto; error?: string }> {
+): Promise<{ quote?: MembershipQuoteDto; error?: string; problemType?: string }> {
   try {
     return { quote: (await quoteOnboarding(input)) as MembershipQuoteDto }
   } catch (error) {
     // The bare RFC 9457 detail, or our own words for a discount, not
     // the client's "Status Code 422: …" message.
-    return { error: withDiscountWords(problem(error, "The price could not be worked out.")).error }
+    const { error: reason, problemType } = withDiscountWords(problem(error, "The price could not be worked out."))
+    return { error: reason, problemType }
   }
 }

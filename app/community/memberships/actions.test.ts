@@ -191,7 +191,7 @@ describe("discounts", () => {
     vi.mocked(changeMembershipPlan).mockRejectedValue(twice)
     const error = "STUDENT is on this membership already."
     expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
-    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error, problemType: "discount_already_given" })
     expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
   })
 
@@ -204,7 +204,7 @@ describe("discounts", () => {
     vi.mocked(quoteMembership).mockRejectedValue(gone)
     vi.mocked(changeMembershipPlan).mockRejectedValue(gone)
     expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
-    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error, problemType: type })
     expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
   })
 
@@ -214,6 +214,14 @@ describe("discounts", () => {
     const error = "No clear answer came back, so the change may or may not be saved. Reload the page before you try again."
     expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ success: false, error })
     expect(await changePriceAction("ms-1", { priceHt: 10, startsFrom: "now" })).toMatchObject({ success: false, error })
+  })
+
+  it("may be saved already when their voucher is used at the second try", async () => {
+    const used = refused("voucher_used", "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership", 409)
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("timeout")).mockRejectedValue(used)
+    const first = await createMembershipAction({}, form(PERSON))
+    expect(await createMembershipAction(first, form(PERSON))).toMatchObject({ error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first." })
+    expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error: "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership." })
   })
 
   it("stay as they are when the membership is edited", async () => {

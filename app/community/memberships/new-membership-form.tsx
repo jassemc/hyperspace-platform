@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { documentText, paidNowText } from "@/components/form/document"
+import { documentText, NOTHING_TO_PAY, paidNowText } from "@/components/form/document"
 import { DiscountsField } from "@/components/form/discounts-field"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
@@ -29,7 +29,7 @@ import { membershipPayer, payerInvoicesPath } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
 import { agreedAmount as amount, firstBill, quotePrice } from "./quote-price"
 import { useMembershipQuote } from "./use-quote"
-import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { MEMBERSHIP_PROBLEMS, priceError } from "./membership-problems"
 import { useChosenDiscounts } from "./use-chosen-discounts"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanPicker } from "./use-plan-picker"
@@ -59,7 +59,7 @@ export function NewMembershipForm({
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn.
   const [made, setMade] = useState<CreatedMembershipState["made"]>()
-  const { save, pending, error } = useFormSave<CreatedMembershipState>({
+  const { save, pending, error, state } = useFormSave<CreatedMembershipState>({
     action: async (previous, data) => {
       const next = await createMembershipAction(previous, data)
       setMade(next.made)
@@ -88,10 +88,11 @@ export function NewMembershipForm({
         }
       : null
   )
+  const refusal = priceError(priced, state.unsure)
   const price = priced.quote ? quotePrice(priced.quote, extras.map(({ name }) => name)) : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
   const payer = membershipPayer({ customer, seatId, billTo })
-  const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? null, later: true, unpaidAllowed: true })
+  const { document, paidBy, free, choice } = useDocumentChoice({ payer, total: priced.error ? null : (priced.quote?.dueAtCreationHt ?? null), later: true, unpaidAllowed: true })
   const seats = useSeats(startsAt)
   const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"
@@ -110,6 +111,8 @@ export function NewMembershipForm({
   const missing =
     chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
     discounts.problem ??
+    // The price decides whether there is something to pay.
+    (priced.settled ? null : "Working out the price…") ??
     (credits.checking ? "Checking their bookings…" : null)
   const chooseSeat = (id: string) => {
     setSeatId(id)
@@ -224,7 +227,9 @@ export function NewMembershipForm({
     {
       value: "payment",
       label: "Payment",
-      content: (
+      content: free ? (
+        <p>{NOTHING_TO_PAY}</p>
+      ) : (
         <>
           <DocumentChoice {...choice} />
           {document === "later" && (
@@ -274,10 +279,10 @@ export function NewMembershipForm({
               { label: "Plan", value: plan?.name },
               { label: "Runs", value: runs(startsAt, endsAt, once) },
               ...(plan && !once ? [autoRenewFact(autoRenew)] : []),
-              { label: "Payment", value: documentText(document, paidBy) },
+              { label: "Payment", value: free ? "Nothing to pay" : documentText(document, paidBy) },
             ]}
           />
-          {plan && !price && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
+          {plan && !price && <p className="text-sm text-muted-foreground">{refusal ?? "Working out the price…"}</p>}
           {plan && price && (
             <SummarySection>
               <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
@@ -288,7 +293,7 @@ export function NewMembershipForm({
                   then={price.usual}
                 />
               </div>
-              {priced.error && !discounts.problem && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
+              {refusal && !discounts.problem && <p className="mt-1 text-sm text-destructive">{refusal}</p>}
               {price.once.length > 0 && (
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {price.once.map((line) => (
@@ -307,7 +312,7 @@ export function NewMembershipForm({
               )}
             </SummarySection>
           )}
-          {price && document !== "later" && (
+          {price && !free && document !== "later" && (
             <SummarySection>
               <SummaryPrice
                 {...firstBill(price, { document, paidBy })}

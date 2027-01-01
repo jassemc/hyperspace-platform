@@ -21,7 +21,7 @@ import type { ChargeDto } from "@/lib/service/HsService"
 import { PAID_NOW_WORDS } from "../tickets/ticket-values"
 import { createInvoiceAction, type CreatedState } from "./actions"
 import { dueWithoutChoice } from "./due-date"
-import { documentTotals, selectionProblem, tickCharge, totalOf, unfitDocuments } from "./invoice-selection"
+import { documentTotals, selectionProblem, tickCharge, totalToPay, unfitDocuments } from "./invoice-selection"
 import { neededDocument, REFUND_PROBLEMS, refundTag } from "./refund-words"
 import { useDocumentQuote } from "./use-document-quote"
 
@@ -110,7 +110,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
   const open = useOpenCharges(customer, state)
   const charges = open?.charges ?? []
   const ticked = charges.filter(({ id }) => tickedIds.includes(id))
-  const total = totalOf(ticked)
+  const total = totalToPay(ticked)
   const { document, paidBy, choice } = useDocumentChoice({ payer: customer, total: ticked.length > 0 ? total : null, disabled: unfitDocuments(ticked), startsOn })
   // The refund of a receipt stays one at a total of zero too, where no receipt is offered and nothing can be saved.
   const isTicket = (neededDocument(ticked) ?? document) === "ticket"

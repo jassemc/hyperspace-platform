@@ -14,7 +14,7 @@ export function documentsFor({
   total,
   later,
 }: {
-  /** With VAT and without the timbre. Below zero for a refund, null while it is not known. */
+  /** Zero when there is nothing to pay. Without the timbre. Below zero for a refund, null while it is not known. */
   total: number | null
   /** The form can leave the billing for another day. */
   later: boolean
@@ -61,6 +61,9 @@ export const withMethod = (answers: DocumentAnswers, method: DeskMethod): Docume
   method,
   picked: method === "" ? "invoice" : answers.picked,
 })
+
+/** Said in place of the document and the payment of a sale that comes to zero. */
+export const NOTHING_TO_PAY = "Nothing to pay, so there is no invoice."
 
 /** For a summary, e.g. "Receipt, bank transfer". `paidBy` is null when there is nothing to pay. */
 export function documentText(document: SaleDocument, paidBy: DeskMethod | null): string {

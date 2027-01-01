@@ -4,9 +4,9 @@ import type { ChargeDto, PaymentMethod } from "@/lib/service/HsService"
 import { unfinishedBy, type Unfinished } from "./sale-steps"
 
 /** The charges this sale made. */
-async function chargesOf(membershipId: string): Promise<string[]> {
+async function chargesOf(membershipId: string): Promise<ChargeDto[]> {
   const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, membershipId })
-  return ((page.results ?? []) as ChargeDto[]).map(({ id }) => id)
+  return (page.results ?? []) as ChargeDto[]
 }
 
 /**
@@ -32,8 +32,11 @@ export async function billSale({
   if (document === "later") return []
 
   try {
-    const chargeIds = await chargesOf(membershipId)
-    if (chargeIds.length === 0) return []
+    const charges = await chargesOf(membershipId)
+    // Nothing to pay needs no document: no charges, or a discount takes all of them off. Before VAT, as the
+    // API decides it: VAT is rounded line by line, which can leave 0.001 over.
+    if (Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000) === 0) return []
+    const chargeIds = charges.map(({ id }) => id)
 
     if (document === "ticket") {
       if (!method || method === "withholding") {

@@ -2,12 +2,16 @@ import { dayKey } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
-/** What the question before a cancellation says. After the start it is about the money, not the slot. */
-export function cancelText(
-  { status, isFree, startsAt }: Pick<BookingDto, "status" | "isFree" | "startsAt">,
-  label: string,
-  now: Date = new Date(),
-): string {
+type Cancelled = Pick<BookingDto, "status" | "isFree" | "startsAt">
+
+/** What the question before a cancellation says. */
+export function cancelText({ voucherCode, ...booking }: Cancelled & Pick<BookingDto, "voucherCode">, label: string, now: Date = new Date()): string {
+  const text = releaseText(booking, label, now)
+  return voucherCode ? `${text} Voucher ${voucherCode} can then be used again, unless its last day is over.` : text
+}
+
+/** After the start it is about the money, not the slot. */
+function releaseText({ status, isFree, startsAt }: Cancelled, label: string, now: Date): string {
   if (new Date(startsAt) > now) return `${label} will be released and the slot freed for others.`
   if (isFree || status === "pending") return `${label} has already started. Nothing was charged for it.`
   return (
@@ -59,6 +63,12 @@ export const PROBLEMS: Record<string, string> = {
   booking_already_cancelled: "This booking is already cancelled.",
   discount_code_invalid:
     "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
+  voucher_not_found: "This code does not exist.",
+  voucher_wrong_kind: "This voucher is for a membership, not for a room.",
+  voucher_at_confirm: "A waiting booking takes a voucher when you confirm it.",
+  voucher_changed: "The voucher of this booking changed in the meantime. Close the form and open it again.",
+  discount_or_voucher: "Choose a discount or a voucher, not both.",
+  discount_not_eligible: "This discount or voucher does not apply to this booking.",
   discount_not_found: "The discount kept on this booking no longer exists. Pick another discount or \"No discount\".",
 }
 

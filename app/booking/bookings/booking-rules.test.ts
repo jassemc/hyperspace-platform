@@ -21,6 +21,10 @@ describe("cancelText", () => {
     for (const none of [{ ...started, isFree: true }, { ...started, status: "pending" as const }])
       expect(cancelText(none, "Workshop", now)).toBe("Workshop has already started. Nothing was charged for it.")
   })
+  it("says that its voucher can be used again", () => {
+    const again = " Voucher K7PM-4XQ2 can then be used again, unless its last day is over."
+    for (const one of [booking, started]) expect(cancelText({ ...one, voucherCode: "K7PM-4XQ2" }, "Workshop", now)).toBe(cancelText(one, "Workshop", now) + again)
+  })
 })
 
 describe("cancelWords", () => {

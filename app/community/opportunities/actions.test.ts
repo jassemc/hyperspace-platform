@@ -36,7 +36,24 @@ it("says in plain words why a price or a save is refused", async () => {
   vi.mocked(quoteOnboarding).mockRejectedValue(refused)
   const error = "SUMMER cannot be combined with STUDENT."
   expect(await onboardLeadAction({}, form({}))).toMatchObject({ success: false, error })
-  expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error })
+  expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error, problemType: "discounts_not_combinable" })
+})
+
+it("says that the sale may be saved when its voucher is used at the second try", async () => {
+  const used = new HttpError("x", 409, { type: "voucher_used", detail: "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership" })
+  vi.mocked(onboardLead).mockRejectedValueOnce(new Error("timeout")).mockRejectedValue(used)
+  const first = await onboardLeadAction({}, form({}))
+  expect(first.error).toBe("No clear answer came back, so the membership may or may not be made. Look at the person’s page before you try again.")
+  expect(await onboardLeadAction(first, form({}))).toMatchObject({ error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first." })
+})
+
+it("says that the sale may be saved when the opportunity is closed at the second try", async () => {
+  const closed = new HttpError("x", 409, { type: "opportunity_already_closed", detail: "This opportunity is already closed (won/lost) — reopen it first" })
+  vi.mocked(onboardLead).mockRejectedValue(closed)
+  expect((await onboardLeadAction({}, form({}))).error).toBe("This opportunity is already closed. Set its stage back to an open one first.")
+  expect((await onboardLeadAction({ unsure: true }, form({}))).error).toBe(
+    "This opportunity is closed now, so the sale may be saved already. Look at the person’s page first."
+  )
 })
 
 it("sends why a lead is lost, and leaves the reason alone when the form has no such field", async () => {

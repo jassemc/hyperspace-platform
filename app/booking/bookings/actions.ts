@@ -42,18 +42,24 @@ import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
-import { type ActionState as SaveState, clearableText, problem, text } from "@/lib/action-state"
+import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
+import { type ActionState as SaveState, clearableText, problem, text, withDoubt } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
+import { BOOKING_DOUBTS, withVoucherSentence } from "./booking-problems"
+import { unusedVoucher } from "./booking-quote"
 import { guestNames } from "./guests"
+import { postedChange } from "./posted-discount"
 
 export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
   /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */
   creditQuestion?: BookingCreditChoiceDto
+  /** Said with the news that it is saved. */
+  note?: string
 }
 
 /** The answer to `creditQuestion`; undefined while it was not asked. */
@@ -109,6 +115,14 @@ function revalidate() {
   revalidateTag(STATS_CACHE_TAGS.charges)
 }
 
+/** Why a booking was not saved. Once it was `sent`, a failure without a clear answer may have saved it all the same. */
+function refused(error: unknown, fallback: string, sent: boolean, unclear: string): ActionState {
+  const state = withVoucherSentence(problem(error, fallback))
+  if (!sent || !mayBeSaved(error)) return state
+  revalidate()
+  return { ...state, error: `No clear answer came back, so ${unclear} before you try again.`, unsure: true }
+}
+
 function bookingPayload(formData: FormData): CreateBookingDto | { error: string } {
   const resourceId = text(formData, "resourceId")
   const startsAt = text(formData, "startsAt")
@@ -157,6 +171,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     // "No discount" posts "" — `text` turns that into `undefined`, which
     // is exactly what an absent discountId means to the API.
     discountId: text(formData, "discountId"),
+    voucherCode: isFree ? undefined : text(formData, "voucherCode"),
     useCredits: creditAnswer(formData),
   }
 }
@@ -173,14 +188,16 @@ export async function validateBookingAction(
     const quote = await validateBooking(payload)
     return { success: true, quote }
   } catch (error) {
-    return problem(error, "The booking is not valid")
+    return withVoucherSentence(problem(error, "The booking is not valid"))
   }
 }
 
-export async function createBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function createBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await create(formData), prevState.unsure, BOOKING_DOUBTS.create)
+}
+
+async function create(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const payload = bookingPayload(formData)
     if ("error" in payload) return { success: false, error: payload.error }
@@ -191,11 +208,12 @@ export async function createBookingAction(
       : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
     if (question) return question
 
-    await createBooking(payload)
+    sent = true
+    const booking = await createBooking(payload)
     revalidate()
-    return { success: true }
+    return { success: true, note: unusedVoucher(booking, payload) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to create booking")
+    return refused(error, "Failed to create booking", sent, "the booking may or may not be saved. Look at the bookings")
   }
 }
 
@@ -233,21 +251,11 @@ function updatePayload(formData: FormData): UpdateBookingDto | { error: string }
     }
   }
 
-  // `currentDiscountId` is the hidden snapshot booking-customer-fields.tsx
-  // writes of the booking's own discount at open; `discountId` is the
-  // live select. PATCH assigns on `!== undefined`, so an untouched select
-  // — same value both fields — must omit the key rather than resend the
-  // id (a no-op, but see the doc on UpdateBookingDto.discountId: a
-  // CONFIRMED booking's money is reversed and re-applied on any supplied
-  // discountId, so resending it would re-price the booking for nothing).
-  // A changed selection sends the new id, or `null` for "No discount".
-  const currentDiscountId = clearableText(formData, "currentDiscountId") ?? ""
-  const selectedDiscountId = clearableText(formData, "discountId") ?? ""
-  const discountId: string | null | undefined =
-    selectedDiscountId === currentDiscountId ? undefined : selectedDiscountId || null
-
   const free = freeChange(formData)
   if ("error" in free) return free
+  const change = postedChange(formData)
+  // A free booking uses no voucher, so a new one is not sent.
+  if (change.voucherCode && formData.get("isFree") === "on") delete change.voucherCode
 
   return {
     // `clearableText`, not `text`: an emptied note must reach the API
@@ -264,7 +272,7 @@ function updatePayload(formData: FormData): UpdateBookingDto | { error: string }
       formData.get("extrasEdited") === "1"
         ? formData.getAll("extraIds").map(String).filter(Boolean)
         : undefined,
-    discountId,
+    ...change,
     useCredits: creditAnswer(formData),
     ...free,
   }
@@ -288,7 +296,7 @@ export async function checkFreeChangeAction(formData: FormData): Promise<FreeCha
     const { withoutCredits, withCredits, invoiceNumber } = await getUpdateBookingCreditChoice(id, payload)
     return { success: true, freeChange: { price: withoutCredits ?? withCredits, billed: invoiceNumber !== null } }
   } catch (error) {
-    return problem(error, "The price could not be checked")
+    return withVoucherSentence(problem(error, "The price could not be checked"))
   }
 }
 
@@ -296,10 +304,12 @@ export async function checkFreeChangeAction(formData: FormData): Promise<FreeCha
  * Title, notes, a no-show mark, free or paid, and — when both times are
  * present — a reschedule. Confirming and cancelling keep their own endpoints.
  */
-export async function updateBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function updateBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await update(formData), prevState.unsure, BOOKING_DOUBTS.update)
+}
+
+async function update(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
@@ -310,18 +320,22 @@ export async function updateBookingAction(
     const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
     if (question) return question
 
-    await updateBooking(id, data)
+    sent = true
+    const booking = await updateBooking(id, data)
     revalidate()
-    return { success: true }
+    const voucher = { voucherCode: text(formData, "voucherCode"), before: text(formData, "currentVoucherCode") }
+    return { success: true, note: unusedVoucher(booking, voucher) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to update booking")
+    return refused(error, "Failed to update booking", sent, "the changes may or may not be saved. Look at the booking")
   }
 }
 
-export async function confirmBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function confirmBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await confirm(formData), prevState.unsure, BOOKING_DOUBTS.confirm)
+}
+
+async function confirm(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
@@ -329,14 +343,14 @@ export async function confirmBookingAction(
     const isFree = formData.get("isFree") === "on"
     const freeReason = text(formData, "freeReason")
     if (isFree && !freeReason) return { success: false, error: "Pick a reason for the free booking" }
-    // "No discount" (the select's default) posts nothing here — omitting
-    // `discountId` is what confirms at the list price. Never sends
-    // `discountCode`: staff pick a discount from the select now, not a
-    // visitor-typed code kept or replaced.
-    const discountId = text(formData, "discountId")
+    // Without either, the API keeps the discount that was chosen while the
+    // request waited; "" takes that one off. Never sends `discountCode`: the
+    // code the customer typed is already one of these two.
+    const voucherCode = text(formData, "voucherCode")
+    const discountId = clearableText(formData, "discountId")
     const data: ConfirmBookingDto = {
       ...(isFree ? { isFree, freeReason: freeReason as ConfirmBookingDto["freeReason"] } : {}),
-      ...(discountId ? { discountId } : {}),
+      ...(voucherCode ? { voucherCode } : discountId === undefined ? {} : { discountId: discountId || null }),
       useCredits: creditAnswer(formData),
     }
     const question = isFree
@@ -344,11 +358,12 @@ export async function confirmBookingAction(
       : await questionFor(data.useCredits, () => getConfirmBookingCreditChoice(id, data))
     if (question) return question
 
-    await confirmBooking(id, data)
+    sent = true
+    const booking = await confirmBooking(id, data)
     revalidate()
-    return { success: true }
+    return { success: true, note: unusedVoucher(booking, data) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to confirm booking")
+    return refused(error, "Failed to confirm booking", sent, "the booking may or may not be confirmed. Look at it")
   }
 }
 

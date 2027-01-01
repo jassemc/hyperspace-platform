@@ -13,6 +13,7 @@ import { depositHeld } from "../deposit-return"
 import { dueRenewal, renewalWords } from "../membership-dates"
 import { membershipSnapshot, type MembershipSnapshot } from "../membership-snapshot"
 import { codesOf, membershipValue, type MembershipValue } from "../membership-value"
+import { plannedDiscounts } from "../plan-change"
 import { DiscountsSection } from "./discounts-section"
 import { MembershipAssignments } from "./membership-actions"
 import { MembershipHeader } from "./membership-header"
@@ -68,6 +69,9 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
               {cycleWords(membership.plannedChange.cycleMonths)}
             </p>
           )}
+          {plannedDiscounts(membership).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </BandItem>
         {balances ? (
           <CreditItems credits={creditsLeft(balances.memberships, [membership])} today={today} timeZone={timeZone} />

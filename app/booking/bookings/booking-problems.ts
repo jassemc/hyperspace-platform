@@ -1,4 +1,5 @@
 import { EMAIL_TAKEN } from "@/components/form/new-person"
+import type { ActionState } from "@/lib/action-state"
 import { PROBLEMS } from "./booking-rules"
 
 const CLOSED_ROOM = "This room cannot be booked right now."
@@ -19,13 +20,38 @@ export const BOOKING_FORM_PROBLEMS: Record<string, string> = {
   resource_not_bookable: CLOSED_ROOM,
   resource_rate_missing: "This room has no price for this length of time. An administrator adds it under Rooms.",
   extra_not_offered: "One of the extras is not offered with this room. Take it off.",
-  discount_not_eligible: "This discount does not apply to this booking.",
   booking_free_at_confirm: "This booking still waits for an answer. Choose free or paid when you confirm it.",
   booking_not_found: GONE,
   resource_not_found: GONE,
   member_not_found: GONE,
   company_not_found: GONE,
 }
+
+const STOPPED = ["voucher_used", "voucher_expired", "voucher_cancelled"]
+
+/** What the API says about a voucher that works no more, with its day, as a sentence. */
+export const withVoucherSentence = <S extends ActionState>(state: S): S =>
+  state.error && STOPPED.includes(state.problemType ?? "") ? { ...state, error: `${state.error.replace(/\.$/, "")}.` } : state
+
+const LOOK_FIRST = "so the booking may be saved already. Look at the bookings first."
+
+/** What these refusals can mean after a try without a clear answer, which may have saved it. */
+export const BOOKING_DOUBTS = {
+  create: {
+    booking_conflict: `This time is taken now, maybe by this booking, ${LOOK_FIRST}`,
+    voucher_used: `This voucher was just used, ${LOOK_FIRST}`,
+    member_email_taken: `This person was just added, ${LOOK_FIRST}`,
+  },
+  // Its own time and its own voucher never stand in the way of an edit, unless it changed meanwhile.
+  update: {
+    voucher_used: "This voucher was just used, so the changes may be saved already. Close the form and look at the booking first.",
+    voucher_changed: "The voucher of this booking just changed, so the changes may be saved already. Close the form and look at the booking first.",
+  },
+  confirm: {
+    booking_not_pending: "This booking is not waiting any more, so it may be confirmed already. Look at it first.",
+    voucher_used: "This voucher was just used, so the booking may be confirmed already. Look at it first.",
+  },
+} satisfies Record<string, Record<string, string>>
 
 /** What the form marks wrong about the time, when it would be sent: an edit sends only a time that moved. */
 export const blockingProblem = (problem: string | null, { editing, timesChanged }: { editing: boolean; timesChanged: boolean }): string | null =>

@@ -1,170 +1,140 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Label } from "@/components/ui/label"
+import { useRef, useState } from "react"
+import { flushSync } from "react-dom"
+import { X } from "lucide-react"
+import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
+import type { FoundCode } from "@/components/form/chosen-discounts"
+import { Field } from "@/components/form/fields"
+import { VoucherField } from "@/components/form/voucher-field"
+import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
-import { getListDiscounts } from "@/lib/service"
 import type { BookingDiscountDto, DiscountDto, ResourceDto } from "@/lib/service/HsService"
-import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
-import { codeOfChoice, liveFirstByCode } from "./discount-lookup"
+import { type BookingChoice, chosenFrom } from "./discount-lookup"
 
-/** The discounts that fit the chosen room, and why a requested code does not. */
+/** One discount for a booking, or one voucher in its place. Posts `discountId` and `voucherCode`. */
 export function BookingDiscount({
   room,
+  offered,
+  loading,
+  failed,
   value,
   onChange,
-  editing,
-  initialDiscountId,
-  initialDiscountSnapshot,
-  requestedDiscountCode,
+  kept = null,
+  held = null,
+  note = null,
+  problem = null,
+  waiting = false,
 }: Readonly<{
   room: ResourceDto | undefined
-  value: string
-  onChange: (discountId: string, code?: string) => void
-  editing: boolean
-  /** The discount already on the booking, or "". */
-  initialDiscountId: string
-  /** Its own copy, so it keeps a name after leaving the list below. */
-  initialDiscountSnapshot: BookingDiscountDto | null
-  /** The code the visitor typed on the website. */
-  requestedDiscountCode: string | null
+  /** Those for this room. */
+  offered: DiscountDto[]
+  loading: boolean
+  failed: boolean
+  value: BookingChoice | null
+  onChange: (choice: BookingChoice | null) => void
+  /** The discount already on the booking, so it has a name after it left the offer. */
+  kept?: BookingDiscountDto | null
+  /** The code of the voucher already on the booking: the look-up calls it used. */
+  held?: string | null
+  /** What the code is that the customer typed. */
+  note?: string | null
+  /** Why the chosen voucher cannot be used any more, as the room is another one now. */
+  problem?: string | null
+  /** The booking is not confirmed yet, and takes a voucher only then. */
+  waiting?: boolean
 }>) {
-  const [discounts, setDiscounts] = useState<DiscountDto[]>([])
-  // "not_found": the code matches nothing. Null: none requested, or not settled yet.
-  const [requestedDiscountDetails, setRequestedDiscountDetails] = useState<DiscountDto | "not_found" | null>(null)
+  const section = useRef<HTMLDivElement>(null)
+  /** Why the last code was not added. It was about the room of then. */
+  const [refusal, setRefusal] = useState<{ room: ResourceDto; refused: string } | null>(null)
+  const voucher = value && "voucherCode" in value ? value : null
+  const chosen = value && "discountId" in value ? value : null
 
-  // Fetched in both modes now: PATCH /bookings accepts `discountId` too
-  // (docs/superpowers/plans/2026-08-29-booking-patch-discount.md).
-  useEffect(() => {
-    let cancelled = false
-    getListDiscounts({ limit: 100, offset: 0, sort: "ASC", kind: "resource_rate", status: "active" })
-      .then((page) => {
-        if (cancelled) return
-        setDiscounts((page.results ?? []) as DiscountDto[])
-      })
-      .catch((error) => console.error("Failed to load discounts", error))
-    return () => {
-      cancelled = true
+  const change = (next: BookingChoice | null) => {
+    setRefusal(null)
+    onChange(next)
+  }
+  const add = (found: FoundCode): boolean => {
+    if (!room) return false
+    const answer = chosenFrom(found, room, held)
+    if ("refused" in answer) {
+      setRefusal({ room, refused: answer.refused })
+      return false
     }
-  }, [])
-
-  // Resolves the visitor-requested code against the FULL catalog (no
-  // kind/status/window filter) so a note can say *why* it can't be picked
-  // — expired, archived, plan-kind, or scoped to other rates — rather than
-  // the select silently offering nothing. Skipped once the code is already
-  // showing as a real option (see `eligibleDiscounts` below): fetching
-  // then would only re-confirm what the select already says. Depends on
-  // primitive strings only, not `eligibleDiscounts` itself — that array is
-  // rebuilt every render, and using it here would refire this on every
-  // render forever; the "already covered" re-check happens again at
-  // render time, right before the note is built.
-  useEffect(() => {
-    setRequestedDiscountDetails(null)
-    if (!requestedDiscountCode || requestedDiscountCode === initialDiscountSnapshot?.code) return
-    let cancelled = false
-    getListDiscounts({ q: requestedDiscountCode, limit: 5, offset: 0, sort: "ASC" })
-      .then((page) => {
-        if (cancelled) return
-        const match = liveFirstByCode((page.results ?? []) as DiscountDto[], requestedDiscountCode)
-        setRequestedDiscountDetails(match ?? "not_found")
-      })
-      .catch((error) => console.error("Failed to resolve the requested discount code", error))
-    return () => {
-      cancelled = true
-    }
-  }, [requestedDiscountCode, initialDiscountSnapshot?.code])
-
-  // A resource-rate discount fits this booking when it targets every rate
-  // or names one of THIS resource's — the rates its extras come from too — and is inside its validity window.
-  const resourceRateIds = new Set((room?.rates ?? []).map((rate) => rate.id))
-  const eligibleDiscounts = discounts.filter(
-    (discount) =>
-      isInWindow(discount) &&
-      (discount.appliesToAll || discount.resourceRateIds.some((id) => resourceRateIds.has(id)))
-  )
-
-  // Edit mode's safeguard (mirrors app/community/memberships/
-  // membership-form-dialog.tsx's `assignedFallback`): the booking's own
-  // discount can fall out of `eligibleDiscounts` above (archived, expired,
-  // detached from this resource's rates since confirm) while it is still
-  // the one actually applied. Without an option for it, the select would
-  // silently land on "No discount" and an untouched save would clear it.
-  // Built from the snapshot PATCH already returns on the booking — no
-  // extra fetch needed.
-  const assignedFallback =
-    initialDiscountId && !eligibleDiscounts.some((discount) => discount.id === initialDiscountId)
-      ? {
-          id: initialDiscountId,
-          label: initialDiscountSnapshot?.code
-            ? `${initialDiscountSnapshot.code} — ${formatDiscountValue(initialDiscountSnapshot)} (no longer eligible)`
-            : initialDiscountId,
-        }
-      : null
-
-  // What to tell staff about the visitor's requested code when it is
-  // neither a real option above (`eligibleDiscounts`) nor already what's
-  // applied — the two cases that need no explanation at all. Built at
-  // render time, not inside the resolution effect, so it always reflects
-  // the CURRENT resource/eligibility rather than whatever they were when
-  // the fetch fired.
-  let requestedNote: string | null = null
-  if (
-    requestedDiscountCode &&
-    requestedDiscountCode !== initialDiscountSnapshot?.code &&
-    !eligibleDiscounts.some((discount) => discount.code === requestedDiscountCode)
-  ) {
-    if (requestedDiscountDetails === "not_found") {
-      requestedNote = `Requested code ${requestedDiscountCode} is unknown`
-    } else if (requestedDiscountDetails) {
-      const reason = discountIneligibilityReason(requestedDiscountDetails, resourceRateIds)
-      requestedNote = reason
-        ? `Requested code ${requestedDiscountCode} can't be applied here — ${reason}`
-        : null
-    }
+    change(answer.choice)
+    return true
+  }
+  const choose = (id: string) => {
+    const code = offered.find((discount) => discount.id === id)?.code ?? (kept?.discountId === id ? kept.code : chosen?.code)
+    change(id && code ? { discountId: id, code } : null)
+  }
+  // The button goes with its row, so the focus needs another place.
+  const takeOff = () => {
+    flushSync(() => change(null))
+    section.current?.querySelector("select")?.focus()
   }
 
+  /** One that is not in the list keeps its place in it, or an untouched save would take it off. */
+  const others = [...new Map([kept, chosen].flatMap((one) => (one && !offered.some(({ id }) => id === one.discountId) ? [[one.discountId, one.code]] : [])))]
+  const otherLabel = (id: string, code: string) =>
+    !loading && kept?.discountId === id ? `${code}, ${formatDiscountValue(kept)} (no longer offered)` : code
+
+  const none = () => {
+    if (loading) return "Loading…"
+    if (!room && !failed) return "Choose a room first"
+    return voucher ? "The voucher, and no discount" : "No discount"
+  }
+  const hint = [failed && "The discounts could not be loaded. Close this and open it again to give one.", note, waiting && "A voucher is used when you confirm the booking."]
+    .filter(Boolean)
+    .join(" ")
+
   return (
-      <div className="grid gap-2">
-        <Label htmlFor="discountId" className="text-base">Discount</Label>
+    <div ref={section} className="grid content-start gap-5">
+      <input type="hidden" name="discountId" value={chosen?.discountId ?? ""} />
+      <input type="hidden" name="voucherCode" value={voucher?.voucherCode ?? ""} />
+      <Field id="booking-discount" label="Discount" hint={hint}>
         <NativeSelect
-          id="discountId"
-          name="discountId"
-          value={value}
-          onChange={(e) => onChange(e.target.value, codeOfChoice(e.target.value, eligibleDiscounts, initialDiscountSnapshot))}
-          disabled={!room}
+          id="booking-discount"
+          aria-describedby={hint ? "booking-discount-note" : undefined}
+          value={chosen?.discountId ?? ""}
+          onChange={(event) => choose(event.target.value)}
+          disabled={!room || loading}
           className="h-11 md:text-base"
         >
-          <option value="">{room ? "No discount" : "Choose a room first"}</option>
-          {/* The applied discount, kept selectable even after it has
-              fallen out of the eligible list below — see `assignedFallback`. */}
-          {assignedFallback && (
-            <option key={assignedFallback.id} value={assignedFallback.id}>
-              {assignedFallback.label}
+          <option value="">{none()}</option>
+          {others.map(([id, code]) => (
+            <option key={id} value={id}>
+              {otherLabel(id, code)}
             </option>
-          )}
-          {eligibleDiscounts.map((discount) => {
-            // The visitor's own request, called out so staff don't have to
-            // remember it — but only while it isn't already what's
-            // applied, which needs no extra flag.
-            const isRequested =
-              requestedDiscountCode === discount.code && discount.id !== initialDiscountId
-            return (
-              <option key={discount.id} value={discount.id}>
-                {discount.code} — {formatDiscountValue(discount)}
-                {isRequested ? " — requested by the visitor" : ""}
-              </option>
-            )
-          })}
+          ))}
+          {offered.map((discount) => (
+            <option key={discount.id} value={discount.id}>
+              {`${discount.code}, ${formatDiscountValue(discount)}`}
+            </option>
+          ))}
         </NativeSelect>
-        {/* The requested code named a discount that either doesn't exist
-            or exists but can't be used here — say which, and why, rather
-            than leaving staff to guess why it isn't in the list above. */}
-        {requestedNote && (
-          <p className="text-sm text-muted-foreground">{requestedNote}</p>
-        )}
-        {/* Hidden field the action reads to tell "left untouched" apart
-            from "explicitly cleared" — see updateBookingAction. */}
-        {editing && <input type="hidden" name="currentDiscountId" value={initialDiscountId} />}
-      </div>
+      </Field>
+      {voucher && (
+        <div className="flex min-h-11 items-center gap-3 border-b pb-1.5">
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold wrap-anywhere">{voucher.title}</span>
+            <span className="block text-sm text-muted-foreground">{voucher.detail}</span>
+            {problem && <span role="alert" className="block text-sm font-semibold text-destructive">{problem}</span>}
+          </span>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Take off voucher ${voucher.voucherCode}`} onClick={takeOff} className="size-11 shrink-0">
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+      {room && !waiting && (
+        <VoucherField
+          kind="resource_rate"
+          onFound={(found) => add({ voucher: found })}
+          onDiscount={(found) => add({ discount: found })}
+          message={refusal?.room === room ? refusal.refused : null}
+          reusable={held ? [held] : undefined}
+        />
+      )}
+    </div>
   )
 }

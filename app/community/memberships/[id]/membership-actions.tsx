@@ -124,6 +124,7 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
       <CancelMembershipAlert
         open={open === "cancel"}
         onOpenChange={toggle}
+        membership={membership}
         label={label}
         pending={pending === "cancel"}
         onConfirm={() => closeWhen(cancel())}

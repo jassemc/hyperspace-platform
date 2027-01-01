@@ -12,19 +12,21 @@ import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { lookUpCode } from "@/components/form/voucher-field"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { businessToday } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
-import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
+import type { DiscountCodeDto, OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
 import { openEnd, runs } from "../memberships/membership-dates"
+import { priceError } from "../memberships/membership-problems"
 import { useChosenDiscounts } from "../memberships/use-chosen-discounts"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { quotePrice } from "@/app/community/memberships/quote-price"
-import { startingDiscounts, unusableCode } from "./starting-discounts"
+import { hasCode, startingDiscounts, typedCode, unusableCode } from "./starting-discounts"
 import { useConversionQuote } from "./use-conversion-quote"
 
 interface ConvertLeadFormProps {
@@ -33,7 +35,6 @@ interface ConvertLeadFormProps {
 }
 
 const PROBLEMS = {
-  opportunity_already_closed: "This opportunity is already closed. Set its stage back to an open one first.",
   assignment_overlap: "Someone else has this room from that day. Choose another room, or give one later.",
 }
 
@@ -56,15 +57,20 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const loadPlan = useCallback(async () => ({ results: [await getPlan(planId!)] }), [planId])
   const plans = useList<PlanDto>(planId ? loadPlan : null)
   const plan = plans.items?.[0]
+  const loadCode = useCallback(async () => ({ results: [await lookUpCode(theirCode!)] }), [theirCode])
+  const codes = useList<DiscountCodeDto>(theirCode ? loadCode : null)
+  const readingCode = Boolean(theirCode) && !codes.items && !codes.failed
+  const typed = { theirCode, answer: codes.items?.[0], plan }
   const discounts = useChosenDiscounts({
-    plan,
-    planState: plan ? "chosen" : plans.failed ? "failed" : "loading",
+    // What they start with needs both.
+    plan: readingCode ? undefined : plan,
+    planState: plans.failed ? "failed" : plan && !readingCode ? "chosen" : "loading",
     firstDay: startsAt,
-    start: (offered) => startingDiscounts(offered, { theirCode, offerCode }),
+    start: (offered) => startingDiscounts(offered, { ...typed, offerCode }),
   })
-  const readingDiscounts = discounts.loading || (!plan && !plans.failed)
-  const unread = discounts.failed || plans.failed
-  const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, theirCode)
+  const readingDiscounts = discounts.loading || readingCode || (!plan && !plans.failed)
+  const unread = discounts.failed || plans.failed || (codes.failed && !hasCode(discounts.offered, theirCode))
+  const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, typed)
   const rooms = useList<ResourceDto>(planId ? loadRooms : null)
   // An open-space seat is sold with the plan and given to nobody.
   const shared = rooms.items?.some(({ id, resourceType }) => id === ownRoom?.id && !resourceType?.canAssign) ? ownRoom : null
@@ -81,7 +87,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const once = plan?.kind === "one_off"
 
   // Without the discounts, the price would leave out the one they start with.
-  const { quote, error: quoteError, settled } = useConversionQuote(
+  const priced = useConversionQuote(
     sold && startsAt && !readingDiscounts ? { opportunityId: opportunity.id, startsAt, discounts: discounts.given } : null
   )
   const memberId = opportunity.member?.id
@@ -96,7 +102,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
         }
       : null
   )
-  const { save, pending, error } = useFormSave<OnboardState>({
+  const { save, pending, error, state } = useFormSave<OnboardState>({
     action: onboardLeadAction,
     done: ({ roomGiven }) => (roomGiven ? "Membership created and room given" : "Membership created"),
     problems: PROBLEMS,
@@ -104,12 +110,14 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     onClose,
   })
 
+  const { quote, settled } = priced
+  const quoteError = priceError(priced, state.unsure)
   const asked = opportunity.requestedExtras ?? []
   const price = quote ? quotePrice(quote, asked.map(({ name }) => name)) : null
   const lines = price ? [...price.lines, ...price.once] : []
 
   const startHint = [
-    theirCode && !unusable && `They typed ${theirCode}.`,
+    theirCode && !unusable && `They typed ${typedCode(theirCode, typed.answer)}.`,
     offerCode && `The website offered them ${offerCode}.`,
   ]
     .filter(Boolean)

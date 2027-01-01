@@ -1,9 +1,11 @@
 import type { ComponentProps } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
-import type { DiscountDto } from "@/lib/service/HsService"
+import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
 import type { AddList } from "./add-list"
 import { DiscountsField, type ChosenDiscount } from "./discounts-field"
+
+vi.mock("@/lib/service", () => ({}))
 
 // Nobody clicks here, so the list hands over what its buttons would call.
 const { list } = vi.hoisted(() => ({ list: { props: null as unknown } }))
@@ -33,6 +35,8 @@ function field(value: ChosenDiscount[], over: Partial<ComponentProps<typeof Disc
   const html = renderToStaticMarkup(<DiscountsField offered={offered} value={value} onChange={onChange} message={null} {...over} />)
   return { html, onChange, props: list.props as ComponentProps<typeof AddList> }
 }
+const voucher = (over: Partial<VoucherDto> = {}) =>
+  ({ id: "v-1", code: "K7PM-4XQ2", discountCode: "FREEWEEK", discountName: "1 free week", kind: "plan", freeCount: 1, freeUnit: "week", ...over }) as VoucherDto
 const LAST_DAY = "Last day, if it has one"
 
 describe("DiscountsField", () => {
@@ -75,5 +79,26 @@ describe("DiscountsField", () => {
     const { html } = field([{ discountId: "student", lastDay: "2027-09-30" }], { message: "SUMMER cannot be combined with STUDENT.", wrong: true })
     expect(html).toContain(`name="discounts" value="${JSON.stringify([{ discountId: "student", lastDay: "2027-09-30" }]).replaceAll('"', "&quot;")}"`)
     expect(html).toContain("SUMMER cannot be combined with STUDENT.")
+  })
+
+  it("names a voucher by its discount, with its code and what it gives", () => {
+    const { html, props, onChange } = field([...chosen("STUDENT"), { voucher: voucher(), lastDay: "" }])
+    expect(props.chosen[1]).toMatchObject({ title: "FREEWEEK", detail: "Voucher K7PM-4XQ2, 1 free week, until used up" })
+    expect(html).toContain("{&quot;voucherCode&quot;:&quot;K7PM-4XQ2&quot;}")
+    props.onRemove("v-1")
+    expect(onChange).toHaveBeenLastCalledWith(chosen("STUDENT"))
+  })
+
+  it("asks for the last day of a voucher that lasts always", () => {
+    const student = voucher({ discountCode: "STUDENT", freeCount: null, freeUnit: null, percentOff: 20 })
+    const { html, props } = field([{ voucher: student, lastDay: "" }])
+    expect(props.chosen[0]).toMatchObject({ title: "STUDENT", detail: "Voucher K7PM-4XQ2, 20% off, always" })
+    expect(html).toContain(LAST_DAY)
+  })
+
+  it("has the field for a code under the list only where the form takes one", () => {
+    const code = { onFound: vi.fn(), onDiscount: vi.fn(), message: "STUDENT is in the list already." }
+    expect(field([], { code }).html).toContain("STUDENT is in the list already.")
+    expect(field([]).html).not.toContain("Voucher or discount code")
   })
 })

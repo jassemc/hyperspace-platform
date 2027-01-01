@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
@@ -10,7 +10,10 @@ import { arrivalAction, cancelBookingAction, confirmBookingAction, markNoShowAct
 export interface ConfirmOptions {
   isFree: boolean
   freeReason?: BookingFreeReason
-  discountId?: string
+  /** Null takes off the one that was kept for the request. */
+  discountId?: string | null
+  /** In the place of a discount. */
+  voucherCode?: string
   /** The answer to the credit question; left out until it is asked. */
   useCredits?: boolean
 }
@@ -39,6 +42,8 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
 export function useBookingMutations(booking: BookingDto) {
   const router = useRouter()
   const [pending, setPending] = useState<BookingMutationKind | null>(null)
+  /** A confirmation without a clear answer may have gone through. */
+  const unsure = useRef(false)
   const label = booking.title || "This booking"
 
   const send = async (
@@ -53,14 +58,21 @@ export function useBookingMutations(booking: BookingDto) {
       const formData = new FormData()
       formData.set("id", booking.id)
       for (const [key, value] of Object.entries(fields)) formData.set(key, value)
-      const result = await action({}, formData)
+      const result = await action({ unsure: kind === "confirm" && unsure.current }, formData)
+      if (kind === "confirm") unsure.current = Boolean(result.unsure)
       if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
-        toast.success(doneText(booking.title, done))
+        const words = doneText(booking.title, done)
+        toast.success(result.note ? `${words}. ${result.note}` : words)
         router.refresh()
         return true
       }
       toast.error(bookingMessage(kind, result, failed))
+      return false
+    } catch {
+      if (kind === "confirm") unsure.current = true
+      toast.error("No answer came back, so this may or may not be saved. Look at the booking before you try again.")
+      router.refresh()
       return false
     } finally {
       setPending(null)
@@ -110,8 +122,9 @@ export function useBookingMutations(booking: BookingDto) {
     confirm: (opts: ConfirmOptions = { isFree: false }) =>
       send("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
         ...(opts.isFree ? { isFree: "on", freeReason: opts.freeReason ?? "" } : {}),
-        // Omitted entirely when nothing was picked — see confirmBookingAction.
-        ...(opts.discountId ? { discountId: opts.discountId } : {}),
+        // Left out when nothing was picked, and "" for null: see confirmBookingAction.
+        ...(opts.discountId === undefined ? {} : { discountId: opts.discountId ?? "" }),
+        ...(opts.voucherCode ? { voucherCode: opts.voucherCode } : {}),
         ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     setCredits,

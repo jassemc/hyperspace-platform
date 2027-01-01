@@ -1,6 +1,6 @@
 import type { ChargeDto } from "@/lib/service/HsService"
 import { describe, expect, it } from "vitest"
-import { documentTotals, selectionProblem, tickCharge, unfitDocuments } from "./invoice-selection"
+import { documentTotals, selectionProblem, tickCharge, totalToPay, unfitDocuments } from "./invoice-selection"
 
 const quoted = (totalHt: number, totalVat: number, stampDuty = 0, lineCount = 1) => ({
   lineCount,
@@ -31,6 +31,25 @@ describe("documentTotals", () => {
   })
 })
 
+describe("totalToPay", () => {
+  it("is zero for lines that add up to nothing before VAT, when only rounding is left of the VAT", () => {
+    const lines = [
+      { amountHt: 8.403, vat: 1.597 },
+      { amountHt: -1.681, vat: -0.319 },
+      { amountHt: -6.722, vat: -1.277 },
+    ]
+    expect(totalToPay(lines.map(charge))).toBe(0)
+    expect(totalToPay([charge({}), charge({ amountHt: -40, vat: -7.6 })])).toBe(71.4)
+  })
+  it("is what the VAT leaves when the lines have different rates", () => {
+    expect(totalToPay([charge({ amountHt: 100, vat: 7 }), charge({ amountHt: -100, vat: -19 })])).toBe(-12)
+  })
+  it("is exact for the refund of a receipt, as the API takes any total but zero", () => {
+    const refund = charge({ amountHt: -8.403, vat: -1.597, reversesKind: "ticket" })
+    expect(totalToPay([refund, charge({ amountHt: 8.403, vat: 1.596 })])).toBe(-0.001)
+  })
+})
+
 const charge = (fields: Partial<ChargeDto>) => ({ kind: "booking", amountHt: 100, vat: 19, reversesKind: null, ...fields }) as ChargeDto
 const ticketRefund = charge({ description: "Room, taken back", amountHt: -100, vat: -19, reversesKind: "ticket" })
 const invoiceRefund = charge({ description: "Deposit, taken back", amountHt: -50, vat: -9.5, reversesKind: "invoice" })
@@ -55,6 +74,9 @@ describe("the document refunds need", () => {
       "The refund of a receipt goes on a receipt, which cannot be zero. Untick “Room” and bill it on a document of its own.",
     )
     expect(selectionProblem([invoiceRefund, charge({ amountHt: 50, vat: 9.5 })])).toBeNull()
+  })
+  it("can be a ticket over nothing before VAT, when the VAT leaves something", () => {
+    expect(selectionProblem([ticketRefund, charge({ amountHt: 100, vat: 7 })])).toBeNull()
   })
 })
 
