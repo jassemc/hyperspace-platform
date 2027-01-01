@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { currentRole } from "@/lib/auth/role"
-import { getInvoice } from "@/lib/service"
+import { getInvoice, getMember } from "@/lib/service"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import InvoicePage from "./page"
 
@@ -43,6 +43,13 @@ describe("the page of a ticket", () => {
     expect(html).not.toContain(">Due<")
     expect(html).not.toContain("Outstanding")
     for (const words of ["Refund this receipt", "Switch to invoice", "Download PDF"]) expect(html).toContain(words)
+  })
+
+  it("names the person, not who their invoices are made out to", async () => {
+    vi.mocked(getMember).mockResolvedValue({ fullName: "Test Person", billingName: "Person Consulting" } as never)
+    expect(await page(ticket)).toContain("Receipt for Test Person")
+    expect(await page(invoice)).toContain("Billed to Person Consulting")
+    vi.mocked(getMember).mockResolvedValue({ fullName: "Test Person" } as never)
   })
 
   it("offers only the PDF on a refund ticket", async () => {

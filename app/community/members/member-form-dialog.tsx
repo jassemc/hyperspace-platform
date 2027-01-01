@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { AddressFields } from "@/components/form/address-fields"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
@@ -46,6 +47,8 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
     phone: member?.phone ?? "",
     email: member?.email ?? "",
     segment: member?.segment ?? "",
+    billingName: member?.billingName ?? "",
+    taxId: member?.taxId ?? "",
   })
   const field = (name: keyof typeof about) => ({
     name,
@@ -81,23 +84,31 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
               ))}
             </SelectField>
           </div>
+          <div>
+            <CustomerPicker only="company" value={company} onChange={setCompany} hint="Leave it empty for someone on their own." />
+            {/* The API refuses both roles for someone without a company. */}
+            {company && (
+              <div className="mt-2">
+                <CheckField name="isBillingPerson" defaultChecked={member?.isBillingPerson}>Gets the company’s invoices</CheckField>
+                <CheckField name="isContactPerson" defaultChecked={member?.isContactPerson}>Is the company’s contact person</CheckField>
+              </div>
+            )}
+          </div>
         </>
       ),
     },
     {
-      value: "company",
-      label: "Company",
+      value: "billing",
+      label: "Billing details",
       content: (
-        <div>
-          <CustomerPicker only="company" value={company} onChange={setCompany} hint="Leave it empty for someone on their own." />
-          {/* The API refuses both roles for someone without a company. */}
-          {company && (
-            <div className="mt-2">
-              <CheckField name="isBillingPerson" defaultChecked={member?.isBillingPerson}>Gets the company’s invoices</CheckField>
-              <CheckField name="isContactPerson" defaultChecked={member?.isContactPerson}>Is the company’s contact person</CheckField>
-            </div>
-          )}
-        </div>
+        <>
+          <p className="text-muted-foreground">For invoices to this person. An invoice to their company uses the details of the company.</p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField label="Name on invoices" hint="Only if it differs from their name." autoComplete="off" {...field("billingName")} />
+            <TextField label="Tax ID" placeholder="1234567/A/M/000" autoComplete="off" {...field("taxId")} />
+          </div>
+          <AddressFields address={member?.billingAddress} />
+        </>
       ),
     },
     {
@@ -129,6 +140,7 @@ function MemberForm({ onClose, editingMember: member }: Readonly<MemberFormDialo
               { label: "Email", value: about.email.trim(), empty: "None" },
               { label: "Occupation", value: SEGMENT_OPTIONS.find(({ value }) => value === about.segment)?.label, empty: "Not known" },
               { label: "Company", value: company?.title, empty: "On their own" },
+              { label: "Name on invoices", value: about.billingName.trim() || about.fullName.trim(), empty: "No name yet" },
             ]}
           />
           <SaveBlock label={member ? "Save changes" : "Add person"} pending={pending} missing={memberGap(about, !member)} error={error} />

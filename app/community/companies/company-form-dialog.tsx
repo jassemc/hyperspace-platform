@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { AddressFields } from "@/components/form/address-fields"
 import { DayField, Field, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
@@ -45,7 +46,6 @@ function CompanyForm({ onClose, editingCompany: company }: Readonly<CompanyFormD
     fallback: "The company could not be saved.",
     onClose,
   })
-  const address = company?.billingAddress
 
   const tabs: FormTab[] = [
     {
@@ -74,15 +74,7 @@ function CompanyForm({ onClose, editingCompany: company }: Readonly<CompanyFormD
     {
       value: "address",
       label: "Address",
-      content: (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <TextField name="street" label="Street" fieldClassName="sm:col-span-2" defaultValue={address?.street ?? ""} autoComplete="off" />
-          <TextField name="zip" label="Postcode" defaultValue={address?.zip ?? ""} autoComplete="off" />
-          <TextField name="city" label="City" defaultValue={address?.city ?? ""} autoComplete="off" />
-          <TextField name="state" label="Region" defaultValue={address?.state ?? ""} autoComplete="off" />
-          <TextField name="country" label="Country" defaultValue={address?.country ?? ""} autoComplete="off" />
-        </div>
-      ),
+      content: <AddressFields address={company?.billingAddress} />,
     },
     {
       value: "billing",

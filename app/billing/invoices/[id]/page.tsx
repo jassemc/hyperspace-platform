@@ -63,8 +63,10 @@ export default async function InvoicePage({
         companyId ? (getCompany(companyId).catch(() => null) as Promise<CompanyDto | null>) : null,
     ])
 
-    const billedTo = company?.billingName || company?.name || member?.fullName || "Unknown customer"
     const ticket = invoice.kind === "ticket"
+    // A receipt prints no billing details, so it names the person.
+    const personName = (!ticket && member?.billingName) || member?.fullName
+    const billedTo = company?.billingName || company?.name || personName || "Unknown customer"
     const { replacedBy, replaces } = invoice
     // A ticket is settled as it is made. Of a replaced document, the new one says what is paid.
     const showsDebt = !ticket && !replacedBy
