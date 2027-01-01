@@ -4401,6 +4401,12 @@ export interface CancelBookingDto {
    * @example "Closed that day"
    */
   reason?: string;
+  /**
+   * Also closes the open lead of a website request as lost, with the same reason. Ignored
+   * from a member (DECISIONS #261).
+   * @default false
+   */
+  closeLead?: boolean;
 }
 
 export interface SetArrivalDto {
@@ -4623,6 +4629,11 @@ export interface OpportunityDto {
   /** @format date-time */
   closedAt?: string | null;
   /**
+   * Why it was lost. NULL when nobody said, and at any other stage.
+   * @example "Too far from home"
+   */
+  lostReason: string | null;
+  /**
    * The plan a website visitor requested. NULL otherwise.
    * @format uuid
    */
@@ -4780,6 +4791,12 @@ export interface CreateOpportunityDto {
   source?: string;
   notes?: string;
   /**
+   * Why it was lost; kept only at the stage `lost`.
+   * @maxLength 500
+   * @example "Too far from home"
+   */
+  lostReason?: string;
+  /**
    * The plan a website visitor requested.
    * @format uuid
    */
@@ -4838,6 +4855,12 @@ export interface UpdateOpportunityDto {
   /** @example "walk-in" */
   source?: string | null;
   notes?: string | null;
+  /**
+   * Why it was lost; kept only at the stage `lost`, and forgotten when it is left.
+   * @maxLength 500
+   * @example "Too far from home"
+   */
+  lostReason?: string | null;
   /** @format uuid */
   requestedPlanId?: string | null;
   /** @format uuid */
@@ -12228,7 +12251,7 @@ export namespace Api {
   }
 
   /**
-   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody.
+   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
    * @tags Bookings
    * @name CancelBooking
    * @summary Cancel a booking (refunds credits, voids uninvoiced charge)
@@ -12634,7 +12657,7 @@ export namespace Api {
   }
 
   /**
-   * @description Moving the stage to won/lost stamps closedAt; moving it back out clears it.
+   * @description Moving the stage to won/lost stamps closedAt; moving it back out clears it. `lostReason` is kept only while the stage is lost.
    * @tags CRM
    * @name UpdateOpportunity
    * @summary Update an opportunity
@@ -18194,7 +18217,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody.
+     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
      *
      * @tags Bookings
      * @name CancelBooking
@@ -18531,7 +18554,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Moving the stage to won/lost stamps closedAt; moving it back out clears it.
+     * @description Moving the stage to won/lost stamps closedAt; moving it back out clears it. `lostReason` is kept only while the stage is lost.
      *
      * @tags CRM
      * @name UpdateOpportunity
