@@ -9,6 +9,7 @@ import { DiscountsField } from "@/components/form/discounts-field"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
+import { HtField } from "@/components/form/price-fields"
 import { FormSection } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
 import { newPersonGap } from "@/components/form/new-person"
@@ -127,10 +128,6 @@ export function NewMembershipForm({
   }
   const agree = (field: keyof typeof agreed) => ({
     name: field,
-    type: "number",
-    min: "0",
-    step: "0.001",
-    inputMode: "decimal" as const,
     value: agreed[field],
     onChange: (event: { target: { value: string } }) => setAgreed({ ...agreed, [field]: event.target.value }),
   })
@@ -219,9 +216,9 @@ export function NewMembershipForm({
             hint="In TND HT, for this membership only. Empty keeps the plan’s own amount; 0 waives it."
           >
             <div className="mt-3 grid gap-5 sm:grid-cols-3">
-              <TextField label="Agreed price" placeholder={plan ? String(plan.priceHt) : undefined} {...agree("priceHt")} />
-              <TextField label="Deposit" placeholder={plan ? String(plan.deposit) : undefined} {...agree("deposit")} />
-              <TextField label="Setup fee" placeholder={plan ? String(plan.setupFee) : undefined} {...agree("setupFee")} />
+              <HtField label="Agreed price" vatRate={plan ? plan.vatRate : null} usual={plan?.priceHt} {...agree("priceHt")} />
+              <HtField label="Deposit" vatRate={plan ? plan.vatRate : null} usual={plan?.deposit} {...agree("deposit")} />
+              <HtField label="Setup fee" vatRate={plan ? plan.vatRate : null} usual={plan?.setupFee} {...agree("setupFee")} />
             </div>
           </FormSection>
         </>
@@ -293,6 +290,7 @@ export function NewMembershipForm({
                   lines={price.lines}
                   totalLabel={(price.usual ? firstTime : everyTime)(plan.cycleMonths)}
                   total={price.total}
+                  ht={price.ht}
                   then={price.usual}
                 />
               </div>

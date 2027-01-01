@@ -8,6 +8,7 @@ const quote = (over: Partial<BookingQuoteDto> = {}) =>
     units: 2,
     creditsCovered: 0,
     chargedUnits: 2,
+    vatRate: 19,
     priceHt: 40,
     roomListHt: 40,
     discount: null,
@@ -18,13 +19,13 @@ const quote = (over: Partial<BookingQuoteDto> = {}) =>
   }) as BookingQuoteDto
 
 describe("quoteSummary", () => {
-  it("shows the room, the VAT and what is to pay", () => {
+  it("shows the room and what is to pay with VAT, and the total without it", () => {
     expect(quoteSummary(quote(), false)).toEqual({
       lines: [
-        { label: "Room", amount: "40 TND" },
-        { label: "VAT", amount: "7.6 TND" },
+        { label: "Room", amount: "47.6 TND" },
       ],
-      total: "47.6 TND",
+      total: "47.6 TND TTC",
+      ht: "40 TND HT",
       note: null,
     })
   })
@@ -41,16 +42,15 @@ describe("quoteSummary", () => {
       false,
     )
     expect(lines).toEqual([
-      { label: "Room", amount: "40 TND" },
-      { label: "Discount WELCOME", amount: "-10 TND" },
-      { label: "Coffee", amount: "5 TND" },
-      { label: "VAT", amount: "6.65 TND" },
+      { label: "Room", amount: "47.6 TND" },
+      { label: "Discount WELCOME", amount: "-11.9 TND" },
+      { label: "Coffee", amount: "5.95 TND" },
     ])
   })
 
   it("says which discount won, and over which one", () => {
     const own = quote({ discount: { discountId: "d", code: "MEMBER10", source: "membership", voucherCode: null, amountHt: -10 } })
-    expect(quoteSummary(own, false).lines[1]).toEqual({ label: "Discount MEMBER10, from their membership", amount: "-10 TND" })
+    expect(quoteSummary(own, false).lines[1]).toEqual({ label: "Discount MEMBER10, from their membership", amount: "-11.9 TND" })
     expect(quoteSummary(own, false, "LOYAL5").lines[1].label).toBe("Discount MEMBER10, from their membership, larger than LOYAL5")
   })
 
@@ -75,13 +75,13 @@ describe("quoteSummary", () => {
         quote({ creditsCovered: 2, chargedUnits: 0, priceHt: null, roomListHt: null, grandTotalHt: 0, grandTotalTtc: 0 }),
         false,
       ),
-    ).toEqual({ lines: [{ label: "Room", amount: "2 hours of credit" }], total: "0 TND", note: "Paid with credits." })
+    ).toEqual({ lines: [{ label: "Room", amount: "2 hours of credit" }], total: "0 TND TTC", ht: "0 TND HT", note: "Paid with credits." })
   })
 
   it("shows credits and money apart when credits cover a part", () => {
     expect(quoteSummary(quote({ creditsCovered: 1, chargedUnits: 1, priceHt: 20, roomListHt: 20 }), false).lines.slice(0, 2)).toEqual([
       { label: "Room", amount: "1 hour of credit" },
-      { label: "Rest of the room", amount: "20 TND" },
+      { label: "Rest of the room", amount: "23.8 TND" },
     ])
   })
 

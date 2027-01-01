@@ -51,20 +51,20 @@ describe("bookingLength", () => {
 
 describe("priceTiles", () => {
   const rate = (intervalType: string, priceHt: number, isWeekendRate = false) =>
-    ({ id: `${intervalType}${isWeekendRate}`, name: "Standard", intervalType, priceHt, isWeekendRate }) as ResourceRateDto
+    ({ id: `${intervalType}${isWeekendRate}`, name: "Standard", intervalType, priceHt, vatRate: 19, isWeekendRate }) as ResourceRateDto
 
   it("has one for each length, the shortest first, with the weekend price under the normal one", () => {
     expect(priceTiles([rate("once", 9), rate("day", 200), rate("hour", 50, true), rate("half_day", 120), rate("hour", 35)])).toEqual([
-      { id: "hour", label: "Per hour", price: "35 TND HT", note: "50 TND HT on weekends" },
-      { id: "half_day", label: "Per half day", price: "120 TND HT", note: null },
-      { id: "day", label: "Per day", price: "200 TND HT", note: null },
-      { id: "once", label: "One-off", price: "9 TND HT", note: null },
+      { id: "hour", label: "Per hour", price: "41.65 TND TTC", ht: "35 TND HT", note: "59.5 TND TTC on weekends" },
+      { id: "half_day", label: "Per half day", price: "142.8 TND TTC", ht: "120 TND HT", note: null },
+      { id: "day", label: "Per day", price: "238 TND TTC", ht: "200 TND HT", note: null },
+      { id: "once", label: "One-off", price: "10.71 TND TTC", ht: "9 TND HT", note: null },
     ])
   })
 
   it("says so when a length is only sold on weekends", () => {
     expect(priceTiles([rate("day", 200, true)])).toEqual([
-      { id: "day", label: "Per day", price: "200 TND HT", note: "Weekends only" },
+      { id: "day", label: "Per day", price: "238 TND TTC", ht: "200 TND HT", note: "Weekends only" },
     ])
   })
 })

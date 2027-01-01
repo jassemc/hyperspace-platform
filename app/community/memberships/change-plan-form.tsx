@@ -3,8 +3,8 @@
 import { useCallback, useState } from "react"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { DiscountsField } from "@/components/form/discounts-field"
-import { TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
+import { HtField } from "@/components/form/price-fields"
 import { FormSection } from "@/components/form/form-section"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
@@ -71,10 +71,6 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
 
   const agree = (field: keyof typeof agreed) => ({
     name: field,
-    type: "number",
-    min: "0",
-    step: "0.001",
-    inputMode: "decimal" as const,
     value: agreed[field],
     onChange: (event: { target: { value: string } }) => setAgreed({ ...agreed, [field]: event.target.value }),
   })
@@ -141,8 +137,8 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
         hint="In TND HT, for this membership only. Empty keeps the plan’s own amount. Only what a deposit adds to the one already charged is billed."
       >
         <div className="mt-3 grid gap-5 sm:grid-cols-2">
-          <TextField label="Agreed price" placeholder={plan ? String(plan.priceHt) : undefined} {...agree("priceHt")} />
-          <TextField label="Deposit" placeholder={plan ? String(plan.deposit) : undefined} {...agree("deposit")} />
+          <HtField label="Agreed price" vatRate={plan ? plan.vatRate : null} usual={plan?.priceHt} {...agree("priceHt")} />
+          <HtField label="Deposit" vatRate={plan ? plan.vatRate : null} usual={plan?.deposit} {...agree("deposit")} />
         </div>
       </FormSection>
     </FormDialog>

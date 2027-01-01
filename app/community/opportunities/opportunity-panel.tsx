@@ -9,7 +9,7 @@ import type { PanelPlace } from "@/components/beside/use-beside"
 import { StatusTag } from "@/components/status-tag"
 import { apiString } from "@/lib/api-value"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { formatDate, formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { formatDate, formatHt, formatRelativeTime, formatTtc } from "@/lib/format"
 import { roomUrl } from "@/lib/navigation-config"
 import { getPlan } from "@/lib/service"
 import type { OpportunityDto, PlanDto } from "@/lib/service/HsService"
@@ -145,7 +145,8 @@ export function OpportunityPanel({
           </PanelRow>
         )}
         <PanelRow label="Worth">
-          {value.total === null ? "No price yet" : `${formatPriceHt(value.total)} HT`}
+          {value.totalTtc === null ? "No price yet" : formatTtc(value.totalTtc)}
+          {value.total !== null && <PanelNote>{formatHt(value.total)}</PanelNote>}
           {valueTiles(value)
             .filter((part) => part.id !== "total")
             .map((part) => (

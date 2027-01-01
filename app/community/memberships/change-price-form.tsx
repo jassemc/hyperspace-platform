@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { TextField } from "@/components/form/fields"
+import { useVatDefault } from "@/components/form/billing-defaults"
+import { HtField } from "@/components/form/price-fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { longDate } from "@/components/record/account"
-import { businessToday, formatHt } from "@/lib/format"
+import { businessToday, formatHtAsTtc } from "@/lib/format"
 import type { ChangePriceDto, MembershipDto } from "@/lib/service/HsService"
 import { changePriceAction, previewPriceChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
@@ -19,7 +20,10 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
   const today = businessToday()
   const [typed, setTyped] = useState("")
   const [startsFrom, setStartsFrom] = useState<Start | "">("")
-  const priceNow = membershipSnapshot(membership).plan?.priceHt
+  const planNow = membershipSnapshot(membership).plan
+  const priceNow = planNow?.priceHt
+  const vatDefault = useVatDefault()
+  const vatRate = planNow?.vatRate ?? vatDefault
   const priceHt = agreedAmount(typed)
   const valid = priceHt !== undefined && priceHt >= 0
   const { change, bill, blocked, askAgain, pending, error, submit, close } = useTermsChange<ChangePriceDto>({
@@ -52,8 +56,8 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
         <>
           <SummaryFacts
             facts={[
-              { label: "Price now", value: priceNow == null ? undefined : formatHt(priceNow) },
-              { label: "New price", value: valid && formatHt(priceHt) },
+              { label: "Price now", value: priceNow == null ? undefined : formatHtAsTtc(priceNow, vatRate) },
+              { label: "New price", value: valid && formatHtAsTtc(priceHt, vatRate) },
               { label: "Counts from", value: change && longDate(change.effectiveFrom, today) },
             ]}
           />
@@ -66,15 +70,12 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
         </>
       }
     >
-      <TextField
-        label="New price"
-        hint="In TND HT, for this membership only. Extras, discounts, credits and deposit stay."
+      <HtField
+        label="New price, in TND HT"
+        vatRate={vatRate}
+        hint="For this membership only. Extras, discounts, credits and deposit stay."
         name="priceHt"
-        type="number"
-        min="0"
-        step="0.001"
-        inputMode="decimal"
-        placeholder={priceNow == null ? undefined : String(priceNow)}
+        usual={priceNow}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         required

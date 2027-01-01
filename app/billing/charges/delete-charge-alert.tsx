@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { apiString } from "@/lib/api-value"
-import { formatHt } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { deleteChargeAction } from "./actions"
 import { CHARGE_PROBLEMS } from "./charge-problems"
@@ -52,7 +52,7 @@ export function DeleteChargeAlert({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this charge?</AlertDialogTitle>
           <AlertDialogDescription className="wrap-anywhere">
-            {charge.description}, {formatHt(charge.amountHt)}. {onDraft ? "The draft invoice it is on gets a new total." : "It was never billed, so nothing else changes."}
+            {charge.description}, {formatTtc(charge.amountHt + charge.vat)}. {onDraft ? "The draft invoice it is on gets a new total." : "It was never billed, so nothing else changes."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

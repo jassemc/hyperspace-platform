@@ -1,5 +1,5 @@
 import type { ActionState } from "@/lib/action-state"
-import { formatHt } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import type { BookingDto, BringBackPreviewDto } from "@/lib/service/HsService"
 import { BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { PROBLEMS, TAKEN_SINCE } from "./booking-rules"
@@ -11,9 +11,9 @@ function outcome({ status, voucherLost, choice }: BringBackPreviewDto, { statusB
   if (status === "pending") return "It waits for an answer again."
   if (isFree) return "It is confirmed again, still free."
   if (!choice.withoutCredits) return "It is confirmed again, paid with credits."
-  const { totalHt } = choice.withoutCredits
+  const { totalHt, totalTtc } = choice.withoutCredits
   if (totalHt === 0) return "It is confirmed again, with nothing to pay."
-  const price = formatHt(totalHt)
+  const price = formatTtc(totalTtc)
   if (priceHt === null || priceHt === undefined) {
     return `It is confirmed again. Credits paid for it before; in money it costs today’s price, ${price}.`
   }

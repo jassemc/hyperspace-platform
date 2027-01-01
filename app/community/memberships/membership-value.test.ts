@@ -11,7 +11,7 @@ const launch = discount("LAUNCH", { durationCycles: 3, billsLeft: 2 })
 const week = discount("FREEWEEK", { percentOff: null, freeCount: 1, freeUnit: "week", freeDaysLeft: 7 })
 const rooms = discount("ROOM10", { kind: "resource_rate", percentOff: 10 })
 // Not what the snapshot would add up to: the figures shown have to be the API's.
-const cycle = { planListHt: 400, planDiscountHt: -80, planHt: 320, extrasHt: 20, extrasDiscountHt: 0, discountHt: -80, totalHt: 335 }
+const cycle = { planListHt: 400, planDiscountHt: -80, planHt: 320, extrasHt: 20, extrasDiscountHt: 0, discountHt: -80, totalHt: 335, planListTtc: 476, extrasTtc: 21.4, discountTtc: -95.2, totalTtc: 402.2 }
 
 const membership = (over: Partial<MembershipDto> = {}, kind = "recurring") =>
   ({
@@ -43,16 +43,16 @@ describe("valueBreakdown", () => {
   const plain = { planSnapshot: { plan: { kind: "recurring", priceHt: 400 }, extras: [] } }
 
   it("says what the total is made of", () => {
-    expect(valueBreakdown(sold())).toBe("400 TND plan + 1 extra (20 TND) − 80 TND (STUDENT)")
-    expect(valueBreakdown(sold(plain))).toBe("400 TND plan − 80 TND (STUDENT)")
+    expect(valueBreakdown(sold())).toBe("476 TND plan + 1 extra (21.4 TND) − 95.2 TND (STUDENT)")
+    expect(valueBreakdown(sold(plain))).toBe("476 TND plan − 95.2 TND (STUDENT)")
   })
 
   it("names every code", () => {
-    expect(valueBreakdown(sold({ ...plain, discounts: [student, loyal] }))).toBe("400 TND plan − 80 TND (STUDENT, LOYAL)")
+    expect(valueBreakdown(sold({ ...plain, discounts: [student, loyal] }))).toBe("476 TND plan − 95.2 TND (STUDENT, LOYAL)")
   })
 
   it("has nothing to explain for a plan alone", () => {
-    const alone = { ...cycle, planDiscountHt: 0, planHt: 400, extrasHt: 0, discountHt: 0, totalHt: 400 }
+    const alone = { ...cycle, planDiscountHt: 0, planHt: 400, extrasHt: 0, discountHt: 0, totalHt: 400, extrasTtc: 0, discountTtc: 0, totalTtc: 476 }
     expect(valueBreakdown(sold({ ...plain, discounts: [], cycle: alone }))).toBeNull()
     expect(valueBreakdown(sold({ ...plain, discounts: [week, rooms], cycle: alone }))).toBeNull()
   })
@@ -193,12 +193,12 @@ describe("discountRows", () => {
 })
 
 it("names the lines of the next bill and leaves their amounts to the API", () => {
-  const line = (kind: string, amountHt: number, discountCode: string | null = null) => ({ kind, amountHt, discountCode, description: "x", vatRate: 19 })
+  const line = (kind: string, amountHt: number, discountCode: string | null = null) => ({ kind, amountHt, vat: amountHt * 0.19, discountCode, description: "x", vatRate: 19 })
   const lines = [line("plan_fee", 400, "STUDENT"), line("plan_fee", 20), line("discount", -80, "STUDENT"), line("deposit", 100)]
   expect(nextBillLines({ startsAt: "2027-02-01", totalHt: 440, lines } as never)).toEqual([
-    { label: "Plan", amount: "400 TND" },
-    { label: "Extra", amount: "20 TND" },
-    { label: "Discount STUDENT", amount: "-80 TND" },
-    { label: "Deposit to add", amount: "100 TND" },
+    { label: "Plan", amount: "476 TND" },
+    { label: "Extra", amount: "23.8 TND" },
+    { label: "Discount STUDENT", amount: "-95.2 TND" },
+    { label: "Deposit to add", amount: "119 TND" },
   ])
 })

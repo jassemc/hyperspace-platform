@@ -1,7 +1,7 @@
 "use client"
 
 import { Check } from "lucide-react"
-import { formatPriceHt } from "@/lib/format"
+import { formatHt, formatHtAsTtc } from "@/lib/format"
 import type { ResourceRateDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { FormSection, focusRing, listMessage } from "@/components/form/form-section"
@@ -42,7 +42,8 @@ function Cell({
               {on && <Check className="size-3.5" strokeWidth={3} />}
             </span>
             <span className="min-w-0">
-              <span className={cn("block tabular-nums", on ? "font-extrabold" : "text-muted-foreground")}>{formatPriceHt(rate.priceHt)} HT</span>
+              <span className={cn("block tabular-nums", on ? "font-extrabold" : "text-muted-foreground")}>{formatHtAsTtc(rate.priceHt, rate.vatRate)}</span>
+              <span className="block text-sm text-muted-foreground tabular-nums">{formatHt(rate.priceHt)}</span>
               <span className={cn("block text-sm text-muted-foreground wrap-anywhere", !named && "sr-only")}>{rate.name}</span>
             </span>
           </button>

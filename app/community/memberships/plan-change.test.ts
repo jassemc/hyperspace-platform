@@ -1,49 +1,50 @@
 import { describe, expect, it } from "vitest"
-import { formatHt, formatSum } from "@/lib/format"
+import { formatHt, formatSum, formatTtc } from "@/lib/format"
 import type { MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
 import { billBlocker, heldDiscounts, keptBeside, plannedDiscounts, plannedVouchers, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
 
 const change = (over: Partial<PlanChangeDto>): PlanChangeDto =>
-  ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, invoicedHt: 0, totalHt: 300, lines: [], credits: [], ...over }) as PlanChangeDto
-const line = (kind: string, amountHt: number, discountCode: string | null = null) => ({ kind, amountHt, discountCode }) as PlanChangeDto["lines"][number]
+  ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, cycleNetTtc: 357, invoicedHt: 0, invoicedTtc: 0, totalHt: 300, totalTtc: 357, lines: [], credits: [], ...over }) as PlanChangeDto
+const line = (kind: string, amountHt: number, discountCode: string | null = null) => ({ kind, amountHt, vat: amountHt * 0.19, discountCode }) as PlanChangeDto["lines"][number]
 const labels = (bill: ReturnType<typeof planChangeBill>) => bill.lines.map(({ label }) => label)
 
 describe("planChangeBill", () => {
   it("shows what was invoiced and the deposit to add", () => {
-    const bill = planChangeBill(change({ invoicedHt: 200, totalHt: 250, lines: [line("plan_fee", 100), line("deposit", 150)] }))
+    const bill = planChangeBill(change({ invoicedHt: 200, invoicedTtc: 238, totalHt: 250, totalTtc: 297.5, lines: [line("plan_fee", 100), line("deposit", 150)] }))
 
     expect(labels(bill)).toEqual(["Big", "Already invoiced", "Deposit to add"])
-    expect(bill.totalLabel).toBe("To invoice, HT")
+    expect(bill.totalLabel).toBe("To invoice")
+    expect([bill.total, bill.ht]).toEqual([formatTtc(297.5), formatHt(250)])
   })
 
   it("says to give back when the new plan costs less, without a minus", () => {
-    const bill = planChangeBill(change({ cycleNetHt: 200, invoicedHt: 300, totalHt: -100, lines: [line("plan_fee", -100)] }))
+    const bill = planChangeBill(change({ cycleNetHt: 200, invoicedHt: 300, invoicedTtc: 357, totalHt: -100, totalTtc: -119, lines: [line("plan_fee", -100)] }))
 
-    expect(bill.totalLabel).toBe("To give back, HT")
-    expect(bill.total).not.toMatch(/[-−]/)
+    expect(bill.totalLabel).toBe("To give back")
+    expect([bill.total, bill.ht]).toEqual([formatTtc(119), formatHt(100)])
   })
 
   it("has a line for each discount of the bill, and the usual price when that differs", () => {
     const lines = [line("plan_fee", 200, "STUDENT"), line("plan_fee", 100), line("discount", -40, "STUDENT"), line("discount", -37.333, "FREEWEEK")]
-    const bill = planChangeBill(change({ cycleNetHt: 260, totalHt: 222.667, lines }))
+    const bill = planChangeBill(change({ cycleNetHt: 260, cycleNetTtc: 309.4, totalHt: 222.667, lines }))
 
     expect(bill.lines).toEqual([
-      { label: "Big", amount: formatSum(300) },
-      { label: "Discount STUDENT", amount: formatSum(-40) },
-      { label: "Discount FREEWEEK", amount: formatSum(-37.333) },
+      { label: "Big", amount: formatSum(357) },
+      { label: "Discount STUDENT", amount: formatSum(-47.6) },
+      { label: "Discount FREEWEEK", amount: formatSum(-44.426) },
     ])
-    expect(bill.then).toEqual({ label: "Then every time", amount: formatHt(260) })
+    expect(bill.then).toEqual({ label: "Then every time", amount: formatTtc(309.4) })
   })
 
   it("adds up on an invoiced period too, where the lines are only the difference", () => {
     const lines = [line("plan_fee", 100), line("discount", -56, "FREEWEEK")]
-    const bill = planChangeBill(change({ cycleNetHt: 240, invoicedHt: 140, totalHt: 44, lines }))
+    const bill = planChangeBill(change({ cycleNetHt: 240, cycleNetTtc: 285.6, invoicedHt: 140, invoicedTtc: 166.6, totalHt: 44, lines }))
 
     expect(bill.lines).toEqual([
-      { label: "Big", amount: formatSum(184) },
-      { label: "Already invoiced", amount: formatSum(-140) },
+      { label: "Big", amount: formatSum(218.96) },
+      { label: "Already invoiced", amount: formatSum(-166.6) },
     ])
-    expect(bill.then).toEqual({ label: "Then every time", amount: formatHt(240) })
+    expect(bill.then).toEqual({ label: "Then every time", amount: formatTtc(285.6) })
   })
 
   it("does not repeat a price that stays the same", () => {

@@ -27,15 +27,15 @@ describe("withoutCreditsLabel", () => {
 })
 
 describe("freeChangeSummary", () => {
-  it("is free, or the room and the extras before VAT", () => {
+  it("is free, or the room and the extras with VAT", () => {
     expect(freeChangeSummary(true, null)).toEqual({ lines: [], total: "Free", note: null })
-    const { lines, note } = freeChangeSummary(false, { credits: 0, roomHt: 40, extras: [tray], totalHt: 65 })
-    expect(lines.map(({ label }) => label)).toEqual(["Room", "Coffee"])
-    expect(note).toBe("Before VAT.")
+    const { lines, total, ht } = freeChangeSummary(false, { credits: 0, roomHt: 40, roomTtc: 47.6, extras: [tray], totalHt: 65, totalTtc: 77.35 })
+    expect(lines).toEqual([{ label: "Room", amount: "47.6 TND" }, { label: "Coffee", amount: "29.75 TND" }])
+    expect([total, ht]).toEqual(["77.35 TND TTC", "65 TND HT"])
   })
 
   it("names the credits of a room only credits can pay", () => {
-    expect(freeChangeSummary(false, { credits: 2, roomHt: null, extras: [], totalHt: 0 }).lines).toEqual([{ label: "Room", amount: "2 hours of credit" }])
+    expect(freeChangeSummary(false, { credits: 2, roomHt: null, roomTtc: null, extras: [], totalHt: 0, totalTtc: 0 }).lines).toEqual([{ label: "Room", amount: "2 hours of credit" }])
   })
 })
 

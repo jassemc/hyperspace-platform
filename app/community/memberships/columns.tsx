@@ -5,7 +5,8 @@ import { RowLink } from "@/components/row-link"
 import { NoValue } from "@/components/stacked-label"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { MembershipDto, MembershipStatus, PlanKind } from "@/lib/service/HsService"
-import { businessToday, formatDate, formatPriceHt } from "@/lib/format"
+import { PricePair } from "@/components/price-pair"
+import { businessToday, formatDate } from "@/lib/format"
 import { companyPath } from "../companies/[id]/company-route"
 import { memberPath } from "../members/[id]/member-route"
 import { paid } from "@/app/space/plan/plan-words"
@@ -118,9 +119,9 @@ export const createColumns = ({
   },
   {
     id: "priceHt",
-    accessorFn: (membership) => membershipValue(membership).totalHt,
+    accessorFn: (membership) => membershipValue(membership).totalTtc,
     meta: { stacked: "col-start-2 row-start-3 justify-self-end" },
-    header: "Price (HT)",
+    header: "Price",
     cell: ({ row }) => {
       // Shared with the membership page, so the two cannot disagree.
       const value = membershipValue(row.original)
@@ -128,7 +129,7 @@ export const createColumns = ({
       const { plan } = membershipSnapshot(row.original)
       return (
         <div className={"flex flex-col @max-2xl:items-end @max-2xl:text-right"}>
-          <span>{formatPriceHt(value.totalHt)}</span>
+          <PricePair ttc={value.totalTtc} ht={value.totalHt} className="@max-2xl:items-end" />
           {plan?.kind && (
             <span className="text-xs text-muted-foreground">
               {paid({ ...row.original, kind: plan.kind as PlanKind, cycleMonths: plan.cycleMonths })}

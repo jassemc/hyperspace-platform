@@ -14,7 +14,7 @@ import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
-import { formatTtc, priceTtc } from "@/lib/format"
+import { formatHt, formatHtAsTtc } from "@/lib/format"
 import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createPlanAction, updatePlanAction } from "./actions"
@@ -266,9 +266,10 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
           {hasPrice && (
             <SummarySection>
               <SummaryPrice
-                lines={once.map(({ label, amount }) => ({ label, amount: formatTtc(priceTtc(amount, vatRate)) }))}
+                lines={once.map(({ label, amount }) => ({ label, amount: formatHtAsTtc(amount, vatRate) }))}
                 totalLabel="Price"
-                total={formatTtc(priceTtc(Number(price.priceHt), vatRate))}
+                total={formatHtAsTtc(Number(price.priceHt), vatRate)}
+                ht={formatHt(Number(price.priceHt))}
               />
             </SummarySection>
           )}

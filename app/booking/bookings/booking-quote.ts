@@ -1,12 +1,14 @@
 import type { BookingDto, BookingQuoteDto } from "@/lib/service/HsService"
 import { chooseFirst } from "@/components/form/missing"
-import { formatSum as money } from "@/lib/format"
+import { formatHt, formatSum as money, formatTtc, priceTtc } from "@/lib/format"
 import { discountName } from "./booking-value"
 
 export interface QuoteSummary {
   lines: { label: string; amount: string }[]
   /** With VAT: what the customer hands over. */
   total: string
+  /** The total without VAT. */
+  ht?: string
   note: string | null
 }
 
@@ -35,30 +37,29 @@ export function unusedVoucher(
 export function quoteSummary(quote: BookingQuoteDto, isFree: boolean, chosenCode?: string): QuoteSummary {
   if (isFree) {
     const notes = [
-      quote.grandTotalTtc > 0 && `Normally ${money(quote.grandTotalTtc)} TTC.`,
+      quote.grandTotalTtc > 0 && `Normally ${formatTtc(quote.grandTotalTtc)}.`,
       typeof quote.voucherApplies === "boolean" && "A free booking does not use the voucher.",
     ].filter(Boolean)
     return { lines: [], total: "Free", note: notes.join(" ") || null }
   }
 
+  const withVat = (amountHt: number) => money(priceTtc(amountHt, quote.vatRate ?? 0))
   const lines: QuoteSummary["lines"] = []
   if (quote.creditsCovered > 0) lines.push({ label: "Room", amount: credits(quote) })
   const roomPrice = quote.roomListHt ?? quote.priceHt
   if (roomPrice !== null && roomPrice !== undefined) {
-    lines.push({ label: quote.creditsCovered > 0 ? "Rest of the room" : "Room", amount: money(roomPrice) })
+    lines.push({ label: quote.creditsCovered > 0 ? "Rest of the room" : "Room", amount: withVat(roomPrice) })
   }
   if (quote.discount) {
-    lines.push({ label: `Discount ${discountName(quote.discount, chosenCode)}`, amount: money(quote.discount.amountHt) })
+    lines.push({ label: `Discount ${discountName(quote.discount, chosenCode)}`, amount: withVat(quote.discount.amountHt) })
   }
-  for (const extra of quote.extras) lines.push({ label: extra.name, amount: money(extra.priceHt) })
-  const vat = quote.grandTotalTtc - quote.grandTotalHt
-  if (vat > 0) lines.push({ label: "VAT", amount: money(vat) })
+  for (const extra of quote.extras) lines.push({ label: extra.name, amount: money(extra.totalTtc) })
 
   const note = () => {
     if (quote.voucherApplies === false) return `${whyUnused(quote)}, so the voucher stays open.`
     return quote.creditsCovered > 0 && quote.grandTotalTtc === 0 ? "Paid with credits." : null
   }
-  return { lines, total: money(quote.grandTotalTtc), note: note() }
+  return { lines, total: formatTtc(quote.grandTotalTtc), ht: formatHt(quote.grandTotalHt), note: note() }
 }
 
 /** What still has to be chosen before the booking can be made, or null. */

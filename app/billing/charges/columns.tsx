@@ -8,7 +8,7 @@ import { NoValue } from "@/components/stacked-label"
 import { Badge } from "@/components/ui/badge"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { ChargeDto } from "@/lib/service/HsService"
-import { formatDate, formatEnumLabel, formatPriceHt, formatVatRate } from "@/lib/format"
+import { formatDate, formatEnumLabel, formatHt, formatTtc, formatVatRate } from "@/lib/format"
 import { apiString } from "@/lib/api-value"
 import { ChargeRowMenu } from "./charge-row-menu"
 
@@ -64,14 +64,14 @@ export const createColumns = ({
   {
     accessorKey: "amountHt",
     meta: { stacked: `col-start-1 ${third}` },
-    header: "Amount (HT)",
+    header: "Amount",
     cell: ({ row }) => {
       const charge = row.original
       return (
         <div className="flex flex-col">
-          <span>{formatPriceHt(charge.amountHt)}</span>
+          <span>{formatTtc(charge.amountHt + charge.vat)}</span>
           <span className="text-xs text-muted-foreground">
-            VAT {formatVatRate(charge.vatRate)} · {formatPriceHt(charge.vat)}
+            {formatHt(charge.amountHt)} · VAT {formatVatRate(charge.vatRate)}
           </span>
         </div>
       )

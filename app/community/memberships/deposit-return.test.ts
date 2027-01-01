@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BILL_WHAT_GOES_BACK, DEPOSIT_PROBLEMS, depositAmount, depositAmountProblem, depositHeld, uninvoicedChargesHref } from "./deposit-return"
+import { BILL_WHAT_GOES_BACK, DEPOSIT_PROBLEMS, depositAmount, depositAmountProblem, depositHeld, depositVatRate, uninvoicedChargesHref } from "./deposit-return"
 
 describe("depositHeld", () => {
   it("is what the API says is held, and nothing when it says nothing", () => {
@@ -20,6 +20,21 @@ describe("depositAmountProblem", () => {
     expect(depositAmountProblem("300", 1200)).toBeNull()
     expect(depositAmountProblem("1200", 1200)).toBeNull()
     expect(depositAmountProblem("1200.5", 1200)).toBe("Only 1,200 TND HT is held.")
+  })
+})
+
+describe("depositVatRate", () => {
+  const held = (planRate: number | null, ...extras: [deposit: number, vatRate: number][]) =>
+    depositVatRate({ plan: { deposit: 100, vatRate: planRate }, extras: extras.map(([deposit, vatRate]) => ({ deposit, vatRate })) } as never)
+
+  it("is the rate all of them share, and ignores extras without a deposit", () => {
+    expect(held(19)).toBe(19)
+    expect(held(19, [20, 19], [0, 7])).toBe(19)
+  })
+
+  it("is unknown with more than one rate, or none on record", () => {
+    expect(held(19, [20, 7])).toBeNull()
+    expect(held(null)).toBeNull()
   })
 })
 

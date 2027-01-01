@@ -1,10 +1,23 @@
 import { companyPath } from "@/app/community/companies/[id]/company-route"
 import { memberPath } from "@/app/community/members/[id]/member-route"
 import { formatHt } from "@/lib/format"
+import type { MembershipSnapshot } from "./membership-snapshot"
 import type { ChargeDto, MembershipDto } from "@/lib/service/HsService"
 
 /** The deposit still held on a membership, excluding VAT. The API says it on the membership's own page only. */
 export const depositHeld = ({ depositHeldHt }: Pick<MembershipDto, "depositHeldHt">): number => depositHeldHt ?? 0
+
+/**
+ * The one VAT rate behind a deposit that is held, in percent; null when the plan and its extras have
+ * deposits at different rates, where only the API can tell what a part of it comes to.
+ */
+export function depositVatRate({ plan, extras }: Pick<MembershipSnapshot, "plan" | "extras">): number | null {
+  const rates = new Set<number | null>([
+    ...(plan?.deposit ? [plan.vatRate ?? null] : []),
+    ...extras.filter(({ deposit }) => deposit).map(({ vatRate }) => vatRate),
+  ])
+  return rates.size === 1 ? [...rates][0] : null
+}
 
 /** What is wrong with a typed amount to give back; null when it can be sent. */
 export function depositAmountProblem(typed: string, held: number): string | null {

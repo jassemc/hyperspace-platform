@@ -17,14 +17,14 @@ describe("returnDepositAction", () => {
 
   it("gives a part back and says where the new line waits", async () => {
     vi.mocked(returnMembershipDeposit).mockResolvedValue({
-      charges: [{ companyId: "c1", memberId: null }],
+      charges: [{ companyId: "c1", memberId: null, amountHt: -300, vat: -57 }],
       returnedHt: 300,
       depositHeldHt: 900,
     } as never)
 
     expect(await returnDepositAction({}, form({ id: "m1", amountHt: "300", held: "1200" }))).toEqual({
       success: true,
-      returnedHt: 300,
+      returnedTtc: 357,
       held: 900,
       chargesHref: "/community/companies/c1?tab=charges&status=uninvoiced",
     })

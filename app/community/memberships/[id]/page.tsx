@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { calledOff, creditsLeft, cycleWords, lastDay, longDate, membershipPeriodWords, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
@@ -5,7 +6,8 @@ import { RecordFailed } from "@/components/record/record-header"
 import { Fact, Facts, Nothing, RecordCards, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
 import { loadOrNull, loadRecord } from "@/lib/auth/load-or-null"
 import { benefitLabel } from "@/lib/benefits"
-import { businessToday, dayKey, formatHt, formatPriceHt, formatVatRate, priceTtc } from "@/lib/format"
+import { PricePair } from "@/components/price-pair"
+import { businessToday, dayKey, formatHt, formatHtAsTtc, formatTtc, priceTtc } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { getCreditBalances, getListMembershipPauses, getMembership } from "@/lib/service"
 import type { CreditBalancesDto, MembershipDto, MembershipPauseDto } from "@/lib/service/HsService"
@@ -39,12 +41,13 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
       <AccountBand>
         <BandItem
           label="Price"
-          value={formatHt(value.totalHt)}
+          value={formatTtc(value.totalTtc)}
           light={membershipPeriodWords(membership)}
         >
+          <p>{formatHt(value.totalHt)}</p>
           {value.discounts.length > 0 && value.discountHt !== 0 && (
             <p>
-              {formatPriceHt(-value.discountHt)} off with {codesOf(value.discounts)}
+              {formatTtc(-value.discountTtc)} off with {codesOf(value.discounts)}
             </p>
           )}
         </BandItem>
@@ -65,7 +68,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           {membership.plannedChange && (
             <p>
               Then {!membership.plannedChange.priceOnly && `${membership.plannedChange.planName}, `}
-              {formatPriceHt(membership.plannedChange.cycleNetHt)}{" "}
+              {formatTtc(membership.plannedChange.cycleNetTtc)}{" "}
               {cycleWords(membership.plannedChange.cycleMonths)}
             </p>
           )}
@@ -122,35 +125,27 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
  * that last take off together is its own line, the way the API adds them up.
  */
 function Price({ value, snapshot, paid }: Readonly<{ value: MembershipValue; snapshot: MembershipSnapshot; paid: string }>) {
-  const withTax = (priceHt: number, rate: number | null | undefined) =>
-    rate != null && (
-      <span className="block text-muted-foreground">
-        {formatPriceHt(priceTtc(priceHt, rate))} with {formatVatRate(rate)} VAT
-      </span>
-    )
   return (
     <RecordSection title="What it costs">
       <Facts>
         <Fact label={snapshot.plan?.name || "Plan"}>
-          {formatHt(value.planListHt)}
-          {withTax(value.planListHt, snapshot.plan?.vatRate)}
+          <PricePair ttc={value.planListTtc} ht={value.planListHt} />
         </Fact>
         {value.extras.map((extra) => (
           <Fact key={extra.extraId} label={extra.name}>
-            {formatHt(extra.priceHt)}
-            {withTax(extra.priceHt, extra.vatRate)}
+            <PricePair ttc={priceTtc(extra.priceHt, extra.vatRate)} ht={extra.priceHt} />
             {extra.deposit ? (
-              <span className="block text-muted-foreground">{formatPriceHt(extra.deposit)} deposit</span>
+              <span className="block text-muted-foreground">{formatHtAsTtc(extra.deposit, extra.vatRate)} deposit</span>
             ) : null}
           </Fact>
         ))}
         {value.discounts.length > 0 && (
           <Fact label={`${value.discounts.length === 1 ? "Discount" : "Discounts"} ${codesOf(value.discounts)}`}>
-            <span className="whitespace-nowrap">{formatHt(value.discountHt)}</span>
+            <PricePair ttc={value.discountTtc} ht={value.discountHt} className="whitespace-nowrap" />
           </Fact>
         )}
         <Fact strong label={`Total, ${paid}`}>
-          {formatHt(value.totalHt)}
+          <PricePair ttc={value.totalTtc} ht={value.totalHt} />
         </Fact>
       </Facts>
       {snapshot.extras.length === 0 && <Nothing>No extras.</Nothing>}
@@ -180,7 +175,7 @@ function Pauses({ pauses, today }: Readonly<{ pauses: MembershipPauseDto[] | nul
 }
 
 /** Zero is none; a term the plan was sold without recording is not. */
-function orNone(value: number | null | undefined, words: (value: number) => string): string {
+function orNone(value: number | null | undefined, words: (value: number) => ReactNode): ReactNode {
   if (value == null) return "Not recorded"
   return value === 0 ? "None" : words(value)
 }
@@ -193,6 +188,8 @@ function PlanTerms({
 }: Readonly<{ membership: MembershipDto; snapshot: MembershipSnapshot; today: string; timeZone: string }>) {
   const { plan, snapshotAt } = snapshot
   const held = depositHeld(membership)
+  // Kept since before the rate was, a term can only be told without VAT.
+  const both = (ht: number) => (plan?.vatRate == null ? formatHt(ht) : <PricePair ttc={priceTtc(ht, plan.vatRate)} ht={ht} />)
   return (
     <RecordSection title="Plan terms">
       <Facts>
@@ -206,9 +203,9 @@ function PlanTerms({
         {plan?.kind && <Fact label="Kind">{sentence(plan.kind)}</Fact>}
         {plan && (
           <>
-            <Fact label="Deposit">{orNone(plan.deposit, formatPriceHt)}</Fact>
-            {held > 0 && <Fact label="Deposit held">{formatHt(held)}</Fact>}
-            <Fact label="Setup fee">{orNone(plan.setupFee, formatPriceHt)}</Fact>
+            <Fact label="Deposit">{orNone(plan.deposit, both)}</Fact>
+            {held > 0 && <Fact label="Deposit held"><PricePair ttc={membership.depositHeldTtc ?? held} ht={held} /></Fact>}
+            <Fact label="Setup fee">{orNone(plan.setupFee, both)}</Fact>
             <Fact label="Cancellation notice">{orNone(plan.cancellationDays, (days) => `${days} days`)}</Fact>
           </>
         )}

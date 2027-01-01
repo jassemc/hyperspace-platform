@@ -8,7 +8,7 @@ import type {
 } from "@/lib/service/HsService"
 import type { PriceTile } from "@/components/cards/parts"
 import { apiNumber, apiString } from "@/lib/api-value"
-import { formatPriceHt } from "@/lib/format"
+import { formatHtAsTtc, formatTtc, priceTtc } from "@/lib/format"
 
 export const OPPORTUNITY_STAGE_LABELS: Record<OpportunityStage, string> = {
     new: "New",
@@ -72,7 +72,14 @@ export interface OpportunityValue {
     discountCode: string | null
     /** What the deal is worth, or null when there is nothing to add up. */
     total: number | null
+    /** The same with VAT: the plan, less the offer, at its own rate and each extra at its own. */
+    totalTtc: number | null
+    /** The VAT rate of the plan, in percent. */
+    vatRate: number
 }
+
+/** For a worth that names no plan. */
+const USUAL_VAT_RATE = 19
 
 /**
  * One definition of what a lead is worth, so the list
@@ -93,12 +100,16 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
         opportunity.requestedPlan?.priceHt ??
         null
     const reported = apiNumber(opportunity.expectedValue)
+    const vatRate = opportunity.requestedPlan?.vatRate ?? USUAL_VAT_RATE
+    const extrasTtc = extras.reduce((sum, extra) => sum + priceTtc(extra.priceHt, extra.vatRate), 0)
     const nothingToSum = planFee === null && extras.length === 0
     const listSum = planFee === null ? null : planFee + extrasTotal
     const discountHt =
         reported !== null && listSum !== null && reported < listSum
             ? Math.round((listSum - reported) * 1000) / 1000
             : 0
+
+    const total = reported ?? (nothingToSum ? null : (planFee ?? 0) + extrasTotal)
 
     return {
         planFee,
@@ -111,7 +122,9 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
                   apiString(opportunity.requestedDiscountCode) ??
                   null)
                 : null,
-        total: reported ?? (nothingToSum ? null : (planFee ?? 0) + extrasTotal),
+        total,
+        totalTtc: total === null ? null : priceTtc(total - extrasTotal, vatRate) + extrasTtc,
+        vatRate,
     }
 }
 
@@ -120,15 +133,15 @@ export function opportunityValue(opportunity: OpportunityDto): OpportunityValue 
  * to the plan fee, the extras and the offer taken off. Only the total when it
  * is just one amount, and nothing without a price.
  */
-export function valueTiles({ planFee, extras, discountHt, discountCode, total }: OpportunityValue): PriceTile[] {
-    if (total === null) return []
-    const tile = (id: string, label: string, price: string): PriceTile => ({ id, label, price: `${price} HT`, note: null })
-    const inTotal = tile("total", "In total", formatPriceHt(total))
+export function valueTiles({ planFee, extras, discountHt, discountCode, totalTtc, vatRate }: OpportunityValue): PriceTile[] {
+    if (totalTtc === null) return []
+    const tile = (id: string, label: string, price: string): PriceTile => ({ id, label, price, note: null })
+    const inTotal = tile("total", "In total", formatTtc(totalTtc))
     if (extras.length === 0 && discountHt === 0) return [inTotal]
     return [
-        ...(planFee === null ? [] : [tile("plan", "Plan", formatPriceHt(planFee))]),
-        ...extras.map(({ extraId, name, priceHt }) => tile(`extra-${extraId}`, name, formatPriceHt(priceHt))),
-        ...(discountHt > 0 ? [tile("discount", discountCode ?? "Offer", `−${formatPriceHt(discountHt)}`)] : []),
+        ...(planFee === null ? [] : [tile("plan", "Plan", formatHtAsTtc(planFee, vatRate))]),
+        ...extras.map(({ extraId, name, priceHt, vatRate: extraRate }) => tile(`extra-${extraId}`, name, formatHtAsTtc(priceHt, extraRate))),
+        ...(discountHt > 0 ? [tile("discount", discountCode ?? "Offer", `−${formatHtAsTtc(discountHt, vatRate)}`)] : []),
         inTotal,
     ]
 }

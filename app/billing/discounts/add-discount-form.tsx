@@ -12,7 +12,9 @@ import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
-import { formatHt } from "@/lib/format"
+import { useVatDefault } from "@/components/form/billing-defaults"
+import { typedTtc } from "@/components/form/price-fields"
+import { formatHt, formatHtAsTtc, formatVatRate } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
@@ -59,6 +61,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   const [rateIds, setRateIds] = useState(discount?.resourceRateIds ?? [])
   const [validFrom, setValidFrom] = useState(discount?.validFrom ?? "")
   const [validUntil, setValidUntil] = useState(discount?.validUntil ?? "")
+  const vatDefault = useVatDefault()
   const forPlans = kind === "plan"
   const units = FREE_UNITS[kind]
   // A unit that rooms and memberships do not share does not follow the choice of kind.
@@ -94,7 +97,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
           id: rate.id,
           title: rate.name,
           detail: `${RATE_INTERVAL_LABELS[rate.intervalType]}${rate.isWeekendRate ? ", on weekends" : ""}`,
-          amount: formatHt(rate.priceHt),
+          amount: formatHtAsTtc(rate.priceHt, rate.vatRate),
           group: typeName(rate.resourceTypeId),
         }))
       ).flatMap((group) => group.rows)
@@ -197,6 +200,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
                 key={valueType}
                 name={valueType === "percent" ? "percentOff" : "amountOffHt"}
                 label={valueType === "percent" ? "Percent" : "Amount, in TND HT"}
+                hint={valueType === "amount" && typedTtc(off, vatDefault) ? `${typedTtc(off, vatDefault)} on a price with ${formatVatRate(vatDefault)} VAT.` : undefined}
                 type="number"
                 inputMode="decimal"
                 min={valueType === "percent" ? "0.01" : "0.001"}

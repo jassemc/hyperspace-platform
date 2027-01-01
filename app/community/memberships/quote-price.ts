@@ -8,10 +8,12 @@ interface PriceLine {
 }
 
 export interface MembershipPrice {
-  /** What the first cycle costs, before VAT, then the VAT. */
+  /** What the first cycle costs, with VAT. */
   lines: PriceLine[]
   total: string
-  /** What is paid once the discounts that end are over, before VAT; null when that is the same. */
+  /** The total without VAT. */
+  ht: string
+  /** What is paid once the discounts that end are over, with VAT; null when that is the same. */
   usual: PriceLine | null
   /** Paid one time only, with VAT. */
   once: PriceLine[]
@@ -37,11 +39,10 @@ const withoutRest = (quote: MembershipQuoteDto): MembershipQuoteDto =>
 export function quotePrice(given: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
   const quote = withoutRest(given)
   const fees = quote.lines.filter(({ kind }) => kind === "plan_fee")
-  const lines = fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt) }))
-  for (const { kind, discountCode, amountHt } of quote.lines) {
-    if (kind === "discount") lines.push({ label: `Discount ${discountCode}`, amount: formatSum(amountHt) })
+  const lines = fees.map(({ amountHt, vat }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt + vat) }))
+  for (const { kind, discountCode, amountHt, vat } of quote.lines) {
+    if (kind === "discount") lines.push({ label: `Discount ${discountCode}`, amount: formatSum(amountHt + vat) })
   }
-  if (quote.cycleVat !== 0) lines.push({ label: "VAT", amount: formatSum(quote.cycleVat) })
 
   const once: PriceLine[] = []
   if (quote.depositTtc > 0) once.push({ label: "Deposit", amount: formatTtc(quote.depositTtc) })
@@ -49,8 +50,9 @@ export function quotePrice(given: MembershipQuoteDto, extraNames: string[]): Mem
 
   return {
     lines,
-    total: formatSum(quote.cycleTtc),
-    usual: quote.usualNetHt === quote.cycleNetHt ? null : { label: "Then every time", amount: formatHt(quote.usualNetHt) },
+    total: formatTtc(quote.cycleTtc),
+    ht: formatHt(quote.cycleNetHt),
+    usual: quote.usualNetHt === quote.cycleNetHt ? null : { label: "Then every time", amount: formatTtc(quote.usualNetTtc) },
     once,
     first: formatSum(quote.dueAtCreationTtc),
     firstTotal: quote.dueAtCreationTtc,

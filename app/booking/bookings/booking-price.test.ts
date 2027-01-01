@@ -5,11 +5,15 @@ import { bookedExtras, bookingPrice } from "./booking-price"
 /** The figures the API sends with a booking; the page shows them as they are. */
 const cost = (over: Partial<BookingDto["value"]> = {}): BookingDto["value"] => ({
   roomListHt: 120,
+  roomListTtc: 142.8,
   discountHt: 0,
+  discountTtc: 0,
   roomHt: 120,
+  roomTtc: 142.8,
   extrasHt: 0,
   extrasTtc: 0,
   totalHt: 120,
+  totalTtc: 142.8,
   ...over,
 })
 const booking = (over: Partial<BookingDto>) =>
@@ -17,7 +21,7 @@ const booking = (over: Partial<BookingDto>) =>
 
 describe("bookingPrice", () => {
   it("is the total, with nothing to explain for a plain room", () => {
-    expect(bookingPrice(booking({}))).toEqual({ price: "120 TND", estimate: false, lines: [] })
+    expect(bookingPrice(booking({}))).toEqual({ price: "142.8 TND TTC", ht: "120 TND HT", estimate: false, lines: [] })
   })
 
   it("says why a booking is free", () => {
@@ -28,6 +32,7 @@ describe("bookingPrice", () => {
   it("does not show a price of zero for a room covered by credits", () => {
     expect(bookingPrice(booking({ priceHt: null, roomListHt: null }))).toEqual({
       price: "Paid with credits",
+      ht: null,
       estimate: false,
       lines: [],
     })
@@ -35,28 +40,29 @@ describe("bookingPrice", () => {
 
   it("marks a waiting booking's discounted total as an estimate", () => {
     const discount = { code: "TEN", percentOff: 10, amountOffHt: null } as BookingDto["discount"]
-    expect(bookingPrice(booking({ status: "pending", discount, value: cost({ discountHt: -12, roomHt: 108, totalHt: 108 }) }))).toMatchObject({ price: "108 TND", estimate: true })
+    expect(bookingPrice(booking({ status: "pending", discount, value: cost({ discountHt: -12, discountTtc: -14.28, roomHt: 108, totalHt: 108, totalTtc: 128.52 }) }))).toMatchObject({ price: "128.52 TND TTC", estimate: true })
   })
 
   const catering = { extraId: "1", name: "Catering", priceHt: 15, vatRate: 19, totalTtc: 17.85 }
 
   it("says what the room costs without its extras, which have their own list", () => {
     const discount = { code: "TEN", percentOff: 10, amountOffHt: null } as BookingDto["discount"]
-    const price = bookingPrice(booking({ priceHt: 108, roomListHt: 120, discount, extras: [catering], value: cost({ discountHt: -12, roomHt: 108, extrasHt: 15, extrasTtc: 17.85, totalHt: 123 }) }))
-    expect(price).toEqual({ price: "123 TND", estimate: false, lines: ["Room 120 TND HT", "TEN (10%): −12 TND HT"] })
+    const price = bookingPrice(booking({ priceHt: 108, roomListHt: 120, discount, extras: [catering], value: cost({ discountHt: -12, discountTtc: -14.28, roomHt: 108, extrasHt: 15, extrasTtc: 17.85, totalHt: 123, totalTtc: 146.37 }) }))
+    expect(price).toEqual({ price: "146.37 TND TTC", ht: "123 TND HT", estimate: false, lines: ["Room 142.8 TND TTC", "TEN (10%): −14.28 TND TTC"] })
   })
 
   it("names a discount of the membership that staff did not choose", () => {
     const appliedDiscount = { discountId: "d", code: "MEMBER10", source: "membership" as const, voucherCode: null, amountHt: -12 }
-    expect(bookingPrice(booking({ discount: null, appliedDiscount, value: cost({ discountHt: -12, roomHt: 108, totalHt: 108 }) })).lines).toEqual([
-      "Room 120 TND HT",
-      "MEMBER10, from their membership: −12 TND HT",
+    expect(bookingPrice(booking({ discount: null, appliedDiscount, value: cost({ discountHt: -12, discountTtc: -14.28, roomHt: 108, totalHt: 108, totalTtc: 128.52 }) })).lines).toEqual([
+      "Room 142.8 TND TTC",
+      "MEMBER10, from their membership: −14.28 TND TTC",
     ])
   })
 
   it("charges the extras of a room on credits, and not those of a free booking", () => {
-    expect(bookingPrice(booking({ priceHt: null, roomListHt: null, extras: [catering], value: cost({ roomListHt: null, roomHt: null, extrasHt: 15, extrasTtc: 17.85, totalHt: 15 }) }))).toMatchObject({
-      price: "15 TND",
+    expect(bookingPrice(booking({ priceHt: null, roomListHt: null, extras: [catering], value: cost({ roomListHt: null, roomHt: null, extrasHt: 15, extrasTtc: 17.85, totalHt: 15, totalTtc: 17.85 }) }))).toMatchObject({
+      price: "17.85 TND TTC",
+      ht: "15 TND HT",
       lines: ["Room paid with credits"],
     })
     expect(bookingPrice(booking({ isFree: true, freeReason: "staff", extras: [catering] })).lines).toEqual(["Staff use"])
@@ -71,7 +77,7 @@ describe("bookedExtras", () => {
 
   it("keeps the booked name and price, with the icon the room has for it", () => {
     expect(bookedExtras(booking({ extras: [catering] }), room)).toEqual([
-      { id: "1", name: "Catering", icon: "coffee", price: "15 TND HT" },
+      { id: "1", name: "Catering", icon: "coffee", price: "17.85 TND TTC" },
     ])
   })
 

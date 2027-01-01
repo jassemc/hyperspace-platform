@@ -7,7 +7,7 @@ import { PanelFoot, PanelHead, PanelNote, PanelRow, PanelText, panelLink } from 
 import type { PanelPlace } from "@/components/beside/use-beside"
 import { StatusTag } from "@/components/status-tag"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { formatDate, formatHt, formatTtc, priceTtc } from "@/lib/format"
+import { formatDate, formatHt, formatHtAsTtc } from "@/lib/format"
 import type { PlanDto } from "@/lib/service/HsService"
 import { startCosts } from "./plan-facts"
 import { PlanMenu } from "./plan-menu"
@@ -39,8 +39,8 @@ export function PlanPanel({
       {status === "archived" && <p className="pt-3">People who have it keep it. Nobody new can get it.</p>}
       <dl className="pt-4">
         <PanelRow label="Price">
-          {formatHt(priceHt)}
-          <PanelNote>{formatTtc(priceTtc(priceHt, vatRate))}</PanelNote>
+          {formatHtAsTtc(priceHt, vatRate)}
+          <PanelNote>{formatHt(priceHt)}</PanelNote>
           <PanelNote>{paid(plan)}</PanelNote>
         </PanelRow>
         {startCosts(plan).map(({ id: key, label, price, note }) => (
@@ -60,8 +60,8 @@ export function PlanPanel({
                   <li key={extra.id} className="flex items-start justify-between gap-4 py-1.5 font-bold">
                     <span className="min-w-0 wrap-anywhere">{extra.name}</span>
                     <span className="shrink-0 text-right tabular-nums">
-                      {formatHt(extra.priceHt)}
-                      <PanelNote>{formatTtc(priceTtc(extra.priceHt, extra.vatRate))}</PanelNote>
+                      {formatHtAsTtc(extra.priceHt, extra.vatRate)}
+                      <PanelNote>{formatHt(extra.priceHt)}</PanelNote>
                     </span>
                   </li>
                 ))}

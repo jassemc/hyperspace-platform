@@ -1,8 +1,8 @@
-import { formatHt } from "@/lib/format"
+import { formatHtAsTtc } from "@/lib/format"
 import type { ExtraDto } from "@/lib/service/HsService"
 import { TagList } from "./tag-list"
 
-type Extra = Pick<ExtraDto, "id" | "name" | "priceHt" | "amenityIcon">
+type Extra = Pick<ExtraDto, "id" | "name" | "priceHt" | "vatRate" | "amenityIcon">
 
 /** The extras people can add to a plan or a room price. Posts the chosen ones as `extraIds`. */
 export function ExtrasField({
@@ -26,7 +26,7 @@ export function ExtrasField({
       findLabel="Find an extra"
       empty="There are no extras yet. Add them under Billing."
       name="extraIds"
-      tags={all.map(({ id, name, priceHt, amenityIcon }) => ({ id, name, icon: amenityIcon, detail: formatHt(priceHt) }))}
+      tags={all.map(({ id, name, priceHt, vatRate, amenityIcon }) => ({ id, name, icon: amenityIcon, detail: formatHtAsTtc(priceHt, vatRate) }))}
       loading={list.items === null}
       failed={list.failed}
       keeps={own.length > 0}

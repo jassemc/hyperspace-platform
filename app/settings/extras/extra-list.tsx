@@ -5,6 +5,7 @@ import { SetupList } from "@/components/setup/setup-list"
 import { rowMenu, SetupName } from "@/components/setup/setup-table"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { useEditing } from "@/components/setup/use-editing"
+import { PricePair } from "@/components/price-pair"
 import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
 import type { ExtraDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
@@ -44,20 +45,9 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
             ),
           },
           {
-            head: "Price HT",
-            className: "text-right tabular-nums whitespace-nowrap",
-            stacked: "col-start-1 row-start-2",
-            cell: ({ priceHt }) => (
-              <>
-                <StackedLabel>HT</StackedLabel>
-                {formatPriceHt(priceHt)}
-              </>
-            ),
-          },
-          {
             head: "Price TTC",
             className: "text-right tabular-nums whitespace-nowrap",
-            stacked: "col-start-2 row-start-2 justify-self-end",
+            stacked: "col-start-1 row-start-2",
             cell: ({ priceHt, vatRate }) => (
               <>
                 <StackedLabel>TTC</StackedLabel>
@@ -66,14 +56,25 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
             ),
           },
           {
+            head: "Price HT",
+            className: "text-right tabular-nums whitespace-nowrap text-muted-foreground",
+            stacked: "col-start-2 row-start-2 justify-self-end",
+            cell: ({ priceHt }) => (
+              <>
+                <StackedLabel>HT</StackedLabel>
+                {formatPriceHt(priceHt)}
+              </>
+            ),
+          },
+          {
             head: "Deposit",
             className: "text-right tabular-nums whitespace-nowrap",
             stacked: "col-span-2 row-start-3",
-            cell: ({ deposit }) =>
+            cell: ({ deposit, vatRate }) =>
               deposit > 0 ? (
                 <>
                   <StackedLabel>Deposit</StackedLabel>
-                  {formatPriceHt(deposit)}
+                  <PricePair ttc={priceTtc(deposit, vatRate)} ht={deposit} className="@max-2xl:inline-flex" />
                 </>
               ) : (
                 <NoValue />

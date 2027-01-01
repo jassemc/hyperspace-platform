@@ -1,13 +1,14 @@
 "use client"
 
 import { TagButton } from "@/components/form/tag-button"
-import { formatHt } from "@/lib/format"
+import { formatHtAsTtc } from "@/lib/format"
 
 export interface ExtraTagOption {
   id: string
   name: string
   /** Left out when it is not known any more. */
   priceHt?: number
+  vatRate?: number
   amenityIcon?: string | null
 }
 
@@ -25,14 +26,14 @@ export function ExtraTagPicker({
 }>) {
   return (
     <div className="flex flex-wrap gap-2">
-      {extras.map(({ id, name: label, priceHt, amenityIcon }) => {
+      {extras.map(({ id, name: label, priceHt, vatRate, amenityIcon }) => {
         const on = value.includes(id)
         return (
           <TagButton
             key={id}
             name={label}
             icon={amenityIcon}
-            detail={priceHt === undefined ? undefined : formatHt(priceHt)}
+            detail={priceHt === undefined || vatRate === undefined ? undefined : formatHtAsTtc(priceHt, vatRate)}
             on={on}
             onToggle={() => onChange(on ? value.filter((other) => other !== id) : [...value, id])}
           />

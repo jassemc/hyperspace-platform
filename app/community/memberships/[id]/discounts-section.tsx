@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Fact, Facts, Nothing, RecordRows, RecordSection } from "@/components/record/record-section"
 import { Button } from "@/components/ui/button"
-import { formatHt } from "@/lib/format"
+import { PricePair } from "@/components/price-pair"
 import type { MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
 import { AddDiscountDialog } from "../add-discount-dialog"
 import { cycleMonthsOf, dayWords, discountRows, discountsCanChange, usualPrice } from "../membership-value"
@@ -57,9 +57,11 @@ export function DiscountsSection({ membership, today }: Readonly<{ membership: M
         <div className="border-t">
           <Facts>
             <Fact strong label={nextBill ? `Next bill, ${dayWords(nextBill.startsAt, today)}` : "Next bill"}>
-              {nextBill ? formatHt(nextBill.totalHt) : "None will come"}
+              {nextBill ? <PricePair ttc={nextBill.totalTtc} ht={nextBill.totalHt} /> : "None will come"}
             </Fact>
-            <Fact label={usual.label}>{formatHt(usual.amountHt)}</Fact>
+            <Fact label={usual.label}>
+              <PricePair ttc={usual.amountTtc} ht={usual.amountHt} />
+            </Fact>
           </Facts>
         </div>
       )}

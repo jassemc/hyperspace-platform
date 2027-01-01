@@ -45,7 +45,7 @@ export function BookingSummary({
       {price && (
         <SummarySection>
           {price.state === "ready" && (
-            <SummaryPrice lines={price.summary.lines} totalLabel="To pay" total={price.summary.total} note={price.summary.note} />
+            <SummaryPrice lines={price.summary.lines} totalLabel="To pay" total={price.summary.total} ht={price.summary.ht} note={price.summary.note} />
           )}
           {price.state === "checking" && <p className="text-sm text-muted-foreground">Checking the room and the price…</p>}
           {price.state === "idle" && <p className="hidden text-sm text-muted-foreground lg:block">The price appears once all three are chosen.</p>}

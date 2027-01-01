@@ -1,5 +1,5 @@
 import type { BookingPriceOptionDto } from "@/lib/service/HsService"
-import { formatSum as money } from "@/lib/format"
+import { formatHt, formatSum as money, formatTtc } from "@/lib/format"
 import type { QuoteSummary } from "./booking-quote"
 
 /** What happens to the money of a saved booking that becomes free, or paid again. */
@@ -18,8 +18,8 @@ export const withoutCreditsLabel = ({ editing, freeChanged }: { editing: boolean
 /** What the booking costs after that change. */
 export function freeChangeSummary(isFree: boolean, price: BookingPriceOptionDto | null): QuoteSummary {
   if (isFree || !price) return { lines: [], total: "Free", note: null }
-  const lines = price.extras.map(({ name, priceHt }) => ({ label: name, amount: money(priceHt) }))
-  if (price.roomHt !== null) lines.unshift({ label: price.credits > 0 ? "Rest of the room" : "Room", amount: money(price.roomHt) })
+  const lines = price.extras.map(({ name, totalTtc }) => ({ label: name, amount: money(totalTtc) }))
+  if (price.roomTtc !== null) lines.unshift({ label: price.credits > 0 ? "Rest of the room" : "Room", amount: money(price.roomTtc) })
   if (price.credits > 0) lines.unshift({ label: "Room", amount: `${price.credits} ${price.credits === 1 ? "hour" : "hours"} of credit` })
-  return { lines, total: money(price.totalHt), note: "Before VAT." }
+  return { lines, total: formatTtc(price.totalTtc), ht: formatHt(price.totalHt), note: null }
 }

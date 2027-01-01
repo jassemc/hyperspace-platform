@@ -12,7 +12,7 @@ import { ListPicker } from "@/components/form/list-picker"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryPrice } from "@/components/form/summary"
 import { VoucherField } from "@/components/form/voucher-field"
-import { formatHt } from "@/lib/format"
+import { formatHt, formatTtc } from "@/lib/format"
 import type { DiscountDto, MembershipDto } from "@/lib/service/HsService"
 import { addDiscountAction, previewDiscountAction } from "./actions"
 import { addableDiscounts, addedDiscountWords, lastDayHint, takenDiscounts } from "./added-discount"
@@ -108,8 +108,9 @@ export function AddDiscountDialog({
               <SummaryPrice
                 lines={nextBillLines(nextBill, membership.plannedChange ? [] : membershipSnapshot(membership).extras.map(({ name }) => name))}
                 totalLabel={`Next bill, ${dayWords(nextBill.startsAt, today)}`}
-                total={formatHt(nextBill.totalHt)}
-                then={{ label: usual.label, amount: formatHt(answer?.preview?.usualNetHt ?? usual.amountHt) }}
+                total={formatTtc(nextBill.totalTtc)}
+                ht={formatHt(nextBill.totalHt)}
+                then={{ label: usual.label, amount: formatTtc(answer?.preview?.usualNetTtc ?? usual.amountTtc) }}
               />
             )}
           </div>

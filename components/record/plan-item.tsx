@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { membershipValue } from "@/app/community/memberships/membership-value"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
-import { formatHt } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import { roomUrl } from "@/lib/navigation-config"
 import { longDate, membershipPeriodWords, termLine, type PlanNow } from "./account"
 import { BandItem } from "./account-band"
@@ -45,7 +45,7 @@ export function PlanItem({
       light={more > 0 ? `and ${more} more` : undefined}
     >
       <p>
-        {formatHt(value.totalHt)} {membershipPeriodWords(membership)}
+        {formatTtc(value.totalTtc)} {membershipPeriodWords(membership)}
       </p>
       <p>{termLine(membership, today)}</p>
       {rooms.slice(0, shown).map(({ id, name, typeSlug, startsAt }) => (

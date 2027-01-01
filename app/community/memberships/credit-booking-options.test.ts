@@ -9,23 +9,24 @@ const booking = (bookingId: string, over: Partial<CoverableBookingDto> = {}): Co
   endsAt: "2099-01-05T10:30:00.000Z",
   credits: 1,
   savingHt: 20,
+  savingTtc: 23.8,
   ...over,
 })
 
 describe("creditBookingOptions", () => {
   it("names the room, the time, the credits and the saving", () => {
     expect(creditBookingOptions([booking("a")], [])).toEqual([
-      { value: "a", label: "Carthage Room, Mon 5 Jan 2099, 10:30 to 11:30", detail: "Uses 1 hour of credits, 20 TND less" },
+      { value: "a", label: "Carthage Room, Mon 5 Jan 2099, 10:30 to 11:30", detail: "Uses 1 hour of credits, 23.8 TND TTC less" },
     ])
   })
 
   it.each([
-    [{ credits: 2.5, savingHt: 50 }, [], "Uses 2.5 hours of credits, 50 TND less"],
-    [{ credits: 1, savingHt: 0 }, [], "Uses 1 hour of credits"],
-    [{ credits: 0, savingHt: 0 }, [], "No credits left for this one"],
-    [{ credits: 0, savingHt: 0 }, ["a"], "Keeps its price"],
+    [{ credits: 2.5, savingTtc: 59.5 }, [], "Uses 2.5 hours of credits, 59.5 TND TTC less"],
+    [{ credits: 1, savingTtc: 0 }, [], "Uses 1 hour of credits"],
+    [{ credits: 0, savingTtc: 0 }, [], "No credits left for this one"],
+    [{ credits: 0, savingTtc: 0 }, ["a"], "Keeps its price"],
     // Just unticked: the new figures are still on their way.
-    [{ credits: 1, savingHt: 20 }, ["a"], "Keeps its price"],
+    [{ credits: 1, savingTtc: 23.8 }, ["a"], "Keeps its price"],
   ])("%j left out %j reads %j", (over, leftOut, detail) => {
     expect(creditBookingOptions([booking("a", over)], leftOut)[0].detail).toBe(detail)
   })

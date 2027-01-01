@@ -1,7 +1,7 @@
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { shortDay } from "@/components/record/account"
 import type { MembershipCycleDto, MembershipDiscountDto, MembershipDto, MembershipNextBillDto } from "@/lib/service/HsService"
-import { formatHt, formatPriceHt, formatSum } from "@/lib/format"
+import { formatHt, formatSum } from "@/lib/format"
 import { membershipSnapshot, type SnapshotExtra } from "./membership-snapshot"
 
 /** How long a cycle is; null for a plan sold once, which has only one bill. */
@@ -34,10 +34,10 @@ export function membershipValue(membership: MembershipDto): MembershipValue {
 }
 
 /** The usual price beside the next bill: with a planned change that of the plan or price to come, as the bill is. */
-export function usualPrice({ cycle, plannedChange }: Pick<MembershipDto, "cycle" | "plannedChange">): { label: string; amountHt: number } {
-  if (!plannedChange) return { label: "Usual price", amountHt: cycle.totalHt }
-  const { priceOnly, planName, cycleNetHt } = plannedChange
-  return { label: priceOnly ? "Usual price from then" : `Usual price with ${planName}`, amountHt: cycleNetHt }
+export function usualPrice({ cycle, plannedChange }: Pick<MembershipDto, "cycle" | "plannedChange">): { label: string; amountHt: number; amountTtc: number } {
+  if (!plannedChange) return { label: "Usual price", amountHt: cycle.totalHt, amountTtc: cycle.totalTtc }
+  const { priceOnly, planName, cycleNetHt, cycleNetTtc } = plannedChange
+  return { label: priceOnly ? "Usual price from then" : `Usual price with ${planName}`, amountHt: cycleNetHt, amountTtc: cycleNetTtc }
 }
 
 /** The codes behind an amount: "STUDENT, LOYAL". */
@@ -46,23 +46,23 @@ export const codesOf = (discounts: Pick<MembershipDiscountDto, "code">[]): strin
 /**
  * Says what the figure is made of, so a total nobody recognises can be traced
  * back to the list price, what the discounts took off and the extras on top.
- * Null when the total is just the plan and there is nothing to explain.
+ * With VAT, as the total is. Null when the total is just the plan and there is nothing to explain.
  */
 export function valueBreakdown({
-  planListHt,
-  discountHt,
+  planListTtc,
+  discountTtc,
   extras,
-  extrasHt,
+  extrasTtc,
   discounts,
 }: MembershipValue): string | null {
   if (extras.length === 0 && discounts.length === 0) return null
 
-  const off = discounts.length > 0 && discountHt !== 0 ? ` − ${formatPriceHt(-discountHt)} (${codesOf(discounts)})` : ""
+  const off = discounts.length > 0 && discountTtc !== 0 ? ` − ${formatSum(-discountTtc)} (${codesOf(discounts)})` : ""
   const addOns =
     extras.length > 0
-      ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatPriceHt(extrasHt)})`
+      ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatSum(extrasTtc)})`
       : ""
-  return `${formatPriceHt(planListHt)} plan${addOns}${off}`
+  return `${formatSum(planListTtc)} plan${addOns}${off}`
 }
 
 /** A calendar day in a sentence: "today", else "1 Feb", with the year when it is not this one. */
@@ -158,7 +158,7 @@ export function discountRows(membership: MembershipDto, today: string) {
   ]
 }
 
-/** The API's lines of the next bill. Its fees are the plan, then the extras. */
+/** The API's lines of the next bill, with VAT. Its fees are the plan, then the extras. */
 export function nextBillLines({ lines }: MembershipNextBillDto, extraNames: string[] = []): { label: string; amount: string }[] {
   let fees = 0
   const label = ({ kind, discountCode, description }: MembershipNextBillDto["lines"][number]) => {
@@ -168,5 +168,5 @@ export function nextBillLines({ lines }: MembershipNextBillDto, extraNames: stri
     fees += 1
     return fees === 1 ? "Plan" : (extraNames[fees - 2] ?? "Extra")
   }
-  return lines.map((line) => ({ label: label(line), amount: formatSum(line.amountHt) }))
+  return lines.map((line) => ({ label: label(line), amount: formatSum(line.amountHt + line.vat) }))
 }
