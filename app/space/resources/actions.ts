@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
+import { type ActionState, newSlug, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { createResource, updateResource, uploadResourceImage, deleteResourceImage } from "@/lib/service"
 import type { AvailabilityPeriodDto, UpdateResourceDto } from "@/lib/service/HsService"
 import { ownHoursProblem, readOwnHours } from "./own-hours"
@@ -76,6 +76,7 @@ export async function createResourceAction(prevState: RoomState, formData: FormD
       locationId,
       resourceTypeId,
       name,
+      slug: newSlug(formData, name),
       capacity,
       description: text(formData, "description"),
       parentId: text(formData, "parentId"),

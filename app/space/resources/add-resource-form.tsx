@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
+import { SlugField } from "@/components/form/slug-field"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
@@ -101,6 +102,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
         : `${typeLabel ?? "Room"} ${room ? "saved" : "added"}`,
     problems: {
       availability_periods_invalid: "Two of the dates it can be used overlap.",
+      resource_slug_taken: "Another room already has this slug.",
       resource_parent_invalid: "A room cannot be inside itself, also not through another one. Check the linked rooms.",
     },
     fallback: "The room could not be saved.",
@@ -218,6 +220,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
             ) : (
               <input type="hidden" name="locationId" value={locationId} />
             )}
+            <SlugField slug={room?.slug} name={name} placeholder="meeting_room_2" />
           </div>
 
           <Field id="description" label="Description" hint="The website shows it with the room.">

@@ -25,12 +25,10 @@ export async function updateAmenityAction(prevState: ActionState, formData: Form
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "The amenity is missing. Reload the page." }
-    const slug = text(formData, "slug")
 
     // An emptied field goes as null: the API leaves a missing one as it was.
     const data = {
       name: text(formData, "name"),
-      slug: slug ? toSlug(slug) || undefined : undefined,
       icon: textOrNull(formData, "icon"),
     }
     await updateAmenity(id, data as UpdateAmenityDto)

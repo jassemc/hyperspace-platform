@@ -5,6 +5,7 @@ import { TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { HtField, PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
+import { SlugField } from "@/components/form/slug-field"
 import { TagList } from "@/components/form/tag-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
@@ -37,6 +38,7 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
   const { save, pending, error } = useFormSave<ActionState>({
     action: extra ? updateExtraAction : createExtraAction,
     done: extra ? "Extra saved" : "Extra added",
+    problems: { extra_slug_taken: "There is already an extra with this slug." },
     fallback: "The extra could not be saved.",
     onClose,
   })
@@ -63,6 +65,7 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
             required
             data-autofocus
           />
+          <SlugField slug={extra?.slug} name={name} placeholder="locker" />
           <TextField name="description" label="Description" placeholder="A locker with your own key" defaultValue={extra?.description ?? ""} />
           <TagList
             title="Amenity"

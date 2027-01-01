@@ -145,6 +145,7 @@ export const AMENITY_ICONS = [
   { value: "mailbox", label: "Mail" },
   { value: "car", label: "Car" },
   { value: "parking", label: "Parking sign" },
+  { value: "users", label: "People" },
 ] satisfies IconChoice[]
 
 /** Those for a room type: its own ones, and what else a room can be about. */

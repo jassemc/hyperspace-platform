@@ -1,5 +1,6 @@
 import type { HttpError, Problem } from "@hscowork/service-generator/runtime"
 import { isAuthError } from "@/lib/auth/api-auth"
+import { toSlug } from "@/lib/slug"
 
 /**
  * The state every server action returns, and the readers they parse FormData with.
@@ -116,3 +117,6 @@ export function tags(formData: FormData, field = "tags"): string[] | undefined {
 export function textList(formData: FormData, field: string): string[] {
     return formData.getAll(field).map((value) => String(value).trim()).filter(Boolean)
 }
+
+/** The slug of a new item, or undefined when no Latin letter is left: the API makes one then. */
+export const newSlug = (formData: FormData, name: string) => toSlug(text(formData, "slug") ?? name) || undefined

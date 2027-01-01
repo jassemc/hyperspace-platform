@@ -7,6 +7,7 @@ import { ExtrasField } from "@/components/form/extras-field"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { startPrice } from "@/components/form/price-fields"
+import { SlugField } from "@/components/form/slug-field"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { TagList } from "@/components/form/tag-list"
 import { TickList } from "@/components/form/tick-list"
@@ -70,6 +71,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
     problems: {
       plan_archived: "This plan is no longer sold, so it cannot be changed. Sell it again first.",
       plan_code_taken: "Another plan already has this code.",
+      plan_slug_taken: "Another plan already has this slug.",
     },
     fallback: "The plan could not be saved.",
     onClose,
@@ -156,6 +158,7 @@ function PlanForm({ onClose, editingPlan: plan }: Readonly<AddPlanFormProps>) {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField name="code" label="Code" placeholder="FULL_TIME" defaultValue={plan?.code ?? ""} maxLength={64} hint="A short name for lists and exports." />
+            <SlugField slug={plan?.slug} name={name} placeholder="full_time" hint="Say what it is, not its name on the website." />
           </div>
 
           <CheckField name="hidden" defaultChecked={plan?.hidden}>
