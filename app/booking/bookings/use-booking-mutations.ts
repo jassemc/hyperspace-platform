@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
@@ -42,6 +42,8 @@ export function noShowBlocker(booking: BookingDto, now: Date = new Date()): stri
 export function useBookingMutations(booking: BookingDto) {
   const router = useRouter()
   const [pending, setPending] = useState<BookingMutationKind | null>(null)
+  /** A confirmation without a clear answer may have gone through. */
+  const unsure = useRef(false)
   const label = booking.title || "This booking"
 
   const send = async (
@@ -56,7 +58,8 @@ export function useBookingMutations(booking: BookingDto) {
       const formData = new FormData()
       formData.set("id", booking.id)
       for (const [key, value] of Object.entries(fields)) formData.set(key, value)
-      const result = await action({}, formData)
+      const result = await action({ unsure: kind === "confirm" && unsure.current }, formData)
+      if (kind === "confirm") unsure.current = Boolean(result.unsure)
       if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
         const words = doneText(booking.title, done)
@@ -65,6 +68,11 @@ export function useBookingMutations(booking: BookingDto) {
         return true
       }
       toast.error(bookingMessage(kind, result, failed))
+      return false
+    } catch {
+      if (kind === "confirm") unsure.current = true
+      toast.error("No answer came back, so this may or may not be saved. Look at the booking before you try again.")
+      router.refresh()
       return false
     } finally {
       setPending(null)

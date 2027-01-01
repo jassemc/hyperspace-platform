@@ -6,8 +6,9 @@ import {
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
   updateBooking,
+  validateBooking,
 } from "@/lib/service"
-import { confirmBookingAction, createBookingAction, updateBookingAction } from "./actions"
+import { confirmBookingAction, createBookingAction, updateBookingAction, validateBookingAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/service", () => ({
   getConfirmBookingCreditChoice: vi.fn(),
   getCreateBookingCreditChoice: vi.fn(),
   getUpdateBookingCreditChoice: vi.fn(),
+  validateBooking: vi.fn(),
 }))
 
 const CODE = "K7PM-4XQ2"
@@ -76,4 +78,57 @@ describe("a booking with a voucher", () => {
     await confirmBookingAction({}, form({ id: "b" }))
     expect(confirmBooking).toHaveBeenLastCalledWith("b", { useCredits: undefined })
   })
+})
+
+describe("a booking whose answer got lost", () => {
+  const plain = { ...newBooking, voucherCode: "" }
+  const refusal = (type: string, detail = "x") => ({ status: 409, error: { type, detail } })
+
+  it("may be saved, and so is its own time at the next try", async () => {
+    vi.mocked(createBooking).mockRejectedValueOnce({ status: 503 })
+    const lost = await createBookingAction({}, form(plain))
+    expect(lost).toMatchObject({ success: false, unsure: true, error: expect.stringContaining("may or may not be saved") })
+
+    vi.mocked(createBooking).mockRejectedValue(refusal("booking_conflict"))
+    const again = await createBookingAction(lost, form(plain))
+    expect(again).toMatchObject({ unsure: true, error: expect.stringContaining("may be saved already") })
+    // By its name the form would say again that the time is taken.
+    expect(again.problemType).toBeUndefined()
+    expect(await createBookingAction({}, form(plain))).toMatchObject({ problemType: "booking_conflict" })
+  })
+
+  it("stays in doubt while staff answer a question or correct a field", async () => {
+    vi.mocked(getCreateBookingCreditChoice).mockResolvedValue({ newCredits: 2 } as never)
+    expect(await createBookingAction({ unsure: true }, form(plain))).toMatchObject({ creditQuestion: { newCredits: 2 }, unsure: true })
+    expect(await createBookingAction({ unsure: true }, form({ ...plain, resourceId: "" }))).toMatchObject({ unsure: true })
+  })
+
+  it("is not in doubt when it was never sent, or clearly refused", async () => {
+    vi.mocked(getCreateBookingCreditChoice).mockRejectedValue({ status: 503 })
+    expect((await createBookingAction({}, form(plain))).unsure).toBeUndefined()
+    vi.mocked(createBooking).mockRejectedValue(refusal("room_blocked"))
+    expect((await createBookingAction({}, form({ ...plain, useCredits: "no" }))).unsure).toBeUndefined()
+  })
+
+  it("is the same for an edit and for a confirmation", async () => {
+    const edit = form({ id: "b", voucherCode: CODE })
+    vi.mocked(updateBooking).mockRejectedValueOnce(new TypeError("fetch failed")).mockRejectedValue(refusal("voucher_used"))
+    const edited = await updateBookingAction({}, edit)
+    expect(edited.unsure).toBe(true)
+    expect((await updateBookingAction(edited, edit)).error).toContain("may be saved already")
+
+    vi.mocked(confirmBooking).mockRejectedValueOnce({ status: 502 }).mockRejectedValue(refusal("booking_not_pending"))
+    const confirmed = await confirmBookingAction({}, form({ id: "b" }))
+    expect(confirmed.unsure).toBe(true)
+    expect((await confirmBookingAction(confirmed, form({ id: "b" }))).error).toContain("may be confirmed already")
+  })
+})
+
+it("shows the sentence of the API for a voucher that stopped working, before and at the save", async () => {
+  const over = { status: 422, error: { type: "voucher_expired", detail: "The last day of voucher K7PM-4XQ2 was 31 Mar 2027" } }
+  vi.mocked(validateBooking).mockRejectedValue(over)
+  vi.mocked(createBooking).mockRejectedValue(over)
+  for (const action of [validateBookingAction, createBookingAction]) {
+    expect((await action({}, form(newBooking))).error).toBe("The last day of voucher K7PM-4XQ2 was 31 Mar 2027.")
+  }
 })

@@ -38,6 +38,16 @@ export function problem(error: unknown, fallback: string): ActionState {
     }
 }
 
+/**
+ * After a try without a clear answer, a refusal named in `doubts` can mean that it went through. It then loses its
+ * name, so no form says its usual words. The doubt goes on with every further try of the same form.
+ */
+export function withDoubt<S extends ActionState>(state: S, unsure: boolean | undefined, doubts: Record<string, string>): S {
+    if (!unsure || state.success) return state
+    const error = doubts[state.problemType ?? ""]
+    return { ...state, unsure: true, ...(error && { error, problemType: undefined }) }
+}
+
 /** A server that broke down (5xx) gives no reason staff could act on. */
 function refusalReason(status: number | undefined, refusal: Problem | undefined): string | undefined {
     if (!refusal || !status || status >= 500) return undefined

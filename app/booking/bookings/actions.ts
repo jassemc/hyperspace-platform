@@ -42,12 +42,13 @@ import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
-import { type ActionState as SaveState, clearableText, problem, text } from "@/lib/action-state"
+import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
+import { type ActionState as SaveState, clearableText, problem, text, withDoubt } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
-import { withVoucherChange } from "./booking-problems"
+import { BOOKING_DOUBTS, withVoucherSentence } from "./booking-problems"
 import { unusedVoucher } from "./booking-quote"
 import { guestNames } from "./guests"
 import { postedChange } from "./posted-discount"
@@ -112,6 +113,14 @@ function revalidate() {
   revalidatePath("/community/opportunities")
   revalidateTag("stats:opportunities")
   revalidateTag(STATS_CACHE_TAGS.charges)
+}
+
+/** Why a booking was not saved. Once it was `sent`, a failure without a clear answer may have saved it all the same. */
+function refused(error: unknown, fallback: string, sent: boolean, unclear: string): ActionState {
+  const state = withVoucherSentence(problem(error, fallback))
+  if (!sent || !mayBeSaved(error)) return state
+  revalidate()
+  return { ...state, error: `No clear answer came back, so ${unclear} before you try again.`, unsure: true }
 }
 
 function bookingPayload(formData: FormData): CreateBookingDto | { error: string } {
@@ -179,14 +188,16 @@ export async function validateBookingAction(
     const quote = await validateBooking(payload)
     return { success: true, quote }
   } catch (error) {
-    return problem(error, "The booking is not valid")
+    return withVoucherSentence(problem(error, "The booking is not valid"))
   }
 }
 
-export async function createBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function createBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await create(formData), prevState.unsure, BOOKING_DOUBTS.create)
+}
+
+async function create(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const payload = bookingPayload(formData)
     if ("error" in payload) return { success: false, error: payload.error }
@@ -197,11 +208,12 @@ export async function createBookingAction(
       : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
     if (question) return question
 
+    sent = true
     const booking = await createBooking(payload)
     revalidate()
     return { success: true, note: unusedVoucher(booking, payload) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to create booking")
+    return refused(error, "Failed to create booking", sent, "the booking may or may not be saved. Look at the bookings")
   }
 }
 
@@ -284,7 +296,7 @@ export async function checkFreeChangeAction(formData: FormData): Promise<FreeCha
     const { withoutCredits, withCredits, invoiceNumber } = await getUpdateBookingCreditChoice(id, payload)
     return { success: true, freeChange: { price: withoutCredits ?? withCredits, billed: invoiceNumber !== null } }
   } catch (error) {
-    return problem(error, "The price could not be checked")
+    return withVoucherSentence(problem(error, "The price could not be checked"))
   }
 }
 
@@ -292,10 +304,12 @@ export async function checkFreeChangeAction(formData: FormData): Promise<FreeCha
  * Title, notes, a no-show mark, free or paid, and — when both times are
  * present — a reschedule. Confirming and cancelling keep their own endpoints.
  */
-export async function updateBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function updateBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await update(formData), prevState.unsure, BOOKING_DOUBTS.update)
+}
+
+async function update(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
@@ -306,19 +320,22 @@ export async function updateBookingAction(
     const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
     if (question) return question
 
+    sent = true
     const booking = await updateBooking(id, data)
     revalidate()
     const voucher = { voucherCode: text(formData, "voucherCode"), before: text(formData, "currentVoucherCode") }
     return { success: true, note: unusedVoucher(booking, voucher) ?? undefined }
   } catch (error) {
-    return withVoucherChange(problem(error, "Failed to update booking"))
+    return refused(error, "Failed to update booking", sent, "the changes may or may not be saved. Look at the booking")
   }
 }
 
-export async function confirmBookingAction(
-  prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
+export async function confirmBookingAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  return withDoubt(await confirm(formData), prevState.unsure, BOOKING_DOUBTS.confirm)
+}
+
+async function confirm(formData: FormData): Promise<ActionState> {
+  let sent = false
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
@@ -341,11 +358,12 @@ export async function confirmBookingAction(
       : await questionFor(data.useCredits, () => getConfirmBookingCreditChoice(id, data))
     if (question) return question
 
+    sent = true
     const booking = await confirmBooking(id, data)
     revalidate()
     return { success: true, note: unusedVoucher(booking, data) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to confirm booking")
+    return refused(error, "Failed to confirm booking", sent, "the booking may or may not be confirmed. Look at it")
   }
 }
 

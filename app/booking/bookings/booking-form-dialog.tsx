@@ -1,11 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { CustomerPicker } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
 import { newPersonGap } from "@/components/form/new-person"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
+import { withDoubt } from "@/lib/action-state"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { checkFreeChangeAction, createBookingAction, updateBookingAction, validateBookingAction, type ActionState, type FreeChangeState } from "./actions"
 import { BookingDiscount } from "./booking-discount"
@@ -15,7 +17,7 @@ import { BookingMoreFields } from "./booking-more-fields"
 import { FreeBooking, type FreeReasonChoice } from "./free-booking"
 import { freeChangeNote, freeChangeSummary, withoutCreditsLabel } from "./free-change"
 import { CreditQuestionDialog } from "./credit-question-dialog"
-import { blockingProblem, BOOKING_FORM_PROBLEMS } from "./booking-problems"
+import { blockingProblem, BOOKING_DOUBTS, BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { missingParts, quoteSummary } from "./booking-quote"
 import { choiceOf, choiceProblem } from "./discount-lookup"
 import { BookingRoomPicker } from "./booking-room-picker"
@@ -74,6 +76,12 @@ function BookingForm({
     fallback: "The booking could not be saved.",
     onClose,
   })
+
+  const router = useRouter()
+  // So the page behind shows if it is saved after all.
+  useEffect(() => {
+    if (state.unsure) router.refresh()
+  }, [state, router])
 
   const { rooms, failed: roomsFailed } = useBookingRooms(seedResources)
   const [resourceId, setResourceId] = useState(editingBooking?.resourceId ?? prefill?.resourceId ?? "")
@@ -146,7 +154,7 @@ function BookingForm({
     if (!asked) return { state: "idle" }
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
-    if (!answer.result.success) return { state: "refused", message: messageFor(answer.result, "This booking is not possible.") }
+    if (!answer.result.success) return { state: "refused", message: messageFor(withDoubt(answer.result, state.unsure, editing ? BOOKING_DOUBTS.update : BOOKING_DOUBTS.create), "This booking is not possible.") }
     if (editing) return { state: "ready", summary: freeChangeSummary(isFree, answer.result.freeChange?.price ?? null) }
     return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree, choice && "code" in choice ? choice.code : undefined) }
   }
@@ -211,10 +219,16 @@ function BookingForm({
           when={when()}
           price={priceCheck()}
           missing={missing ?? blockingProblem(timeWrong, { editing, timesChanged }) ?? unfit ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
-          error={refusal}
+          error={state.unsure ? null : refusal}
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
         >
+          {/* Here and not as the error, which goes with the next click: then staff would book a second time. */}
+          {state.unsure && !pending && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              {refusal ?? "An earlier try may be saved already. Look at the bookings before you save again."}
+            </p>
+          )}
           {changeNote && <p className="text-sm font-semibold">{changeNote}</p>}
           {editing && timesChanged && !isFree && (
             <p className="text-sm font-semibold">The new time is priced at today’s rates, so the price can change.</p>
