@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceAssignmentDto, ResourceDto } from "@/lib/service/HsService"
 import { holderDuring } from "./assignment-state"
-import { endWithin, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
+import { endWithin, firstDayFor, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
 
 const today = "2027-01-01"
 const given = (startsAt: string, endsAt: string | null, membershipId = "m1", resourceId = "r1") =>
@@ -137,5 +137,12 @@ describe("planNote", () => {
   it("says nothing when it does, or when the room names no plan", () => {
     expect(planNote({ targetPlanIds: ["full", "part"] }, membership)).toBeNull()
     expect(planNote({ targetPlanIds: [] }, membership)).toBeNull()
+  })
+})
+
+describe("firstDayFor", () => {
+  it("is the first day of a membership that has not started, else the day asked for", () => {
+    expect(firstDayFor({ startsAt: "2027-02-01" }, today)).toBe("2027-02-01")
+    expect(firstDayFor({ startsAt: "2026-12-01" }, today)).toBe(today)
   })
 })

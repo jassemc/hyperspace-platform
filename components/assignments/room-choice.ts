@@ -11,6 +11,9 @@ export interface GivenDays {
   endsAt: string | null
 }
 
+/** `day`, or the first day of a membership that starts later. */
+export const firstDayFor = ({ startsAt }: Pick<MembershipDto, "startsAt">, day: string): string => (startsAt.slice(0, 10) > day ? startsAt.slice(0, 10) : day)
+
 /** The API ends it with the membership at the latest, so a later holder is not in the way. */
 export function endWithin(membershipEnd: string | null | undefined, endsAt: string): string | null {
   if (!membershipEnd) return endsAt || null

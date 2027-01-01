@@ -187,9 +187,9 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
     if (!startsAt) return { success: false, error: "Choose a first day." }
 
     // The API gives the room the opportunity names, and takes none of its own,
-    // so a changed choice is written there first.
+    // so the choice is written there first. Always: a refused try has left its own there.
     const requestedResourceId = text(formData, "requestedResourceId") ?? null
-    if (requestedResourceId !== (text(formData, "previousResourceId") ?? null)) {
+    if (requestedResourceId || !formData.has("keepRequestedRoom")) {
       await updateOpportunity(opportunityId, { requestedResourceId })
     }
 

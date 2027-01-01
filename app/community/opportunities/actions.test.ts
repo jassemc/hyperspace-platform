@@ -75,3 +75,20 @@ it("sends the stage only when it was changed, so an old form never reopens a clo
   expect(same.stage).toBeUndefined()
   expect(changed.stage).toBe("tour")
 })
+
+it("gives no desk that staff took back after a refused try", async () => {
+  vi.mocked(onboardLead).mockRejectedValueOnce(new HttpError("x", 409, { type: "resource_held", detail: "x" }))
+  const first = await onboardLeadAction({}, form({ requestedResourceId: "seat-3" }))
+  await onboardLeadAction(first, form({ requestedResourceId: "" }))
+  expect(vi.mocked(updateOpportunity).mock.calls).toEqual([
+    ["o-1", { requestedResourceId: "seat-3" }],
+    ["o-1", { requestedResourceId: null }],
+  ])
+})
+
+it("leaves a room that cannot be given on the opportunity, unless another is chosen", async () => {
+  await onboardLeadAction({}, form({ requestedResourceId: "", keepRequestedRoom: "true" }))
+  expect(updateOpportunity).not.toHaveBeenCalled()
+  await onboardLeadAction({}, form({ requestedResourceId: "seat-3", keepRequestedRoom: "true" }))
+  expect(updateOpportunity).toHaveBeenCalledWith("o-1", { requestedResourceId: "seat-3" })
+})

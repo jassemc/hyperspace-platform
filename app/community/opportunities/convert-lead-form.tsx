@@ -73,7 +73,9 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const readingDiscounts = discounts.loading || readingCode || (!plan && !plans.failed)
   const unread = discounts.failed || plans.failed || (codes.failed && !hasCode(discounts.offered, theirCode))
   const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, typed)
-  const rooms = useList<ResourceDto>(planId ? loadRoomsToGive : null)
+  // A new function reads them again, as a refusal can mean that someone just took one.
+  const [loadRooms, setLoadRooms] = useState(() => loadRoomsToGive)
+  const rooms = useList<ResourceDto>(planId ? loadRooms : null)
   // A place booked by time cannot be given: it stays on the opportunity as what they asked for.
   const ownCannotBeGiven = Boolean(ownRoom && rooms.items && !rooms.items.some(({ id }) => id === ownRoom.id))
   const roomOptions = roomsToSell({ rooms: rooms.items, ownRoom, planId, days: { startsAt, endsAt: endWithin(endsAt, "") }, today: businessToday() })
@@ -99,7 +101,11 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       : null
   )
   const { save, pending, error, state } = useFormSave<OnboardState>({
-    action: onboardLeadAction,
+    action: async (previous, data) => {
+      const next = await onboardLeadAction(previous, data)
+      if (!next.success) setLoadRooms(() => () => loadRoomsToGive())
+      return next
+    },
     done: ({ roomGiven }) => (roomGiven ? "Membership created and room given" : "Membership created"),
     problems: PROBLEMS,
     fallback: "The membership could not be created.",
@@ -125,7 +131,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     return discounts.problem
   }
   const missing = sold
-    ? (chooseFirst([!startsAt && "a first day"]) ?? discountMissing() ?? quoteError ?? (credits.checking ? "Checking their bookings…" : null))
+    ? (chooseFirst([!startsAt && "a first day"]) ?? (roomId && !rooms.items && !rooms.failed ? "Checking the rooms…" : null) ?? discountMissing() ?? quoteError ?? (credits.checking ? "Checking their bookings…" : null))
     : "Add a plan to this opportunity first. Close this and choose Edit."
 
   const tabs: FormTab[] = [
@@ -252,7 +258,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       }
     >
       <input type="hidden" name="opportunityId" value={opportunity.id} />
-      <input type="hidden" name="previousResourceId" value={ownCannotBeGiven ? "" : (ownRoom?.id ?? "")} />
+      {ownCannotBeGiven && <input type="hidden" name="keepRequestedRoom" value="true" />}
     </FormDialog>
   )
 }
