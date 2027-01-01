@@ -31,6 +31,13 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
+  // The API refused this session: end it, so a deleted user is logged out and not only sent here.
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname === "/auth/login" && searchParams.get("reason") === "expired") {
+    await supabase.auth.signOut({ scope: "local" });
+    return supabaseResponse;
+  }
+
   // Do not run code between createServerClient and
   // supabase.auth.getClaims(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
