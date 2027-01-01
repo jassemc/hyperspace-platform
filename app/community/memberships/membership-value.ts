@@ -33,6 +33,13 @@ export function membershipValue(membership: MembershipDto): MembershipValue {
   }
 }
 
+/** The usual price beside the next bill: with a planned change that of the plan or price to come, as the bill is. */
+export function usualPrice({ cycle, plannedChange }: Pick<MembershipDto, "cycle" | "plannedChange">): { label: string; amountHt: number } {
+  if (!plannedChange) return { label: "Usual price", amountHt: cycle.totalHt }
+  const { priceOnly, planName, cycleNetHt } = plannedChange
+  return { label: priceOnly ? "Usual price from then" : `Usual price with ${planName}`, amountHt: cycleNetHt }
+}
+
 /** The codes behind an amount: "STUDENT, LOYAL". */
 export const codesOf = (discounts: Pick<MembershipDiscountDto, "code">[]): string => discounts.map(({ code }) => code).join(", ")
 

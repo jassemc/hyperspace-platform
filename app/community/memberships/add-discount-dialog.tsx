@@ -18,7 +18,7 @@ import { addDiscountAction, previewDiscountAction } from "./actions"
 import { addableDiscounts, addedDiscountWords, lastDayHint, takenDiscounts } from "./added-discount"
 import { CHANGE_MAY_BE_SAVED, keepDoubt, NO_ANSWER } from "./membership-problems"
 import { membershipSnapshot } from "./membership-snapshot"
-import { cycleMonthsOf, dayWords, nextBillLines } from "./membership-value"
+import { cycleMonthsOf, dayWords, nextBillLines, usualPrice } from "./membership-value"
 import { useChosenDiscounts } from "./use-chosen-discounts"
 import { useChangePreview } from "./use-terms-change"
 
@@ -63,7 +63,7 @@ export function AddDiscountDialog({
   const { state: answer, askAgain } = useChangePreview(membership.id, given && !discounts.problem ? given : null, previewDiscountAction)
 
   const nextBill = answer?.preview ? answer.preview.nextBill : given ? undefined : membership.nextBill
-  const usualHt = answer?.preview?.usualNetHt ?? membership.cycle.totalHt
+  const usual = usualPrice(membership)
   const missing = () => {
     if (!given) return "Choose a discount."
     if (discounts.problem) return discounts.problem
@@ -109,7 +109,7 @@ export function AddDiscountDialog({
                 lines={nextBillLines(nextBill, membership.plannedChange ? [] : membershipSnapshot(membership).extras.map(({ name }) => name))}
                 totalLabel={`Next bill, ${dayWords(nextBill.startsAt, today)}`}
                 total={formatHt(nextBill.totalHt)}
-                then={{ label: "Usual price", amount: formatHt(usualHt) }}
+                then={{ label: usual.label, amount: formatHt(answer?.preview?.usualNetHt ?? usual.amountHt) }}
               />
             )}
           </div>
