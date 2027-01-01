@@ -64,7 +64,9 @@ function daysOf({ startsAt, endsAt }: SlotDraft): string[] {
 export function timeProblem(
   availability: (Pick<Availability, "days" | "bookings"> & Partial<Pick<Availability, "bookingMode">>) | null,
   time: SlotDraft | null,
-  timeZone: string
+  timeZone: string,
+  /** An earlier try got no answer, so the booking in the way may be this one. */
+  maybeSaved = false
 ): string | null {
   if (!time?.startsAt || !time.endsAt) return null
   const windows = windowsOn(availability?.days, time.startsAt.slice(0, 10))
@@ -83,6 +85,7 @@ export function timeProblem(
     return clash.from.slice(0, 10) === clash.to.slice(0, 10)
       ? `The room is blocked from ${from} to ${to}. Choose another time.`
       : "The room is blocked at this time. Choose another day or another room."
+  if (maybeSaved && clash.status !== "pending") return `Booked from ${from} to ${to} now, maybe by this booking. Look at the bookings first.`
   return clash.status === "pending"
     ? `A request is waiting for ${from} to ${to}. Answer it first, or choose another time.`
     : `Already booked from ${from} to ${to}. Choose another time.`

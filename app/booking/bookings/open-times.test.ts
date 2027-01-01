@@ -41,6 +41,13 @@ describe("timeProblem", () => {
     expect(on("09:00", "12:00")).toBe("Already booked from 10:00 to 11:00. Choose another time.")
     expect(on("14:30", "16:00")).toBe("A request is waiting for 15:00 to 15:30. Answer it first, or choose another time.")
   })
+  it("sends staff to the bookings, not to another time, when an earlier try may be the one in the way", () => {
+    const doubt = (start: string, end: string) =>
+      timeProblem({ days, bookings }, { startsAt: `2027-01-04T${start}`, endsAt: `2027-01-04T${end}` }, "UTC", true)
+    expect(doubt("10:00", "11:00")).toBe("Booked from 10:00 to 11:00 now, maybe by this booking. Look at the bookings first.")
+    expect(doubt("09:00", "10:00")).toBeNull()
+    expect(doubt("15:00", "15:30")).toBe(on("15:00", "15:30"))
+  })
   it("says the room is blocked, not booked", () => {
     const say = (endsAt: string) =>
       timeProblem(

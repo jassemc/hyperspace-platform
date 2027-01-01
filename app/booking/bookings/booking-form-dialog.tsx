@@ -301,6 +301,7 @@ function BookingForm({
         onChange={setSlot}
         excludeBookingId={editingBooking?.id}
         reloadOn={state}
+        maybeSaved={state.unsure && !editing}
         onProblem={setTimeWrong}
       />
 
