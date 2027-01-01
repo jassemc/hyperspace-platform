@@ -1,4 +1,6 @@
-import type { ResourceDto } from "@/lib/service/HsService"
+import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
+import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
+import { assignmentState } from "./assignment-state"
 
 type SoldRoom = Pick<ResourceDto, "active" | "capacity" | "targetPlanIds" | "resourceType">
 
@@ -11,4 +13,15 @@ export function ownRoomOf(plan: { id: string; benefits: { benefitType: string }[
   if (plan.benefits.some(({ benefitType }) => benefitType === "dedicated_desk")) return "desk"
   const linked = rooms.filter(({ active, resourceType, targetPlanIds }) => active && resourceType?.canAssign && targetPlanIds.includes(plan.id))
   return linked.length > 0 && !linked.some(isDesk) ? "room" : null
+}
+
+/** What a membership was promised and has not been given, now or from a later day. */
+export function roomMissing(
+  membership: MembershipDto,
+  rooms: SoldRoom[],
+  assignments: Pick<AssignmentDto, "startsAt" | "endsAt">[],
+  today: string,
+): "desk" | "room" | null {
+  if (membership.status === "ended" || assignments.some((one) => assignmentState(one, today) !== "over")) return null
+  return ownRoomOf({ id: membership.planId, benefits: membershipSnapshot(membership).benefits }, rooms)
 }
