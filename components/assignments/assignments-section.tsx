@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Nothing, RecordRows, RecordSection } from "@/components/record/record-section"
+import { allPages } from "@/lib/all-pages"
 import { getListAssignments, getListResources } from "@/lib/service"
 import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { businessToday } from "@/lib/format"
@@ -29,16 +30,16 @@ export function AssignmentsSection({
 
   useEffect(() => {
     let stale = false
-    // The rooms name each row and are where it can be moved to.
+    // All of them, as the rooms name each row.
     Promise.all([
       getListAssignments({ limit: 100, offset: 0, sort: "DESC", membershipId }),
-      getListResources({ limit: 100, offset: 0, sort: "ASC" }),
+      allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC" })),
     ]).then(
       ([assignments, rooms]) =>
         !stale &&
         setLoaded({
           assignments: (assignments.results ?? []) as AssignmentDto[],
-          rooms: (rooms.results ?? []) as ResourceDto[],
+          rooms,
         }),
       () => !stale && setLoaded("failed"),
     )
@@ -88,6 +89,7 @@ export function AssignmentsSection({
                 </div>
                 <AssignmentActionButtons
                   assignment={assignment}
+                  membershipId={membershipId}
                   resourceName={room?.name ?? "this room"}
                   today={today}
                   onChanged={refetch}

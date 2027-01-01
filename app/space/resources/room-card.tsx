@@ -163,7 +163,7 @@ export function RoomCard({
         opened={
           <>
             {description && <p className="whitespace-pre-wrap wrap-anywhere">{description}</p>}
-            {hidden && <p className="text-muted-foreground">Hidden from the website and from staff who are not admins.</p>}
+            {hidden && <p className="text-muted-foreground">Hidden from the website. Staff can still see and book it.</p>}
           </>
         }
         facts={

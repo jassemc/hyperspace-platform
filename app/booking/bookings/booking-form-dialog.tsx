@@ -7,12 +7,13 @@ import { newPersonGap } from "@/components/form/new-person"
 import { useFormSave } from "@/components/form/use-form-save"
 import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
 import { wallClockToUtcMs } from "@/lib/slots"
-import { createBookingAction, updateBookingAction, validateBookingAction, type ActionState } from "./actions"
+import { checkFreeChangeAction, createBookingAction, updateBookingAction, validateBookingAction, type ActionState, type FreeChangeState } from "./actions"
 import { BookingDiscount } from "./booking-discount"
 import { BookingExtras } from "./booking-extras"
 import { seedCustomer, seedSlot, type BookingPrefill } from "./booking-form-seed"
 import { BookingMoreFields } from "./booking-more-fields"
 import { FreeBooking, type FreeReasonChoice } from "./free-booking"
+import { freeChangeNote, freeChangeSummary, withoutCreditsLabel } from "./free-change"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { blockingProblem, BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { missingParts, quoteSummary } from "./booking-quote"
@@ -85,8 +86,8 @@ function BookingForm({
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))
-  const [isFree, setIsFree] = useState(false)
-  const [freeReason, setFreeReason] = useState<FreeReasonChoice>("")
+  const [isFree, setIsFree] = useState(editingBooking?.isFree ?? false)
+  const [freeReason, setFreeReason] = useState<FreeReasonChoice>(editingBooking?.freeReason ?? "")
   // What was sent when the question came back: the answer goes with the same fields.
   const [sent, setSent] = useState<FormData | null>(null)
   /** Waits for a yes, because its time has passed. */
@@ -106,27 +107,30 @@ function BookingForm({
   const original = useMemo(() => seedSlot(editingBooking, undefined, timeZone), [editingBooking, timeZone])
   const timesChanged = time !== null && (time.startsAt !== original?.startsAt || time.endsAt !== original?.endsAt)
 
-  // Price check for a new booking. An edit has none: the check would find the
-  // booking's own time taken.
+  // Price check for a new booking, and for an edit that makes it free or paid.
+  // Any other edit has none.
+  const freeChanged = editingBooking !== null && editingBooking !== undefined && isFree !== editingBooking.isFree
   const formRef = useRef<HTMLFormElement>(null)
-  const [answer, setAnswer] = useState<{ asked: string; result: ActionState } | null>(null)
+  const [answer, setAnswer] = useState<{ asked: string; result: FreeChangeState } | null>(null)
   const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null }) ?? newPersonGap(customer?.person)
-  const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), choice && ("voucherCode" in choice ? choice.voucherCode : choice.discountId)])
+  const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), choice && ("voucherCode" in choice ? choice.voucherCode : choice.discountId), freeChanged])
   // Nothing to price at a time the form already marks wrong.
-  const asked = editing || missing || timeWrong || unfit ? null : choices
+  const asked = (editing && !freeChanged) || missing || blockingProblem(timeWrong, { editing, timesChanged }) || unfit ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
   const refusal = savedWith === choices ? error : null
   const check = useCallback(async (question: string, isCancelled: () => boolean) => {
     if (!formRef.current) return
     const data = new FormData(formRef.current)
-    // The check gives the normal price, also while a free booking has no reason yet.
-    data.delete("isFree")
-    const result = await validateBookingAction({}, data).catch(
-      (): ActionState => ({ error: "The price could not be checked." })
-    )
+    const ask = () => {
+      if (editing) return checkFreeChangeAction(data)
+      // The check gives the normal price, also while a free booking has no reason yet.
+      data.delete("isFree")
+      return validateBookingAction({}, data)
+    }
+    const result = await ask().catch((): FreeChangeState => ({ error: "The price could not be checked." }))
     if (!isCancelled()) setAnswer({ asked: question, result })
-  }, [])
+  }, [editing])
   useEffect(() => {
     if (!asked) return
     let cancelled = false
@@ -138,11 +142,12 @@ function BookingForm({
   }, [asked, check])
 
   const priceCheck = (): PriceCheck | null => {
-    if (editing || timeWrong || unfit) return null
+    if (unfit || (editing ? !freeChanged : timeWrong)) return null
     if (!asked) return { state: "idle" }
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
     if (!answer.result.success) return { state: "refused", message: messageFor(answer.result, "This booking is not possible.") }
+    if (editing) return { state: "ready", summary: freeChangeSummary(isFree, answer.result.freeChange?.price ?? null) }
     return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree, choice && "code" in choice ? choice.code : undefined) }
   }
 
@@ -183,9 +188,15 @@ function BookingForm({
     }
     setCustomer(next)
   }
-  const freeBooking = editing ? undefined : (
-    <FreeBooking checked={isFree} onCheckedChange={setIsFree} reason={freeReason} onReasonChange={setFreeReason} />
-  )
+  const waits = editingBooking?.status === "pending"
+  const freeBooking =
+    !editing || editingBooking?.status === "confirmed" ? (
+      <FreeBooking checked={isFree} onCheckedChange={setIsFree} reason={freeReason} onReasonChange={setFreeReason} was={editingBooking ?? undefined} />
+    ) : waits ? (
+      <p className="text-sm text-muted-foreground">Free or paid is chosen when you confirm.</p>
+    ) : undefined
+  const change = freeChanged && answer?.asked === asked ? answer?.result.freeChange : undefined
+  const changeNote = change && freeChangeNote(!isFree, isFree, change.billed)
 
   return (
     <FormDialog
@@ -204,7 +215,8 @@ function BookingForm({
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
         >
-          {editing && timesChanged && (
+          {changeNote && <p className="text-sm font-semibold">{changeNote}</p>}
+          {editing && timesChanged && !isFree && (
             <p className="text-sm font-semibold">The new time is priced at today’s rates, so the price can change.</p>
           )}
         </BookingSummary>
@@ -222,7 +234,7 @@ function BookingForm({
         <CreditQuestionDialog
           choice={question}
           customer={customer?.title ?? null}
-          payLabel={editing ? "Keep the price" : "Pay without credits"}
+          payLabel={withoutCreditsLabel({ editing, freeChanged })}
           pending={pending}
           onAnswer={(useCredits) => {
             sent.set("useCredits", useCredits ? "yes" : "no")
@@ -320,7 +332,7 @@ function BookingForm({
           onChange={setChoice}
           kept={editingBooking?.discount}
           held={heldVoucher}
-          waiting={editingBooking?.status === "pending"}
+          waiting={waits}
         />
       </BookingMoreFields>
     </FormDialog>

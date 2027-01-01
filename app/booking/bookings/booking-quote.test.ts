@@ -110,6 +110,12 @@ describe("unusedVoucher", () => {
     expect(unusedVoucher(saved({ priceHt: 0 }), sent)).toBe("There is nothing to take off, so the voucher stays open.")
   })
 
+  it("says that a free booking uses none", () => {
+    const sent = { voucherCode: "K7PM-4XQ2" }
+    expect(unusedVoucher(saved({ isFree: true, priceHt: null }), sent)).toBe("The booking is free, so the voucher stays open.")
+    expect(unusedVoucher(saved({ isFree: true, priceHt: null }), { ...sent, before: "K7PM-4XQ2" })).toBe("The booking is free, so the voucher is not used any more.")
+  })
+
   it("says that the one the booking had is used no more", () => {
     expect(unusedVoucher(saved({ appliedDiscount: own }), { voucherCode: "K7PM-4XQ2", before: "K7PM-4XQ2" })).toBe(
       "Their own discount is larger, so the voucher is not used any more.",

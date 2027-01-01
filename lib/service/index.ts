@@ -631,6 +631,10 @@ export async function updateCheckin(id: string, data: UpdateCheckinDto, params?:
   return hsService.api.updateCheckin(id, data, params);
 }
 
+export async function deleteCheckin(id: string, params?: RequestParams) {
+  return hsService.api.deleteCheckin(id, params);
+}
+
 export async function getOccupancy(query: GetOccupancyParams, params?: RequestParams) {
   return hsService.api.getOccupancy(query, params);
 }

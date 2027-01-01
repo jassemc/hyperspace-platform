@@ -26,7 +26,7 @@ export function RoomTypeCard({
   onEdit,
 }: Readonly<{
   type: ResourceTypeDto
-  /** Null when unknown, as staff are not shown hidden rooms. */
+  /** Null when they could not be loaded. */
   rooms: TypeRooms | null
   onEdit?: () => void
 }>) {

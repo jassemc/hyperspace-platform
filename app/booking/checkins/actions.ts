@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { checkIn, checkOut, getCheckoutTerms, updateCheckin } from "@/lib/service"
+import { checkIn, checkOut, deleteCheckin, getCheckoutTerms, updateCheckin } from "@/lib/service"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
 import { primaryTimeZone } from "@/lib/locations"
@@ -98,22 +98,74 @@ export async function checkOutAction(
   }
 }
 
-/** Another time for a visit that is over. */
+/** Another arrival, or another end for a visit that is over. */
 export async function correctVisitAction(
   prevState: ActionState,
   formData: FormData
 ): Promise<ActionState> {
   try {
     const id = text(formData, "id")
+    const checkedInAt = instant(formData, "checkedInAt")
     const checkedOutAt = instant(formData, "checkedOutAt")
-    if (!id || !checkedOutAt) return { success: false, error: "Choose when they left" }
+    if (!id || !(checkedInAt || checkedOutAt)) return { success: false, error: "Change a time first" }
 
-    await updateCheckin(id, { checkedOutAt })
+    await updateCheckin(id, { ...(checkedInAt && { checkedInAt }), ...(checkedOutAt && { checkedOutAt }) })
     revalidate()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to correct the visit")
   }
+}
+
+/** Gives back the credits it used. */
+export async function deleteVisitAction(id: string): Promise<ActionState> {
+  try {
+    await deleteCheckin(id)
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return problem(error, "Failed to delete the visit")
+  }
+}
+
+export interface ChangePersonState extends ActionState {
+  /** Checked in by an earlier try that could not delete the old visit, so the next one only does that. */
+  checkedIn?: string
+}
+
+/**
+ * The same visit for somebody else. They are checked in first, by their own plan
+ * and credits: if that is refused, the old visit is still there.
+ */
+export async function changeVisitPersonAction(
+  prevState: ChangePersonState,
+  formData: FormData
+): Promise<ChangePersonState> {
+  const id = text(formData, "id")
+  const memberId = text(formData, "memberId")
+  if (!id || !memberId) return { success: false, error: "Choose a person" }
+
+  const force = text(formData, "force")
+  try {
+    if (prevState.checkedIn !== memberId) {
+      await checkIn({
+        memberId,
+        locationId: text(formData, "locationId"),
+        checkedInAt: instant(formData, "checkedInAt"),
+        checkedOutAt: instant(formData, "checkedOutAt"),
+        force: FORCE_KINDS.includes(force as ForceKind) ? (force as ForceKind) : undefined,
+      })
+    }
+  } catch (error) {
+    return problem(error, "Failed to check them in")
+  }
+
+  const removed = await deleteVisitAction(id)
+  if (removed.success || removed.problemType === "checkin_not_found") {
+    revalidate()
+    return { success: true }
+  }
+  return { success: false, checkedIn: memberId, error: "They are checked in, but the old visit is still there. Save again to delete it." }
 }
 
 /** What leaving costs a visit, asked before it is saved. Null when it could not be read. */

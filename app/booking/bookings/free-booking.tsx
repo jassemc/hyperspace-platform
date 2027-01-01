@@ -18,20 +18,25 @@ export function FreeReasonField({ value, onChange }: Readonly<{ value: FreeReaso
   )
 }
 
-/** Makes a new booking free, with the reason. Posts `isFree` and `freeReason`. */
+/** Makes a booking free, with the reason. Posts `isFree` and `freeReason`, and on an edit how it `was`. */
 export function FreeBooking({
   checked,
   onCheckedChange,
   reason,
   onReasonChange,
+  was,
 }: Readonly<{
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   reason: FreeReasonChoice
   onReasonChange: (reason: FreeReasonChoice) => void
+  was?: { isFree: boolean; freeReason?: BookingFreeReason | null }
 }>) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
+      {/* So the action can tell an untouched choice from a changed one. */}
+      {was && <input type="hidden" name="currentIsFree" value={was.isFree ? "yes" : "no"} />}
+      {was && <input type="hidden" name="currentFreeReason" value={was.freeReason ?? ""} />}
       <CheckField name="isFree" checked={checked} onChange={(event) => onCheckedChange(event.target.checked)}>
         Free booking: no credits, no charge
       </CheckField>

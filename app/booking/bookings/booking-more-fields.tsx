@@ -24,7 +24,7 @@ export function BookingMoreFields({
   /** One name per line. */
   guests: string
   onGuestsChange: (guests: string) => void
-  /** Absent on an edit, as only a new booking can be made free, and when it stands next to the customer. */
+  /** Absent when it stands next to the customer. */
   free?: ReactNode
   /** The discount or voucher. */
   children: ReactNode

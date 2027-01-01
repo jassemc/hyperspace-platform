@@ -6,16 +6,19 @@ import { DayField, Field, MoreFields, TextArea } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
+import { Notice } from "@/components/form/notice"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
 import { businessToday, nextDay } from "@/lib/format"
-import { getListMemberships, getListResources } from "@/lib/service"
+import { getListMemberships } from "@/lib/service"
 import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { createAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
+import { loadRoomsToGive } from "./load-rooms"
+import { endWithin, ownHolder, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
 
 /** Where the form was opened from: that side is fixed, the other one is chosen. */
 export type AssignmentAnchor =
@@ -30,7 +33,6 @@ interface AssignmentFormDialogProps {
   onCreated?: () => void
 }
 
-const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
 const loadMemberships = () => getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active" })
 
 export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>) {
@@ -40,9 +42,9 @@ export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>)
 function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<AssignmentFormDialogProps>) {
   const router = useRouter()
   const forMembership = anchor.kind === "membership"
-  const rooms = useList<ResourceDto>(forMembership ? loadRooms : null)
+  const rooms = useList<ResourceDto>(forMembership ? loadRoomsToGive : null)
   const memberships = useList<MembershipDto>(forMembership ? null : loadMemberships)
-  const [chosen, setChosen] = useState<PickerOption | null>(null)
+  const [picked, setPicked] = useState<PickerOption | null>(null)
   const [startsAt, setStartsAt] = useState(() => businessToday())
   const [endsAt, setEndsAt] = useState("")
   const { save, pending, error, state } = useFormSave<ActionState>({
@@ -56,11 +58,16 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
       onOpenChange(false)
     },
   })
-  // Only rooms people keep; the rest is booked by time.
-  const roomOptions =
-    rooms.items
-      ?.filter(({ active, resourceType }) => active && resourceType?.canAssign)
-      .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })) ?? null
+  const today = businessToday()
+  const membership = forMembership ? anchor.membership : memberships.items?.find(({ id }) => id === picked?.id)
+  const days = { startsAt, endsAt: endWithin(membership?.endsAt, endsAt) }
+  const roomOptions = forMembership
+    ? (rooms.items?.filter(({ active }) => active).map((one) => roomChoice(one, days, anchor.membership.id, today)) ?? null)
+    : null
+  const chosen = forMembership ? stillFree(roomOptions, picked) : picked
+  const room = forMembership ? rooms.items?.find(({ id }) => id === chosen?.id) : anchor.resource
+  const holder = !forMembership && startsAt ? ownHolder(anchor.resource, days) : null
+  const notIncluded = room && membership && planNote(room, membership)
   const membershipOptions =
     memberships.items?.map(({ id, name, member, company }) => ({ id, title: member?.fullName ?? company?.name ?? name, detail: name })) ?? null
 
@@ -91,7 +98,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
             failed={rooms.failed}
             empty="There is no room to give. Room types that are given to a membership are set under Settings, Catalog."
             value={chosen}
-            onChange={setChosen}
+            onChange={setPicked}
           />
         </>
       ) : (
@@ -105,10 +112,13 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
             failed={memberships.failed}
             empty="There is no active membership."
             value={chosen}
-            onChange={setChosen}
+            onChange={setPicked}
           />
         </>
       )}
+      {holder && <Notice>{takenNote(holder, membership?.id ?? null, today)}. Choose other days.</Notice>}
+      {chosen?.note && <Notice>{chosen.note}</Notice>}
+      {notIncluded && <Notice>{notIncluded}</Notice>}
       <div className="grid gap-5 sm:grid-cols-2">
         <DayField
           label="First day"

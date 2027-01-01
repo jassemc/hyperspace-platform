@@ -13,7 +13,7 @@ export function RoomTypeList({
   canManage,
 }: Readonly<{
   types: ResourceTypeDto[] | null
-  /** By type id, without the types that have none; null when unknown. */
+  /** By type id, without the types that have none; null when they could not be loaded. */
   rooms: Record<string, TypeRooms> | null
   canManage: boolean
 }>) {

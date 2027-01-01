@@ -57,6 +57,14 @@ describe("a booking with a voucher", () => {
     expect(vi.mocked(updateBooking).mock.calls[0][1]).not.toHaveProperty("voucherCode")
   })
 
+  it("sends no new code with one that is made free", async () => {
+    vi.mocked(updateBooking).mockResolvedValue({ isFree: true, voucherCode: null, appliedDiscount: null, priceHt: null } as never)
+    const free = { id: "b", isFree: "on", freeReason: "staff", currentIsFree: "no", discountId: "", voucherCode: CODE, currentDiscountId: "" }
+    expect(await updateBookingAction({}, form({ ...free, currentVoucherCode: "" }))).toEqual({ success: true, note: "The booking is free, so the voucher stays open." })
+    expect(vi.mocked(updateBooking).mock.calls[0][1]).not.toHaveProperty("voucherCode")
+    expect(vi.mocked(updateBooking).mock.calls[0][1]).toMatchObject({ isFree: true })
+  })
+
   it("is confirmed with the code alone", async () => {
     expect(await confirmBookingAction({}, form({ id: "b", voucherCode: CODE }))).toEqual({ success: true, note: LARGER })
     expect(confirmBooking).toHaveBeenCalledWith("b", { voucherCode: CODE, useCredits: undefined })

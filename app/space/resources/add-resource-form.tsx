@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
-import { Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
@@ -223,6 +223,12 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
           <Field id="description" label="Description" hint="The website shows it with the room.">
             <TextArea id="description" name="description" defaultValue={room?.description ?? ""} maxLength={2000} />
           </Field>
+          <div>
+            <CheckField name="hidden" defaultChecked={room?.hidden} aria-describedby="hidden-hint">
+              Hide it from the website
+            </CheckField>
+            <p id="hidden-hint" className="text-sm text-muted-foreground">Staff can still see and book it.</p>
+          </div>
         </>
       ),
     },

@@ -16,18 +16,19 @@ function credits(quote: BookingQuoteDto): string {
 }
 
 /** Why a voucher that was sent is not used. */
-function whyUnused({ discount, priceHt }: { discount?: unknown; priceHt?: number | null }): string {
+function whyUnused({ isFree, discount, priceHt }: { isFree?: boolean; discount?: unknown; priceHt?: number | null }): string {
+  if (isFree) return "The booking is free"
   if (discount) return "Their own discount is larger"
   return priceHt === null || priceHt === undefined ? "Credits pay for the room" : "There is nothing to take off"
 }
 
 /** What staff are told once a booking is saved and the voucher sent with it was not used, or null. `before` is the one it had. */
 export function unusedVoucher(
-  { voucherCode: used, appliedDiscount, priceHt }: Pick<BookingDto, "voucherCode" | "appliedDiscount" | "priceHt">,
+  { isFree, voucherCode: used, appliedDiscount, priceHt }: Pick<BookingDto, "isFree" | "voucherCode" | "appliedDiscount" | "priceHt">,
   { voucherCode: sent, before }: { voucherCode?: string | null; before?: string },
 ): string | null {
   if (!sent || used) return null
-  return `${whyUnused({ discount: appliedDiscount, priceHt })}, so the voucher ${sent === before ? "is not used any more" : "stays open"}.`
+  return `${whyUnused({ isFree, discount: appliedDiscount, priceHt })}, so the voucher ${sent === before ? "is not used any more" : "stays open"}.`
 }
 
 /** The price check as lines a person can read out to the customer. `chosenCode` is the discount staff chose. */

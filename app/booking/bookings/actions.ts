@@ -29,6 +29,7 @@ import type {
   BookingCreditChoiceDto,
   BookingCreditOptionsDto,
   BookingDto,
+  BookingPriceOptionDto,
   ConfirmBookingDto,
   CreateBookingDto,
   CreditTransactionDto,
@@ -205,8 +206,91 @@ export async function createBookingAction(
 }
 
 /**
- * Title, notes, a no-show mark, and — when both times are present — a
- * reschedule. Confirming and cancelling keep their own endpoints.
+ * Free or paid, only when the edit changed it: the form posts how the booking
+ * was, and nothing for one that waits, which becomes free or paid on confirming.
+ */
+function freeChange(formData: FormData): Pick<UpdateBookingDto, "isFree" | "freeReason"> | { error: string } {
+  const was = text(formData, "currentIsFree")
+  if (!was) return {}
+  const isFree = formData.get("isFree") === "on"
+  if (!isFree) return was === "yes" ? { isFree } : {}
+
+  const freeReason = text(formData, "freeReason") as UpdateBookingDto["freeReason"]
+  if (!freeReason) return { error: "Pick a reason for the free booking" }
+  return was === "yes" && freeReason === text(formData, "currentFreeReason") ? {} : { isFree, freeReason }
+}
+
+function updatePayload(formData: FormData): UpdateBookingDto | { error: string } {
+  const startsAt = text(formData, "startsAt")
+  const endsAt = text(formData, "endsAt")
+  const timeZone = text(formData, "timeZone")
+
+  // Both or neither. The API refuses one alone with
+  // `reschedule_requires_both`, so failing here saves a round trip and
+  // says it in the form's own words.
+  if (Boolean(startsAt) !== Boolean(endsAt)) {
+    return { error: "Pick both a start and an end time" }
+  }
+  if (startsAt && endsAt) {
+    const startUtc = toUtcIso(startsAt, timeZone)
+    const endUtc = toUtcIso(endsAt, timeZone)
+    if (new Date(endUtc) <= new Date(startUtc)) {
+      return { error: "The end time must be after the start time" }
+    }
+  }
+
+  const free = freeChange(formData)
+  if ("error" in free) return free
+  const change = postedChange(formData)
+  // A free booking uses no voucher, so a new one is not sent.
+  if (change.voucherCode && formData.get("isFree") === "on") delete change.voucherCode
+
+  return {
+    // `clearableText`, not `text`: an emptied note must reach the API
+    // as "" so it actually clears — see the helper above.
+    title: clearableText(formData, "title"),
+    notes: clearableText(formData, "notes"),
+    guests: formData.has("guests") ? guestNames(clearableText(formData, "guests") ?? "") : undefined,
+    status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
+    startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
+    endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,
+    // Only when they were changed: `[]` then means "remove all". Sent as
+    // they were, a booking marked as a no-show would refuse the whole edit.
+    extraIds:
+      formData.get("extrasEdited") === "1"
+        ? formData.getAll("extraIds").map(String).filter(Boolean)
+        : undefined,
+    ...change,
+    useCredits: creditAnswer(formData),
+    ...free,
+  }
+}
+
+export interface FreeChangeState extends ActionState {
+  /** What the booking would cost then, and whether a document already holds its charge. */
+  freeChange?: { price: BookingPriceOptionDto | null; billed: boolean }
+}
+
+/** Dry run of an edit that makes a booking free, or paid again. */
+export async function checkFreeChangeAction(formData: FormData): Promise<FreeChangeState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+    // The reason changes no price, and may not be chosen yet.
+    if (!text(formData, "freeReason")) formData.set("freeReason", "goodwill")
+    const payload = updatePayload(formData)
+    if ("error" in payload) return { success: false, error: payload.error }
+
+    const { withoutCredits, withCredits, invoiceNumber } = await getUpdateBookingCreditChoice(id, payload)
+    return { success: true, freeChange: { price: withoutCredits ?? withCredits, billed: invoiceNumber !== null } }
+  } catch (error) {
+    return problem(error, "The price could not be checked")
+  }
+}
+
+/**
+ * Title, notes, a no-show mark, free or paid, and — when both times are
+ * present — a reschedule. Confirming and cancelling keep their own endpoints.
  */
 export async function updateBookingAction(
   prevState: ActionState,
@@ -216,42 +300,8 @@ export async function updateBookingAction(
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
 
-    const startsAt = text(formData, "startsAt")
-    const endsAt = text(formData, "endsAt")
-    const timeZone = text(formData, "timeZone")
-
-    // Both or neither. The API refuses one alone with
-    // `reschedule_requires_both`, so failing here saves a round trip and
-    // says it in the form's own words.
-    if (Boolean(startsAt) !== Boolean(endsAt)) {
-      return { success: false, error: "Pick both a start and an end time" }
-    }
-    if (startsAt && endsAt) {
-      const startUtc = toUtcIso(startsAt, timeZone)
-      const endUtc = toUtcIso(endsAt, timeZone)
-      if (new Date(endUtc) <= new Date(startUtc)) {
-        return { success: false, error: "The end time must be after the start time" }
-      }
-    }
-
-    const data: UpdateBookingDto = {
-      // `clearableText`, not `text`: an emptied note must reach the API
-      // as "" so it actually clears — see the helper above.
-      title: clearableText(formData, "title"),
-      notes: clearableText(formData, "notes"),
-      guests: formData.has("guests") ? guestNames(clearableText(formData, "guests") ?? "") : undefined,
-      status: formData.get("markNoShow") === "on" ? "no_show" : undefined,
-      startsAt: startsAt ? toUtcIso(startsAt, timeZone) : undefined,
-      endsAt: endsAt ? toUtcIso(endsAt, timeZone) : undefined,
-      // Only when they were changed: `[]` then means "remove all". Sent as
-      // they were, a booking marked as a no-show would refuse the whole edit.
-      extraIds:
-        formData.get("extrasEdited") === "1"
-          ? formData.getAll("extraIds").map(String).filter(Boolean)
-          : undefined,
-      ...postedChange(formData),
-      useCredits: creditAnswer(formData),
-    }
+    const data = updatePayload(formData)
+    if ("error" in data) return { success: false, error: data.error }
 
     const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
     if (question) return question

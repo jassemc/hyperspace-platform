@@ -9,6 +9,7 @@ import { RowLink } from "@/components/row-link"
 import { StackedLabel } from "@/components/stacked-label"
 import { formatDateTime, formatEnumLabel } from "@/lib/format"
 import { CheckoutButton } from "./checkout-button"
+import { VisitRowMenu } from "./visit-row-menu"
 
 const METHOD_LABELS: Record<CheckinMethod, string> = { qr: "QR code", manual: "Front desk" }
 
@@ -113,7 +114,12 @@ export const createColumns = ({
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const checkin = row.original
-      return <CheckoutButton visit={{ ...checkin, memberName: checkin.member?.fullName || "this person" }} />
+      return (
+        <div className="flex items-center justify-end gap-1">
+          {!checkin.checkedOutAt && <CheckoutButton visit={{ ...checkin, memberName: checkin.member?.fullName || "this person" }} />}
+          <VisitRowMenu visit={checkin} timeZone={timeZone} />
+        </div>
+      )
     },
   },
   ]
