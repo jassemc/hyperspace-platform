@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { checkIn, createMember, deleteCheckin, updateCheckin } from "@/lib/service"
-import { changeVisitPersonAction, checkInAction, correctVisitAction, deleteVisitAction } from "./actions"
+import { changeVisitPerson, checkIn, createMember, deleteCheckin, getCorrectionTerms, updateCheckin } from "@/lib/service"
+import { changeVisitPersonAction, checkInAction, correctionTermsAction, correctVisitAction, deleteVisitAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
-vi.mock("@/lib/service", () => ({ checkIn: vi.fn(), checkOut: vi.fn(), createMember: vi.fn(), deleteCheckin: vi.fn(), getCheckoutTerms: vi.fn(), updateCheckin: vi.fn() }))
+vi.mock("@/lib/service", () => ({ changeVisitPerson: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), createMember: vi.fn(), deleteCheckin: vi.fn(), getCheckoutTerms: vi.fn(), getCorrectionTerms: vi.fn(), updateCheckin: vi.fn() }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
@@ -64,28 +64,27 @@ describe("correcting a visit", () => {
     expect(deleteCheckin).toHaveBeenCalledWith("v-1")
   })
 
-  it("gives it to somebody else, and keeps it when their check-in is refused", async () => {
-    vi.mocked(checkIn).mockRejectedValueOnce(new HttpError("No", 403, { type: "no_entitlement_or_credits", detail: "No" }))
+  it("gives it to somebody else in one call, so nothing is half done", async () => {
+    vi.mocked(changeVisitPerson).mockRejectedValueOnce(new HttpError("No", 403, { type: "no_entitlement_or_credits", detail: "No" }))
     expect(await changeVisitPersonAction({}, form(moved))).toMatchObject({ success: false, problemType: "no_entitlement_or_credits" })
+
+    expect(await changeVisitPersonAction({}, form(moved))).toEqual({ success: true })
+    expect(changeVisitPerson).toHaveBeenLastCalledWith("v-1", { memberId: "m-2", force: "trial" })
+    expect(checkIn).not.toHaveBeenCalled()
     expect(deleteCheckin).not.toHaveBeenCalled()
-
-    expect(await changeVisitPersonAction({}, form(moved))).toEqual({ success: true })
-    expect(checkIn).toHaveBeenLastCalledWith({ memberId: "m-2", locationId: "l-1", checkedInAt: moved.checkedInAt, checkedOutAt: undefined, force: "trial" })
-    expect(deleteCheckin).toHaveBeenCalledWith("v-1")
   })
 
-  it("does not check them in twice when only the old visit could not be deleted", async () => {
-    vi.mocked(deleteCheckin).mockRejectedValueOnce(new Error("down"))
-    const half = await changeVisitPersonAction({}, form(moved))
-    expect(half).toMatchObject({ success: false, checkedIn: "m-2" })
-    expect(half.error).toContain("the old visit is still there")
-
-    expect(await changeVisitPersonAction(half, form(moved))).toEqual({ success: true })
-    expect(checkIn).toHaveBeenCalledTimes(1)
+  it("goes by their plan when nothing is given for free", async () => {
+    await changeVisitPersonAction({}, form({ ...moved, force: "plan" }))
+    expect(changeVisitPerson).toHaveBeenCalledWith("v-1", { memberId: "m-2", force: undefined })
   })
 
-  it("counts an old visit somebody else already deleted as done", async () => {
-    vi.mocked(deleteCheckin).mockRejectedValueOnce(new HttpError("Gone", 404, { type: "checkin_not_found", detail: "Gone" }))
-    expect(await changeVisitPersonAction({}, form(moved))).toEqual({ success: true })
+  it("asks what the new times cost with only the ones that changed", async () => {
+    vi.mocked(getCorrectionTerms).mockResolvedValueOnce({ creditChange: 1, creditAvailable: false })
+    expect(await correctionTermsAction("v-1", { checkedInAt: moved.checkedInAt })).toEqual({ creditChange: 1, creditAvailable: false })
+    expect(getCorrectionTerms).toHaveBeenCalledWith({ id: "v-1", checkedInAt: moved.checkedInAt })
+
+    vi.mocked(getCorrectionTerms).mockRejectedValueOnce(new Error("down"))
+    expect(await correctionTermsAction("v-1", { checkedInAt: moved.checkedInAt })).toBeNull()
   })
 })

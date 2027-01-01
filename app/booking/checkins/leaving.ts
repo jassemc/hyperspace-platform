@@ -1,5 +1,5 @@
 import { formatTimeOfDay } from "@/lib/format"
-import type { CheckoutTermsDto } from "@/lib/service/HsService"
+import type { CheckoutTermsDto, CorrectionTermsDto } from "@/lib/service/HsService"
 
 export interface LeavingTerms extends CheckoutTermsDto {
   timeZone: string
@@ -8,6 +8,15 @@ export interface LeavingTerms extends CheckoutTermsDto {
 /** Leaving then uses a half-day the visit has not paid yet, so staff are asked first. */
 export const costsMore = ({ secondHalfDayFrom, secondHalfDaySpent }: CheckoutTermsDto, left: Date): boolean =>
   !secondHalfDaySpent && secondHalfDayFrom !== null && left > new Date(secondHalfDayFrom)
+
+/** What corrected times do to their half-day credits, or null when nothing changes. */
+export function correctionNote({ creditChange, creditAvailable }: CorrectionTermsDto): { text: string; warn: boolean } | null {
+  if (creditChange === 0) return null
+  if (creditChange < 0) return { text: "One half-day credit goes back to them.", warn: false }
+  return creditAvailable
+    ? { text: "This uses one more half-day credit.", warn: true }
+    : { text: "This needs one more half-day credit, and they have none left. Half a day stays unpaid.", warn: true }
+}
 
 /** What the chosen time does to their half-day credits, or null when it changes nothing. */
 export function leavingNote(terms: LeavingTerms, left: Date): { text: string; warn: boolean } | null {
