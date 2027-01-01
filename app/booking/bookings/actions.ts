@@ -383,7 +383,7 @@ export async function cancelBookingAction(
     const gap = closeLead ? lostReasonGap(reason ?? "") : null
     if (gap) return { success: false, error: gap }
 
-    await cancelBooking(id, { reason, closeLead })
+    await cancelBooking(id, { reason, ...(closeLead && { closeLead }) })
     revalidate()
     return { success: true }
   } catch (error) {

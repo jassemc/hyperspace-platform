@@ -49,3 +49,12 @@ it("sends why a lead is lost, and leaves the reason alone when the form has no s
   await createOpportunityAction({}, form({ memberId: "m-1", interest: "coworking", stage: "lost", lostReason: "Too far" }))
   expect(createOpportunity).toHaveBeenCalledWith(expect.objectContaining({ stage: "lost", lostReason: "Too far" }))
 })
+
+it("sends the stage only when it was changed, so an old form never reopens a closed one", async () => {
+  await updateOpportunityAction({}, form({ id: "o-1", stage: "new", previousStage: "new", notes: "called" }))
+  await updateOpportunityAction({}, form({ id: "o-1", stage: "tour", previousStage: "new" }))
+  const [[, same], [, changed]] = vi.mocked(updateOpportunity).mock.calls
+  expect(same).toMatchObject({ notes: "called" })
+  expect(same.stage).toBeUndefined()
+  expect(changed.stage).toBe("tour")
+})

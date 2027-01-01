@@ -84,7 +84,8 @@ export function OpportunityTable({
   ]
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
-  const [losingOpportunity, setLosingOpportunity] = useState<OpportunityDto | null>(null)
+  const [losing, setLosing] = useState<{ opportunity: OpportunityDto; focusBack: () => void } | null>(null)
+  const askWhyLost = (opportunity: OpportunityDto, focusBack: () => void) => setLosing({ opportunity, focusBack })
   const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
   const beside = useBeside({
     selected,
@@ -95,7 +96,7 @@ export function OpportunityTable({
         opportunity={opportunity}
         onEdit={setEditingOpportunity}
         onConvert={setConvertingOpportunity}
-        onLose={setLosingOpportunity}
+        onLose={askWhyLost}
         {...place}
       />
     ),
@@ -106,7 +107,7 @@ export function OpportunityTable({
     onOpen: openDetails,
     onEdit: setEditingOpportunity,
     onConvert: setConvertingOpportunity,
-    onLose: setLosingOpportunity,
+    onLose: askWhyLost,
   })
 
   return (
@@ -144,9 +145,7 @@ export function OpportunityTable({
           editingOpportunity={editingOpportunity}
         />
       )}
-      {losingOpportunity && (
-        <LoseOpportunityDialog key={losingOpportunity.id} opportunity={losingOpportunity} onClose={() => setLosingOpportunity(null)} />
-      )}
+      {losing && <LoseOpportunityDialog key={losing.opportunity.id} {...losing} onClose={() => setLosing(null)} />}
       {convertingOpportunity && (
         <ConvertLeadForm
           key={convertingOpportunity.id}

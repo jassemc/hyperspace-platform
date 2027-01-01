@@ -19,8 +19,10 @@ it("closes the opportunity only when staff chose to", async () => {
   await cancelBookingAction({}, form({ reason: "" }))
   expect(vi.mocked(cancelBooking).mock.calls).toEqual([
     ["b-1", { reason: "Full", closeLead: true }],
-    ["b-1", { reason: undefined, closeLead: false }],
+    ["b-1", { reason: undefined }],
   ])
+  // An older API refuses a field it does not know, so it is left out when not wanted.
+  expect(vi.mocked(cancelBooking).mock.calls[1][1]).not.toHaveProperty("closeLead")
   expect(revalidateTag).toHaveBeenCalledWith("stats:opportunities")
 })
 

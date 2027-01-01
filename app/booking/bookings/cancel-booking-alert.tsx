@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
 import { Choices, Field, TextArea } from "@/components/form/fields"
 import type { BookingDto } from "@/lib/service/HsService"
@@ -46,6 +46,7 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
   const [asked, setAsked] = useState(false)
   const words = cancelWords(booking.status)
   const closeLead = lead === "lost"
+  const answer = useRef<HTMLTextAreaElement>(null)
   const gap = closeLead ? lostReasonGap(reason) : null
   return (
     <>
@@ -63,7 +64,7 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
           onChange={setLead}
           labelClassName="text-base font-medium"
           options={[
-            { value: "open", label: "Keep the opportunity open, to follow up" },
+            { value: "open", label: "Leave it as it is, to follow up" },
             { value: "lost", label: "Close the opportunity as lost" },
           ]}
         />
@@ -75,7 +76,11 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
         problem={asked ? gap : null}
       >
         <TextArea
+          ref={answer}
           id="cancel-reason"
+          aria-describedby="cancel-reason-note"
+          aria-required={closeLead}
+          aria-invalid={asked && gap !== null}
           maxLength={500}
           value={reason}
           disabled={pending}
@@ -89,7 +94,8 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
           disabled={pending}
           onClick={() => {
             setAsked(true)
-            if (!gap) onConfirm(reason, closeLead)
+            if (gap) answer.current?.focus()
+            else onConfirm(reason, closeLead)
           }}
         >
           {pending ? words.busy : words.button}

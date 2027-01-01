@@ -162,6 +162,8 @@ export async function updateOpportunityAction(
     if (!id) return { success: false, error: "The opportunity is missing. Reload the page." }
 
     const data: UpdateOpportunityDto = opportunityFields(formData)
+    // Someone may have closed it since the form was opened.
+    if (data.stage === text(formData, "previousStage")) delete data.stage
 
     await updateOpportunity(id, data)
     revalidate()

@@ -30,9 +30,9 @@ export function Field({
       <Label htmlFor={id} className="text-base">{label}</Label>
       {children}
       {problem ? (
-        <p role="alert" className="text-sm font-semibold text-destructive">{problem}</p>
+        <p id={`${id}-note`} role="alert" className="text-sm font-semibold text-destructive">{problem}</p>
       ) : (
-        hint && <p className="text-sm text-muted-foreground">{hint}</p>
+        hint && <p id={`${id}-note`} className="text-sm text-muted-foreground">{hint}</p>
       )}
     </div>
   )

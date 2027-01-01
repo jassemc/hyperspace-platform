@@ -20,7 +20,7 @@ import { formatPriceHt, formatSum } from "@/lib/format"
 import { getListPlans, getListResources } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
-import { lostReasonGap } from "./lost-reason"
+import { formReasonGap } from "./lost-reason"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -82,9 +82,6 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
     quoted !== String(opportunity.requestedPlanPriceHt ?? "") ||
     extras.length !== asked.length ||
     extras.some(({ extraId }) => !asked.some((other) => other.extraId === extraId))
-
-  // One lost before reasons were kept can be edited without giving one.
-  const reasonGap = stage === "lost" && (opportunity?.stage !== "lost" || opportunity.lostReason) ? lostReasonGap(lostReason) : null
 
   const ownRoom = opportunity?.requestedResource
   const keptRooms = (rooms.items ?? []).filter(({ id, active, resourceType }) => id === ownRoom?.id || (active && resourceType?.canAssign))
@@ -288,13 +285,14 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           <SaveBlock
             label={opportunity ? "Save changes" : "Add opportunity"}
             pending={pending}
-            missing={chooseFirst([!member && "a person"]) ?? newPersonGap(member?.person) ?? reasonGap}
+            missing={chooseFirst([!member && "a person"]) ?? newPersonGap(member?.person) ?? formReasonGap(stage, lostReason, opportunity)}
             error={error}
           />
         </>
       }
     >
       {opportunity && <input type="hidden" name="id" value={opportunity.id} />}
+      {opportunity && <input type="hidden" name="previousStage" value={opportunity.stage} />}
       <input type="hidden" name="requestedExtras" value={JSON.stringify(extras)} />
       {revalued && <input type="hidden" name="expectedValue" value={value ?? ""} />}
       {/* A disabled field is not sent, and a price without a plan must go. */}

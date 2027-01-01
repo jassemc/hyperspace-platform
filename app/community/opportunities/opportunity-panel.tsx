@@ -61,7 +61,7 @@ export function OpportunityPanel({
     opportunity: OpportunityDto
     onEdit: (opportunity: OpportunityDto) => void
     onConvert: (opportunity: OpportunityDto) => void
-    onLose: (opportunity: OpportunityDto) => void
+    onLose: (opportunity: OpportunityDto, focusBack: () => void) => void
   }
 >) {
   const heading = useRef<HTMLHeadingElement>(null)
