@@ -2,12 +2,16 @@ import { dayKey } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
-/** What the question before a cancellation says. After the start it is about the money, not the slot. */
-export function cancelText(
-  { status, isFree, startsAt }: Pick<BookingDto, "status" | "isFree" | "startsAt">,
-  label: string,
-  now: Date = new Date(),
-): string {
+type Cancelled = Pick<BookingDto, "status" | "isFree" | "startsAt">
+
+/** What the question before a cancellation says. */
+export function cancelText({ voucherCode, ...booking }: Cancelled & Pick<BookingDto, "voucherCode">, label: string, now: Date = new Date()): string {
+  const text = releaseText(booking, label, now)
+  return voucherCode ? `${text} Voucher ${voucherCode} can then be used again, unless its last day is over.` : text
+}
+
+/** After the start it is about the money, not the slot. */
+function releaseText({ status, isFree, startsAt }: Cancelled, label: string, now: Date): string {
   if (new Date(startsAt) > now) return `${label} will be released and the slot freed for others.`
   if (isFree || status === "pending") return `${label} has already started. Nothing was charged for it.`
   return (

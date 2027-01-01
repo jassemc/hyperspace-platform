@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
-import { givenTo, startingLastDay, voucherGives, voucherOptions, voucherState, voucherUse } from "./voucher-meta"
+import { givenTo, opensAgain, startingLastDay, voucherGives, voucherOptions, voucherState, voucherUse } from "./voucher-meta"
 
 const today = "2027-01-10"
 const open = { state: "open", usedAt: null, validUntil: "2027-03-31", membershipId: null, bookingId: null } as VoucherDto
@@ -50,4 +50,12 @@ it("offers only the discounts that can be given today", () => {
     { ...discount, id: "d-4", validUntil: "2027-01-09" },
   ]
   expect(voucherOptions(all, today)).toEqual([{ id: "d-1", title: "FREEWEEK", detail: "Free week, 1 free week, for a membership" }])
+})
+
+it("says when the vouchers of a membership can be used again", () => {
+  expect(opensAgain([])).toBeNull()
+  expect(opensAgain(["K7PM-4XQ2"])).toBe("Voucher K7PM-4XQ2 can then be used again, if no bill used it yet and its last day is not over.")
+  expect(opensAgain(["K7PM-4XQ2", "AB2C-9XYZ"])).toBe(
+    "Vouchers K7PM-4XQ2 and AB2C-9XYZ can then be used again, each if no bill used it yet and its last day is not over.",
+  )
 })

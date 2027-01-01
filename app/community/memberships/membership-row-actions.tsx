@@ -155,6 +155,7 @@ export function MembershipRowActions({
       <CancelMembershipAlert
         open={cancelOpen}
         onOpenChange={setCancelOpen}
+        membership={membership}
         label={label}
         pending={pending === "cancel"}
         onConfirm={async () => {

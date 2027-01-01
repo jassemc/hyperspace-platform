@@ -50,3 +50,10 @@ export const voucherOptions = (discounts: DiscountDto[], today = businessToday()
   discounts
     .filter((discount) => discountState(discount, today) === "Can be used")
     .map((discount) => ({ id: discount.id, title: discount.code, detail: `${discount.name}, ${voucherGives(discount)}` }))
+
+/** When the vouchers of a membership open again once it is cancelled, or once their discount is removed. */
+export function opensAgain(codes: string[]): string | null {
+  if (codes.length === 0) return null
+  const [named, each] = codes.length === 1 ? [`Voucher ${codes[0]}`, ""] : [`Vouchers ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}`, "each "]
+  return `${named} can then be used again, ${each}if no bill used it yet and its last day is not over.`
+}

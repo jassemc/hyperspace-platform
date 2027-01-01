@@ -342,6 +342,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               { label: "Can be given", value: validity({ validFrom, validUntil }) },
             ]}
           />
+          {discount && <p className="text-sm text-muted-foreground">Changes do not reach vouchers already made.</p>}
           <SaveBlock
             label={discount ? "Save changes" : "Add discount"}
             pending={pending}
