@@ -1593,6 +1593,32 @@ const meta = {
 
     {
       namespace: "api",
+      method: "GET",
+      usage: "getCorrectionTerms",
+      path: "/api/v1/checkins/${id}/correction-terms",
+      functionName: "getCorrectionTerms",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [{ name: "query", type: "GetCorrectionTermsParams" }],
+      combinedPathAndRequestParams: [{ name: "{ id, ...query }", type: "GetCorrectionTermsParams", optional: false }],
+      payload: null,
+      responseType: "(CorrectionTermsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "changeVisitPerson",
+      path: "/api/v1/checkins/${id}/person",
+      functionName: "changeVisitPerson",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "ChangeVisitPersonDto" },
+      responseType: "(CheckinDto)",
+    },
+
+    {
+      namespace: "api",
       method: "PATCH",
       usage: "updateCheckin",
       path: "/api/v1/checkins/${id}",

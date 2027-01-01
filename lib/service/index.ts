@@ -22,6 +22,7 @@ import type {
   CancelBookingDto,
   ChangePlanDto,
   ChangePriceDto,
+  ChangeVisitPersonDto,
   CheckOutDto,
   CompanyStatsParams,
   ConfirmBookingDto,
@@ -60,6 +61,7 @@ import type {
   FileDto,
   GetBookingCalendarParams,
   GetBookingStatsParams,
+  GetCorrectionTermsParams,
   GetCreditBalancesParams,
   GetExpectedTodayParams,
   GetOccupancyParams,
@@ -625,6 +627,14 @@ export async function getVisitHistory(query: GetVisitHistoryParams, params?: Req
 
 export async function getCheckoutTerms(id: string, params?: RequestParams) {
   return hsService.api.getCheckoutTerms(id, params);
+}
+
+export async function getCorrectionTerms({ id, ...query }: GetCorrectionTermsParams, params?: RequestParams) {
+  return hsService.api.getCorrectionTerms({ id, ...query }, params);
+}
+
+export async function changeVisitPerson(id: string, data: ChangeVisitPersonDto, params?: RequestParams) {
+  return hsService.api.changeVisitPerson(id, data, params);
 }
 
 export async function updateCheckin(id: string, data: UpdateCheckinDto, params?: RequestParams) {

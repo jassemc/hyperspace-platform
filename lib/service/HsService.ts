@@ -3857,6 +3857,26 @@ export interface CheckoutTermsDto {
   creditAvailable: boolean;
 }
 
+export interface CorrectionTermsDto {
+  /**
+   * Half-day credits it spends; negative when it gives some back.
+   * @example 1
+   */
+  creditChange: number;
+  /** False when no credit is left: the extra half-day then stays unpaid. */
+  creditAvailable: boolean;
+}
+
+export interface ChangeVisitPersonDto {
+  /**
+   * Who really came.
+   * @format uuid
+   */
+  memberId: string;
+  /** Lets them in for free, without a plan or credits. */
+  force?: "visitor" | "trial";
+}
+
 export interface UpdateCheckinDto {
   /**
    * When the visit really began, on the same day.
@@ -7668,6 +7688,20 @@ export interface ListCheckinsParams {
 export interface GetVisitHistoryParams {
   /** @format uuid */
   memberId: string;
+}
+
+export interface GetCorrectionTermsParams {
+  /**
+   * When the visit really began, on the same day.
+   * @example "2026-07-13T09:00:00Z"
+   */
+  checkedInAt?: string;
+  /**
+   * When a finished visit really ended.
+   * @example "2026-07-13T12:30:00Z"
+   */
+  checkedOutAt?: string;
+  id: string;
 }
 
 export interface GetOccupancyParams {
@@ -12147,6 +12181,71 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = CheckoutTermsDto;
+  }
+
+  /**
+   * @description Staff/admin only, and nothing is saved. Takes the same times as the correction and answers how many half-day credits it would spend or give back, and whether one is left. Without one the correction is still accepted and the extra half-day stays unpaid.
+   * @tags Attendance
+   * @name GetCorrectionTerms
+   * @summary What corrected times cost a visit
+   * @request GET:/api/v1/checkins/{id}/correction-terms
+   * @secure
+   * @response `200` `(CorrectionTermsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CorrectionTermsDto`
+   */
+  export namespace GetCorrectionTerms {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {
+      /**
+       * When the visit really began, on the same day.
+       * @example "2026-07-13T09:00:00Z"
+       */
+      checkedInAt?: string;
+      /**
+       * When a finished visit really ended.
+       * @example "2026-07-13T12:30:00Z"
+       */
+      checkedOutAt?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CorrectionTermsDto;
+  }
+
+  /**
+   * @description Staff/admin only, for a visit entered for the wrong person. Gives the credits back, then checks the new person in at the same times under the usual rules, all in one step: a refusal changes nothing. The visit keeps its id, so asking again is harmless.
+   * @tags Attendance
+   * @name ChangeVisitPerson
+   * @summary Enter a visit for somebody else instead
+   * @request POST:/api/v1/checkins/{id}/person
+   * @secure
+   * @response `200` `(CheckinDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `CheckinDto`
+   */
+  export namespace ChangeVisitPerson {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangeVisitPersonDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = CheckinDto;
   }
 
   /**
@@ -18327,6 +18426,63 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/checkins/${id}/checkout-terms`,
         method: "GET",
         secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only, and nothing is saved. Takes the same times as the correction and answers how many half-day credits it would spend or give back, and whether one is left. Without one the correction is still accepted and the extra half-day stays unpaid.
+     *
+     * @tags Attendance
+     * @name GetCorrectionTerms
+     * @summary What corrected times cost a visit
+     * @request GET:/api/v1/checkins/{id}/correction-terms
+     * @secure
+     * @response `200` `(CorrectionTermsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CorrectionTermsDto`
+     */
+    getCorrectionTerms: ({ id, ...query }: GetCorrectionTermsParams, params: RequestParams = {}) =>
+      this.http.request<CorrectionTermsDto, ResponseErrorDto | CorrectionTermsDto>({
+        path: `/api/v1/checkins/${id}/correction-terms`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only, for a visit entered for the wrong person. Gives the credits back, then checks the new person in at the same times under the usual rules, all in one step: a refusal changes nothing. The visit keeps its id, so asking again is harmless.
+     *
+     * @tags Attendance
+     * @name ChangeVisitPerson
+     * @summary Enter a visit for somebody else instead
+     * @request POST:/api/v1/checkins/{id}/person
+     * @secure
+     * @response `200` `(CheckinDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `CheckinDto`
+     */
+    changeVisitPerson: (id: string, data: ChangeVisitPersonDto, params: RequestParams = {}) =>
+      this.http.request<CheckinDto, ResponseErrorDto | CheckinDto>({
+        path: `/api/v1/checkins/${id}/person`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

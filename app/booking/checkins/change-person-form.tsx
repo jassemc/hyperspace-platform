@@ -6,8 +6,9 @@ import { Choices } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import type { ActionState } from "@/lib/action-state"
 import type { CheckinDto } from "@/lib/service/HsService"
-import { changeVisitPersonAction, type ChangePersonState } from "./actions"
+import { changeVisitPersonAction } from "./actions"
 import { FreeVisits, useVisitHistory } from "./visit-hints"
 import { basisOf, CHANGE_PERSON_PROBLEMS } from "./visit-problems"
 
@@ -18,7 +19,7 @@ export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visi
   // Whom the tick for another trial day was for.
   const [againFor, setAgainFor] = useState("")
   const history = useVisitHistory(member?.id)
-  const { save, pending, error, state } = useFormSave<ChangePersonState>({
+  const { save, pending, error } = useFormSave<ActionState>({
     action: changeVisitPersonAction,
     done: member ? `The visit is ${member.title}’s now` : "The visit is changed",
     problems: CHANGE_PERSON_PROBLEMS,
@@ -26,7 +27,7 @@ export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visi
     onClose,
   })
   const again = againFor !== "" && againFor === member?.id
-  const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again && !state.checkedIn
+  const secondTrial = basis === "trial" && Boolean(history?.trialDays) && !again
   const missing = () => {
     if (!member) return "Choose a person first."
     if (member.id === visit.memberId) return `This visit is already ${memberName}’s. Choose somebody else.`
@@ -43,10 +44,7 @@ export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visi
       aside={<SaveBlock label="Change the person" pending={pending} missing={missing()} error={error} />}
     >
       <input type="hidden" name="id" value={visit.id} />
-      <input type="hidden" name="locationId" value={visit.locationId} />
-      <input type="hidden" name="checkedInAt" value={visit.checkedInAt} />
-      <input type="hidden" name="checkedOutAt" value={visit.checkedOutAt ?? ""} />
-      <CustomerPicker only="member" value={member} onChange={setMember} locked={state.checkedIn ? "They are checked in already." : undefined} />
+      <CustomerPicker only="member" value={member} onChange={setMember} />
       <Choices
         label="Covered by"
         name="force"
@@ -59,7 +57,7 @@ export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visi
         ]}
         className="sm:grid-cols-3"
       />
-      {member && !state.checkedIn && (
+      {member && (
         <FreeVisits history={history} trial={basis === "trial"} again={again} onAgain={(next) => setAgainFor(next ? member.id : "")} />
       )}
     </FormDialog>

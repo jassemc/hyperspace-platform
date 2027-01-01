@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { costsMore, leavingNote, type LeavingTerms } from "./leaving"
+import { correctionNote, costsMore, leavingNote, type LeavingTerms } from "./leaving"
 
 const terms = (over: Partial<LeavingTerms> = {}): LeavingTerms => ({
   secondHalfDayFrom: "2026-07-13T12:00:00.000Z",
@@ -31,5 +31,20 @@ describe("when somebody leaves", () => {
 
   it("says nothing for a visit that is not paid with half-days", () => {
     expect(leavingNote(terms({ secondHalfDayFrom: null }), at("15:00"))).toBeNull()
+  })
+})
+
+describe("what corrected times do to their credits", () => {
+  it("warns before one more half-day is used, or stays unpaid", () => {
+    expect(correctionNote({ creditChange: 1, creditAvailable: true })).toEqual({ text: "This uses one more half-day credit.", warn: true })
+    expect(correctionNote({ creditChange: 1, creditAvailable: false })).toEqual({
+      text: "This needs one more half-day credit, and they have none left. Half a day stays unpaid.",
+      warn: true,
+    })
+  })
+
+  it("says when one goes back, and nothing when the credits stay", () => {
+    expect(correctionNote({ creditChange: -1, creditAvailable: false })).toEqual({ text: "One half-day credit goes back to them.", warn: false })
+    expect(correctionNote({ creditChange: 0, creditAvailable: true })).toBeNull()
   })
 })
