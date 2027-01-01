@@ -577,6 +577,10 @@ export interface MemberDto {
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
   statusOverride?: MemberStatusOverride | null;
+  /** Printed on their own invoices instead of the full name. */
+  billingName?: string | null;
+  taxId?: string | null;
+  billingAddress?: AddressDto | null;
   notes?: string | null;
   tags: Array<string>;
   metadata: Record<string, any>;
@@ -667,6 +671,15 @@ export interface CreateMemberDto {
    */
   isContactPerson?: boolean;
   segment?: MemberSegment;
+  /** Name on their invoices when it differs from the full name. */
+  billingName?: string | null;
+  /**
+   * Tunisian matricule fiscal, for someone who works under their own.
+   * @example "1234567/A/M/000"
+   */
+  taxId?: string | null;
+  /** Replaced as a whole; null clears it. */
+  billingAddress?: AddressDto | null;
   notes?: string;
   tags?: Array<string>;
   metadata?: Record<string, any>;
@@ -696,6 +709,15 @@ export interface UpdateMemberDto {
    */
   isContactPerson?: boolean;
   segment?: MemberSegment;
+  /** Name on their invoices when it differs from the full name. */
+  billingName?: string | null;
+  /**
+   * Tunisian matricule fiscal, for someone who works under their own.
+   * @example "1234567/A/M/000"
+   */
+  taxId?: string | null;
+  /** Replaced as a whole; null clears it. */
+  billingAddress?: AddressDto | null;
   notes?: string;
   tags?: Array<string>;
   metadata?: Record<string, any>;
@@ -4964,6 +4986,10 @@ export interface MemberDetailsDto {
   status: MemberStatus;
   /** Manual lifecycle pin (staff-set via PUT /members/:id/status); null = auto. */
   statusOverride?: MemberStatusOverride | null;
+  /** Printed on their own invoices instead of the full name. */
+  billingName?: string | null;
+  taxId?: string | null;
+  billingAddress?: AddressDto | null;
   notes?: string | null;
   tags: Array<string>;
   metadata: Record<string, any>;
@@ -7566,7 +7592,7 @@ export interface ListOpportunitiesParams {
 }
 
 export interface OpportunityStatsParams {
-  /** Same search as the list: the member's full name. */
+  /** Same search as the list: the person, or what was typed with the request. */
   q?: string;
   /**
    * Exact match on the free-text source, as on the list.
@@ -12460,7 +12486,7 @@ export namespace Api {
   }
 
   /**
- * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+ * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the name, email and phone of the person, and the name, phone and company typed with a request. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
  * @tags CRM
  * @name ListOpportunities
  * @summary List opportunities
@@ -12573,7 +12599,7 @@ export namespace Api {
   export namespace OpportunityStats {
     export type RequestParams = {};
     export type RequestQuery = {
-      /** Same search as the list: the member's full name. */
+      /** Same search as the list: the person, or what was typed with the request. */
       q?: string;
       /**
        * Exact match on the free-text source, as on the list.
@@ -18415,7 +18441,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the member's name. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
+ * @description Pipeline view. Filter by stage, interest, source or memberId; `q` searches the name, email and phone of the person, and the name, phone and company typed with a request. `awaitingBooking=false` leaves out the new leads whose website booking still waits for an answer, because staff answer those as a booking. Filter by creation time with createdFrom/createdTo (ISO instants, upper bound exclusive). They are instants rather than dates because an opportunity has no location and therefore no timezone in which to define a day — the client decides what day it means.
  *
  * @tags CRM
  * @name ListOpportunities

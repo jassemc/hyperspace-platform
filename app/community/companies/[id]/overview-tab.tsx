@@ -18,9 +18,10 @@ import {
   SeeAll,
 } from "@/components/record/record-section"
 import { StatusTag } from "@/components/status-tag"
+import { addressLine } from "@/lib/address"
 import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
-import type { AddressDto, CompanyDetailsDto } from "@/lib/service/HsService"
+import type { CompanyDetailsDto } from "@/lib/service/HsService"
 import { companyPath } from "./company-route"
 
 /** The company twin of the member overview, with its people in place of visits. */
@@ -131,18 +132,6 @@ function People({ company, total }: Readonly<{ company: CompanyDetailsDto; total
       )}
     </RecordSection>
   )
-}
-
-function addressLine(address?: AddressDto | null): string | null {
-  if (!address) return null
-  if (address.formattedAddress) return address.formattedAddress
-  const parts = [
-    address.street,
-    [address.zip, address.city].filter(Boolean).join(" "),
-    address.state,
-    address.country,
-  ].filter((part) => Boolean(part?.trim()))
-  return parts.length > 0 ? parts.join(", ") : null
 }
 
 /** What an invoice to them says. */

@@ -3,30 +3,17 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createCompany, updateCompany } from "@/lib/service"
 import type {
-  AddressDto,
   CreateCompanyDto,
   UpdateCompanyDto,
 } from "@/lib/service/HsService"
 import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
+import { parseAddress } from "@/lib/address"
 
 
 function revalidate(id?: string) {
   revalidatePath("/community/companies")
   if (id) revalidatePath(`/community/companies/${id}`)
   revalidateTag("stats:companies")
-}
-
-function parseAddress(formData: FormData): AddressDto | undefined {
-  const address: AddressDto = {
-    street: text(formData, "street"),
-    city: text(formData, "city"),
-    state: text(formData, "state"),
-    zip: text(formData, "zip"),
-    country: text(formData, "country"),
-  }
-
-  const hasValue = Object.values(address).some((value) => value !== undefined)
-  return hasValue ? address : undefined
 }
 
 function parseCompanyPayload(formData: FormData): CreateCompanyDto {

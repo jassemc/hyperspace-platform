@@ -6,8 +6,9 @@ import { currentPlan, waitingBookings } from "@/components/record/customer-now"
 import { ComingUp } from "@/components/record/coming-up"
 import { MoneyList, PlanList, RecentActivity } from "@/components/record/customer-sections"
 import { PlanItem } from "@/components/record/plan-item"
-import { RecordCards, RecordSection } from "@/components/record/record-section"
+import { Fact, Facts, RecordCards, RecordSection } from "@/components/record/record-section"
 import { loadOrNull } from "@/lib/auth/load-or-null"
+import { addressLine } from "@/lib/address"
 import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
@@ -30,6 +31,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
 
   // The band says it when there is nothing to pay, and names a single plan.
   const owes = invoices.open > 0 || charges.uninvoiced > 0
+  const onInvoices = Boolean(member.billingName || member.taxId || member.billingAddress)
   const holdsMore = memberships.items.filter(({ status }) => status !== "ended").length > 1
 
   return (
@@ -55,7 +57,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
           />
           <RecentActivity checkins={checkins.items} credits={credits} today={today} timeZone={timeZone} />
         </RecordCards>
-        {(member.notes || owes || holdsMore || dayPasses.total > 0) && (
+        {(member.notes || owes || holdsMore || dayPasses.total > 0 || onInvoices) && (
           <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
             {member.notes && (
               <RecordSection title="Notes">
@@ -81,6 +83,15 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
               />
             )}
             {dayPasses.total > 0 && <PassList passes={dayPasses} allHref={memberPath(member.id, "passes")} />}
+            {onInvoices && (
+              <RecordSection title="On invoices">
+                <Facts>
+                  <Fact label="Name">{member.billingName || member.fullName}</Fact>
+                  <Fact label="Address">{addressLine(member.billingAddress) ?? "None"}</Fact>
+                  <Fact label="Tax ID">{member.taxId || "None"}</Fact>
+                </Facts>
+              </RecordSection>
+            )}
           </RecordCards>
         )}
       </div>
