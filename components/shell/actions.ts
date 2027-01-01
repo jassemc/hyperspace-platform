@@ -27,6 +27,7 @@ import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_STAGE_LABELS,
 } from "@/app/community/opportunities/opportunity-meta"
+import { differentContact } from "@/app/community/opportunities/request-contact"
 import { PLAN_STATUS } from "@/app/space/plan/plan-words"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { formatDate, formatDateTime, formatEnumLabel, formatHt, formatPriceHt } from "@/lib/format"
@@ -121,18 +122,16 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
       load: async (term) => ({
         hits: pageResult<OpportunityDto>(
           await getListOpportunities({ ...page, sort: "DESC", q: term }),
-        ).results.map((lead) => ({
-          id: lead.id,
-          title: lead.member.fullName,
-          detail: [
-            lead.contactCompany,
-            lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest],
-            OPPORTUNITY_STAGE_LABELS[lead.stage],
-          ]
-            .filter(Boolean)
-            .join(", "),
-          href: `/community/opportunities?opportunity=${lead.id}`,
-        })),
+        ).results.map((lead) => {
+          const { name, phone, company } = differentContact(lead)
+          const wanted = lead.requestedPlan?.name ?? OPPORTUNITY_INTEREST_LABELS[lead.interest]
+          return {
+            id: lead.id,
+            title: lead.member.fullName,
+            detail: [name, phone, company, wanted, OPPORTUNITY_STAGE_LABELS[lead.stage]].filter(Boolean).join(", "),
+            href: `/community/opportunities?opportunity=${lead.id}`,
+          }
+        }),
       }),
     },
     {

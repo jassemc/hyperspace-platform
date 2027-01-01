@@ -33,7 +33,7 @@ it("finds memberships, day passes, opportunities and plans, each opening its own
     ]),
   )
   vi.mocked(getListOpportunities).mockResolvedValue(
-    found([{ id: "o-1", member: { fullName: "Person Two" }, contactCompany: "Typed SARL", requestedPlan: { name: "Orbit" }, interest: "coworking", stage: "new" }]),
+    found([{ id: "o-1", member: { fullName: "Person Two", phone: "22 123 456" }, contactName: "Typed Name", contactPhone: "55 000 111", contactCompany: "Typed SARL", requestedPlan: { name: "Orbit" }, interest: "coworking", stage: "new" }]),
   )
   vi.mocked(getListPlans).mockResolvedValue(found([{ id: "p-1", name: "Orbit", priceHt: 160, status: "archived" }]))
 
@@ -43,7 +43,7 @@ it("finds memberships, day passes, opportunities and plans, each opening its own
   expect(groups.slice(-4)).toEqual([
     { label: "Memberships", hits: [{ id: "m-1", title: "Acme", detail: "Orbit, Active", href: "/community/memberships/m-1" }] },
     { label: "Day passes", hits: [{ id: "d-1", title: "Person One", detail: "Shuttle, 4 Jan 2027", href: "/community/memberships/d-1" }] },
-    { label: "Opportunities", hits: [{ id: "o-1", title: "Person Two", detail: "Typed SARL, Orbit, New", href: "/community/opportunities?opportunity=o-1" }] },
+    { label: "Opportunities", hits: [{ id: "o-1", title: "Person Two", detail: "Typed Name, 55 000 111, Typed SARL, Orbit, New", href: "/community/opportunities?opportunity=o-1" }] },
     { label: "Plans", hits: [{ id: "p-1", title: "Orbit", detail: "160 TND HT, No longer sold", href: "/space/plan?plan=p-1" }] },
   ])
 })
