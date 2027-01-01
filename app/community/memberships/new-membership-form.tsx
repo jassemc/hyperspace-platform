@@ -22,6 +22,7 @@ import { createMembershipAction, type CreatedMembershipState } from "./actions"
 import { fullForPlan } from "@/app/booking/checkins/seats"
 import { useSeats } from "@/app/booking/checkins/visit-hints"
 import { Notice } from "@/components/form/notice"
+import { AutoRenewField, autoRenewFact } from "./auto-renew-field"
 import { AnsweredLeads, HasPlanAlready } from "./buyer-records"
 import { CreditBookings } from "./credit-bookings"
 import { membershipPayer, payerInvoicesPath } from "./membership-customer"
@@ -52,6 +53,7 @@ export function NewMembershipForm({
   const [extraIds, setExtraIds] = useState<string[]>([])
   const [startsAt, setStartsAt] = useState(() => businessToday())
   const [endsAt, setEndsAt] = useState("")
+  const [autoRenew, setAutoRenew] = useState(true)
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "", setupFee: "" })
   const discounts = useChosenDiscounts({ plan, firstDay: startsAt })
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
@@ -174,6 +176,8 @@ export function NewMembershipForm({
             />
           </div>
 
+          {plan && !once && <AutoRenewField value={autoRenew} onChange={setAutoRenew} />}
+
           {memberId && plan && <AnsweredLeads key={memberId} memberId={memberId} planId={plan.id} />}
           <CreditBookings {...credits} />
         </>
@@ -269,6 +273,7 @@ export function NewMembershipForm({
               { label: "Customer", value: customer?.title },
               { label: "Plan", value: plan?.name },
               { label: "Runs", value: runs(startsAt, endsAt, once) },
+              ...(plan && !once ? [autoRenewFact(autoRenew)] : []),
               { label: "Payment", value: documentText(document, paidBy) },
             ]}
           />

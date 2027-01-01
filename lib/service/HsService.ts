@@ -260,13 +260,13 @@ export interface BusinessSettingsDto {
    */
   paymentDays: number;
   /**
-   * true: each membership cycle is billed by itself on the day it starts, with a draft invoice
-   * for staff to issue. Cycles that started before `autoRenewFrom` are still renewed by hand.
+   * No effect any more: each membership has its own `autoRenew` (DECISIONS #260). Goes away once no
+   * app sends it.
    * @example false
    */
   autoRenewMemberships: boolean;
   /**
-   * The day (Africa/Tunis) automatic renewal was last switched on; null while it is off. Read-only.
+   * The day (Africa/Tunis) the old switch was last turned on; null while it is off. No effect any more.
    * @format date
    * @example "2026-12-30"
    */
@@ -328,10 +328,7 @@ export interface UpdateBusinessSettingsDto {
    * @example 30
    */
   paymentDays?: number;
-  /**
-   * Switch automatic renewal on or off. On stores today as `autoRenewFrom` (kept when it is
-   * already on) and bills only cycles starting from that day; off clears it.
-   */
+  /** No effect any more: set `autoRenew` on the membership instead (DECISIONS #260). */
   autoRenewMemberships?: boolean;
 }
 
@@ -3191,11 +3188,23 @@ export interface MembershipDto {
    */
   cycle: MembershipCycleDto;
   /**
+   * Whether its next cycles are billed without a click, on a draft invoice for staff to issue.
+   * False for a plan paid once (DECISIONS #260).
+   * @example true
+   */
+  autoRenew: boolean;
+  /**
    * The day the next cycle is to be billed, past when its renewal is overdue. Null when
    * none will come (one-off, cancelled, ended); absent from write responses.
    * @example "2026-09-01"
    */
   nextRenewalAt?: string | null;
+  /**
+   * That renewal needs the Renew button: renewed by hand, or due from before `autoRenew` was
+   * turned on. Only when one membership is read (DECISIONS #260).
+   * @example false
+   */
+  nextRenewalByHand?: boolean;
   /** What that renewal will charge, null when none will come. Only when one membership is read. */
   nextBill?: MembershipNextBillDto | null;
   /**
@@ -3291,6 +3300,11 @@ export interface UpdateMembershipDto {
    * @example "Office 3 — Acme"
    */
   name?: string;
+  /**
+   * Renew it without a click or by hand. On again counts from that day, earlier cycles stay to staff.
+   * @example true
+   */
+  autoRenew?: boolean;
   notes?: string;
   /**
    * Replace (uuid) or clear (null) the one plan discount, from the next bill on; 409 for several.
@@ -5291,6 +5305,11 @@ export interface CreateMembershipDto {
    * @example "2027-01-31"
    */
   endsAt?: string;
+  /**
+   * Renew it without a click. Omitted = true; ignored for a plan paid once.
+   * @example true
+   */
+  autoRenew?: boolean;
   notes?: string;
   /** Plan extras selected at creation (must be attached to the plan). */
   extraIds?: Array<string>;

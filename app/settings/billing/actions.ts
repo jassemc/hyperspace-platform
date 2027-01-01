@@ -3,7 +3,6 @@
 import { type ActionState, num, text } from "@/lib/action-state"
 import type { BusinessSettingsDto } from "@/lib/service/HsService"
 import { changes, saveSettings } from "../save-settings"
-import { autoRenewTicked } from "./auto-renewal"
 
 /** `before` is what the form opened with. */
 export async function updateBillingAction(
@@ -23,8 +22,7 @@ export async function updateBillingAction(
   }
   if (!invoicePrefix) return { success: false, error: "Enter a prefix." }
 
-  const autoRenewMemberships = autoRenewTicked(formData)
-  const changed = changes({ vatRate, stampDuty, paymentDays, invoicePrefix, autoRenewMemberships }, before)
+  const changed = changes({ vatRate, stampDuty, paymentDays, invoicePrefix }, before)
   if (changed.invoicePrefix && !/^[A-Z0-9]{1,10}$/.test(changed.invoicePrefix)) {
     return { success: false, error: "The prefix can only have letters and digits, 10 at most." }
   }

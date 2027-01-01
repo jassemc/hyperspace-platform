@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { dueRenewal, renewWords, runs, stillRuns, termEnd } from "./membership-dates"
+import { dueRenewal, renewalWords, renewWords, runs, stillRuns, termEnd } from "./membership-dates"
 
 it("says how long a membership runs", () => {
   expect(runs("2026-12-26", "")).toBe("26 Dec 2026 until cancelled")
@@ -19,6 +19,21 @@ describe("dueRenewal", () => {
     expect(dueRenewal(membership({ nextRenewalAt: "2027-01-01" }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ nextRenewalAt: null }), "2026-12-29")).toBeNull()
     expect(dueRenewal(membership({ status: "paused" }), "2026-12-29")).toBeNull()
+  })
+})
+
+describe("renewalWords", () => {
+  const words = (autoRenew: boolean, nextRenewalByHand: boolean, nextRenewalAt: string | null = "2026-12-01") =>
+    renewalWords({ autoRenew, nextRenewalAt, nextRenewalByHand })
+  it("says how a membership renews", () => {
+    expect(words(true, false)).toBe("Renews automatically")
+    expect(words(false, true)).toBe("Renewed by hand")
+  })
+  it("asks for the button only for what was due before it was ticked", () => {
+    expect(words(true, true)).toBe("Renew what is overdue by hand, then it renews automatically")
+  })
+  it("says nothing when no renewal will come", () => {
+    expect(words(true, false, null)).toBeNull()
   })
 })
 

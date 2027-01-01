@@ -56,6 +56,11 @@ describe("createMembershipAction", () => {
     nothingBilled()
   })
 
+  it.each([["true", true], ["false", false]])("sends automatic renewal %s as chosen", async (autoRenew, sent) => {
+    await createMembershipAction({}, form({ ...PERSON, autoRenew }))
+    expect(vi.mocked(createMembership).mock.calls[0][0].autoRenew).toBe(sent)
+  })
+
   it("bills the charges of the new membership on a ticket", async () => {
     expect(await createMembershipAction({}, form({ ...PERSON, document: "ticket", method: "card", reference: "R-1" }))).toEqual({ success: true })
     expect(getListCharges).toHaveBeenCalledWith(expect.objectContaining({ membershipId: "ms-1", uninvoiced: true }))
@@ -135,6 +140,23 @@ describe("createMembershipAction", () => {
     expect(state).toMatchObject({ success: false, problemType: "plan_archived" })
     expect(state.made).toBeUndefined()
     nothingBilled()
+  })
+})
+
+describe("updateMembershipAction", () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it.each<[Record<string, string>, boolean | undefined]>([
+    [{ autoRenew: "false" }, false],
+    [{ autoRenew: "true" }, true],
+    [{ name: "Office 3" }, undefined],
+  ])("sends the automatic renewal of %o, or nothing about it", async (fields, sent) => {
+    expect(await updateMembershipAction({}, form({ id: "ms-1", ...fields }))).toEqual({ success: true })
+    const [id, body] = vi.mocked(updateMembership).mock.calls[0]
+    expect(id).toBe("ms-1")
+    expect(body.autoRenew).toBe(sent)
   })
 })
 
