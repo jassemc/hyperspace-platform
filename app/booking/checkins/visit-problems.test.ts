@@ -11,11 +11,10 @@ describe("what a refused correction means", () => {
 })
 
 describe("what a refused change of person means", () => {
-  it("points at a credit the old visit may hold, for two people of one company", () => {
-    expect(CHANGE_PERSON_PROBLEMS.no_entitlement_or_credits).toBe(
-      "No plan and no half-day credit covers this visit. If both share a company’s credits, delete this visit first, which gives its credit back, then check the other person in. Or choose Visitor or Trial day.",
-    )
+  it("is a refused check-in, or a visit that is gone", () => {
+    expect(CHANGE_PERSON_PROBLEMS.no_entitlement_or_credits).toBe(CHECKIN_PROBLEMS.no_entitlement_or_credits)
     expect(CHANGE_PERSON_PROBLEMS.already_checked_in).toBe(CHECKIN_PROBLEMS.already_checked_in)
+    expect(CHANGE_PERSON_PROBLEMS.checkin_not_found).toBe(VISIT_PROBLEMS.checkin_not_found)
   })
 })
 

@@ -11,9 +11,10 @@ import { allowedTimes } from "@/components/pickers/day-time"
 import { TimePicker } from "@/components/pickers/time-picker"
 import type { ActionState } from "@/lib/action-state"
 import { formatDate } from "@/lib/format"
+import type { CorrectionTermsDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
-import { correctVisitAction, leavingTermsAction } from "./actions"
-import { leavingNote, type LeavingTerms } from "./leaving"
+import { correctionTermsAction, correctVisitAction } from "./actions"
+import { correctionNote } from "./leaving"
 import { changedTimes, VISIT_PROBLEMS } from "./visit-problems"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
@@ -34,7 +35,7 @@ export function CorrectTimesForm({ visit, timeZone, onClose }: Readonly<{ visit:
   const day = was.from.slice(0, 10)
   const [from, setFrom] = useState(was.from)
   const [to, setTo] = useState(was.to)
-  const [terms, setTerms] = useState<LeavingTerms | null>(null)
+  const [answer, setAnswer] = useState<{ asked: string; terms: CorrectionTermsDto | null } | null>(null)
   const { save, pending, error } = useFormSave<ActionState>({
     action: correctVisitAction,
     done: `The visit of ${visit.memberName} is corrected`,
@@ -43,24 +44,28 @@ export function CorrectTimesForm({ visit, timeZone, onClose }: Readonly<{ visit:
     onClose,
   })
 
-  useEffect(() => {
-    if (!visit.checkedOutAt) return
-    let cancelled = false
-    // Only for the note on credits; the form works without it.
-    leavingTermsAction(visit.id)
-      .then((answer) => !cancelled && setTerms(answer))
-      .catch((failure) => console.error("Failed to read what a visit costs", failure))
-    return () => {
-      cancelled = true
-    }
-  }, [visit.id, visit.checkedOutAt])
-
   const changed = changedTimes(was, { from, to })
   const wrong = visitProblem({ from, to }, now)
   const wrongEnd = wrong?.to ?? (to > now ? "This is in the future." : null)
-  // The note is about the arrival that is saved, so it goes once that is changed.
-  const note = terms && to && !changed.from && !wrongEnd ? leavingNote(terms, new Date(visitInstant(to, timeZone))) : null
   const missing = wrong?.from ?? wrongEnd ?? (Object.keys(changed).length === 0 ? "Change a time first." : null)
+  const checkedInAt = visitInstant(changed.from ?? "", timeZone)
+  const checkedOutAt = visitInstant(changed.to ?? "", timeZone)
+  const asked = missing ? null : `${checkedInAt} ${checkedOutAt}`
+
+  useEffect(() => {
+    if (!asked) return
+    let cancelled = false
+    // Only for the note on credits; the form works without it.
+    correctionTermsAction(visit.id, { ...(checkedInAt && { checkedInAt }), ...(checkedOutAt && { checkedOutAt }) })
+      .then((terms) => !cancelled && setAnswer({ asked, terms }))
+      .catch((failure) => console.error("Failed to read what corrected times cost", failure))
+    return () => {
+      cancelled = true
+    }
+  }, [visit.id, asked, checkedInAt, checkedOutAt])
+
+  // An answer about other times than the ones shown says nothing.
+  const note = answer?.terms && answer.asked === asked ? correctionNote(answer.terms) : null
 
   return (
     <FormDialog
@@ -72,8 +77,8 @@ export function CorrectTimesForm({ visit, timeZone, onClose }: Readonly<{ visit:
       aside={<SaveBlock label="Save the times" pending={pending} missing={missing} error={error} />}
     >
       <input type="hidden" name="id" value={visit.id} />
-      <input type="hidden" name="checkedInAt" value={visitInstant(changed.from ?? "", timeZone)} />
-      <input type="hidden" name="checkedOutAt" value={visitInstant(changed.to ?? "", timeZone)} />
+      <input type="hidden" name="checkedInAt" value={checkedInAt} />
+      <input type="hidden" name="checkedOutAt" value={checkedOutAt} />
       <div className="grid content-start gap-2">
         <p className="text-base font-medium">Arrived</p>
         <div className="flex items-center justify-between gap-3">
