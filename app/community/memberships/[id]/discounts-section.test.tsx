@@ -38,6 +38,14 @@ it("names the voucher a discount came from", () => {
   expect(html()).not.toContain("voucher")
 })
 
+it("shows the usual price of the plan or price that comes, not the one of today, beside its next bill", () => {
+  const planned = { planName: "Full Time", cycleNetHt: 138, priceOnly: false }
+  expect(html({ plannedChange: planned })).toContain("Usual price with Full Time")
+  expect(html({ plannedChange: planned })).toContain("138 TND HT")
+  expect(html({ plannedChange: planned })).not.toContain("370 TND HT")
+  expect(html({ plannedChange: { ...planned, priceOnly: true } })).toContain("Usual price from then")
+})
+
 it("says that no bill will come", () => {
   expect(html({ nextBill: null })).toContain("None will come")
   expect(html({ discounts: [] })).toContain("No discounts.")

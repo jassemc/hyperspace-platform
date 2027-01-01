@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { formatHt } from "@/lib/format"
 import type { MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
 import { AddDiscountDialog } from "../add-discount-dialog"
-import { cycleMonthsOf, dayWords, discountRows, discountsCanChange } from "../membership-value"
+import { cycleMonthsOf, dayWords, discountRows, discountsCanChange, usualPrice } from "../membership-value"
 import { RemoveDiscountAlert } from "../remove-discount-alert"
 import { useMembershipMutations } from "../use-membership-mutations"
 
@@ -18,6 +18,7 @@ export function DiscountsSection({ membership, today }: Readonly<{ membership: M
   const rows = discountRows(membership, today)
   const canChange = discountsCanChange(membership)
   const { nextBill } = membership
+  const usual = usualPrice(membership)
 
   return (
     <RecordSection
@@ -58,7 +59,7 @@ export function DiscountsSection({ membership, today }: Readonly<{ membership: M
             <Fact strong label={nextBill ? `Next bill, ${dayWords(nextBill.startsAt, today)}` : "Next bill"}>
               {nextBill ? formatHt(nextBill.totalHt) : "None will come"}
             </Fact>
-            <Fact label="Usual price">{formatHt(membership.cycle.totalHt)}</Fact>
+            <Fact label={usual.label}>{formatHt(usual.amountHt)}</Fact>
           </Facts>
         </div>
       )}

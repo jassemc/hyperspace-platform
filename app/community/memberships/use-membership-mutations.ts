@@ -28,6 +28,7 @@ export function cancelBlocker(m: MembershipDto): string | null {
 }
 export function renewBlocker(m: MembershipDto): string | null {
   if (m.cancelledAt) return "A cancelled membership cannot be renewed"
+  if (m.status === "ended") return "It has ended. Move its end date to renew it"
   return null
 }
 export function pauseBlocker(m: MembershipDto): string | null {
