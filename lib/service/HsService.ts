@@ -4124,7 +4124,7 @@ export interface BookingDto {
    */
   appliedDiscount?: QuoteDiscountDto | null;
   /**
-   * The voucher used on it. Null when none is, also once the booking is cancelled: it can be used again.
+   * The voucher used on it. Null when none is, also once the booking is cancelled or made free: it can be used again.
    * @example "K7PM-4XQ2"
    */
   voucherCode?: string | null;
@@ -4547,7 +4547,7 @@ export interface UpdateBookingDto {
   discountId?: string | null;
   /**
    * Staff only. Omitted, or the one it has = kept while it wins, also past its last day; null = taken off.
-   * Another, or a `discountId`, opens it again. PENDING: 422 `voucher_at_confirm`.
+   * Another, a `discountId`, or the booking made free opens it again. PENDING: 422 `voucher_at_confirm`.
    * @example "K7PM-4XQ2"
    */
   voucherCode?: string | null;
