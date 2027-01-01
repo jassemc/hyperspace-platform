@@ -132,7 +132,7 @@ describe("Now", () => {
   it("has the seats sold today and the bookings, whatever the period", async () => {
     const now = (await openSpaceTab())("Now")
     expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>7 of 9<\/dd>/)
-    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>100%<\/dd><dd[^>]*>of the hot desks</)
+    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>100%<\/dd><dd[^>]*>of the desks</)
     expect(now).toMatch(/Bookings<\/dt><dd[^>]*>42<\/dd>/)
     expect([...now.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(([, title]) => title)).toEqual(["Open space", "Bookings"])
     expect((await openSpaceTab(over))("Now")).toBe(now)
@@ -141,8 +141,8 @@ describe("Now", () => {
   it("says so when there are no hot desks", async () => {
     answer(getAnalyticsOpenSpace, openSpace({ seats: 0, seatsSoldToday: 0, peakShareThisMonth: null }))
     const now = (await openSpaceTab())("Now")
-    expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>–<\/dd><dd[^>]*>no hot desks yet</)
-    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>–<\/dd><dd[^>]*>no hot desks</)
+    expect(now).toMatch(/Seats sold today<\/dt><dd[^>]*>–<\/dd><dd[^>]*>no desks yet</)
+    expect(now).toMatch(/Fullest hour this month<\/dt><dd[^>]*>–<\/dd><dd[^>]*>no desks</)
   })
 
   it("keeps the figures that did load", async () => {
@@ -179,7 +179,7 @@ describe("open space by weekday and hour", () => {
     const markup = (await openSpaceTab())(GRID)
     expect(gridRows(markup)).toHaveLength(2)
     expect(markup).not.toContain("bg-chart-1")
-    expect(markup).toContain("There are no hot desks")
+    expect(markup).toContain("There are no desks")
     expect(markup).not.toContain("darker")
   })
 
@@ -262,7 +262,7 @@ describe("people in the space", () => {
   it("has a row for each month, and the check-ins of all of them", async () => {
     const markup = (await openSpaceTab())(PEOPLE)
     expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
-      "Month", "Check-ins", "Busiest day", "Most at once", "Share of the hot desks",
+      "Month", "Check-ins", "Busiest day", "Most at once", "Share of the desks",
     ])
     const [september, october] = cells(markup)
     expect(september).toEqual(["September 2026", "9", expect.stringMatching(/^Tue,? 8 Sept 2026$/), "6", "67%"])
@@ -273,7 +273,7 @@ describe("people in the space", () => {
   it("has a row for each finished day of a single month", async () => {
     const markup = (await openSpaceTab(readPeriod("2026-10", "2026-10", TODAY)))(PEOPLE)
     expect([...markup.matchAll(/<th .*?>([^<]*)<\/th>/g)].map(([, name]) => name)).toEqual([
-      "Day", "Check-ins", "Most at once", "Share of the hot desks",
+      "Day", "Check-ins", "Most at once", "Share of the desks",
     ])
     expect(cells(markup)).toHaveLength(14)
     expect(cells(markup)[13]).toEqual(["14 October 2026", "1,200", "12", "100%"])

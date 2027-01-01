@@ -91,6 +91,6 @@ export function allSeatsTaken({
   const reached =
     seats > 0
       ? `Reached ${seats === 1 ? "the 1 seat" : `all ${seats} seats`} on ${daysAtAllSeats} of the ${counted(openDaysCounted, "open day")} counted.`
-      : "There are no hot desks, so no hour can be full."
+      : "There are no desks, so no hour can be full."
   return busiestWeekday ? `${reached} Busiest: ${DAY_LABELS[busiestWeekday]}.` : reached
 }

@@ -1287,6 +1287,8 @@ export interface ResourcePlanDto {
   periodValue: number;
   status: PlanStatus;
   hidden: boolean;
+  /** It promises a desk of one's own, so a desk sold only by such plans is not a shared one. */
+  ownDesk: boolean;
 }
 
 export type ResourceAssignmentState = "current" | "upcoming" | "ended";
@@ -4053,6 +4055,8 @@ export interface SeatsDto {
   held: number;
   /** Plans on sale whose membership takes a desk without one being given. */
   dailyPlanIds: Array<string>;
+  /** Those of `dailyPlanIds` with no desk left that day, whatever other plans still have. */
+  soldOutPlanIds: Array<string>;
 }
 
 export interface BookingResourceDto {

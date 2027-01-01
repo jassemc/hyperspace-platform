@@ -162,7 +162,7 @@ export function RoomCard({
         opened={
           <>
             {description && <p className="whitespace-pre-wrap wrap-anywhere">{description}</p>}
-            {hidden && <p className="text-muted-foreground">Hidden from the website. Staff can still see and book it.</p>}
+            {hidden && <p className="text-muted-foreground">Hidden from the website. Staff still see it{resourceType?.canBook ? " and can book it" : ""}.</p>}
           </>
         }
         facts={
