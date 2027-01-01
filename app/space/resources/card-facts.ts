@@ -1,5 +1,5 @@
 import { assignmentState } from "@/components/assignments/assignment-state"
-import { cycleWords, lastDay, longDate } from "@/components/record/account"
+import { lastDay, longDate, periodWords } from "@/components/record/account"
 import { buildBoard, type Board } from "@/app/today/board"
 import { addDays } from "@/components/booking/calendar/types"
 import { formatPriceHt } from "@/lib/format"
@@ -97,17 +97,17 @@ export function deskHolderFact({ own, around }: { own: Held[]; around: Held[] },
   return { value: office.value, note: now ? `Has the whole office. ${office.note}` : `The whole office: ${office.note}` }
 }
 
-type PricedPlan = Pick<PlanDto, "id" | "name" | "priceHt" | "cycleMonths">
+type PricedPlan = Pick<PlanDto, "id" | "name" | "priceHt" | "cycleMonths" | "periodType" | "periodValue">
 
 /** What the plans of a room cost, the cheapest first. HT: before VAT. */
 export function planTiles(plans: PricedPlan[]): PriceTile[] {
   return plans
     .toSorted((a, b) => a.priceHt - b.priceHt)
-    .map(({ id, name, priceHt, cycleMonths }) => ({
+    .map(({ id, name, priceHt, ...period }) => ({
       id,
       label: name,
       price: `${formatPriceHt(priceHt)} HT`,
-      note: cycleMonths ? cycleWords(cycleMonths) : "One-off",
+      note: period.cycleMonths || period.periodValue ? periodWords(period) : "One-off",
     }))
 }
 

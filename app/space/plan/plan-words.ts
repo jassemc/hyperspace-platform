@@ -1,4 +1,5 @@
 import type { StatusTone } from "@/components/status-tag"
+import { lastsFor } from "@/components/record/account"
 import { formatHt } from "@/lib/format"
 import type { PlanDto } from "@/lib/service/HsService"
 
@@ -7,8 +8,12 @@ export function everyMonths(months: number): string {
   return months === 12 ? "Every year" : `Every ${months} months`
 }
 
-export const paid = ({ kind, cycleMonths }: Pick<PlanDto, "kind" | "cycleMonths">) =>
-  kind === "recurring" ? everyMonths(cycleMonths ?? 1) : "One time"
+/** How a plan is paid: "Every month", or "One time, for 2 months". */
+export function paid({ kind, cycleMonths, ...period }: Pick<PlanDto, "kind" | "cycleMonths" | "periodType" | "periodValue">): string {
+  if (kind === "recurring") return everyMonths(cycleMonths ?? 1)
+  const lasts = lastsFor(period)
+  return lasts ? `One time, ${lasts}` : "One time"
+}
 
 export const membershipCount = (count: number) => `${count} ${count === 1 ? "membership" : "memberships"}`
 

@@ -131,7 +131,7 @@ export const createColumns = ({
           <span>{formatPriceHt(value.totalHt)}</span>
           {plan?.kind && (
             <span className="text-xs text-muted-foreground">
-              {paid({ kind: plan.kind as PlanKind, cycleMonths: plan.cycleMonths })}
+              {paid({ ...row.original, kind: plan.kind as PlanKind, cycleMonths: plan.cycleMonths })}
             </span>
           )}
           {breakdown && (

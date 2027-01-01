@@ -1,5 +1,5 @@
 import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
-import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto } from "@/lib/service/HsService"
+import type { InvoiceDto, MembershipCreditBalancesDto, MembershipDto, PlanDto, PlanPeriodType } from "@/lib/service/HsService"
 import { dayKey, formatEnumLabel, formatTimeOfDay } from "@/lib/format"
 
 /** More credits than this are a bar instead of a hexagon each. */
@@ -162,3 +162,22 @@ export function cycleWords(months: number | null | undefined): string {
   if (!months) return "once"
   return months === 1 ? "a month" : `every ${months} months`
 }
+
+type Period = Pick<PlanDto, "cycleMonths" | "periodType" | "periodValue">
+
+const A_PERIOD: Record<PlanPeriodType, string> = { half_day: "half a day", day: "a day", week: "a week", month: "a month" }
+
+/** How long a plan sold once lasts: "for 2 months". Null when it has no fixed length. */
+export function lastsFor({ periodType, periodValue }: Omit<Period, "cycleMonths">): string | null {
+  if (!periodType || !periodValue) return null
+  return `for ${periodValue === 1 ? A_PERIOD[periodType] : `${periodValue} ${formatEnumLabel(periodType)}s`}`
+}
+
+/** What a price pays for, to follow it: "190 TND a month", "160 TND for 2 months". */
+export function periodWords(plan: Period): string {
+  return plan.cycleMonths ? cycleWords(plan.cycleMonths) : (lastsFor(plan) ?? cycleWords(null))
+}
+
+/** The same for a membership, on the terms it was sold on. */
+export const membershipPeriodWords = (membership: MembershipDto): string =>
+  periodWords({ ...membership, cycleMonths: membershipSnapshot(membership).plan?.cycleMonths })

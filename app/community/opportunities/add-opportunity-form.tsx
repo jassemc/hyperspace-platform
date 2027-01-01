@@ -13,7 +13,7 @@ import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { cycleWords } from "@/components/record/account"
+import { periodWords } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { formatPriceHt, formatSum } from "@/lib/format"
@@ -141,7 +141,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
               label="Plan they want"
               placeholder="Name of a plan"
               name="requestedPlanId"
-              options={plans.items?.map(({ id, name, priceHt, cycleMonths }) => ({ id, title: name, detail: `${formatPriceHt(priceHt)} ${cycleWords(cycleMonths)}` })) ?? null}
+              options={plans.items?.map((option) => ({ id: option.id, title: option.name, detail: `${formatPriceHt(option.priceHt)} ${periodWords(option)}` })) ?? null}
               failed={plans.failed}
               empty="No plan is on sale. Plans are added under Billing."
               value={plan}
@@ -275,7 +275,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
                   lines={[{ label: "Plan", amount: formatSum(planFee) }, ...extras.map(({ name, priceHt }) => ({ label: name, amount: formatSum(priceHt) }))]}
                   totalLabel="Worth"
                   total={`${formatSum(value)} HT`}
-                  note={details?.cycleMonths ? `The price is ${cycleWords(details.cycleMonths)}.` : undefined}
+                  note={details?.cycleMonths || details?.periodValue ? `The price is ${periodWords(details)}.` : undefined}
                 />
               ) : (
                 <SummaryPrice lines={[]} totalLabel="Worth" total={`${formatSum(opportunity?.expectedValue ?? value)} HT`} />
