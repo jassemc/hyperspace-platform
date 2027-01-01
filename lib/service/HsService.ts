@@ -4646,6 +4646,11 @@ export interface BringBackPreviewDto {
    * @example "K7PM-4XQ2"
    */
   voucherLost: string | null;
+  /**
+   * The document that billed it and was refunded, so its price is billed again.
+   * @example "HS-2027-0049"
+   */
+  refundedInvoice: string | null;
 }
 
 export interface BringBackBookingDto {

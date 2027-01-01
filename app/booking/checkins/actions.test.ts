@@ -38,12 +38,12 @@ describe("checkInAction", () => {
 
   it("checks nobody in when the person could not be added, also after somebody else was", async () => {
     vi.mocked(createMember).mockRejectedValue(new HttpError("Taken", 409, { type: "member_email_taken", detail: "Taken" }))
-    expect(await checkInAction({ added: { memberId: "other", typed: "x" } }, form(SAMI))).toMatchObject({ success: false, problemType: "member_email_taken", onRecord: false })
+    expect(await checkInAction({ added: { memberId: "other", person: { fullName: "Somebody", phone: "55 000 111" } } }, form(SAMI))).toMatchObject({ success: false, problemType: "member_email_taken", onRecord: false })
     expect(checkIn).not.toHaveBeenCalled()
   })
 
   it("goes by who is chosen now, not by somebody added before", async () => {
-    await checkInAction({ added: { memberId: "new-1", typed: "x" } }, form({ memberId: "m-2", force: "plan" }))
+    await checkInAction({ added: { memberId: "new-1", person: { fullName: "Somebody", phone: "55 000 111" } } }, form({ memberId: "m-2", force: "plan" }))
     expect(createMember).not.toHaveBeenCalled()
     expect(checkIn).toHaveBeenCalledWith(expect.objectContaining({ memberId: "m-2", force: undefined }))
   })

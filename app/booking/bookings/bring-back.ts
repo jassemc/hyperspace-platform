@@ -22,10 +22,15 @@ function outcome({ status, voucherLost, choice }: BringBackPreviewDto, { statusB
 
 /** What happens to a cancelled booking that is brought back, a sentence each. */
 export function bringBackText(preview: BringBackPreviewDto, booking: Cancelled, now: Date = new Date()): string[] {
+  const { refundedInvoice, choice } = preview
   const time = new Date(booking.endsAt) <= now ? "This time is already over." : new Date(booking.startsAt) <= now ? "This time has already started." : null
+  const billedAgain = refundedInvoice && choice.withoutCredits?.totalHt
+    ? `${refundedInvoice} was already refunded, so this is billed again${choice.newCredits > 0 ? ", unless credits pay for it" : ""}.`
+    : null
   return [
     outcome(preview, booking),
     ...(preview.voucherLost ? [`Voucher ${preview.voucherLost} can no longer be used, so the price is without it.`] : []),
+    ...(billedAgain ? [billedAgain] : []),
     ...(time ? [time] : []),
   ]
 }
