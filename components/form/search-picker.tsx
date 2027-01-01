@@ -31,6 +31,7 @@ export function SearchPicker({
   options,
   message,
   locked,
+  about,
   takeFocus = false,
 }: Readonly<{
   label: string
@@ -45,6 +46,8 @@ export function SearchPicker({
   message?: ReactNode
   /** Why the choice cannot be changed; set, it hides "Change". */
   locked?: string
+  /** Said above the list, which can be longer than the screen. */
+  about?: string
   /** It replaces something that had the focus. */
   takeFocus?: boolean
 }>) {
@@ -125,6 +128,7 @@ export function SearchPicker({
       <label htmlFor={id} className="text-lg font-bold">
         {label}
       </label>
+      {about && <p id={`${id}-about`} className="text-sm text-muted-foreground">{about}</p>}
       <div className="relative mt-2">
         <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -134,6 +138,7 @@ export function SearchPicker({
           aria-expanded={options.length > 0}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
+          aria-describedby={about ? `${id}-about` : undefined}
           aria-activedescendant={options.length > 0 ? `${id}-${current}` : undefined}
           autoComplete="off"
           placeholder={placeholder}

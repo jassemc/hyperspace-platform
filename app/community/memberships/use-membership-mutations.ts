@@ -35,9 +35,9 @@ export function pauseBlocker(m: MembershipDto): string | null {
   if (m.status !== "active") return "Only an active membership can be paused"
   return null
 }
-/** Resources are allocated against a running membership only. */
+/** One that has not started can already be given its room, from its first day. */
 export function assignBlocker(m: MembershipDto): string | null {
-  if (m.status !== "active") return "Only an active membership can be given a room"
+  if (m.status === "ended") return "An ended membership cannot be given a room"
   return null
 }
 export function resumeBlocker(m: MembershipDto): string | null {

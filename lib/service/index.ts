@@ -52,6 +52,7 @@ import type {
   CreatePlanRequestDto,
   CreateRefundDto,
   CreateResourceDto,
+  CreateResourceHoldDto,
   CreateResourceRateDto,
   CreateResourceTypeDto,
   CreateRoomBlockDto,
@@ -92,6 +93,7 @@ import type {
   ListPaymentsParams,
   ListPlanCategoriesParams,
   ListPlansParams,
+  ListResourceHoldsParams,
   ListResourceRatesParams,
   ListResourceTypesParams,
   ListResourcesParams,
@@ -137,6 +139,7 @@ import type {
   UpdatePlanCategoryDto,
   UpdatePlanDto,
   UpdateResourceDto,
+  UpdateResourceHoldDto,
   UpdateResourceRateDto,
   UpdateResourceTypeDto,
   UpdateRoomBlockDto,
@@ -608,6 +611,22 @@ export async function relocateAssignment(id: string, data: RelocateAssignmentDto
 
 export async function deleteAssignment(id: string, params?: RequestParams) {
   return hsService.api.deleteAssignment(id, params);
+}
+
+export async function getListResourceHolds(query: ListResourceHoldsParams, params?: RequestParams) {
+  return hsService.api.listResourceHolds(query, params);
+}
+
+export async function createResourceHold(data: CreateResourceHoldDto, params?: RequestParams) {
+  return hsService.api.createResourceHold(data, params);
+}
+
+export async function updateResourceHold(id: string, data: UpdateResourceHoldDto, params?: RequestParams) {
+  return hsService.api.updateResourceHold(id, data, params);
+}
+
+export async function deleteResourceHold(id: string, params?: RequestParams) {
+  return hsService.api.deleteResourceHold(id, params);
 }
 
 export async function checkIn(data: CreateCheckinDto, params?: RequestParams) {

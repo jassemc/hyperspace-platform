@@ -1341,6 +1341,29 @@ export interface ResourceAssignmentDto {
   membership: ResourceHolderDto;
 }
 
+export interface ResourceHeldDto {
+  /** @format uuid */
+  id: string;
+  /**
+   * The resource itself, or its parent when the whole parent is taken.
+   * @format uuid
+   */
+  resourceId: string;
+  /**
+   * @format date
+   * @example "2027-01-11"
+   */
+  startsAt: string;
+  /**
+   * The first day without it; null = no end known.
+   * @format date
+   * @example "2027-01-14"
+   */
+  endsAt: string | null;
+  /** @example "Event partner" */
+  reason: string;
+}
+
 export type BookingStatus = "pending" | "confirmed" | "cancelled" | "no_show";
 
 export interface ResourceTodayBookingDto {
@@ -1540,6 +1563,8 @@ export interface ResourceDto {
    * ended. Reads by staff and admins only: left out for everyone else.
    */
   assignments?: Array<ResourceAssignmentDto>;
+  /** When staff marked it as taken, now and next, by start. Left out like `assignments`. */
+  holds?: Array<ResourceHeldDto>;
   /**
    * Today's hours and bookings, for what is booked by time and in use. It names
    * customers, so like `assignments` it is left out for everyone but staff.
@@ -3757,6 +3782,82 @@ export interface RelocateAssignmentDto {
   effectiveDate: string;
 }
 
+export interface ResourceHoldDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @format uuid */
+  resourceId: string;
+  /**
+   * @format date
+   * @example "2027-01-11"
+   */
+  startsAt: string;
+  /**
+   * The first free day; null = no end known.
+   * @format date
+   * @example "2027-01-14"
+   */
+  endsAt: string | null;
+  /** @example "Event partner" */
+  reason: string;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CreateResourceHoldDto {
+  /** @format uuid */
+  resourceId: string;
+  /**
+   * @format date
+   * @example "2027-01-11"
+   */
+  startsAt: string;
+  /**
+   * The first free day; left out or null = no end known.
+   * @format date
+   * @example "2027-01-14"
+   */
+  endsAt?: string | null;
+  /**
+   * @maxLength 200
+   * @example "Event partner"
+   */
+  reason: string;
+}
+
+export interface UpdateResourceHoldDto {
+  /**
+   * @format date
+   * @example "2027-01-11"
+   */
+  startsAt?: string;
+  /**
+   * The first free day; left out or null = no end known.
+   * @format date
+   * @example "2027-01-14"
+   */
+  endsAt?: string | null;
+  /**
+   * @maxLength 200
+   * @example "Event partner"
+   */
+  reason?: string;
+}
+
 export type CheckinMethod = "qr" | "manual";
 
 export type EntitlementUsed = "access_24_7" | "access_business_hours" | "half_day_credit" | "visitor" | "trial";
@@ -3921,7 +4022,7 @@ export interface OccupancyBucketDto {
    */
   concurrent: number;
   /**
-   * Hot-desk capacity of the location at query time.
+   * Desks of the location at query time.
    * @example 20
    */
   capacity: number;
@@ -3946,10 +4047,12 @@ export interface SeatsDto {
    */
   present: number;
   /**
-   * Memberships with daily access and no desk or room of their own, on that day.
+   * Desks taken on that day: given to a membership, or sold with daily access or a day pass.
    * @example 5
    */
   held: number;
+  /** Plans on sale whose membership takes a desk without one being given. */
+  dailyPlanIds: Array<string>;
 }
 
 export interface BookingResourceDto {
@@ -4859,6 +4962,13 @@ export interface OpportunityResourceDto {
   name: string;
 }
 
+export interface OpportunityResourceTypeDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Hot Desk" */
+  name: string;
+}
+
 export interface RequestedExtraDto {
   /** @format uuid */
   extraId: string;
@@ -4929,6 +5039,14 @@ export interface OpportunityDto {
    */
   requestedResourceId?: string | null;
   requestedResource?: OpportunityResourceDto | null;
+  /** The type of space a website visitor asked for, when any desk of it will do. */
+  requestedResourceType: OpportunityResourceTypeDto | null;
+  /**
+   * Until when the website keeps the space asked for, unless the opportunity closes before.
+   * Null when nothing is kept.
+   * @format date-time
+   */
+  heldUntil: string | null;
   /** Paid add-ons selected with the requested plan. */
   requestedExtras: Array<RequestedExtraDto>;
   /**
@@ -6771,8 +6889,19 @@ export interface PublicResourceDto {
   /** @example 8 */
   capacity: number;
   /**
-   * Pool/parent cards (e.g. the open space): live unit counts over the
-   * direct child seats. Null for unit cards.
+   * True for the one item that stands for all desks of a location and type: it is named
+   * after the type, and its `id` is that of one desk, to send with a request.
+   * @example true
+   */
+  pooled: boolean;
+  /**
+   * Free, but kept for a visitor whose request staff have not answered yet.
+   * @example false
+   */
+  reserved: boolean;
+  /**
+   * Free desks of a `pooled` item, else free rooms directly inside the space.
+   * Null for a space with nothing inside.
    * @example 5
    */
   availableUnitsCount?: number | null;
@@ -7732,6 +7861,11 @@ export interface ListAssignmentsParams {
   activeOn?: string;
   /** The search term to filter results. */
   q?: string;
+}
+
+export interface ListResourceHoldsParams {
+  /** @format uuid */
+  resourceId: string;
 }
 
 export interface ListCheckinsParams {
@@ -9411,6 +9545,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -9550,6 +9685,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12101,6 +12237,109 @@ export namespace Api {
   }
 
   /**
+   * @description Staff-only. Those that are over are left out.
+   * @tags Resource holds
+   * @name ListResourceHolds
+   * @summary Days a desk or office is marked as taken, earliest first
+   * @request GET:/api/v1/resource-holds
+   * @secure
+   * @response `200` `Array<ResourceHoldDto>`
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<ResourceHoldDto>`
+   */
+  export namespace ListResourceHolds {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      resourceId: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = Array<ResourceHoldDto>;
+  }
+
+  /**
+   * @description Staff-only. It counts like a room given to a membership, on the website too, which never gets the reason. `endsAt` is the first free day; without one it stays taken until it is changed or deleted.
+   * @tags Resource holds
+   * @name CreateResourceHold
+   * @summary Mark a desk or office as taken, without a membership
+   * @request POST:/api/v1/resource-holds
+   * @secure
+   * @response `201` `(ResourceHoldDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceHoldDto`
+   */
+  export namespace CreateResourceHold {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateResourceHoldDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceHoldDto;
+  }
+
+  /**
+   * @description Setting `endsAt` to today frees the room today.
+   * @tags Resource holds
+   * @name UpdateResourceHold
+   * @summary Change the days or the reason of a resource hold
+   * @request PATCH:/api/v1/resource-holds/{id}
+   * @secure
+   * @response `200` `(ResourceHoldDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceHoldDto`
+   */
+  export namespace UpdateResourceHold {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = UpdateResourceHoldDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceHoldDto;
+  }
+
+  /**
+   * No description
+   * @tags Resource holds
+   * @name DeleteResourceHold
+   * @summary Remove a resource hold, as if it had never been there
+   * @request DELETE:/api/v1/resource-holds/{id}
+   * @secure
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteResourceHold {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = any;
+  }
+
+  /**
    * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial` and set `checkedInAt`/`checkedOutAt` to record a past visit (authorization is evaluated at `checkedInAt`). Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
    * @tags Attendance
    * @name CheckIn
@@ -14422,7 +14661,7 @@ export namespace Api {
   }
 
   /**
-   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
+   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Desks of one location and type come as one `pooled` item with how many are free and how many there are; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, desks while one is free, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
    * @tags Public (website)
    * @name PublicListResources
    * @summary Space catalog for the website
@@ -15997,6 +16236,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -16115,6 +16355,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -18414,6 +18655,114 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Staff-only. Those that are over are left out.
+     *
+     * @tags Resource holds
+     * @name ListResourceHolds
+     * @summary Days a desk or office is marked as taken, earliest first
+     * @request GET:/api/v1/resource-holds
+     * @secure
+     * @response `200` `Array<ResourceHoldDto>`
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<ResourceHoldDto>`
+     */
+    listResourceHolds: (query: ListResourceHoldsParams, params: RequestParams = {}) =>
+      this.http.request<Array<ResourceHoldDto>, ResponseErrorDto | Array<ResourceHoldDto>>({
+        path: `/api/v1/resource-holds`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff-only. It counts like a room given to a membership, on the website too, which never gets the reason. `endsAt` is the first free day; without one it stays taken until it is changed or deleted.
+     *
+     * @tags Resource holds
+     * @name CreateResourceHold
+     * @summary Mark a desk or office as taken, without a membership
+     * @request POST:/api/v1/resource-holds
+     * @secure
+     * @response `201` `(ResourceHoldDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceHoldDto`
+     */
+    createResourceHold: (data: CreateResourceHoldDto, params: RequestParams = {}) =>
+      this.http.request<ResourceHoldDto, ResponseErrorDto | ResourceHoldDto>({
+        path: `/api/v1/resource-holds`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Setting `endsAt` to today frees the room today.
+     *
+     * @tags Resource holds
+     * @name UpdateResourceHold
+     * @summary Change the days or the reason of a resource hold
+     * @request PATCH:/api/v1/resource-holds/{id}
+     * @secure
+     * @response `200` `(ResourceHoldDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceHoldDto`
+     */
+    updateResourceHold: (id: string, data: UpdateResourceHoldDto, params: RequestParams = {}) =>
+      this.http.request<ResourceHoldDto, ResponseErrorDto | ResourceHoldDto>({
+        path: `/api/v1/resource-holds/${id}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource holds
+     * @name DeleteResourceHold
+     * @summary Remove a resource hold, as if it had never been there
+     * @request DELETE:/api/v1/resource-holds/{id}
+     * @secure
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteResourceHold: (id: string, params: RequestParams = {}) =>
+      this.http.request<any, ResponseErrorDto | void>({
+        path: `/api/v1/resource-holds/${id}`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
      * @description QR flow: the static QR at the door opens the portal page, which calls this endpoint with the member’s own token (method=qr; memberId omitted). Staff check any member in (method=manual) and may force `visitor`/`trial` and set `checkedInAt`/`checkedOutAt` to record a past visit (authorization is evaluated at `checkedInAt`). Authorization walks §6.2 in order: 24/7 entitlement → business-hours entitlement → half-day credit (consumed FIFO, atomic with the check-in; a same-half-day return consumes nothing) → forced → precise denial.
      *
      * @tags Attendance
@@ -20355,7 +20704,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans), pool parents carry live seat counts; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a pool when one unit is, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
+     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Desks of one location and type come as one `pooled` item with how many are free and how many there are; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, desks while one is free, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
      *
      * @tags Public (website)
      * @name PublicListResources

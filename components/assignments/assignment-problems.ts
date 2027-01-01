@@ -1,6 +1,7 @@
 /** Why the API refuses to give, move or free a room, by its name for it. */
 export const ASSIGNMENT_PROBLEMS = {
   assignment_overlap: "Someone else has this room in that time. Choose other days or another room.",
+  resource_held: "This room is marked as taken in that time. Choose other days or another room, or free it first.",
   assignment_end_before_start: "The day it is free again must be after the first day.",
   assignment_end_after_planned: "They have it until an earlier day already. Reload the page to see it.",
   assignment_effective_date_invalid: "The move must be on a day they have the room.",

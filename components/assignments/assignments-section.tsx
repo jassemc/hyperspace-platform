@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Notice } from "@/components/form/notice"
 import { Nothing, RecordRows, RecordSection } from "@/components/record/record-section"
 import { allPages } from "@/lib/all-pages"
 import { getListAssignments, getListResources } from "@/lib/service"
@@ -12,6 +13,7 @@ import { AssignmentActionButtons } from "./assignment-actions-buttons"
 import { AssignmentFormDialog } from "./assignment-form-dialog"
 import { AssignmentDates, AssignmentStateBadge } from "./assignment-parts"
 import { assignmentState } from "./assignment-state"
+import { roomMissing } from "./room-missing"
 
 /** The rooms and desks one membership has, with moving and giving back on each. */
 export function AssignmentsSection({
@@ -49,6 +51,7 @@ export function AssignmentsSection({
   }, [membershipId, version])
 
   const today = businessToday()
+  const missing = loaded && loaded !== "failed" ? roomMissing(membership, loaded.rooms, loaded.assignments, today) : null
 
   return (
     <>
@@ -66,12 +69,13 @@ export function AssignmentsSection({
           </Button>
         }
       >
+        {missing && <Notice>This plan comes with a {missing} of their own. None is given yet.</Notice>}
         {loaded === null ? (
           <Skeleton className="h-10 w-full" />
         ) : loaded === "failed" ? (
           <p className="py-2 text-destructive">This could not be loaded. Reload to try again.</p>
         ) : loaded.assignments.length === 0 ? (
-          <Nothing>No room or desk of their own.</Nothing>
+          !missing && <Nothing>No room or desk of their own.</Nothing>
         ) : (
           <RecordRows>
           {loaded.assignments.map((assignment) => {

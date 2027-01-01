@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { OpportunityDto } from "@/lib/service/HsService"
-import { RequestedAs, Wants } from "./opportunity-parts"
+import { keptUntil, RequestedAs, Wants } from "./opportunity-parts"
 import { formatRequestedDates } from "./requested-dates"
 
 const render = (part: "member" | "requested", opportunity: Partial<OpportunityDto>) => {
@@ -72,6 +72,27 @@ describe("Wants", () => {
 
   it("falls back to the interest when nothing was asked for", () => {
     expect(render("requested", { interest: "private_office", booking: null })).toContain("Private office")
+  })
+})
+
+describe("a request for any desk of a kind", () => {
+  const asked = { interest: "coworking", requestedResourceType: { id: "t", name: "Hot Desk" } } as Partial<OpportunityDto>
+  const heldUntil = "2027-01-04T14:30:00.000Z"
+  const before = new Date("2027-01-01T10:00:00Z")
+
+  it("says what kind was asked for, until staff choose the desk", () => {
+    expect(render("requested", asked)).toContain("Asked for: Hot Desk")
+    expect(render("requested", { ...asked, requestedResource: { id: "r", name: "Seat 3" } })).not.toContain("Asked for")
+  })
+
+  it("says until when the website keeps it", () => {
+    expect(keptUntil({ heldUntil, closedAt: null }, before)).toBe("Kept for them on the website until 4 January, 15:30")
+  })
+
+  it("says nothing once that is over, or the opportunity is closed", () => {
+    expect(keptUntil({ heldUntil, closedAt: null }, new Date(heldUntil))).toBeNull()
+    expect(keptUntil({ heldUntil, closedAt: "2027-01-01T09:00:00Z" }, before)).toBeNull()
+    expect(keptUntil({ heldUntil: null, closedAt: null }, before)).toBeNull()
   })
 })
 

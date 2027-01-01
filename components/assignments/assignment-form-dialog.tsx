@@ -11,14 +11,16 @@ import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { longDate } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
+import { allPages } from "@/lib/all-pages"
 import { businessToday, nextDay } from "@/lib/format"
 import { getListMemberships } from "@/lib/service"
 import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { createAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 import { loadRoomsToGive } from "./load-rooms"
-import { endWithin, ownHolder, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
+import { endWithin, firstDayFor, planNote, roomChoice, stillFree, takenIn } from "./room-choice"
 
 /** Where the form was opened from: that side is fixed, the other one is chosen. */
 export type AssignmentAnchor =
@@ -33,7 +35,10 @@ interface AssignmentFormDialogProps {
   onCreated?: () => void
 }
 
-const loadMemberships = () => getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active" })
+/** All that have not ended: a desk can be given before the first day. */
+const loadMemberships = async () => ({
+  results: (await allPages<MembershipDto>((page) => getListMemberships({ ...page, sort: "ASC" }))).filter(({ status }) => status !== "ended"),
+})
 
 export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>) {
   return props.open ? <AssignmentForm {...props} /> : null
@@ -45,7 +50,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
   const rooms = useList<ResourceDto>(forMembership ? loadRoomsToGive : null)
   const memberships = useList<MembershipDto>(forMembership ? null : loadMemberships)
   const [picked, setPicked] = useState<PickerOption | null>(null)
-  const [startsAt, setStartsAt] = useState(() => businessToday())
+  const [startsAt, setStartsAt] = useState(() => (forMembership ? firstDayFor(anchor.membership, businessToday()) : businessToday()))
   const [endsAt, setEndsAt] = useState("")
   const { save, pending, error, state } = useFormSave<ActionState>({
     action: createAssignmentAction,
@@ -66,10 +71,14 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
     : null
   const chosen = forMembership ? stillFree(roomOptions, picked) : picked
   const room = forMembership ? rooms.items?.find(({ id }) => id === chosen?.id) : anchor.resource
-  const holder = !forMembership && startsAt ? ownHolder(anchor.resource, days) : null
+  const taken = !forMembership && startsAt ? takenIn(anchor.resource, days, membership?.id ?? null, today) : null
   const notIncluded = room && membership && planNote(room, membership)
   const membershipOptions =
-    memberships.items?.map(({ id, name, member, company }) => ({ id, title: member?.fullName ?? company?.name ?? name, detail: name })) ?? null
+    memberships.items?.map(({ id, name, member, company, startsAt: first }) => ({
+      id,
+      title: member?.fullName ?? company?.name ?? name,
+      detail: first.slice(0, 10) > today ? `${name}, starts ${longDate(first, today)}` : name,
+    })) ?? null
 
   return (
     <FormDialog
@@ -110,13 +119,17 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
             name="membershipId"
             options={membershipOptions}
             failed={memberships.failed}
-            empty="There is no active membership."
+            empty="There is no membership to give it to."
             value={chosen}
-            onChange={setPicked}
+            onChange={(next) => {
+              setPicked(next)
+              const theirs = memberships.items?.find(({ id }) => id === next?.id)
+              if (theirs && startsAt) setStartsAt(firstDayFor(theirs, startsAt))
+            }}
           />
         </>
       )}
-      {holder && <Notice>{takenNote(holder, membership?.id ?? null, today)}. Choose other days.</Notice>}
+      {taken && <Notice>{taken}. Choose other days.</Notice>}
       {chosen?.note && <Notice>{chosen.note}</Notice>}
       {notIncluded && <Notice>{notIncluded}</Notice>}
       <div className="grid gap-5 sm:grid-cols-2">

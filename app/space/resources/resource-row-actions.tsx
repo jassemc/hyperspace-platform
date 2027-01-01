@@ -11,11 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Archive, ArchiveRestore, Armchair, Ban, CalendarPlus, Edit, Loader2, MoreHorizontal } from "lucide-react"
+import { Archive, ArchiveRestore, Armchair, Ban, CalendarPlus, Edit, Loader2, MoreHorizontal, UserLock } from "lucide-react"
 import type { ResourceDto } from "@/lib/service/HsService"
 import { AssignmentFormDialog } from "@/components/assignments/assignment-form-dialog"
 import { ArchiveResourceAlert } from "./archive-resource-alert"
 import { setResourceActiveAction } from "./actions"
+import { HoldForm } from "./hold-form"
+import { canBeGiven } from "./holds"
 import { BlockForm } from "./room-blocks"
 
 interface ResourceRowActionsProps {
@@ -63,6 +65,7 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
   const { pending, archive, restore } = useResourceArchive(resource)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [holdOpen, setHoldOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
   // Only what is booked by time can be blocked, on the clock of its location.
   const timeZone = resource.active && resource.resourceType?.canBook ? resource.today?.timezone : undefined
@@ -90,11 +93,17 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
             </DropdownMenuItem>
           )}
           {/* Rooms booked by the hour are never one customer's own. */}
-          {resource.active && resource.resourceType?.canAssign && (
-            <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
-              <Armchair />
-              Give to a membership
-            </DropdownMenuItem>
+          {canBeGiven(resource) && (
+            <>
+              <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
+                <Armchair />
+                Give to a membership
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setHoldOpen(true)}>
+                <UserLock />
+                Mark as taken
+              </DropdownMenuItem>
+            </>
           )}
           {timeZone && (
             <DropdownMenuItem onSelect={() => setBlockOpen(true)}>
@@ -130,6 +139,8 @@ export function ResourceRowActions({ resource, canManage, onBook, onEdit, busy =
       />
 
       {blockOpen && timeZone && <BlockForm room={resource} timeZone={timeZone} onClose={() => setBlockOpen(false)} />}
+
+      {holdOpen && <HoldForm room={resource} onClose={() => setHoldOpen(false)} />}
 
       {assignOpen && (
         <AssignmentFormDialog anchor={{ kind: "resource", resource }} open={assignOpen} onOpenChange={setAssignOpen} />

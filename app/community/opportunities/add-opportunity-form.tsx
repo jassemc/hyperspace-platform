@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { loadRoomsToGive } from "@/components/assignments/load-rooms"
+import { givenWith, roomChoice } from "@/components/assignments/room-choice"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
@@ -9,6 +11,7 @@ import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
+import { Notice } from "@/components/form/notice"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -16,8 +19,8 @@ import { useList } from "@/components/form/use-list"
 import { periodWords } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { formatPriceHt, formatSum } from "@/lib/format"
-import { getListPlans, getListResources } from "@/lib/service"
+import { businessToday, formatPriceHt, formatSum } from "@/lib/format"
+import { getListPlans } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
 import { formReasonGap } from "./lost-reason"
@@ -37,7 +40,6 @@ interface AddOpportunityFormProps {
 }
 
 const loadPlans = () => getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
-const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
 
 export function AddOpportunityForm(props: Readonly<AddOpportunityFormProps>) {
   return props.isOpen ? <OpportunityForm {...props} /> : null
@@ -59,7 +61,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const [start, setStart] = useState(opportunity?.requestedDate ?? "")
   const [end, setEnd] = useState(opportunity?.requestedEndDate ?? "")
   const plans = useList<PlanDto>(loadPlans)
-  const rooms = useList<ResourceDto>(loadRooms)
+  const rooms = useList<ResourceDto>(loadRoomsToGive)
   const { save, pending, error } = useFormSave<ActionState>({
     action: opportunity ? updateOpportunityAction : createOpportunityAction,
     done: opportunity ? "Opportunity saved" : "Opportunity added",
@@ -84,12 +86,15 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
     extras.some(({ extraId }) => !asked.some((other) => other.extraId === extraId))
 
   const ownRoom = opportunity?.requestedResource
-  const keptRooms = (rooms.items ?? []).filter(({ id, active, resourceType }) => id === ownRoom?.id || (active && resourceType?.canAssign))
+  const keptRooms = (rooms.items ?? []).filter(({ id, active }) => id === ownRoom?.id || active)
+  const wishedDays = givenWith(details, start, end)
   // The one they have now stays on offer when the list does not have it.
   const roomOptions: PickerOption[] = [
     ...(ownRoom && !keptRooms.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
-    ...keptRooms.map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })),
+    // Only said, never refused: it is a wish, and the room can be free by then.
+    ...keptRooms.map((room) => ({ ...roomChoice(room, wishedDays, null, businessToday()), disabled: false })),
   ]
+  const wishedRoom = roomOptions.find(({ id }) => id === roomId) ?? null
   const longDate = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
   const tabs: FormTab[] = [
@@ -206,10 +211,11 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
             options={rooms.items && roomOptions}
             failed={rooms.failed}
             empty="No room or desk can be given to a membership yet. Add them under Space."
-            value={roomOptions.find(({ id }) => id === roomId) ?? null}
+            value={wishedRoom}
             onChange={(next) => setRoomId(next?.id ?? "")}
-            hint="They get it when this becomes a membership."
+            hint={wishedRoom?.note ? undefined : "They get it when this becomes a membership."}
           />
+          {wishedRoom?.note && <Notice>{`${wishedRoom.note}. ${keptRooms.find(({ id }) => id === roomId)?.active ? "They only get it if it is free when this becomes a membership." : "Choose another one."}`}</Notice>}
         </>
       ),
     },

@@ -1,4 +1,5 @@
 import { assignmentState } from "@/components/assignments/assignment-state"
+import { isDesk } from "@/components/assignments/room-missing"
 import { lastDay, longDate, periodWords } from "@/components/record/account"
 import { buildBoard, type Board } from "@/app/today/board"
 import { addDays } from "@/components/booking/calendar/types"
@@ -43,13 +44,25 @@ export function roomDay({ id, name, today }: Pick<ResourceDto, "id" | "name" | "
   return { ...board, blocks: rooms[0].blocks, closures: rooms[0].closures, open }
 }
 
-/** Who has the room or the office around it. Null when nobody has, now or later: its status says so already. */
-export function roomHolder({ id, assignments = [] }: Pick<ResourceDto, "id" | "assignments">, today: string): Fact | null {
-  const held = assignments.map((one) => ({ ...one, customer: customerOf(one.membership) }))
+/** Who has the room or the office around it, with or without a membership. Null when nobody has, now or later: its status says so already. */
+export function roomHolder({ id, assignments = [], holds = [] }: Pick<ResourceDto, "id" | "assignments" | "holds">, today: string): Fact | null {
+  const held = [
+    ...assignments.map(({ resourceId, startsAt, endsAt, membership }) => ({ resourceId, startsAt, endsAt, customer: customerOf(membership) })),
+    ...holds.map(({ resourceId, startsAt, endsAt, reason }) => ({ resourceId, startsAt, endsAt, customer: `Taken: ${reason}` })),
+  ]
   return deskHolderFact(
     { own: held.filter(({ resourceId }) => resourceId === id), around: held.filter(({ resourceId }) => resourceId !== id) },
     today,
   )
+}
+
+/** What to say of a room nobody has. People without a desk of their own sit at any of the desks. */
+export function nobodyFact({ active, status, ...room }: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds">): Fact {
+  const note = isDesk(room)
+    ? { available: "Shared with everybody", occupied: "The open space is full" }
+    : // A desk inside an office is under no plan: it goes with the office.
+      { available: "Free to give", occupied: room.targetPlanIds.length > 0 ? "Sold, but not given yet" : null }
+  return { value: "Nobody", note: active && (status === "available" || status === "occupied") ? note[status] : null }
 }
 
 /** The plans it comes with that are still sold. */
