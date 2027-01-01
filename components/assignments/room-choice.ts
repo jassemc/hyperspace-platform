@@ -2,7 +2,7 @@ import { customerOf } from "@/app/space/resources/card-facts"
 import { addDays } from "@/components/booking/calendar/types"
 import type { PickerOption } from "@/components/form/search-picker"
 import { lastDay, longDate } from "@/components/record/account"
-import type { MembershipDto, ResourceAssignmentDto, ResourceDto } from "@/lib/service/HsService"
+import type { MembershipDto, ResourceAssignmentDto, ResourceDto, ResourceHeldDto } from "@/lib/service/HsService"
 import { holderDuring } from "./assignment-state"
 
 /** `startsAt` is empty while the day is not chosen; `endsAt` is the first day without the room. */
@@ -18,25 +18,44 @@ export function endWithin(membershipEnd: string | null | undefined, endsAt: stri
   return endsAt && endsAt < free ? endsAt : free
 }
 
-export function takenNote({ membership, startsAt, endsAt }: ResourceAssignmentDto, membershipId: string | null, today: string): string {
-  const who = membership.id === membershipId ? "They have it already" : `Taken by ${customerOf(membership)}`
+type Held = { startsAt: string; endsAt?: string | null }
+
+/** " from 1 February until 9 March", or ", no end date". */
+function heldWords({ startsAt, endsAt }: Held, today: string): string {
   const from = startsAt.slice(0, 10) > today ? ` from ${longDate(startsAt, today)}` : ""
-  return `${who}${from}${endsAt ? ` until ${longDate(lastDay(endsAt), today)}` : ", no end date"}`
+  return `${from}${endsAt ? ` until ${longDate(lastDay(endsAt), today)}` : ", no end date"}`
 }
 
-/** Who has the room itself on those days, which the API refuses to give twice. */
-export const ownHolder = ({ id, assignments }: Pick<ResourceDto, "id" | "assignments">, { startsAt, endsAt }: GivenDays) =>
-  holderDuring((assignments ?? []).filter(({ resourceId }) => resourceId === id), startsAt, endsAt)
+export function takenNote({ membership, ...days }: ResourceAssignmentDto, membershipId: string | null, today: string): string {
+  const who = membership.id === membershipId ? "They have it already" : `Taken by ${customerOf(membership)}`
+  return `${who}${heldWords(days, today)}`
+}
+
+/** Why the room cannot be given on those days, in words, or null. Only what the API refuses: the room itself, not the one around it. */
+export function takenIn(
+  { id, assignments = [], holds = [] }: Pick<ResourceDto, "id" | "assignments" | "holds">,
+  days: GivenDays,
+  membershipId: string | null,
+  today: string,
+): string | null {
+  return noteOf(assignments.filter(({ resourceId }) => resourceId === id), holds.filter(({ resourceId }) => resourceId === id), days, membershipId, today)
+}
+
+function noteOf(assignments: ResourceAssignmentDto[], holds: ResourceHeldDto[], { startsAt, endsAt }: GivenDays, membershipId: string | null, today: string) {
+  const holder = holderDuring(assignments, startsAt, endsAt)
+  if (holder) return takenNote(holder, membershipId, today)
+  const hold = holderDuring(holds, startsAt, endsAt)
+  return hold && `Marked as taken (${hold.reason})${heldWords(hold, today)}`
+}
 
 /** A room in the list, marked when it is taken on those days. */
 export function roomChoice(room: ResourceDto, days: GivenDays, membershipId: string | null, today: string): PickerOption {
   const option = { id: room.id, title: room.name, detail: room.resourceType?.name ?? "" }
-  const own = ownHolder(room, days)
-  if (own) return { ...option, note: takenNote(own, membershipId, today), disabled: Boolean(days.startsAt) }
-  const around = holderDuring((room.assignments ?? []).filter(({ resourceId }) => resourceId !== room.id), days.startsAt, days.endsAt)
-  if (!around) return option
-  const note = takenNote(around, membershipId, today)
-  return { ...option, note: `The room around it: ${note.charAt(0).toLowerCase()}${note.slice(1)}` }
+  const own = takenIn(room, days, membershipId, today)
+  if (own) return { ...option, note: own, disabled: Boolean(days.startsAt) }
+  const { assignments = [], holds = [] } = room
+  const around = noteOf(assignments.filter(({ resourceId }) => resourceId !== room.id), holds.filter(({ resourceId }) => resourceId !== room.id), days, membershipId, today)
+  return around ? { ...option, note: `The room around it: ${around.charAt(0).toLowerCase()}${around.slice(1)}` } : option
 }
 
 /** What was picked, unless other days made it taken. */

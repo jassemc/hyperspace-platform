@@ -39,6 +39,7 @@ interface ConvertLeadFormProps {
 
 const PROBLEMS = {
   assignment_overlap: "Someone else has this room from that day. Choose another room, or give one later.",
+  resource_held: "This room is marked as taken from that day. Choose another room, or give one later.",
 }
 
 /** Mount it only while open: it starts from the opportunity once. */

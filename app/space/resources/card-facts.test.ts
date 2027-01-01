@@ -200,6 +200,23 @@ describe("roomHolder", () => {
   })
 })
 
+describe("roomHolder of a room marked as taken", () => {
+  const hold = (startsAt: string, endsAt: string | null, resourceId = "desk") => ({ id: "h", resourceId, startsAt, endsAt, reason: "JCI partner" })
+
+  it("says for whom, and until when", () => {
+    expect(roomHolder({ id: "desk", holds: [hold("2026-12-01", "2027-01-13")] }, TODAY)).toEqual({ value: "Taken: JCI partner", note: "Until 12 January 2027" })
+    expect(roomHolder({ id: "desk", holds: [hold(TODAY, null)] }, TODAY)).toEqual({ value: "Taken: JCI partner", note: "No end date" })
+  })
+
+  it("says from when it will be", () => {
+    expect(roomHolder({ id: "desk", holds: [hold("2027-01-03", null)] }, TODAY)).toEqual({ value: "Nobody now", note: "Taken: JCI partner from 3 January 2027" })
+  })
+
+  it("says that the office around it is taken", () => {
+    expect(roomHolder({ id: "desk", holds: [hold(TODAY, null, "office")] }, TODAY)?.note).toBe("Has the whole office. No end date")
+  })
+})
+
 describe("nobodyFact", () => {
   const seat = { active: true, status: "available" as const, capacity: 1, targetPlanIds: ["p"] }
 

@@ -83,6 +83,30 @@ describe("roomChoice", () => {
   })
 })
 
+describe("roomChoice of a room marked as taken", () => {
+  const days = { startsAt: "2027-01-01", endsAt: null }
+  const held = (startsAt: string, endsAt: string | null, resourceId = "r1") =>
+    ({ ...room([]), holds: [{ id: "h", resourceId, startsAt, endsAt, reason: "JCI partner" }] }) as ResourceDto
+
+  it("cannot be chosen in those days", () => {
+    expect(roomChoice(held("2026-12-20", "2027-01-13"), days, "m2", today)).toMatchObject({
+      disabled: true,
+      note: "Marked as taken (JCI partner) until 12 January",
+    })
+    expect(roomChoice(held("2027-02-01", null), days, "m2", today).note).toBe("Marked as taken (JCI partner) from 1 February, no end date")
+  })
+
+  it("can be chosen for days it does not reach", () => {
+    expect(roomChoice(held("2026-12-20", "2027-01-01"), days, "m2", today).note).toBeUndefined()
+  })
+
+  it("only mentions one of the room around it", () => {
+    const choice = roomChoice(held("2026-12-20", null, "floor"), days, "m2", today)
+    expect(choice.disabled).toBeFalsy()
+    expect(choice.note).toBe("The room around it: marked as taken (JCI partner), no end date")
+  })
+})
+
 describe("stillFree", () => {
   const office = { id: "r1", title: "Office", detail: "" }
 

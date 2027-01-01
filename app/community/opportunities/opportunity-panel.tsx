@@ -128,8 +128,8 @@ export function OpportunityPanel({
           {requestedPlan?.name ?? room ?? dates ?? "No plan yet"}
           {requestedPlan && room && <PanelNote>{room}</PanelNote>}
           {asked && <PanelNote>{asked}</PanelNote>}
-          {kept && <PanelNote>{kept}</PanelNote>}
           {dates && (requestedPlan || requestedResource) && <PanelNote>{dates}</PanelNote>}
+          {kept && <PanelNote>{kept}</PanelNote>}
           {opportunity.onWaitingList && <PanelNote>{WAITING_LIST}</PanelNote>}
           {!planId && !closedAt && <PanelNote>Add a plan to turn this into a membership.</PanelNote>}
         </PanelRow>

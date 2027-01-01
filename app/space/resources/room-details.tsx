@@ -6,6 +6,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { weekLines } from "@/app/settings/locations/week"
+import { assignmentState } from "@/components/assignments/assignment-state"
 import { RoomHolders } from "@/components/assignments/room-holders"
 import { cardLink, CardFoot, CardRow, Facts, PriceList } from "@/components/cards/parts"
 import { useNow } from "@/components/booking/calendar/use-now"
@@ -17,6 +18,8 @@ import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { nobodyFact, planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
 import { openRoomAction } from "./panel-data"
+import { RoomHolds } from "./hold-form"
+import { ownHolds } from "./holds"
 import { RoomBlocks } from "./room-blocks"
 import { bookingLength, daysAhead, duration, freeTimes, hoursBefore, priceTiles } from "./room-facts"
 import { statusLook } from "./resource-status"
@@ -237,6 +240,8 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
   const { active, amenities, imageUrl, resourceType } = room
   const canBook = Boolean(resourceType?.canBook)
   const holders = latest.assignments?.filter(({ resourceId }) => resourceId === room.id) ?? []
+  const holds = ownHolds(latest, today)
+  const heldNow = holds.some((hold) => assignmentState(hold, today) === "now")
   // A desk nobody has of its own may still go with its office.
   const { value, note } = holder ?? nobodyFact(latest)
   const office = [value, note].filter(Boolean).join(". ")
@@ -285,10 +290,15 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
         <CardRow title="Who has it">
           <div className="max-w-prose">
             {!holders.some(({ state }) => state === "current") && (
-              <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 ? office : "Nobody now"}</p>
+              <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 || heldNow ? office : "Nobody now"}</p>
             )}
             {holders.length > 0 && <RoomHolders room={room} holders={holders} today={today} />}
           </div>
+        </CardRow>
+      )}
+      {holds.length > 0 && (
+        <CardRow title="Marked as taken">
+          <RoomHolds room={room} holds={holds} today={today} />
         </CardRow>
       )}
       {canBook && (

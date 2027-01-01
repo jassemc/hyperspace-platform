@@ -18,7 +18,7 @@ import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { createAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 import { loadRoomsToGive } from "./load-rooms"
-import { endWithin, ownHolder, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
+import { endWithin, planNote, roomChoice, stillFree, takenIn } from "./room-choice"
 
 /** Where the form was opened from: that side is fixed, the other one is chosen. */
 export type AssignmentAnchor =
@@ -66,7 +66,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
     : null
   const chosen = forMembership ? stillFree(roomOptions, picked) : picked
   const room = forMembership ? rooms.items?.find(({ id }) => id === chosen?.id) : anchor.resource
-  const holder = !forMembership && startsAt ? ownHolder(anchor.resource, days) : null
+  const taken = !forMembership && startsAt ? takenIn(anchor.resource, days, membership?.id ?? null, today) : null
   const notIncluded = room && membership && planNote(room, membership)
   const membershipOptions =
     memberships.items?.map(({ id, name, member, company }) => ({ id, title: member?.fullName ?? company?.name ?? name, detail: name })) ?? null
@@ -116,7 +116,7 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
           />
         </>
       )}
-      {holder && <Notice>{takenNote(holder, membership?.id ?? null, today)}. Choose other days.</Notice>}
+      {taken && <Notice>{taken}. Choose other days.</Notice>}
       {chosen?.note && <Notice>{chosen.note}</Notice>}
       {notIncluded && <Notice>{notIncluded}</Notice>}
       <div className="grid gap-5 sm:grid-cols-2">

@@ -44,9 +44,12 @@ export function roomDay({ id, name, today }: Pick<ResourceDto, "id" | "name" | "
   return { ...board, blocks: rooms[0].blocks, closures: rooms[0].closures, open }
 }
 
-/** Who has the room or the office around it. Null when nobody has, now or later: its status says so already. */
-export function roomHolder({ id, assignments = [] }: Pick<ResourceDto, "id" | "assignments">, today: string): Fact | null {
-  const held = assignments.map((one) => ({ ...one, customer: customerOf(one.membership) }))
+/** Who has the room or the office around it, with or without a membership. Null when nobody has, now or later: its status says so already. */
+export function roomHolder({ id, assignments = [], holds = [] }: Pick<ResourceDto, "id" | "assignments" | "holds">, today: string): Fact | null {
+  const held = [
+    ...assignments.map(({ resourceId, startsAt, endsAt, membership }) => ({ resourceId, startsAt, endsAt, customer: customerOf(membership) })),
+    ...holds.map(({ resourceId, startsAt, endsAt, reason }) => ({ resourceId, startsAt, endsAt, customer: `Taken: ${reason}` })),
+  ]
   return deskHolderFact(
     { own: held.filter(({ resourceId }) => resourceId === id), around: held.filter(({ resourceId }) => resourceId !== id) },
     today,
