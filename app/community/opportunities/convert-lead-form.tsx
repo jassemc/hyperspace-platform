@@ -20,6 +20,7 @@ import type { DiscountCodeDto, OpportunityDto, PlanDto, ResourceDto } from "@/li
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
 import { openEnd, runs } from "../memberships/membership-dates"
+import { priceError } from "../memberships/membership-problems"
 import { useChosenDiscounts } from "../memberships/use-chosen-discounts"
 import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
@@ -87,7 +88,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const once = plan?.kind === "one_off"
 
   // Without the discounts, the price would leave out the one they start with.
-  const { quote, error: quoteError, settled } = useConversionQuote(
+  const priced = useConversionQuote(
     sold && startsAt && !readingDiscounts ? { opportunityId: opportunity.id, startsAt, discounts: discounts.given } : null
   )
   const memberId = opportunity.member?.id
@@ -102,7 +103,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
         }
       : null
   )
-  const { save, pending, error } = useFormSave<OnboardState>({
+  const { save, pending, error, state } = useFormSave<OnboardState>({
     action: onboardLeadAction,
     done: ({ roomGiven }) => (roomGiven ? "Membership created and room given" : "Membership created"),
     problems: PROBLEMS,
@@ -110,6 +111,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
     onClose,
   })
 
+  const { quote, settled } = priced
+  const quoteError = priceError(priced, state.unsure)
   const asked = opportunity.requestedExtras ?? []
   const price = quote ? quotePrice(quote, asked.map(({ name }) => name)) : null
   const lines = price ? [...price.lines, ...price.once] : []

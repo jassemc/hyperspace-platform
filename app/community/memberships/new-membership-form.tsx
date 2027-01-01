@@ -29,7 +29,7 @@ import { membershipPayer, payerInvoicesPath } from "./membership-customer"
 import { openEnd, runs } from "./membership-dates"
 import { agreedAmount as amount, firstBill, quotePrice } from "./quote-price"
 import { useMembershipQuote } from "./use-quote"
-import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { MEMBERSHIP_PROBLEMS, priceError } from "./membership-problems"
 import { useChosenDiscounts } from "./use-chosen-discounts"
 import { useCreditBookings } from "./use-credit-bookings"
 import { usePlanPicker } from "./use-plan-picker"
@@ -59,7 +59,7 @@ export function NewMembershipForm({
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn.
   const [made, setMade] = useState<CreatedMembershipState["made"]>()
-  const { save, pending, error } = useFormSave<CreatedMembershipState>({
+  const { save, pending, error, state } = useFormSave<CreatedMembershipState>({
     action: async (previous, data) => {
       const next = await createMembershipAction(previous, data)
       setMade(next.made)
@@ -88,10 +88,11 @@ export function NewMembershipForm({
         }
       : null
   )
+  const refusal = priceError(priced, state.unsure)
   const price = priced.quote ? quotePrice(priced.quote, extras.map(({ name }) => name)) : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
   const payer = membershipPayer({ customer, seatId, billTo })
-  const { document, paidBy, free, choice } = useDocumentChoice({ payer, total: priced.error ? null : (price?.firstTotal ?? null), later: true, unpaidAllowed: true })
+  const { document, paidBy, free, choice } = useDocumentChoice({ payer, total: priced.error ? null : (priced.quote?.dueAtCreationHt ?? null), later: true, unpaidAllowed: true })
   const seats = useSeats(startsAt)
   const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"
@@ -281,7 +282,7 @@ export function NewMembershipForm({
               { label: "Payment", value: free ? "Nothing to pay" : documentText(document, paidBy) },
             ]}
           />
-          {plan && !price && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
+          {plan && !price && <p className="text-sm text-muted-foreground">{refusal ?? "Working out the price…"}</p>}
           {plan && price && (
             <SummarySection>
               <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
@@ -292,7 +293,7 @@ export function NewMembershipForm({
                   then={price.usual}
                 />
               </div>
-              {priced.error && !discounts.problem && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
+              {refusal && !discounts.problem && <p className="mt-1 text-sm text-destructive">{refusal}</p>}
               {price.once.length > 0 && (
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {price.once.map((line) => (

@@ -117,3 +117,23 @@ describe("saleTotals", () => {
     expect(saleTotals(quote(), "ticket")).toEqual({ lineCount: 2, totalHt: 190, totalVat: 36.1, stampDuty: 0, totalTtc: 226.1 })
   })
 })
+
+describe("a sale with nothing to pay", () => {
+  // VAT is rounded line by line, which leaves 0.001 over.
+  const rest = quote({
+    lines: [line("plan_fee", 8.403, 1.597), line("discount", -1.681, -0.319, "STUDENT"), line("discount", -6.722, -1.277, "FREE")],
+    cycleNetHt: 0,
+    dueAtCreationHt: 0,
+    cycleVat: 0.001,
+    cycleTtc: 0.001,
+    dueAtCreationVat: 0.001,
+    dueAtCreationTtc: 0.001,
+  })
+
+  it("reads 0, whatever the rounding of the VAT leaves", () => {
+    const price = quotePrice(rest, [])
+    expect([price.total, price.first, price.firstTotal, price.stampDuty]).toEqual([formatSum(0), formatSum(0), 0, 0])
+    expect(price.lines.map(({ label }) => label)).toEqual(["Plan", "Discount STUDENT", "Discount FREE"])
+    expect(saleTotals(rest, "invoice")).toEqual({ lineCount: 3, totalHt: 0, totalVat: 0, stampDuty: 0, totalTtc: 0 })
+  })
+})

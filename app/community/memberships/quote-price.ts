@@ -26,11 +26,16 @@ export interface MembershipPrice {
 /** An agreed amount; empty, or not a number, keeps the plan's own. */
 export const agreedAmount = (typed: string) => (typed.trim() === "" || !Number.isFinite(Number(typed)) ? undefined : Number(typed))
 
+/** Nothing to pay before VAT is nothing to pay: VAT is rounded line by line, which can leave 0.001 over. */
+const withoutRest = (quote: MembershipQuoteDto): MembershipQuoteDto =>
+  quote.dueAtCreationHt === 0 ? { ...quote, cycleVat: 0, cycleTtc: 0, dueAtCreationVat: 0, dueAtCreationTtc: 0, stampDuty: 0 } : quote
+
 /**
  * The server's quote as the summary shows it. Every figure is the server's: only the
  * labels are made here. The fee lines are the plan, then the extras in the order asked.
  */
-export function quotePrice(quote: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
+export function quotePrice(given: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
+  const quote = withoutRest(given)
   const fees = quote.lines.filter(({ kind }) => kind === "plan_fee")
   const lines = fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt) }))
   for (const { kind, discountCode, amountHt } of quote.lines) {
@@ -67,7 +72,8 @@ export function firstBill(
 }
 
 /** A sale's quote as the totals of the document made for it. A ticket has no timbre. */
-export function saleTotals(quote: MembershipQuoteDto, document: SaleDocument): DocumentQuoteDto {
+export function saleTotals(given: MembershipQuoteDto, document: SaleDocument): DocumentQuoteDto {
+  const quote = withoutRest(given)
   const stampDuty = document === "invoice" ? quote.stampDuty : 0
   return {
     lineCount: quote.lines.length,

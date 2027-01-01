@@ -41,6 +41,13 @@ describe("billSale", () => {
     nothingBilled()
   })
 
+  it.each(["invoice", "ticket"] as const)("makes no %s when only the rounding of the VAT is left", async (document) => {
+    const charges = [{ id: "c-1", amountHt: 8.403, vat: 1.597 }, { id: "c-2", amountHt: -1.681, vat: -0.319 }, { id: "c-3", amountHt: -6.722, vat: -1.277 }]
+    vi.mocked(getListCharges).mockResolvedValue({ results: charges } as never)
+    expect(await billSale({ ...SALE, document, method: "cash" })).toEqual([])
+    nothingBilled()
+  })
+
   describe("with a ticket", () => {
     it("makes the ticket and its payment in one call", async () => {
       expect(await billSale({ ...SALE, document: "ticket", method: "card", reference: "R-1" })).toEqual([])

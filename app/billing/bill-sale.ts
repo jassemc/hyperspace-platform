@@ -1,7 +1,6 @@
 import type { SaleDocument } from "@/components/form/document"
 import { createInvoice, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import type { ChargeDto, PaymentMethod } from "@/lib/service/HsService"
-import { totalOf } from "./invoices/invoice-selection"
 import { unfinishedBy, type Unfinished } from "./sale-steps"
 
 /** The charges this sale made. */
@@ -34,8 +33,9 @@ export async function billSale({
 
   try {
     const charges = await chargesOf(membershipId)
-    // Nothing to pay needs no document: no charges, or a discount takes all of them off.
-    if (totalOf(charges) === 0) return []
+    // Nothing to pay needs no document: no charges, or a discount takes all of them off. Before VAT, as the
+    // API decides it: VAT is rounded line by line, which can leave 0.001 over.
+    if (Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000) === 0) return []
     const chargeIds = charges.map(({ id }) => id)
 
     if (document === "ticket") {

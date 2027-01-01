@@ -36,7 +36,7 @@ it("says in plain words why a price or a save is refused", async () => {
   vi.mocked(quoteOnboarding).mockRejectedValue(refused)
   const error = "SUMMER cannot be combined with STUDENT."
   expect(await onboardLeadAction({}, form({}))).toMatchObject({ success: false, error })
-  expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error })
+  expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error, problemType: "discounts_not_combinable" })
 })
 
 it("says that the sale may be saved when its voucher is used at the second try", async () => {

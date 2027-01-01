@@ -71,6 +71,8 @@ export function VoucherField({
   const input = useRef<HTMLInputElement>(null)
   const [typed, setTyped] = useState("")
   const [asking, setAsking] = useState(false)
+  /** Heard, not seen: the list above shows it. */
+  const [added, setAdded] = useState("")
   // Null once the code is changed: what was said was about the one before.
   const [said, setSaid] = useState<{ problem: string | null } | null>({ problem: null })
 
@@ -80,7 +82,8 @@ export function VoucherField({
     latest.current = { onFound, onDiscount }
   })
 
-  // A code that is typed but not added would be left out of the save without a word.
+  // A code that is typed but not added would be left out of the save without a word. The browser asks no
+  // read-only field, so the field is never one, also while the code is checked.
   useEffect(() => {
     input.current?.setCustomValidity(typed.trim() ? "Add this code, or empty the field." : "")
   }, [typed])
@@ -88,17 +91,21 @@ export function VoucherField({
   const add = async () => {
     if (asking || !typed.trim()) return
     setAsking(true)
+    setAdded("")
     const found = await findCode(typed, kind, reusable)
     setAsking(false)
     if ("problem" in found) return setSaid(found)
     setTyped("")
     setSaid({ problem: null })
+    setAdded("voucher" in found ? `Voucher ${found.voucher.code} added.` : `${found.discount.code} added.`)
     if ("voucher" in found) latest.current.onFound(found.voucher)
     else latest.current.onDiscount(found.discount)
   }
 
+  const wrong = said && (said.problem ?? message)
+
   return (
-    <Field id={id} label="Voucher or discount code" problem={said && (said.problem ?? message)}>
+    <Field id={id} label="Voucher or discount code" problem={wrong}>
       <div className="flex gap-2">
         <Input
           ref={input}
@@ -108,9 +115,11 @@ export function VoucherField({
           autoCapitalize="characters"
           spellCheck={false}
           maxLength={40}
-          readOnly={asking}
+          aria-readonly={asking}
+          aria-invalid={Boolean(wrong)}
           value={typed}
           onChange={(event) => {
+            if (asking) return
             setTyped(event.target.value)
             setSaid(null)
           }}
@@ -125,6 +134,7 @@ export function VoucherField({
         <Button type="button" variant="outline" size="touch" aria-disabled={asking} onClick={add}>
           {asking ? "Checking…" : "Add"}
         </Button>
+        <span role="status" className="sr-only">{wrong ? "" : added}</span>
       </div>
     </Field>
   )

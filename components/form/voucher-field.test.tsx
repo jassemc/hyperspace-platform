@@ -82,5 +82,7 @@ describe("VoucherField", () => {
 
   it("says what the form has against the code", () => {
     expect(html("STUDENT is not for this plan.")).toContain("STUDENT is not for this plan.")
+    expect(html("STUDENT is not for this plan.")).toContain('aria-invalid="true"')
+    expect(html(null)).not.toContain('aria-invalid="true"')
   })
 })

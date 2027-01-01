@@ -270,11 +270,12 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
 }
 
 /** What a sale would charge. The reason it cannot be priced comes back as a value, since a thrown one loses its message. */
-export async function quoteMembershipAction(input: QuoteMembershipDto): Promise<{ quote?: MembershipQuoteDto; error?: string }> {
+export async function quoteMembershipAction(input: QuoteMembershipDto): Promise<{ quote?: MembershipQuoteDto; error?: string; problemType?: string }> {
   try {
     return { quote: (await quoteMembership(input)) as MembershipQuoteDto }
   } catch (error) {
-    return { error: withDiscountWords(problem(error, "The price could not be worked out.")).error }
+    const { error: reason, problemType } = withDiscountWords(problem(error, "The price could not be worked out."))
+    return { error: reason, problemType }
   }
 }
 

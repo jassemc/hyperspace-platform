@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { formatDiscountValue, lastsWords } from "@/app/billing/discounts/discount-meta"
@@ -47,7 +47,7 @@ export function AddDiscountDialog({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A try without a clear answer may have added it.
-  const unsure = useRef(false)
+  const [unsure, setUnsure] = useState(false)
 
   const offered = addableDiscounts(discounts.offered, membership)
   const [given] = discounts.given
@@ -68,7 +68,7 @@ export function AddDiscountDialog({
     if (!given) return "Choose a discount."
     if (discounts.problem) return discounts.problem
     if (!answer) return "Working out the next bill…"
-    return answer.success ? null : (answer.error ?? "The next bill could not be worked out.")
+    return answer.success ? null : (keepDoubt(answer, unsure, CHANGE_MAY_BE_SAVED).error ?? "The next bill could not be worked out.")
   }
 
   // Plain state, not a form action: the page behind redraws while this waits, which could lose the answer.
@@ -77,8 +77,8 @@ export function AddDiscountDialog({
     setPending(true)
     setError(null)
     try {
-      const result = keepDoubt(await addDiscountAction(membership.id, { ...given, ...(note.trim() && { note: note.trim() }) }), unsure.current, CHANGE_MAY_BE_SAVED)
-      unsure.current = Boolean(result.unsure)
+      const result = keepDoubt(await addDiscountAction(membership.id, { ...given, ...(note.trim() && { note: note.trim() }) }), unsure, CHANGE_MAY_BE_SAVED)
+      setUnsure(Boolean(result.unsure))
       if (result.success) {
         toast.success(`${chosen.voucherCode ? `Voucher ${chosen.voucherCode}` : chosen.code} added`)
         router.refresh()
@@ -87,7 +87,7 @@ export function AddDiscountDialog({
         setError(result.error ?? "The discount could not be added.")
       }
     } catch {
-      unsure.current = true
+      setUnsure(true)
       setError(NO_ANSWER)
     } finally {
       setPending(false)

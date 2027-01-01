@@ -6,6 +6,7 @@ import { memberPath } from "@/app/community/members/[id]/member-route"
 import { AnsweredLeads, HasPlanAlready } from "@/app/community/memberships/buyer-records"
 import { documentTotals } from "@/app/billing/invoices/invoice-selection"
 import { saleTotals } from "@/app/community/memberships/quote-price"
+import { priceError } from "@/app/community/memberships/membership-problems"
 import { useChosenDiscounts } from "@/app/community/memberships/use-chosen-discounts"
 import { useMembershipQuote } from "@/app/community/memberships/use-quote"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
@@ -53,13 +54,13 @@ export function SellPassForm({
   const priced = useMembershipQuote(pass ? { planId: pass.id, startsAt: today, discounts: discounts.given } : null)
   const { document, paidBy, free, choice } = useDocumentChoice({
     payer: buyer,
-    total: priced.error ? null : (priced.quote?.dueAtCreationTtc ?? null),
+    total: priced.error ? null : (priced.quote?.dueAtCreationHt ?? null),
     unpaidAllowed: true,
   })
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn, and on a person's page that could take for ever.
   const [sold, setSold] = useState<SaleState["sold"]>()
-  const { save, pending, error } = useFormSave<SaleState>({
+  const { save, pending, error, state } = useFormSave<SaleState>({
     action: async (previous, data) => {
       const next = await sellPassAction(previous, data)
       setSold(next.sold)
@@ -71,6 +72,8 @@ export function SellPassForm({
     fallback: "The pass could not be sold.",
     onClose,
   })
+
+  const refusal = priceError(priced, state.unsure)
 
   if (sold) {
     return (
@@ -105,13 +108,13 @@ export function SellPassForm({
               { label: "Pass", value: pass?.name },
             ]}
           />
-          {pass && !priced.quote && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
+          {pass && !priced.quote && <p className="text-sm text-muted-foreground">{refusal ?? "Working out the price…"}</p>}
           {pass && priced.quote && (
             <SummarySection>
               <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
-                <SummaryPrice {...documentTotals(saleTotals(priced.quote, free ? "later" : document))} paid={paidNowText(document, paidBy)} />
+                <SummaryPrice {...documentTotals(saleTotals(priced.quote, document))} paid={paidNowText(document, paidBy)} />
               </div>
-              {priced.error && !discounts.problem && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
+              {refusal && !discounts.problem && <p className="mt-1 text-sm text-destructive">{refusal}</p>}
             </SummarySection>
           )}
           <SaveBlock

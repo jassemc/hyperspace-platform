@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { ChangePlanDto, PlanChangeDto } from "@/lib/service/HsService"
@@ -76,7 +76,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A try without a clear answer may have saved it.
-  const unsure = useRef(false)
+  const [unsure, setUnsure] = useState(false)
   const { state, askAgain } = useChangePreview(membershipId, terms, preview)
   const change = state?.change
 
@@ -86,8 +86,8 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
     setPending(true)
     setError(null)
     try {
-      const result = keepDoubt(await save(membershipId, terms), unsure.current, CHANGE_MAY_BE_SAVED)
-      unsure.current = Boolean(result.unsure)
+      const result = keepDoubt(await save(membershipId, terms), unsure, CHANGE_MAY_BE_SAVED)
+      setUnsure(Boolean(result.unsure))
       if (result.success && result.change) {
         toast.success(done(result.change))
         router.refresh()
@@ -96,7 +96,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
         setError(words(result, failed))
       }
     } catch {
-      unsure.current = true
+      setUnsure(true)
       setError(NO_ANSWER)
     } finally {
       setPending(false)
@@ -107,7 +107,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
     change,
     bill: change ? planChangeBill(change) : null,
     /** Why it cannot be saved yet, once `terms` is complete. */
-    blocked: state ? (state.success ? null : words(state, failed)) : "Working out the change…",
+    blocked: state ? (state.success ? null : words(keepDoubt(state, unsure, CHANGE_MAY_BE_SAVED), failed)) : "Working out the change…",
     askAgain,
     pending,
     error,

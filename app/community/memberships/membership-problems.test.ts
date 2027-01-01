@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { keepDoubt, withDiscountWords } from "./membership-problems"
+import { keepDoubt, priceError, withDiscountWords } from "./membership-problems"
 
 const said = (problemType: string, error: string) => withDiscountWords({ success: false, problemType, error, status: 422 }).error
 
@@ -52,5 +52,17 @@ describe("keepDoubt", () => {
   })
   it("keeps the doubt after another refusal", () => {
     expect(keepDoubt({ success: false, problemType: "plan_archived", error: "x" }, true)).toMatchObject({ error: "x", unsure: true })
+  })
+})
+
+describe("priceError", () => {
+  const used = { error: "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership.", problemType: "voucher_used" }
+
+  it("says that the sale may be saved when the price is asked again after an unclear save", () => {
+    expect(priceError(used, true)).toBe("This voucher was just used, so the sale may be saved already. Look at the person’s page first.")
+    expect(priceError(used, undefined)).toBe(used.error)
+  })
+  it("is nothing for a price that is there", () => {
+    expect(priceError({ error: null }, true)).toBeNull()
   })
 })

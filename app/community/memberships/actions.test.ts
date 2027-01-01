@@ -191,7 +191,7 @@ describe("discounts", () => {
     vi.mocked(changeMembershipPlan).mockRejectedValue(twice)
     const error = "STUDENT is on this membership already."
     expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
-    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error, problemType: "discount_already_given" })
     expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
   })
 
@@ -204,7 +204,7 @@ describe("discounts", () => {
     vi.mocked(quoteMembership).mockRejectedValue(gone)
     vi.mocked(changeMembershipPlan).mockRejectedValue(gone)
     expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
-    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error, problemType: type })
     expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
   })
 

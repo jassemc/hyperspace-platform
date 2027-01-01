@@ -15,6 +15,10 @@ export function keepDoubt<S extends ActionState>(state: S, unsure: boolean | und
   return { ...state, unsure: true, ...(state.problemType === "voucher_used" && { error: words }) }
 }
 
+/** Why there is no price. After an unclear save the voucher may be used by that save. */
+export const priceError = ({ error, problemType }: { error: string | null; problemType?: string }, unsure: boolean | undefined): string | null =>
+  error && (keepDoubt({ error, problemType }, unsure).error ?? null)
+
 /** What a refused membership means to the person at the desk. */
 export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
   customer_required: "Choose a customer first.",

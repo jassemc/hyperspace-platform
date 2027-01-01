@@ -223,12 +223,13 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
  */
 export async function quoteOnboardingAction(
   input: OnboardingQuoteDto
-): Promise<{ quote?: MembershipQuoteDto; error?: string }> {
+): Promise<{ quote?: MembershipQuoteDto; error?: string; problemType?: string }> {
   try {
     return { quote: (await quoteOnboarding(input)) as MembershipQuoteDto }
   } catch (error) {
     // The bare RFC 9457 detail, or our own words for a discount, not
     // the client's "Status Code 422: …" message.
-    return { error: withDiscountWords(problem(error, "The price could not be worked out.")).error }
+    const { error: reason, problemType } = withDiscountWords(problem(error, "The price could not be worked out."))
+    return { error: reason, problemType }
   }
 }

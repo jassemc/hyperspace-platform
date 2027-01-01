@@ -67,6 +67,10 @@ export function useChosenDiscounts({
     setRefusal(refused ? { planId: plan.id, refused } : null)
     if (next) setChosen(next)
   }
+  const change = (next: ChosenDiscount[]) => {
+    setRefusal(null)
+    setChosen(next)
+  }
   const code =
     plan && !loading && !failed
       ? {
@@ -85,6 +89,6 @@ export function useChosenDiscounts({
     problem,
     loading,
     failed,
-    field: { offered, value, onChange: setChosen, message, wrong, firstDay, once, code },
+    field: { offered, value, onChange: change, message, wrong, firstDay, once, code },
   }
 }
