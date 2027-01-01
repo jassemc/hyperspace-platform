@@ -35,7 +35,6 @@ interface ConvertLeadFormProps {
 }
 
 const PROBLEMS = {
-  opportunity_already_closed: "This opportunity is already closed. Set its stage back to an open one first.",
   assignment_overlap: "Someone else has this room from that day. Choose another room, or give one later.",
 }
 

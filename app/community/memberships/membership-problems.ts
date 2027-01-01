@@ -4,18 +4,21 @@ import type { ActionState } from "@/lib/action-state"
 export const NO_ANSWER = "No answer came back, so this may or may not be saved. Reload the page before you try again."
 
 const MAY_BE_SAVED = "This voucher was just used, so the sale may be saved already. Look at the person’s page first."
+const CLOSED_BY_IT = "This opportunity is closed now, so the sale may be saved already. Look at the person’s page first."
 export const CHANGE_MAY_BE_SAVED = "This voucher was just used, so the change may be saved already. Reload the page first."
 
 /**
- * After a save without a clear answer, a used voucher can mean that it went through. The doubt goes
- * on with every further try of the same form.
+ * After a save without a clear answer, a used voucher or a closed opportunity can mean that it went
+ * through. The doubt goes on with every further try of the same form.
  */
 export function keepDoubt<S extends ActionState>(state: S, unsure: boolean | undefined, words = MAY_BE_SAVED): S {
   if (!unsure || state.success) return state
-  return { ...state, unsure: true, ...(state.problemType === "voucher_used" && { error: words }) }
+  const doubts: Record<string, string> = { voucher_used: words, opportunity_already_closed: CLOSED_BY_IT }
+  const error = doubts[state.problemType ?? ""]
+  return { ...state, unsure: true, ...(error && { error }) }
 }
 
-/** Why there is no price. After an unclear save the voucher may be used by that save. */
+/** Why there is no price. After an unclear save, that save may be the reason. */
 export const priceError = ({ error, problemType }: { error: string | null; problemType?: string }, unsure: boolean | undefined): string | null =>
   error && (keepDoubt({ error, problemType }, unsure).error ?? null)
 

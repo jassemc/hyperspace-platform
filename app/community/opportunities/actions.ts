@@ -209,7 +209,12 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
     return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the person’s page before you try again."
-    const state = { ...withDiscountWords(problem(error, "The membership could not be created.")), ...(mayBeSaved(error) && { error: unsure, unsure: true }) }
+    const refused = withDiscountWords(problem(error, "The membership could not be created."))
+    const state = {
+      ...refused,
+      ...(refused.problemType === "opportunity_already_closed" && { error: "This opportunity is already closed. Set its stage back to an open one first." }),
+      ...(mayBeSaved(error) && { error: unsure, unsure: true }),
+    }
     return keepDoubt(state, prevState.unsure)
   }
 }

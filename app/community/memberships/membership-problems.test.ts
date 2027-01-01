@@ -50,6 +50,11 @@ describe("keepDoubt", () => {
     expect(keepDoubt(used, undefined)).toBe(used)
     expect(keepDoubt({ success: true }, true)).toEqual({ success: true })
   })
+  it("says it too when the opportunity is closed at the second try", () => {
+    const closed = { success: false, problemType: "opportunity_already_closed", error: "x" }
+    expect(keepDoubt(closed, true).error).toBe("This opportunity is closed now, so the sale may be saved already. Look at the person’s page first.")
+    expect(keepDoubt(closed, undefined)).toBe(closed)
+  })
   it("keeps the doubt after another refusal", () => {
     expect(keepDoubt({ success: false, problemType: "plan_archived", error: "x" }, true)).toMatchObject({ error: "x", unsure: true })
   })
@@ -61,6 +66,11 @@ describe("priceError", () => {
   it("says that the sale may be saved when the price is asked again after an unclear save", () => {
     expect(priceError(used, true)).toBe("This voucher was just used, so the sale may be saved already. Look at the person’s page first.")
     expect(priceError(used, undefined)).toBe(used.error)
+  })
+  it("does not say to reopen an opportunity that the unclear save may have won", () => {
+    const closed = { error: "This opportunity is already closed (won/lost) — reopen it first", problemType: "opportunity_already_closed" }
+    expect(priceError(closed, true)).toBe("This opportunity is closed now, so the sale may be saved already. Look at the person’s page first.")
+    expect(priceError(closed, undefined)).toBe(closed.error)
   })
   it("is nothing for a price that is there", () => {
     expect(priceError({ error: null }, true)).toBeNull()

@@ -47,6 +47,15 @@ it("says that the sale may be saved when its voucher is used at the second try",
   expect(await onboardLeadAction(first, form({}))).toMatchObject({ error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first." })
 })
 
+it("says that the sale may be saved when the opportunity is closed at the second try", async () => {
+  const closed = new HttpError("x", 409, { type: "opportunity_already_closed", detail: "This opportunity is already closed (won/lost) — reopen it first" })
+  vi.mocked(onboardLead).mockRejectedValue(closed)
+  expect((await onboardLeadAction({}, form({}))).error).toBe("This opportunity is already closed. Set its stage back to an open one first.")
+  expect((await onboardLeadAction({ unsure: true }, form({}))).error).toBe(
+    "This opportunity is closed now, so the sale may be saved already. Look at the person’s page first."
+  )
+})
+
 it("sends why a lead is lost, and leaves the reason alone when the form has no such field", async () => {
   await updateOpportunityAction({}, form({ id: "o-1", stage: "lost", lostReason: " Too far " }))
   await updateOpportunityAction({}, form({ id: "o-1", stage: "contacted" }))
