@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatHt, formatRelativeTime, nextDay, formatSum } from "./format"
+import { formatExactTtc, formatHt, formatHtAsTtc, formatRelativeTime, formatSum, formatTtc, formatTtcAmount, nextDay } from "./format"
 
 /**
  * #87 (O-01): "which website requests came in over the weekend" is the
@@ -68,5 +68,28 @@ describe("formatHt", () => {
 describe("formatSum", () => {
   it("shows no minus sign for float noise around zero", () => {
     expect(formatSum(0.3 - (0.1 + 0.2))).toBe("0 TND")
+  })
+})
+
+describe("prices with VAT", () => {
+  it("drops the millime that rounding the VAT leaves, as the website does", () => {
+    expect(formatTtc(289.999)).toBe("290 TND TTC")
+    expect(formatHtAsTtc(243.697, 19)).toBe("290 TND TTC")
+    expect(formatHtAsTtc(58.824, 19)).toBe("70 TND TTC")
+    expect(formatTtcAmount(49.999)).toBe("50 TND")
+  })
+
+  it("keeps what is a real part of the price", () => {
+    expect(formatTtc(17.85)).toBe("17.85 TND TTC")
+    expect(formatTtc(-95.2)).toBe("-95.2 TND TTC")
+  })
+
+  it("never prints a minus before nothing", () => {
+    expect(formatTtcAmount(-0.001)).toBe("0 TND")
+  })
+
+  it("leaves invoices to the millime, and prices without VAT", () => {
+    expect(formatExactTtc(289.999)).toBe("289.999 TND TTC")
+    expect(formatHt(243.697)).toBe("243.697 TND HT")
   })
 })

@@ -1,6 +1,6 @@
 import type { BookingDto, BookingQuoteDto } from "@/lib/service/HsService"
 import { chooseFirst } from "@/components/form/missing"
-import { formatHt, formatSum as money, formatTtc, priceTtc } from "@/lib/format"
+import { formatHt, formatTtcAmount as money, formatTtc, priceTtc } from "@/lib/format"
 import { discountName } from "./booking-value"
 
 export interface QuoteSummary {

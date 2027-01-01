@@ -1,7 +1,7 @@
 import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { shortDay } from "@/components/record/account"
 import type { MembershipCycleDto, MembershipDiscountDto, MembershipDto, MembershipNextBillDto } from "@/lib/service/HsService"
-import { formatHt, formatSum } from "@/lib/format"
+import { formatHt, formatTtcAmount } from "@/lib/format"
 import { membershipSnapshot, type SnapshotExtra } from "./membership-snapshot"
 
 /** How long a cycle is; null for a plan sold once, which has only one bill. */
@@ -57,12 +57,12 @@ export function valueBreakdown({
 }: MembershipValue): string | null {
   if (extras.length === 0 && discounts.length === 0) return null
 
-  const off = discounts.length > 0 && discountTtc !== 0 ? ` − ${formatSum(-discountTtc)} (${codesOf(discounts)})` : ""
+  const off = discounts.length > 0 && discountTtc !== 0 ? ` − ${formatTtcAmount(-discountTtc)} (${codesOf(discounts)})` : ""
   const addOns =
     extras.length > 0
-      ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatSum(extrasTtc)})`
+      ? ` + ${extras.length} extra${extras.length > 1 ? "s" : ""} (${formatTtcAmount(extrasTtc)})`
       : ""
-  return `${formatSum(planListTtc)} plan${addOns}${off}`
+  return `${formatTtcAmount(planListTtc)} plan${addOns}${off}`
 }
 
 /** A calendar day in a sentence: "today", else "1 Feb", with the year when it is not this one. */
@@ -168,5 +168,5 @@ export function nextBillLines({ lines }: MembershipNextBillDto, extraNames: stri
     fees += 1
     return fees === 1 ? "Plan" : (extraNames[fees - 2] ?? "Extra")
   }
-  return lines.map((line) => ({ label: label(line), amount: formatSum(line.amountHt + line.vat) }))
+  return lines.map((line) => ({ label: label(line), amount: formatTtcAmount(line.amountHt + line.vat) }))
 }

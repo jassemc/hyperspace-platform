@@ -5,7 +5,7 @@ import { SetupList } from "@/components/setup/setup-list"
 import { rowMenu, SetupName } from "@/components/setup/setup-table"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { useEditing } from "@/components/setup/use-editing"
-import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
+import { formatPriceHt, formatTtcAmount, priceTtc } from "@/lib/format"
 import type { ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { AddResourceRateForm } from "./add-resource-rate-form"
 import { RATE_INTERVAL_LABELS } from "./rate-meta"
@@ -90,7 +90,7 @@ export function RoomPriceList({
             cell: ({ priceHt, vatRate }) => (
               <>
                 <StackedLabel>TTC</StackedLabel>
-                <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>
+                <span className="font-bold">{formatTtcAmount(priceTtc(priceHt, vatRate))}</span>
               </>
             ),
           },

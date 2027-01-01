@@ -5,7 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { RowButton, RowOpener } from "@/components/row-link"
 import type { BookingDto } from "@/lib/service/HsService"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
-import { formatEnumLabel, formatPriceHt } from "@/lib/format"
+import { formatEnumLabel, formatTtcAmount } from "@/lib/format"
 import { bookingPrice } from "./booking-price"
 import { BookingRowActions } from "./booking-row-actions"
 import { BOOKING_STATUS_TONES, BOOKING_STATUS_LABELS } from "./booking-status"
@@ -93,7 +93,7 @@ export const createColumns = ({
       return (
         <span className="text-base font-bold tabular-nums">
           <StackedLabel>Unpaid</StackedLabel>
-          {formatPriceHt(unpaidTtc)}
+          {formatTtcAmount(unpaidTtc)}
           <span className="hidden @max-2xl:inline"> TTC</span>
         </span>
       )

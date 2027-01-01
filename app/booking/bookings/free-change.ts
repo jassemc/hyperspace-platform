@@ -1,5 +1,5 @@
 import type { BookingPriceOptionDto } from "@/lib/service/HsService"
-import { formatHt, formatSum as money, formatTtc } from "@/lib/format"
+import { formatHt, formatTtcAmount as money, formatTtc } from "@/lib/format"
 import type { QuoteSummary } from "./booking-quote"
 
 /** What happens to the money of a saved booking that becomes free, or paid again. */

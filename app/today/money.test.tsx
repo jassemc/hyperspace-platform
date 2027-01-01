@@ -7,7 +7,7 @@ import { Money } from "./money"
 vi.mock("@/lib/auth/role", () => ({ isAdmin: async () => true }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 vi.mock("@/lib/cached-stats", () => ({
-  chargeStats: async () => ({ uninvoicedTtc: 142.8 }),
+  chargeStats: async () => ({ uninvoicedTtc: 142.799 }),
   dailyReceived: vi.fn(),
   dailySpent: vi.fn(),
   expenseStats: async () => ({ spent: 40 }),

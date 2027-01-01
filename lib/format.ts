@@ -38,8 +38,21 @@ export function formatSum(value: number): string {
     return formatPriceHt(Math.round(value * 1000) / 1000 + 0)
 }
 
-/** What is paid in the end, VAT included, e.g. `190.4 TND TTC`. */
+/**
+ * A price with VAT to two decimals, as the website shows it: 289.999 reads `290 TND`. The third
+ * one is left by rounding the VAT. Display only, and never for what an invoice or payment says.
+ */
+export function formatTtcAmount(value: number): string {
+    return formatSum(Math.round(Math.round(value * 1000) / 10) / 100)
+}
+
+/** The same with the word for it, e.g. `190.4 TND TTC`. */
 export function formatTtc(value: number): string {
+    return `${formatTtcAmount(value)} TTC`
+}
+
+/** The total of an invoice or receipt, to the millime. */
+export function formatExactTtc(value: number): string {
     return `${formatSum(value)} TTC`
 }
 

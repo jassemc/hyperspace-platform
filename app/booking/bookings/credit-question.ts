@@ -1,5 +1,5 @@
 import { creditText } from "@/lib/benefits"
-import { formatSum, formatTtc } from "@/lib/format"
+import { formatTtc, formatTtcAmount } from "@/lib/format"
 import type { BookingCreditChoiceDto, BookingCreditReturnDto, BookingPriceOptionDto } from "@/lib/service/HsService"
 
 export interface AnswerPrice {
@@ -13,8 +13,8 @@ const credits = (count: number) => `${count} ${count === 1 ? "credit" : "credits
 function answerPrice({ roomTtc, extras, totalHt, totalTtc }: BookingPriceOptionDto): AnswerPrice {
   if (totalHt === 0) return { total: "Nothing to pay", parts: null }
   const parts = [
-    ...(roomTtc ? [`Room ${formatSum(roomTtc)}`] : []),
-    ...extras.map(({ name, totalTtc: extraTtc }) => `${name} ${formatSum(extraTtc)}`),
+    ...(roomTtc ? [`Room ${formatTtcAmount(roomTtc)}`] : []),
+    ...extras.map(({ name, totalTtc: extraTtc }) => `${name} ${formatTtcAmount(extraTtc)}`),
   ]
   return { total: formatTtc(totalTtc), parts: extras.length > 0 ? parts.join(", ") : null }
 }
