@@ -11,7 +11,7 @@ import type { BookingCreditChoiceDto, BookingDto, ResourceDto } from "@/lib/serv
 import { BookingDiscount } from "./booking-discount"
 import { confirmWarning } from "./booking-rules"
 import { CreditQuestionDialog } from "./credit-question-dialog"
-import { type BookingChoice, startingChoice } from "./discount-lookup"
+import { type BookingChoice, confirmedWith, freeNote, startingChoice } from "./discount-lookup"
 import { FreeReasonField, type FreeReasonChoice } from "./free-booking"
 import { useBookingDiscounts } from "./use-booking-discounts"
 import type { ConfirmOptions, ConfirmResult } from "./use-booking-mutations"
@@ -38,23 +38,15 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
   const loading = (!room && !rooms.failed) || discounts.loading || discounts.readingCode
   /** Undefined until staff choose: then it follows what the request starts with. */
   const [changed, setChanged] = useState<BookingChoice | null>()
-  const start = room && !loading ? startingChoice({ kept, answer: discounts.answer, room }) : null
+  const start = loading ? null : startingChoice({ kept, answer: discounts.answer, room })
   const choice = changed === undefined ? start : changed
   const warning = confirmWarning(booking)
   const customer = booking.member?.fullName || booking.company?.name || booking.title
 
-  /** A free booking keeps no discount, so none is sent. */
-  const given = (): Pick<ConfirmOptions, "discountId" | "voucherCode"> => {
-    // Left out, the API gives the one that was kept for the request, as it was then.
-    if (isFree || (kept && changed === undefined)) return {}
-    if (choice) return "voucherCode" in choice ? { voucherCode: choice.voucherCode } : { discountId: choice.discountId }
-    return kept ? { discountId: null } : {}
-  }
-
   const confirm = async (useCredits?: boolean) => {
     const answer = await onConfirm({
       ...(isFree ? { isFree, freeReason: reason || undefined } : { isFree: false }),
-      ...given(),
+      ...confirmedWith({ isFree, kept: kept !== null, touched: changed !== undefined, choice }),
       ...(useCredits === undefined ? {} : { useCredits }),
     })
     setQuestion(typeof answer === "object" ? answer : null)
@@ -93,7 +85,10 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
         It is free: no charge and no credits used
       </CheckField>
       {isFree ? (
-        <FreeReasonField value={reason} onChange={setReason} />
+        <>
+          <FreeReasonField value={reason} onChange={setReason} />
+          {freeNote(choice) && <p className="text-sm text-muted-foreground">{freeNote(choice)}</p>}
+        </>
       ) : (
         <BookingDiscount
           room={room}

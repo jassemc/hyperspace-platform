@@ -63,7 +63,7 @@ export function useChosenDiscounts({
   })
   const addFound = (found: FoundCode) => {
     if (!plan) return false
-    const { value: next, refused } = withFound(single ? [] : value, found, { offered, taken, plan })
+    const { value: next, refused } = withFound(single ? [] : value, found, { offered, failed, taken, plan })
     setRefusal(refused ? { planId: plan.id, refused } : null)
     if (next) setChosen(next)
     return next !== undefined
@@ -73,7 +73,7 @@ export function useChosenDiscounts({
     setChosen(next)
   }
   const code =
-    plan && !loading && !failed
+    plan && !loading
       ? {
           onFound: (voucher: VoucherDto) => addFound({ voucher }),
           onDiscount: (discount: DiscountDto) => addFound({ discount }),

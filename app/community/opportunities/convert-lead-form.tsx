@@ -26,7 +26,7 @@ import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { quotePrice } from "@/app/community/memberships/quote-price"
-import { hasCode, startingDiscounts, unusableCode } from "./starting-discounts"
+import { hasCode, startingDiscounts, typedCode, unusableCode } from "./starting-discounts"
 import { useConversionQuote } from "./use-conversion-quote"
 
 interface ConvertLeadFormProps {
@@ -117,7 +117,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const lines = price ? [...price.lines, ...price.once] : []
 
   const startHint = [
-    theirCode && !unusable && `They typed ${theirCode}.`,
+    theirCode && !unusable && `They typed ${typedCode(theirCode, typed.answer)}.`,
     offerCode && `The website offered them ${offerCode}.`,
   ]
     .filter(Boolean)

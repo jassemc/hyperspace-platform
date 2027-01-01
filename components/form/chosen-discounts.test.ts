@@ -112,7 +112,16 @@ describe("a voucher among them", () => {
     expect(add(student)).toEqual({ value: choose("STUDENT") })
     expect(add(student, choose("STUDENT"))).toEqual({ refused: "STUDENT is in the list already." })
     expect(add(rooms)).toEqual({ refused: "ROOM10 is not for this plan." })
+    expect(add(discount("2FREEHOURS", { kind: "resource_rate", freeCount: 2, freeUnit: "hour" }))).toEqual({
+      refused: "2FREEHOURS gives free time in a room, which is for one booking.",
+    })
     expect(add(summer, [], ["summer"])).toEqual({ refused: "SUMMER is on this membership already." })
+  })
+
+  it("is added without the list of discounts, which a discount needs", () => {
+    const unread = { offered: [], failed: true, plan }
+    expect(withFound([], { voucher: voucher(week) }, unread)).toEqual({ value: [typed(week)] })
+    expect(withFound([], { discount: student }, unread)).toEqual({ refused: "STUDENT cannot be added, as the discounts could not be loaded. Close the form and open it again." })
   })
 
   it("is sent by its code", () => {

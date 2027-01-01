@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
-import type { DiscountCodeDto, DiscountDto, ResourceDto, VoucherDto } from "@/lib/service/HsService"
-import { type BookingChoice, choiceProblem, chosenFrom, roomDiscounts, startingChoice, typedNote } from "./discount-lookup"
+import type { BookingDto, DiscountCodeDto, DiscountDto, ResourceDto, VoucherDto } from "@/lib/service/HsService"
+import { type BookingChoice, choiceOf, choiceProblem, chosenFrom, confirmedWith, freeNote, roomDiscounts, startingChoice, typedNote } from "./discount-lookup"
 
 vi.mock("@/lib/service", () => ({}))
 
@@ -42,7 +42,7 @@ describe("roomDiscounts", () => {
 
 describe("chosenFrom", () => {
   it("takes a voucher or a discount that fits the room", () => {
-    expect(chosenVoucher()).toMatchObject({ voucherCode: "K7PM-4XQ2", title: "2 free hours", detail: "Voucher K7PM-4XQ2, 2FREEHOURS" })
+    expect(chosenVoucher()).toMatchObject({ voucherCode: "K7PM-4XQ2", title: "2FREEHOURS", detail: "Voucher K7PM-4XQ2, 2 free hours" })
     expect(chosenFrom({ discount: discount("TEN") }, byTheHour)).toEqual({ choice: { discountId: "ten", code: "TEN" } })
   })
 
@@ -51,6 +51,34 @@ describe("chosenFrom", () => {
     expect(refused({ voucher: voucher() }, byTheDay)).toBe("Voucher K7PM-4XQ2 gives free hours, and this room is booked by the day.")
     expect(refused({ discount: day }, byTheHour)).toBe("FREEDAY gives free days, and this room is booked by the hour.")
     expect(refused({ voucher: voucher({ scope: { all: false, ids: ["r-2"] } }) }, byTheHour)).toBe("Voucher K7PM-4XQ2 is not for this room.")
+  })
+})
+
+describe("choiceOf", () => {
+  it("names the voucher of a saved booking like one that was just added", () => {
+    const saved = choiceOf({ voucherCode: "K7PM-4XQ2", appliedDiscount: { code: "2FREEHOURS" }, discount: null } as unknown as BookingDto)
+    expect(saved).toEqual({ voucherCode: "K7PM-4XQ2", title: "2FREEHOURS", detail: "Voucher K7PM-4XQ2" })
+  })
+})
+
+describe("confirmedWith", () => {
+  const stored = { discountId: "d-9", code: "LOYAL5" }
+  const given = (over: Partial<Parameters<typeof confirmedWith>[0]>) => confirmedWith({ isFree: false, kept: false, touched: false, choice: null, ...over })
+
+  it("leaves out the discount that was kept, and sends null once it is taken off", () => {
+    expect(given({ kept: true, choice: stored })).toEqual({})
+    expect(given({ kept: true, touched: true })).toEqual({ discountId: null })
+    expect(given({ touched: true })).toEqual({})
+  })
+  it("sends the one that is chosen", () => {
+    expect(given({ choice: chosenVoucher() })).toEqual({ voucherCode: "K7PM-4XQ2" })
+    expect(given({ kept: true, touched: true, choice: stored })).toEqual({ discountId: "d-9" })
+  })
+  it("sends nothing with a free one, and says that the voucher stays open", () => {
+    expect(given({ isFree: true, touched: true, kept: true, choice: chosenVoucher() })).toEqual({})
+    expect(freeNote(chosenVoucher())).toBe("A free booking uses no voucher, so K7PM-4XQ2 stays open.")
+    expect(freeNote(stored)).toBeNull()
+    expect(freeNote(null)).toBeNull()
   })
 })
 
@@ -93,5 +121,13 @@ describe("the code they typed on the website", () => {
   it("gives way to the discount staff chose before", () => {
     const stored = { discountId: "d-9", code: "LOYAL5", percentOff: 5, amountOffHt: null }
     expect(startingChoice({ kept: stored, answer: answer({ voucher: voucher() }), room: byTheHour })).toEqual({ discountId: "d-9", code: "LOYAL5" })
+  })
+
+  it("does not need the room for the discount that was kept, or to name the code", () => {
+    const stored = { discountId: "d-9", code: "LOYAL5", percentOff: 5, amountOffHt: null }
+    const given = answer({ voucher: voucher() })
+    expect(startingChoice({ kept: stored, answer: given, room: undefined })).toEqual({ discountId: "d-9", code: "LOYAL5" })
+    expect(startingChoice({ kept, answer: given, room: undefined })).toBeNull()
+    expect(typedNote("k7pm4xq2", given, undefined)).toBe("They typed K7PM-4XQ2.")
   })
 })

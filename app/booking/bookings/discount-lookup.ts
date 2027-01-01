@@ -1,4 +1,4 @@
-import { formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
+import { isInWindow, takesOff, voucherWords } from "@/app/billing/discounts/discount-meta"
 import type { FoundCode } from "@/components/form/chosen-discounts"
 import { codeProblem } from "@/components/form/voucher-field"
 import type { BookingDiscountDto, BookingDto, DiscountCodeDto, DiscountDto, FreeTimeUnit, ResourceDto, VoucherDto } from "@/lib/service/HsService"
@@ -37,13 +37,9 @@ function unfitForRoom({ name, all, rateIds, freeUnit }: Terms, { rates, resource
 export const roomDiscounts = (discounts: DiscountDto[], room: Room): DiscountDto[] =>
   discounts.filter((discount) => isInWindow(discount) && !unfitForRoom(ofDiscount(discount), room))
 
-const takesOff = (terms: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount" | "freeUnit">) =>
-  `${formatDiscountValue(terms)}${terms.percentOff == null ? "" : " off"}`
-
 const chosenVoucher = (voucher: VoucherDto): BookingChoice => ({
   voucherCode: voucher.code,
-  title: takesOff(voucher),
-  detail: `Voucher ${voucher.code}, ${voucher.discountCode}`,
+  ...voucherWords(voucher),
   voucher,
 })
 
@@ -67,28 +63,49 @@ export function choiceProblem(choice: BookingChoice | null, room: Room | undefin
 
 /** What a booking has now. */
 export function choiceOf({ discount, appliedDiscount, voucherCode }: Pick<BookingDto, "discount" | "appliedDiscount" | "voucherCode">): BookingChoice | null {
-  if (voucherCode) return { voucherCode, title: appliedDiscount?.code ?? "Voucher", detail: `Voucher ${voucherCode}` }
+  if (voucherCode) return { voucherCode, ...voucherWords({ code: voucherCode, discountCode: appliedDiscount?.code ?? "Voucher" }) }
   return discount ? { discountId: discount.discountId, code: discount.code } : null
 }
 
-function usableCode(answer: DiscountCodeDto, room: Room): { choice: BookingChoice } | { refused: string } {
+/** Null while only the room could tell. */
+function usableCode(answer: DiscountCodeDto, room: Room | undefined): { choice: BookingChoice } | { refused: string } | null {
   const refused = codeProblem(answer, "resource_rate")
   if (refused) return { refused }
-  return chosenFrom(answer.voucher ? { voucher: answer.voucher } : { discount: answer.discount! }, room)
+  return room ? chosenFrom(answer.voucher ? { voucher: answer.voucher } : { discount: answer.discount! }, room) : null
 }
 
 /** What the code is that the customer typed on the website, and why it cannot be used. */
-export function typedNote(typed: string, answer: DiscountCodeDto, room: Room): string {
+export function typedNote(typed: string, answer: DiscountCodeDto, room: Room | undefined): string {
   const { voucher, discount } = answer
   const they = `They typed ${voucher?.code ?? discount?.code ?? typed}`
   const usable = usableCode(answer, room)
+  if (!usable) return `${they}.`
   if ("refused" in usable) return `${they}. ${usable.refused}`
   return voucher ? `${they}, a voucher: ${takesOff(voucher)}.` : `${they}: ${takesOff(discount!)}.`
 }
 
 /** What a request is confirmed with until staff change it: what they chose before, else the code the customer typed. */
-export function startingChoice({ kept, answer, room }: { kept: BookingDiscountDto | null; answer: DiscountCodeDto | undefined; room: Room }): BookingChoice | null {
+export function startingChoice({ kept, answer, room }: { kept: BookingDiscountDto | null; answer: DiscountCodeDto | undefined; room: Room | undefined }): BookingChoice | null {
   if (kept) return { discountId: kept.discountId, code: kept.code }
   const usable = answer && usableCode(answer, room)
   return usable && "choice" in usable ? usable.choice : null
 }
+
+/** What a confirmation sends. Left out, the API gives the discount that was kept for the request, as it was then. */
+export function confirmedWith({ isFree, kept, touched, choice }: {
+  isFree: boolean
+  /** The request has a discount that staff chose before. */
+  kept: boolean
+  /** Staff changed what it started with. */
+  touched: boolean
+  choice: BookingChoice | null
+}): { discountId?: string | null; voucherCode?: string } {
+  // A free booking keeps no discount.
+  if (isFree || (kept && !touched)) return {}
+  if (choice) return "voucherCode" in choice ? { voucherCode: choice.voucherCode } : { discountId: choice.discountId }
+  return kept ? { discountId: null } : {}
+}
+
+/** What becomes of a chosen voucher when the booking is confirmed as free. */
+export const freeNote = (choice: BookingChoice | null): string | null =>
+  choice && "voucherCode" in choice ? `A free booking uses no voucher, so ${choice.voucherCode} stays open.` : null

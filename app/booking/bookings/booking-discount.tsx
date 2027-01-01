@@ -80,8 +80,8 @@ export function BookingDiscount({
     !loading && kept?.discountId === id ? `${code}, ${formatDiscountValue(kept)} (no longer offered)` : code
 
   const none = () => {
-    if (!room) return "Choose a room first"
     if (loading) return "Loading…"
+    if (!room && !failed) return "Choose a room first"
     return voucher ? "The voucher, and no discount" : "No discount"
   }
   const hint = [failed && "The discounts could not be loaded. Close this and open it again to give one.", note, waiting && "A voucher is used when you confirm the booking."]

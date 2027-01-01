@@ -1,5 +1,5 @@
 import type { StatusTone } from "@/components/status-tag"
-import type { DiscountDto } from "@/lib/service/HsService"
+import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
 import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
 
 export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount" | "freeUnit">): string {
@@ -8,6 +8,17 @@ export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountO
   if (d.amountOffHt !== null && d.amountOffHt !== undefined) return `${formatPriceHt(d.amountOffHt)} off`
   return "—"
 }
+
+type Terms = Parameters<typeof formatDiscountValue>[0]
+
+/** "2 free hours", "20% off". */
+export const takesOff = (terms: Terms): string => `${formatDiscountValue(terms)}${terms.percentOff == null ? "" : " off"}`
+
+/** A voucher in a form, by its discount. A saved booking knows only the two codes. */
+export const voucherWords = ({ code, discountCode, ...terms }: Pick<VoucherDto, "code" | "discountCode"> & Partial<Terms>) => ({
+  title: discountCode,
+  detail: [`Voucher ${code}`, ...(terms.freeCount != null || terms.percentOff != null || terms.amountOffHt != null ? [takesOff(terms as Terms)] : [])].join(", "),
+})
 
 /** How many bills a membership discount is on, in words. */
 export function lastsWords(d: Pick<DiscountDto, "durationCycles" | "freeCount">): string {

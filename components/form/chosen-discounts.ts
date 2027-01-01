@@ -65,6 +65,10 @@ export function voucherUnfit({ code, scope, freeCount }: VoucherDto, plan: SoldP
   return freeCount && plan.kind === "one_off" ? `Voucher ${code} gives free time, which a plan sold once cannot have.` : null
 }
 
+/** Free time in a room is for one booking: a membership would give it at every one. */
+export const freeRoomTime = ({ code, kind, freeCount }: Pick<DiscountDto, "code" | "kind" | "freeCount">): string | null =>
+  kind === "resource_rate" && freeCount ? `${code} gives free time in a room, which is for one booking.` : null
+
 /** One that gives free time can be given again, by a voucher too. */
 function givenTwice(given: ChosenTerms[], taken: string[]): string | null {
   const ids = given.map(({ discountId, freeCount }) => (freeCount ? null : discountId))
@@ -113,7 +117,7 @@ export function discountsProblem(offered: DiscountDto[], chosen: ChosenDiscount[
 export function withFound(
   chosen: ChosenDiscount[],
   found: FoundCode,
-  { offered, taken = [], plan }: { offered: DiscountDto[]; taken?: string[]; plan: SoldPlan }
+  { offered, failed = false, taken = [], plan }: { offered: DiscountDto[]; /** `offered` could not be loaded. */ failed?: boolean; taken?: string[]; plan: SoldPlan }
 ): { value?: ChosenDiscount[]; refused?: string } {
   const has = (id: string) => chosen.some((one) => chosenId(one) === id)
   if ("voucher" in found) {
@@ -125,6 +129,9 @@ export function withFound(
   const { id, code } = found.discount
   if (has(id)) return { refused: `${code} is in the list already.` }
   if (taken.includes(id)) return { refused: `${code} is on this membership already.` }
+  const roomTime = freeRoomTime(found.discount)
+  if (roomTime) return { refused: roomTime }
+  if (failed) return { refused: `${code} cannot be added, as the discounts could not be loaded. Close the form and open it again.` }
   if (!offered.some((discount) => discount.id === id)) return { refused: `${code} is not for this plan.` }
   return { value: [...chosen, { discountId: id, lastDay: "" }] }
 }

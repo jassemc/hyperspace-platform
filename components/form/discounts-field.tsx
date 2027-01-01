@@ -1,7 +1,7 @@
 "use client"
 
 import type { ComponentProps, ReactNode } from "react"
-import { formatDiscountValue, lastsWords } from "@/app/billing/discounts/discount-meta"
+import { formatDiscountValue, lastsWords, voucherWords } from "@/app/billing/discounts/discount-meta"
 import { businessToday } from "@/lib/format"
 import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
 import { AddList, type AddRow } from "./add-list"
@@ -23,14 +23,9 @@ function discountRow(discount: Omit<ChosenTerms, "discountId" | "voucherCode"> &
   }
 }
 
-/** A voucher by what it gives, as its code says nothing to staff. */
 export function voucherRow(voucher: VoucherDto, once: boolean) {
-  const value = formatDiscountValue(voucher)
-  return {
-    id: voucher.id,
-    title: voucher.percentOff == null ? value : `${value} off`,
-    detail: `Voucher ${voucher.code}, ${voucher.discountCode}, ${once ? "once" : lastsWords(voucher)}`,
-  }
+  const { title, detail } = voucherWords(voucher)
+  return { id: voucher.id, title, detail: `${detail}, ${once ? "once" : lastsWords(voucher)}` }
 }
 
 /** The discounts given to a membership. Posts them as `discounts`, read by `postedDiscounts`. */

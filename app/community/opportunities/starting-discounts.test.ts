@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { DiscountCodeDto, DiscountDto, VoucherDto } from "@/lib/service/HsService"
-import { startingDiscounts, unusableCode } from "./starting-discounts"
+import { startingDiscounts, typedCode, unusableCode } from "./starting-discounts"
 
 vi.mock("@/lib/service", () => ({}))
 
@@ -38,13 +38,21 @@ describe("startingDiscounts", () => {
   })
 })
 
+it("shows a voucher they typed in its readable form", () => {
+  expect(typedCode("k7pm4xq2", open)).toBe("K7PM-4XQ2")
+  expect(typedCode("abc", unknown)).toBe("abc")
+  expect(typedCode("abc", undefined)).toBe("abc")
+})
+
 describe("unusableCode", () => {
   const said = (code: string | null, found?: DiscountCodeDto) => unusableCode(offered, { theirCode: code, answer: found, plan })
 
   it("says why the code they typed gives them nothing", () => {
-    expect(said("K7PM-4XQ2", used)).toBe("They typed K7PM-4XQ2. This voucher was used on 3 Jan 2027.")
+    expect(said("k7pm4xq2", used)).toBe("They typed K7PM-4XQ2. This voucher was used on 3 Jan 2027.")
     expect(said("ABC", unknown)).toBe("They typed ABC. This code does not exist.")
     expect(said("LOYAL", answer({ type: "discount", discount: { code: "LOYAL", kind: "plan" } as DiscountDto }))).toBe("They typed LOYAL. It is not for this plan.")
+    const freeHours = { code: "2FREEHOURS", kind: "resource_rate", freeCount: 2 } as DiscountDto
+    expect(said("2FREEHOURS", answer({ type: "discount", discount: freeHours }))).toBe("They typed 2FREEHOURS. 2FREEHOURS gives free time in a room, which is for one booking.")
     expect(said("K7PM-4XQ2", answer({ voucher: voucher({ scope: { all: false, ids: [] } }) }))).toBe(
       "They typed K7PM-4XQ2. Voucher K7PM-4XQ2 is not for this plan."
     )

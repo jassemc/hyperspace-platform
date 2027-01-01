@@ -22,7 +22,7 @@ export function useBookingDiscounts(room: ResourceDto | undefined, typed: string
   const note = () => {
     if (!typed) return null
     if (codes.failed) return `They typed ${typed}, which could not be checked. Close this and open it again to use it.`
-    return answer && room ? typedNote(typed, answer, room) : null
+    return answer ? typedNote(typed, answer, room) : null
   }
 
   return {
