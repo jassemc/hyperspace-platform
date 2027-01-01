@@ -20,6 +20,7 @@ export const BOOKING_FORM_PROBLEMS: Record<string, string> = {
   resource_rate_missing: "This room has no price for this length of time. An administrator adds it under Rooms.",
   extra_not_offered: "One of the extras is not offered with this room. Take it off.",
   discount_not_eligible: "This discount does not apply to this booking.",
+  booking_free_at_confirm: "This booking still waits for an answer. Choose free or paid when you confirm it.",
   booking_not_found: GONE,
   resource_not_found: GONE,
   member_not_found: GONE,
