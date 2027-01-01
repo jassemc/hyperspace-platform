@@ -1528,6 +1528,58 @@ const meta = {
 
     {
       namespace: "api",
+      method: "GET",
+      usage: "listResourceHolds",
+      path: "/api/v1/resource-holds",
+      functionName: "getListResourceHolds",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "ListResourceHoldsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "Array<ResourceHoldDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "createResourceHold",
+      path: "/api/v1/resource-holds",
+      functionName: "createResourceHold",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "CreateResourceHoldDto" },
+      responseType: "(ResourceHoldDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "PATCH",
+      usage: "updateResourceHold",
+      path: "/api/v1/resource-holds/${id}",
+      functionName: "updateResourceHold",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "UpdateResourceHoldDto" },
+      responseType: "(ResourceHoldDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "DELETE",
+      usage: "deleteResourceHold",
+      path: "/api/v1/resource-holds/${id}",
+      functionName: "deleteResourceHold",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "any",
+    },
+
+    {
+      namespace: "api",
       method: "POST",
       usage: "checkIn",
       path: "/api/v1/checkins",

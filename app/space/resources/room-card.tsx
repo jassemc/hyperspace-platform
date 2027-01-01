@@ -7,7 +7,7 @@ import { FactLines, Zone } from "@/components/cards/parts"
 import { FoldCard } from "@/components/cards/fold-card"
 import { useBookingForm } from "@/components/shell/booking-form"
 import type { ResourceDto } from "@/lib/service/HsService"
-import { plansFact, priceFact, roomDay, roomHolder, soldPlans, todayFact, type Clock } from "./card-facts"
+import { nobodyFact, plansFact, priceFact, roomDay, roomHolder, soldPlans, todayFact, type Clock } from "./card-facts"
 import { ResourceRowActions } from "./resource-row-actions"
 import { RoomDetails } from "./room-details"
 import { DayBar, RoomPhoto, RoomStatus } from "./room-parts"
@@ -58,10 +58,9 @@ function Now({ room, clock }: Readonly<LiveProps>) {
     )
   }
   if (room.resourceType?.canAssign) {
-    const nobody = { value: "Nobody", note: room.active && room.status === "available" ? "Free to give" : null }
     return (
       <Zone label="Who has it">
-        <FactLines {...(roomHolder(room, clock.today) ?? nobody)} />
+        <FactLines {...(roomHolder(room, clock.today) ?? nobodyFact(room))} />
       </Zone>
     )
   }

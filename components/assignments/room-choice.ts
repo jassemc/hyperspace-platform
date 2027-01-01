@@ -29,7 +29,7 @@ export const ownHolder = ({ id, assignments }: Pick<ResourceDto, "id" | "assignm
   holderDuring((assignments ?? []).filter(({ resourceId }) => resourceId === id), startsAt, endsAt)
 
 /** A room in the list, marked when it is taken on those days. */
-export function roomChoice(room: ResourceDto, days: GivenDays, membershipId: string, today: string): PickerOption {
+export function roomChoice(room: ResourceDto, days: GivenDays, membershipId: string | null, today: string): PickerOption {
   const option = { id: room.id, title: room.name, detail: room.resourceType?.name ?? "" }
   const own = ownHolder(room, days)
   if (own) return { ...option, note: takenNote(own, membershipId, today), disabled: Boolean(days.startsAt) }

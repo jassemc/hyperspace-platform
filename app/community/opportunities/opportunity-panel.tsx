@@ -20,7 +20,7 @@ import {
   opportunityValue,
   valueTiles,
 } from "./opportunity-meta"
-import { WAITING_LIST } from "./opportunity-parts"
+import { askedFor, keptUntil, WAITING_LIST } from "./opportunity-parts"
 import { OpportunityRowActions } from "./opportunity-row-actions"
 import { differentContact } from "./request-contact"
 import { formatRequestedDates } from "./requested-dates"
@@ -80,6 +80,8 @@ export function OpportunityPanel({
       {requestedResource.name}
     </Link>
   )
+  const asked = askedFor(opportunity)
+  const kept = keptUntil(opportunity)
   const slot = booking && bookingWhen(booking, booking.timezone)
 
   return (
@@ -125,6 +127,8 @@ export function OpportunityPanel({
         <PanelRow label="Wants">
           {requestedPlan?.name ?? room ?? dates ?? "No plan yet"}
           {requestedPlan && room && <PanelNote>{room}</PanelNote>}
+          {asked && <PanelNote>{asked}</PanelNote>}
+          {kept && <PanelNote>{kept}</PanelNote>}
           {dates && (requestedPlan || requestedResource) && <PanelNote>{dates}</PanelNote>}
           {opportunity.onWaitingList && <PanelNote>{WAITING_LIST}</PanelNote>}
           {!planId && !closedAt && <PanelNote>Add a plan to turn this into a membership.</PanelNote>}

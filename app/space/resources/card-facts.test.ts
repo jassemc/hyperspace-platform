@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
-import { customerOf, deskHolderFact, roomDay, roomHolder, holderFact, planTiles, plansFact, priceFact, roomsInside, todayFact } from "./card-facts"
+import { customerOf, deskHolderFact, roomDay, roomHolder, holderFact, nobodyFact, planTiles, plansFact, priceFact, roomsInside, todayFact } from "./card-facts"
 
 const TODAY = "2026-12-28"
 const at = (time: string) => Date.parse(`${TODAY}T${time}:00Z`)
@@ -197,6 +197,24 @@ describe("roomHolder", () => {
     expect(roomHolder({ id: "desk", assignments: [one("desk")] }, TODAY)?.note).toBe("No end date")
     expect(roomHolder({ id: "desk", assignments: [one("office")] }, TODAY)?.note).toBe("Has the whole office. No end date")
     expect(roomHolder({ id: "desk" }, TODAY)).toBeNull()
+  })
+})
+
+describe("nobodyFact", () => {
+  const seat = { active: true, status: "available" as const, capacity: 1, targetPlanIds: ["p"] }
+
+  it("does not offer a desk everybody sits at as if it stood empty", () => {
+    expect(nobodyFact(seat)).toEqual({ value: "Nobody", note: "Shared with everybody" })
+    expect(nobodyFact({ ...seat, status: "occupied" })).toEqual({ value: "Nobody", note: "The open space is full" })
+  })
+
+  it("offers a free office", () => {
+    expect(nobodyFact({ ...seat, capacity: 4 }).note).toBe("Free to give")
+    expect(nobodyFact({ ...seat, capacity: 4, status: "occupied" }).note).toBeNull()
+  })
+
+  it("adds nothing to an archived one", () => {
+    expect(nobodyFact({ ...seat, active: false, status: "unavailable" }).note).toBeNull()
   })
 })
 

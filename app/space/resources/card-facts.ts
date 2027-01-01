@@ -1,4 +1,5 @@
 import { assignmentState } from "@/components/assignments/assignment-state"
+import { isDesk } from "@/components/assignments/room-missing"
 import { lastDay, longDate, periodWords } from "@/components/record/account"
 import { buildBoard, type Board } from "@/app/today/board"
 import { addDays } from "@/components/booking/calendar/types"
@@ -50,6 +51,14 @@ export function roomHolder({ id, assignments = [] }: Pick<ResourceDto, "id" | "a
     { own: held.filter(({ resourceId }) => resourceId === id), around: held.filter(({ resourceId }) => resourceId !== id) },
     today,
   )
+}
+
+/** What to say of a room nobody has. People without a desk of their own sit at any of the desks. */
+export function nobodyFact({ active, status, ...room }: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds">): Fact {
+  const note = isDesk(room)
+    ? { available: "Shared with everybody", occupied: "The open space is full" }
+    : { available: "Free to give", occupied: null }
+  return { value: "Nobody", note: active && (status === "available" || status === "occupied") ? note[status] : null }
 }
 
 /** The plans it comes with that are still sold. */

@@ -6,8 +6,8 @@ type TypeFlags = Pick<ResourceTypeDto, "bookingMode" | "canBook" | "canAssign">
 export const TYPE_USES = [
   { value: "hourly", label: "Booked by the hour", detail: "Meeting rooms, phone booths.", flags: { bookingMode: "hourly", canBook: true, canAssign: false } },
   { value: "daily", label: "Booked by the day", detail: "Event rooms, day offices.", flags: { bookingMode: "daily", canBook: true, canAssign: false } },
-  { value: "assigned", label: "Given to a membership", detail: "Offices and desks someone keeps.", flags: { bookingMode: "none", canBook: false, canAssign: true } },
-  { value: "open", label: "Neither", detail: "Open spaces people just walk into.", flags: { bookingMode: "none", canBook: false, canAssign: false } },
+  { value: "assigned", label: "Given to a membership", detail: "Offices, and desks that are shared or someone keeps.", flags: { bookingMode: "none", canBook: false, canAssign: true } },
+  { value: "open", label: "Neither", detail: "Places people just walk into, such as a lounge.", flags: { bookingMode: "none", canBook: false, canAssign: false } },
 ] as const satisfies { value: string; label: string; detail: string; flags: TypeFlags }[]
 
 export type TypeUse = (typeof TYPE_USES)[number]["value"]

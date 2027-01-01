@@ -15,7 +15,7 @@ import { formatDate, formatTimeOfDay } from "@/lib/format"
 import { roomUrl } from "@/lib/navigation-config"
 import type { ResourceDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
-import { planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
+import { nobodyFact, planTiles, roomDay, roomHolder, roomsInside, soldPlans, todayFact, type RoomDay } from "./card-facts"
 import { openRoomAction } from "./panel-data"
 import { RoomBlocks } from "./room-blocks"
 import { bookingLength, daysAhead, duration, freeTimes, hoursBefore, priceTiles } from "./room-facts"
@@ -238,7 +238,8 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
   const canBook = Boolean(resourceType?.canBook)
   const holders = latest.assignments?.filter(({ resourceId }) => resourceId === room.id) ?? []
   // A desk nobody has of its own may still go with its office.
-  const office = holder ? [holder.value, holder.note].filter(Boolean).join(". ") : null
+  const { value, note } = holder ?? nobodyFact(latest)
+  const office = [value, note].filter(Boolean).join(". ")
   const plans = planTiles(soldPlans(room))
   const length = bookingLength(room.minDurationMin, room.maxDurationMin)
   const prices = priceTiles(room.rates ?? [])
@@ -284,7 +285,7 @@ export function RoomDetails({ room, today }: Readonly<{ room: ResourceDto; today
         <CardRow title="Who has it">
           <div className="max-w-prose">
             {!holders.some(({ state }) => state === "current") && (
-              <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 && office ? office : "Nobody now"}</p>
+              <p className={cn("font-bold", holders.length > 0 && "pb-3")}>{holders.length === 0 ? office : "Nobody now"}</p>
             )}
             {holders.length > 0 && <RoomHolders room={room} holders={holders} today={today} />}
           </div>

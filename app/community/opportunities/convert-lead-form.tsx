@@ -1,6 +1,9 @@
 "use client"
 
 import { useCallback, useState } from "react"
+import { loadRoomsToGive } from "@/components/assignments/load-rooms"
+import { endWithin, stillFree } from "@/components/assignments/room-choice"
+import { ownRoomOf } from "@/components/assignments/room-missing"
 import { DiscountsField } from "@/components/form/discounts-field"
 import { DayField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
@@ -8,14 +11,13 @@ import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { Notice } from "@/components/form/notice"
-import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { lookUpCode } from "@/components/form/voucher-field"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { businessToday } from "@/lib/format"
-import { getListResources, getPlan } from "@/lib/service"
+import { getPlan } from "@/lib/service"
 import type { DiscountCodeDto, OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
@@ -26,6 +28,7 @@ import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { quotePrice } from "@/app/community/memberships/quote-price"
+import { noRoomHint, roomsToSell } from "./rooms-to-sell"
 import { hasCode, startingDiscounts, typedCode, unusableCode } from "./starting-discounts"
 import { useConversionQuote } from "./use-conversion-quote"
 
@@ -37,8 +40,6 @@ interface ConvertLeadFormProps {
 const PROBLEMS = {
   assignment_overlap: "Someone else has this room from that day. Choose another room, or give one later.",
 }
-
-const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
 
 /** Mount it only while open: it starts from the opportunity once. */
 export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFormProps>) {
@@ -71,19 +72,13 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const readingDiscounts = discounts.loading || readingCode || (!plan && !plans.failed)
   const unread = discounts.failed || plans.failed || (codes.failed && !hasCode(discounts.offered, theirCode))
   const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, typed)
-  const rooms = useList<ResourceDto>(planId ? loadRooms : null)
-  // An open-space seat is sold with the plan and given to nobody.
-  const shared = rooms.items?.some(({ id, resourceType }) => id === ownRoom?.id && !resourceType?.canAssign) ? ownRoom : null
-  const fitting = (rooms.items ?? []).filter(
-    ({ id, active, resourceType, targetPlanIds }) => resourceType?.canAssign && (id === ownRoom?.id || (active && targetPlanIds.includes(planId ?? "")))
-  )
-  // The one kept for them stays on offer when the list does not have it.
-  const roomOptions: PickerOption[] = [
-    ...(ownRoom && !shared && !fitting.some(({ id }) => id === ownRoom.id) ? [{ id: ownRoom.id, title: ownRoom.name, detail: "" }] : []),
-    ...fitting.map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" })),
-  ]
+  const rooms = useList<ResourceDto>(planId ? loadRoomsToGive : null)
+  // A place booked by time cannot be given: it stays on the opportunity as what they asked for.
+  const ownCannotBeGiven = Boolean(ownRoom && rooms.items && !rooms.items.some(({ id }) => id === ownRoom.id))
+  const roomOptions = roomsToSell({ rooms: rooms.items, ownRoom, planId, days: { startsAt, endsAt: endWithin(endsAt, "") }, today: businessToday() })
   const noRooms = rooms.items !== null && roomOptions.length === 0
-  const room = roomOptions.find(({ id }) => id === roomId) ?? null
+  const wanted = roomOptions.find(({ id }) => id === roomId) ?? null
+  const room = stillFree(roomOptions, wanted)
   const once = plan?.kind === "one_off"
 
   // Without the discounts, the price would leave out the one they start with.
@@ -182,23 +177,25 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
 
           {sold &&
             (noRooms ? (
-              <FormSection title="Room or desk" message={shared ? `${shared.name} is a shared place, so it is not given to one person.` : "This plan comes without a room of their own."} />
-            ) : (
-              <ListPicker
-                label="Room or desk"
-                placeholder="Name or type of a room or desk"
-                name="requestedResourceId"
-                options={rooms.items && roomOptions}
-                failed={rooms.failed}
-                empty=""
-                value={room}
-                onChange={(next) => setRoomId(next?.id ?? "")}
-                hint={
-                  room
-                    ? "It is theirs from the first day."
-                    : `${shared ? `They asked for ${shared.name}, a shared place. ` : ""}Choose none to give one later, from the membership.`
-                }
+              <FormSection
+                title="Room or desk"
+                message={plan && ownRoomOf(plan, []) ? "No desk is set up for this plan yet. Give one later, from the membership." : "This plan comes without a room or desk."}
               />
+            ) : (
+              <>
+                <ListPicker
+                  label="Room or desk"
+                  placeholder="Name or type of a room or desk"
+                  name="requestedResourceId"
+                  options={rooms.items && roomOptions}
+                  failed={rooms.failed}
+                  empty=""
+                  value={room}
+                  onChange={(next) => setRoomId(next?.id ?? "")}
+                  hint={room ? "It is theirs from the first day." : plan && rooms.items ? noRoomHint(plan, rooms.items) : undefined}
+                />
+                {wanted && !room && <Notice>{`${wanted.title}: ${wanted.note}. Choose another one, or give one later.`}</Notice>}
+              </>
             ))}
 
           <CreditBookings {...credits} />
@@ -253,7 +250,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
       }
     >
       <input type="hidden" name="opportunityId" value={opportunity.id} />
-      <input type="hidden" name="previousResourceId" value={shared ? "" : (ownRoom?.id ?? "")} />
+      <input type="hidden" name="previousResourceId" value={ownCannotBeGiven ? "" : (ownRoom?.id ?? "")} />
     </FormDialog>
   )
 }
