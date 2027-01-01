@@ -93,3 +93,14 @@ describe("the booking rules", () => {
     expect(api.createResource.mock.calls[0][0]).toMatchObject({ minDurationMin: 60, maxDurationMin: null, cancellationHours: 24 })
   })
 })
+
+describe("hiding a room from the website", () => {
+  it("is saved both ways, on a new room and on one that exists", async () => {
+    await createResourceAction({}, form({ hidden: "on" }))
+    await updateResourceAction({}, form({ hidden: "on" }))
+    await createResourceAction({}, form({}))
+    await updateResourceAction({}, form({}))
+    expect(api.createResource.mock.calls.map(([room]) => room.hidden)).toEqual([true, false])
+    expect(api.updateResource.mock.calls.map(([, room]) => room.hidden)).toEqual([true, false])
+  })
+})

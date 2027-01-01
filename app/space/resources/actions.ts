@@ -31,6 +31,7 @@ const ticked = (formData: FormData) => ({
   minNoticeHours: limit(formData, "minNoticeHours"),
   maxAdvanceDays: limit(formData, "maxAdvanceDays"),
   cancellationHours: num(formData, "cancellationHours"),
+  hidden: formData.get("hidden") === "on",
 })
 
 /** Undefined when there are none, so what is inside stays as it is. */
