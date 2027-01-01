@@ -10,7 +10,10 @@ import { arrivalAction, cancelBookingAction, confirmBookingAction, markNoShowAct
 export interface ConfirmOptions {
   isFree: boolean
   freeReason?: BookingFreeReason
-  discountId?: string
+  /** Null takes off the one that was kept for the request. */
+  discountId?: string | null
+  /** In the place of a discount. */
+  voucherCode?: string
   /** The answer to the credit question; left out until it is asked. */
   useCredits?: boolean
 }
@@ -56,7 +59,8 @@ export function useBookingMutations(booking: BookingDto) {
       const result = await action({}, formData)
       if (result.creditQuestion) return result.creditQuestion
       if (result.success) {
-        toast.success(doneText(booking.title, done))
+        const words = doneText(booking.title, done)
+        toast.success(result.note ? `${words}. ${result.note}` : words)
         router.refresh()
         return true
       }
@@ -110,8 +114,9 @@ export function useBookingMutations(booking: BookingDto) {
     confirm: (opts: ConfirmOptions = { isFree: false }) =>
       send("confirm", confirmBookingAction, opts.isFree ? "confirmed as free" : "confirmed", "Failed to confirm", {
         ...(opts.isFree ? { isFree: "on", freeReason: opts.freeReason ?? "" } : {}),
-        // Omitted entirely when nothing was picked — see confirmBookingAction.
-        ...(opts.discountId ? { discountId: opts.discountId } : {}),
+        // Left out when nothing was picked, and "" for null: see confirmBookingAction.
+        ...(opts.discountId === undefined ? {} : { discountId: opts.discountId ?? "" }),
+        ...(opts.voucherCode ? { voucherCode: opts.voucherCode } : {}),
         ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     setCredits,

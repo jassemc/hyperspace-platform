@@ -9,12 +9,17 @@ const booking = (over: Partial<BookingDto> = {}) =>
   bookingValue({ status: "confirmed", isFree: false, priceHt: 90, roomListHt: 120, discount, extras: [], value, ...over } as BookingDto)
 
 const applied = (source: "code" | "membership" | "plan", code = "MEMBER10") => ({ discountId: "d2", code, source, voucherCode: null, amountHt: -30 })
+const ofVoucher = { discountId: "d3", code: "2FREEHOURS", source: "voucher" as const, voucherCode: "K7PM-4XQ2", amountHt: -40 }
 
 describe("discountName", () => {
   it("says where the discount comes from", () => {
     expect(discountName(applied("code"))).toBe("MEMBER10")
     expect(discountName(applied("membership"))).toBe("MEMBER10, from their membership")
     expect(discountName(applied("plan"))).toBe("MEMBER10, from their plan")
+  })
+
+  it("names the voucher it comes from", () => {
+    expect(discountName(ofVoucher)).toBe("2FREEHOURS, from voucher K7PM-4XQ2")
   })
 
   it("names the smaller one staff chose", () => {
@@ -63,6 +68,7 @@ describe("askedCode", () => {
     expect(asked({ discount, appliedDiscount: applied("membership") })).toBeNull()
     expect(asked({ appliedDiscount: applied("membership", "TEN") })).toBeNull()
     expect(asked({ requestedDiscountCode: null })).toBeNull()
+    expect(asked({ requestedDiscountCode: "K7PM4XQ2", appliedDiscount: ofVoucher })).toBeNull()
     expect(asked({ isFree: true })).toBeNull()
   })
 })

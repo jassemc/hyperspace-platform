@@ -59,6 +59,15 @@ export const PROBLEMS: Record<string, string> = {
   booking_already_cancelled: "This booking is already cancelled.",
   discount_code_invalid:
     "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
+  voucher_not_found: "This code does not exist.",
+  voucher_used: "This voucher was just used for something else. Take it off and try again.",
+  voucher_expired: "The last day of this voucher is over. Take it off and try again.",
+  voucher_cancelled: "This voucher was cancelled. Take it off and try again.",
+  voucher_wrong_kind: "This voucher is for a membership, not for a room.",
+  voucher_at_confirm: "A waiting booking takes a voucher when you confirm it.",
+  voucher_changed: "The voucher of this booking changed in the meantime. Close the form and open it again.",
+  discount_or_voucher: "Choose a discount or a voucher, not both.",
+  discount_not_eligible: "This discount or voucher does not apply to this booking.",
   discount_not_found: "The discount kept on this booking no longer exists. Pick another discount or \"No discount\".",
 }
 

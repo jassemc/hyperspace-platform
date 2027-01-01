@@ -46,13 +46,18 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
+import { withVoucherChange } from "./booking-problems"
+import { unusedVoucher } from "./booking-quote"
 import { guestNames } from "./guests"
+import { postedChange } from "./posted-discount"
 
 export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
   quote?: unknown
   /** Nothing is saved yet: the customer has credits this booking could use, and staff say if it does. */
   creditQuestion?: BookingCreditChoiceDto
+  /** Said with the news that it is saved. */
+  note?: string
 }
 
 /** The answer to `creditQuestion`; undefined while it was not asked. */
@@ -156,6 +161,7 @@ function bookingPayload(formData: FormData): CreateBookingDto | { error: string 
     // "No discount" posts "" — `text` turns that into `undefined`, which
     // is exactly what an absent discountId means to the API.
     discountId: text(formData, "discountId"),
+    voucherCode: isFree ? undefined : text(formData, "voucherCode"),
     useCredits: creditAnswer(formData),
   }
 }
@@ -190,9 +196,9 @@ export async function createBookingAction(
       : await questionFor(payload.useCredits, () => getCreateBookingCreditChoice(payload))
     if (question) return question
 
-    await createBooking(payload)
+    const booking = await createBooking(payload)
     revalidate()
-    return { success: true }
+    return { success: true, note: unusedVoucher(booking, payload) ?? undefined }
   } catch (error) {
     return problem(error, "Failed to create booking")
   }
@@ -228,19 +234,6 @@ export async function updateBookingAction(
       }
     }
 
-    // `currentDiscountId` is the hidden snapshot booking-customer-fields.tsx
-    // writes of the booking's own discount at open; `discountId` is the
-    // live select. PATCH assigns on `!== undefined`, so an untouched select
-    // — same value both fields — must omit the key rather than resend the
-    // id (a no-op, but see the doc on UpdateBookingDto.discountId: a
-    // CONFIRMED booking's money is reversed and re-applied on any supplied
-    // discountId, so resending it would re-price the booking for nothing).
-    // A changed selection sends the new id, or `null` for "No discount".
-    const currentDiscountId = clearableText(formData, "currentDiscountId") ?? ""
-    const selectedDiscountId = clearableText(formData, "discountId") ?? ""
-    const discountId: string | null | undefined =
-      selectedDiscountId === currentDiscountId ? undefined : selectedDiscountId || null
-
     const data: UpdateBookingDto = {
       // `clearableText`, not `text`: an emptied note must reach the API
       // as "" so it actually clears — see the helper above.
@@ -256,18 +249,19 @@ export async function updateBookingAction(
         formData.get("extrasEdited") === "1"
           ? formData.getAll("extraIds").map(String).filter(Boolean)
           : undefined,
-      discountId,
+      ...postedChange(formData),
       useCredits: creditAnswer(formData),
     }
 
     const question = await questionFor(data.useCredits, () => getUpdateBookingCreditChoice(id, data))
     if (question) return question
 
-    await updateBooking(id, data)
+    const booking = await updateBooking(id, data)
     revalidate()
-    return { success: true }
+    const voucher = { voucherCode: text(formData, "voucherCode"), before: text(formData, "currentVoucherCode") }
+    return { success: true, note: unusedVoucher(booking, voucher) ?? undefined }
   } catch (error) {
-    return problem(error, "Failed to update booking")
+    return withVoucherChange(problem(error, "Failed to update booking"))
   }
 }
 
@@ -282,14 +276,14 @@ export async function confirmBookingAction(
     const isFree = formData.get("isFree") === "on"
     const freeReason = text(formData, "freeReason")
     if (isFree && !freeReason) return { success: false, error: "Pick a reason for the free booking" }
-    // "No discount" (the select's default) posts nothing here — omitting
-    // `discountId` is what confirms at the list price. Never sends
-    // `discountCode`: staff pick a discount from the select now, not a
-    // visitor-typed code kept or replaced.
-    const discountId = text(formData, "discountId")
+    // Without either, the API keeps the discount that was chosen while the
+    // request waited; "" takes that one off. Never sends `discountCode`: the
+    // code the customer typed is already one of these two.
+    const voucherCode = text(formData, "voucherCode")
+    const discountId = clearableText(formData, "discountId")
     const data: ConfirmBookingDto = {
       ...(isFree ? { isFree, freeReason: freeReason as ConfirmBookingDto["freeReason"] } : {}),
-      ...(discountId ? { discountId } : {}),
+      ...(voucherCode ? { voucherCode } : discountId === undefined ? {} : { discountId: discountId || null }),
       useCredits: creditAnswer(formData),
     }
     const question = isFree
@@ -297,9 +291,9 @@ export async function confirmBookingAction(
       : await questionFor(data.useCredits, () => getConfirmBookingCreditChoice(id, data))
     if (question) return question
 
-    await confirmBooking(id, data)
+    const booking = await confirmBooking(id, data)
     revalidate()
-    return { success: true }
+    return { success: true, note: unusedVoucher(booking, data) ?? undefined }
   } catch (error) {
     return problem(error, "Failed to confirm booking")
   }

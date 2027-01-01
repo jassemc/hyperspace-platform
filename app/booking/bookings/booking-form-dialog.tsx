@@ -16,6 +16,7 @@ import { FreeBooking, type FreeReasonChoice } from "./free-booking"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { blockingProblem, BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { missingParts, quoteSummary } from "./booking-quote"
+import { choiceOf, choiceProblem } from "./discount-lookup"
 import { BookingRoomPicker } from "./booking-room-picker"
 import { pastQuestion } from "./booking-rules"
 import { PastBookingAlert } from "./past-booking-alert"
@@ -24,7 +25,9 @@ import type { SlotDraft } from "./slot-draft"
 import { BOOKING_STATUS_LABELS } from "./booking-status"
 import { BookingSummary, type PriceCheck } from "./booking-summary"
 import { BookingTimeField } from "./booking-time-field"
+import { askedCode } from "./booking-value"
 import { bookingDuration, bookingWhen } from "./booking-when"
+import { useBookingDiscounts } from "./use-booking-discounts"
 import { useBookingRooms } from "./use-booking-rooms"
 import { noShowBlocker } from "./use-booking-mutations"
 
@@ -62,7 +65,10 @@ function BookingForm({
   const editing = Boolean(editingBooking)
   const { save, pending, error, state } = useFormSave<ActionState>({
     action: editing ? updateBookingAction : createBookingAction,
-    done: editing ? "Booking saved" : "Booking created",
+    done: ({ note }) => {
+      const words = editing ? "Booking saved" : "Booking created"
+      return note ? `${words}. ${note}` : words
+    },
     problems: BOOKING_FORM_PROBLEMS,
     fallback: "The booking could not be saved.",
     onClose,
@@ -74,9 +80,8 @@ function BookingForm({
   const [slot, setSlot] = useState<SlotDraft | null>(() => seedSlot(editingBooking, prefill, timeZone))
   const [timeWrong, setTimeWrong] = useState<string | null>(null)
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
-  const [discountId, setDiscountId] = useState(editingBooking?.discount?.discountId ?? "")
-  // Said beside the price when a larger one wins.
-  const [discountCode, setDiscountCode] = useState(editingBooking?.discount?.code)
+  const heldVoucher = editingBooking?.voucherCode ?? null
+  const [choice, setChoice] = useState(() => (editingBooking ? choiceOf(editingBooking) : null))
   const [title, setTitle] = useState(editingBooking?.title ?? "")
   const [notes, setNotes] = useState(editingBooking?.notes ?? "")
   const [guests, setGuests] = useState((editingBooking?.guests ?? []).join("\n"))
@@ -90,6 +95,8 @@ function BookingForm({
   const question = state.creditQuestion === leftOpen ? undefined : state.creditQuestion
 
   const room = rooms.find(({ id }) => id === resourceId)
+  const discounts = useBookingDiscounts(room, editingBooking ? (askedCode(editingBooking)?.code ?? null) : null)
+  const unfit = choiceProblem(choice, room, heldVoucher)
   const roomName = room?.name ?? editingBooking?.resource.name ?? prefill?.resourceName ?? null
   // The typed times can be half a pair, which is not a time to book.
   const time = slot?.startsAt && slot.endsAt ? slot : null
@@ -104,9 +111,9 @@ function BookingForm({
   const formRef = useRef<HTMLFormElement>(null)
   const [answer, setAnswer] = useState<{ asked: string; result: ActionState } | null>(null)
   const missing = missingParts({ room: resourceId !== "", customer: customer !== null || editing, time: time !== null }) ?? newPersonGap(customer?.person)
-  const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), discountId])
+  const choices = JSON.stringify([resourceId, customer?.id, customer?.person?.email, time, [...extraIds].sort(), choice && ("voucherCode" in choice ? choice.voucherCode : choice.discountId)])
   // Nothing to price at a time the form already marks wrong.
-  const asked = editing || missing || timeWrong ? null : choices
+  const asked = editing || missing || timeWrong || unfit ? null : choices
   // A refusal stands only until something it may have been about changes.
   const [savedWith, setSavedWith] = useState<string | null>(null)
   const refusal = savedWith === choices ? error : null
@@ -131,12 +138,12 @@ function BookingForm({
   }, [asked, check])
 
   const priceCheck = (): PriceCheck | null => {
-    if (editing || timeWrong) return null
+    if (editing || timeWrong || unfit) return null
     if (!asked) return { state: "idle" }
     // An answer to an earlier choice never shows as the price of this one.
     if (answer?.asked !== asked) return { state: "checking" }
     if (!answer.result.success) return { state: "refused", message: messageFor(answer.result, "This booking is not possible.") }
-    return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree, discountId ? discountCode : undefined) }
+    return { state: "ready", summary: quoteSummary(answer.result.quote as BookingQuoteDto, isFree, choice && "code" in choice ? choice.code : undefined) }
   }
 
   const iso = (wallClock: string) =>
@@ -192,7 +199,7 @@ function BookingForm({
           customer={customer?.title ?? null}
           when={when()}
           price={priceCheck()}
-          missing={missing ?? blockingProblem(timeWrong, { editing, timesChanged }) ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
+          missing={missing ?? blockingProblem(timeWrong, { editing, timesChanged }) ?? unfit ?? (isFree && !freeReason ? "Choose why it is free." : null) ?? (guestsProblem(guests) && "Correct the list of guests.")}
           error={refusal}
           submitLabel={editing ? "Save changes" : "Create booking"}
           pending={pending}
@@ -224,7 +231,14 @@ function BookingForm({
           onBack={() => setLeftOpen(question)}
         />
       )}
-      {editingBooking && <input type="hidden" name="id" value={editingBooking.id} />}
+      {editingBooking && (
+        <>
+          <input type="hidden" name="id" value={editingBooking.id} />
+          {/* Tell one that was left alone from one that was taken off. */}
+          <input type="hidden" name="currentDiscountId" value={editingBooking.discount?.discountId ?? ""} />
+          <input type="hidden" name="currentVoucherCode" value={heldVoucher ?? ""} />
+        </>
+      )}
       {/* The times carry no zone, so the action needs to be told (actions.ts:toUtcIso). */}
       <input type="hidden" name="timeZone" value={timeZone} />
       {timesChanged && (
@@ -242,9 +256,9 @@ function BookingForm({
           fallbackName={roomName ?? undefined}
           onChange={(id) => {
             setResourceId(id)
-            // A time, or a discount, of another room means nothing here.
+            // A time, or a discount, of another room means nothing here. A voucher stays, and says if it does not fit.
             setSlot(null)
-            setDiscountId("")
+            setChoice((now) => (now && "voucherCode" in now ? now : null))
           }}
           locked={editing ? "To change the room, cancel this booking and make a new one." : undefined}
         />
@@ -297,15 +311,16 @@ function BookingForm({
       >
         <BookingDiscount
           room={room}
-          value={discountId}
-          onChange={(id, code) => {
-            setDiscountId(id)
-            setDiscountCode(code)
-          }}
-          editing={editing}
-          initialDiscountId={editingBooking?.discount?.discountId ?? ""}
-          initialDiscountSnapshot={editingBooking?.discount ?? null}
-          requestedDiscountCode={editingBooking?.requestedDiscountCode ?? null}
+          offered={discounts.offered}
+          loading={discounts.loading}
+          failed={discounts.failed}
+          note={discounts.note}
+          problem={unfit}
+          value={choice}
+          onChange={setChoice}
+          kept={editingBooking?.discount}
+          held={heldVoucher}
+          waiting={editingBooking?.status === "pending"}
         />
       </BookingMoreFields>
     </FormDialog>

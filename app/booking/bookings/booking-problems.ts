@@ -1,4 +1,5 @@
 import { EMAIL_TAKEN } from "@/components/form/new-person"
+import type { ActionState } from "@/lib/action-state"
 import { PROBLEMS } from "./booking-rules"
 
 const CLOSED_ROOM = "This room cannot be booked right now."
@@ -19,12 +20,15 @@ export const BOOKING_FORM_PROBLEMS: Record<string, string> = {
   resource_not_bookable: CLOSED_ROOM,
   resource_rate_missing: "This room has no price for this length of time. An administrator adds it under Rooms.",
   extra_not_offered: "One of the extras is not offered with this room. Take it off.",
-  discount_not_eligible: "This discount does not apply to this booking.",
   booking_not_found: GONE,
   resource_not_found: GONE,
   member_not_found: GONE,
   company_not_found: GONE,
 }
+
+/** The API answers a voucher that changed meanwhile as it does a time that was taken: only its sentence tells. */
+export const withVoucherChange = <S extends ActionState>(state: S): S =>
+  state.problemType === "booking_conflict" && state.error?.includes("voucher") ? { ...state, problemType: "voucher_changed" } : state
 
 /** What the form marks wrong about the time, when it would be sent: an edit sends only a time that moved. */
 export const blockingProblem = (problem: string | null, { editing, timesChanged }: { editing: boolean; timesChanged: boolean }): string | null =>

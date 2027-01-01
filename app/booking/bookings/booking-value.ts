@@ -1,16 +1,16 @@
 import type { BookingDto, BookingValueDto, QuoteDiscountDto, QuoteExtraDto } from "@/lib/service/HsService"
 
-const FROM: Record<QuoteDiscountDto["source"], string> = {
+const FROM: Record<Exclude<QuoteDiscountDto["source"], "voucher">, string> = {
   code: "",
-  voucher: ", from a voucher",
   membership: ", from their membership",
   plan: ", from their plan",
 }
 
 /** The discount that won, where it comes from, and the smaller one staff chose instead. */
-export function discountName({ code, source }: Pick<QuoteDiscountDto, "code" | "source">, chosenCode?: string | null): string {
+export function discountName({ code, source, voucherCode }: Pick<QuoteDiscountDto, "code" | "source" | "voucherCode">, chosenCode?: string | null): string {
   const beaten = chosenCode && chosenCode !== code ? `, larger than ${chosenCode}` : ""
-  return `${code}${FROM[source]}${beaten}`
+  const from = source === "voucher" ? `, from voucher ${voucherCode}` : FROM[source]
+  return `${code}${from}${beaten}`
 }
 
 /**
@@ -23,9 +23,15 @@ export function usedDiscount({ appliedDiscount: applied, discount }: Pick<Bookin
   return { name: discountName(applied, chosen?.code), percentOff: applied.source === "code" ? (chosen?.percentOff ?? null) : null }
 }
 
+/** The website keeps a code as it was typed, and a voucher reads the same with or without its dash. */
+const sameVoucher = (typed: string, code: string | null | undefined) => {
+  const bare = (of: string) => of.replace(/[\s-]/g, "").toUpperCase()
+  return Boolean(code) && bare(typed) === bare(code!)
+}
+
 /** Whether the code the customer typed is used; nothing when the price already names it. */
 export function askedCode({ requestedDiscountCode: code, discount, appliedDiscount, isFree, status }: BookingDto) {
-  if (!code || isFree || discount?.code === code || appliedDiscount?.code === code) return null
+  if (!code || isFree || discount?.code === code || appliedDiscount?.code === code || sameVoucher(code, appliedDiscount?.voucherCode)) return null
   return { code, state: status === "pending" ? "Not decided yet" : "Not used" }
 }
 
