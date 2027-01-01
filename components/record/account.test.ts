@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto } from "@/lib/service/HsService"
-import { calledOff, creditReason, cycleWords, dueWords, lastDay, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
+import { calledOff, creditReason, cycleWords, dueWords, lastDay, membershipPeriodWords, periodWords, shortDay, sentence, creditsLeft, planNow, splitName, termLine, whenParts } from "./account"
 
 const TUNIS = "Africa/Tunis" // UTC+1, no summer time
 const TODAY = "2026-12-28"
@@ -137,6 +137,23 @@ describe("calledOff", () => {
 describe("cycleWords", () => {
   it("says how often a plan bills", () => {
     expect([cycleWords(1), cycleWords(3), cycleWords(null)]).toEqual(["a month", "every 3 months", "once"])
+  })
+})
+
+describe("periodWords", () => {
+  it("says what one payment pays for", () => {
+    const soldOnce = (periodType: "half_day" | "day" | "week" | "month" | null, periodValue: number) =>
+      periodWords({ cycleMonths: null, periodType, periodValue })
+    expect(periodWords({ cycleMonths: 3, periodType: "month", periodValue: 3 })).toBe("every 3 months")
+    expect([soldOnce("half_day", 1), soldOnce("day", 1), soldOnce("week", 1), soldOnce("month", 2), soldOnce("half_day", 2), soldOnce(null, 0)]).toEqual([
+      "for half a day", "for a day", "for a week", "for 2 months", "for 2 half days", "once",
+    ])
+  })
+
+  it("reads a membership by its own terms", () => {
+    const sold = (cycleMonths: number | null) =>
+      membership({ periodType: "month", periodValue: 2, planSnapshot: { plan: { cycleMonths } } })
+    expect([membershipPeriodWords(sold(2)), membershipPeriodWords(sold(null))]).toEqual(["every 2 months", "for 2 months"])
   })
 })
 

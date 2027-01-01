@@ -758,6 +758,12 @@ export interface PlanCategoryDto {
   updatedAt: string;
 }
 
+/**
+ * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+ * plan sold once. Null when it has no fixed length. Worked out, never sent.
+ */
+export type PlanPeriodType = "half_day" | "day" | "week" | "month";
+
 export type PlanStatus = "active" | "archived";
 
 export type BenefitKind = "credit" | "entitlement" | "amenity";
@@ -942,6 +948,16 @@ export interface PlanDto {
   category?: PlanCategoryDto | null;
   /** @example 1 */
   cycleMonths?: number | null;
+  /**
+   * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+   * plan sold once. Null when it has no fixed length. Worked out, never sent.
+   */
+  periodType: PlanPeriodType | null;
+  /**
+   * How many of `periodType`: 2 with month = two months; 0 without a fixed length.
+   * @example 1
+   */
+  periodValue: number;
   /** @example 240 */
   priceHt: number;
   /**
@@ -1259,6 +1275,16 @@ export interface ResourcePlanDto {
    * @example 1
    */
   cycleMonths: number | null;
+  /**
+   * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+   * plan sold once. Null when it has no fixed length. Worked out, never sent.
+   */
+  periodType: PlanPeriodType | null;
+  /**
+   * How many of `periodType`: 2 with month = two months; 0 without a fixed length.
+   * @example 1
+   */
+  periodValue: number;
   status: PlanStatus;
   hidden: boolean;
 }
@@ -3297,6 +3323,16 @@ export interface MembershipDto {
   plan: MembershipPlanDto;
   /** The contractual terms this membership runs on — frozen at creation. */
   planSnapshot: Record<string, any>;
+  /**
+   * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+   * plan sold once. Null when it has no fixed length; from the terms it was sold on.
+   */
+  periodType: PlanPeriodType | null;
+  /**
+   * How many of `periodType`: 2 with month = two months; 0 without a fixed length.
+   * @example 1
+   */
+  periodValue: number;
   /**
    * Custom label; falls back to the snapshot plan name when unset.
    * @example "Office 3 — Acme"
@@ -6562,6 +6598,16 @@ export interface PublicPlanDto {
   kind: "recurring" | "one_off";
   /** @example 1 */
   cycleMonths?: number | null;
+  /**
+   * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+   * plan sold once. Null when it has no fixed length. Worked out, never sent.
+   */
+  periodType: PlanPeriodType | null;
+  /**
+   * How many of `periodType`: 2 with month = two months; 0 without a fixed length.
+   * @example 1
+   */
+  periodValue: number;
   /** @example 120 */
   priceHt: number;
   /** @example 19 */
@@ -6664,6 +6710,16 @@ export interface PublicTargetPlanDto {
   kind: "recurring" | "one_off";
   /** @example 1 */
   cycleMonths?: number | null;
+  /**
+   * Unit of the time one payment covers: the billing cycle, or the life of the credits of a
+   * plan sold once. Null when it has no fixed length. Worked out, never sent.
+   */
+  periodType: PlanPeriodType | null;
+  /**
+   * How many of `periodType`: 2 with month = two months; 0 without a fixed length.
+   * @example 1
+   */
+  periodValue: number;
   /** @example 240 */
   priceHt: number;
   /** @example 19 */

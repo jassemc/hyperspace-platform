@@ -1,10 +1,9 @@
 import Link from "next/link"
-import { membershipSnapshot } from "@/app/community/memberships/membership-snapshot"
 import { membershipValue } from "@/app/community/memberships/membership-value"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { formatHt } from "@/lib/format"
 import { roomUrl } from "@/lib/navigation-config"
-import { cycleWords, longDate, termLine, type PlanNow } from "./account"
+import { longDate, membershipPeriodWords, termLine, type PlanNow } from "./account"
 import { BandItem } from "./account-band"
 
 const MAX_ROOMS = 2
@@ -46,7 +45,7 @@ export function PlanItem({
       light={more > 0 ? `and ${more} more` : undefined}
     >
       <p>
-        {formatHt(value.totalHt)} {cycleWords(membershipSnapshot(membership).plan?.cycleMonths)}
+        {formatHt(value.totalHt)} {membershipPeriodWords(membership)}
       </p>
       <p>{termLine(membership, today)}</p>
       {rooms.slice(0, shown).map(({ id, name, typeSlug, startsAt }) => (

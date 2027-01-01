@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { planCode, sellAgainWords, soldAgainWords, stopSellingWords } from "./plan-words"
+import { paid, planCode, sellAgainWords, soldAgainWords, stopSellingWords } from "./plan-words"
 
 describe("planCode", () => {
   it("shows the code a plan was sold under, without what the API adds once it is no longer sold", () => {
@@ -44,5 +44,14 @@ describe("soldAgainWords", () => {
   it("is short when nothing is missing", () => {
     expect(soldAgainWords(before, "FT")).toBe("Full time is on sale again")
     expect(soldAgainWords({ name: "Full time", code: null }, null)).toBe("Full time is on sale again")
+  })
+})
+
+describe("paid", () => {
+  it("says how long a plan paid once lasts", () => {
+    const once = { kind: "one_off", cycleMonths: null } as const
+    expect(paid({ kind: "recurring", cycleMonths: 1, periodType: "month", periodValue: 1 })).toBe("Every month")
+    expect(paid({ ...once, periodType: "month", periodValue: 2 })).toBe("One time, for 2 months")
+    expect(paid({ ...once, periodType: null, periodValue: 0 })).toBe("One time")
   })
 })

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { cycleWords } from "@/components/record/account"
+import { periodWords } from "@/components/record/account"
 import { formatPriceHt } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
@@ -9,7 +9,7 @@ import type { PlanDto } from "@/lib/service/HsService"
 const option = (plan: PlanDto) => ({
   id: plan.id,
   title: plan.name,
-  detail: `${formatPriceHt(plan.priceHt)} ${cycleWords(plan.cycleMonths)}`,
+  detail: `${formatPriceHt(plan.priceHt)} ${periodWords(plan)}`,
 })
 
 /** The plans on sale, searched and chosen by name. `picker` goes to a `SearchPicker`. */

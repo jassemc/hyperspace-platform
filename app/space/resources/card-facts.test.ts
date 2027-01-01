@@ -93,7 +93,7 @@ describe("deskHolderFact", () => {
 })
 
 describe("plansFact", () => {
-  const plan = (name: string, priceHt: number, cycleMonths: number | null = 1) => ({ id: name, name, priceHt, cycleMonths })
+  const plan = (name: string, priceHt: number, cycleMonths: number | null = 1) => ({ id: name, name, priceHt, cycleMonths, periodType: "month" as const, periodValue: cycleMonths ?? 0 })
 
   it("gives the price of the one plan a desk comes with", () => {
     expect(plansFact([plan("Full time +", 240)])).toEqual({ names: "Full time +", price: { value: "240 TND HT", note: "a month" } })
@@ -134,14 +134,16 @@ describe("planTiles", () => {
   it("has one for each plan, the cheapest first, with how often it is paid", () => {
     expect(
       planTiles([
-        { id: "a", name: "Full time", priceHt: 160, cycleMonths: 1 },
-        { id: "b", name: "Quarter", priceHt: 400, cycleMonths: 3 },
-        { id: "c", name: "Day pass", priceHt: 14, cycleMonths: null },
+        { id: "a", name: "Full time", priceHt: 160, cycleMonths: 1, periodType: "month", periodValue: 1 },
+        { id: "b", name: "Quarter", priceHt: 400, cycleMonths: 3, periodType: "month", periodValue: 3 },
+        { id: "c", name: "Day pass", priceHt: 14, cycleMonths: null, periodType: "day", periodValue: 1 },
+        { id: "d", name: "Open pack", priceHt: 500, cycleMonths: null, periodType: null, periodValue: 0 },
       ]),
     ).toEqual([
-      { id: "c", label: "Day pass", price: "14 TND HT", note: "One-off" },
+      { id: "c", label: "Day pass", price: "14 TND HT", note: "for a day" },
       { id: "a", label: "Full time", price: "160 TND HT", note: "a month" },
       { id: "b", label: "Quarter", price: "400 TND HT", note: "every 3 months" },
+      { id: "d", label: "Open pack", price: "500 TND HT", note: "One-off" },
     ])
   })
 })

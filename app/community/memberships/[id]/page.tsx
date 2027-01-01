@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { calledOff, creditsLeft, cycleWords, lastDay, longDate, sentence, termLine } from "@/components/record/account"
+import { calledOff, creditsLeft, cycleWords, lastDay, longDate, membershipPeriodWords, sentence, termLine } from "@/components/record/account"
 import { AccountBand, BandItem, CreditItems } from "@/components/record/account-band"
 import { RecordFailed } from "@/components/record/record-header"
 import { Fact, Facts, Nothing, RecordCards, RecordRow, RecordRows, RecordSection } from "@/components/record/record-section"
@@ -40,7 +40,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
         <BandItem
           label="Price"
           value={formatHt(value.totalHt)}
-          light={cycleWords(snapshot.plan?.cycleMonths)}
+          light={membershipPeriodWords(membership)}
         >
           {value.discounts.length > 0 && value.discountHt !== 0 && (
             <p>
@@ -84,7 +84,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
 
       <div className="flex flex-wrap items-start gap-4 px-4 pt-6 pb-11">
         <RecordCards className="min-w-0 flex-[3_1_26rem] max-md:basis-full">
-          <Price value={value} snapshot={snapshot} />
+          <Price value={value} snapshot={snapshot} paid={membershipPeriodWords(membership)} />
           <DiscountsSection membership={membership} today={today} />
           <MembershipAssignments membership={membership} />
           <Pauses pauses={pauses} today={today} />
@@ -121,7 +121,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
  * have been repriced. Plan and extras are at list price, and what the discounts
  * that last take off together is its own line, the way the API adds them up.
  */
-function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot: MembershipSnapshot }>) {
+function Price({ value, snapshot, paid }: Readonly<{ value: MembershipValue; snapshot: MembershipSnapshot; paid: string }>) {
   const withTax = (priceHt: number, rate: number | null | undefined) =>
     rate != null && (
       <span className="block text-muted-foreground">
@@ -149,7 +149,7 @@ function Price({ value, snapshot }: Readonly<{ value: MembershipValue; snapshot:
             <span className="whitespace-nowrap">{formatHt(value.discountHt)}</span>
           </Fact>
         )}
-        <Fact strong label={`Total, ${cycleWords(snapshot.plan?.cycleMonths)}`}>
+        <Fact strong label={`Total, ${paid}`}>
           {formatHt(value.totalHt)}
         </Fact>
       </Facts>
