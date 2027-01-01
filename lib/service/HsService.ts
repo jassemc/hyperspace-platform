@@ -1287,6 +1287,8 @@ export interface ResourcePlanDto {
   periodValue: number;
   status: PlanStatus;
   hidden: boolean;
+  /** It promises a desk of one's own, so a desk sold only by such plans is not a shared one. */
+  ownDesk: boolean;
 }
 
 export type ResourceAssignmentState = "current" | "upcoming" | "ended";

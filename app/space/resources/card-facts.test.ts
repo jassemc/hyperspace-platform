@@ -218,11 +218,21 @@ describe("roomHolder of a room marked as taken", () => {
 })
 
 describe("nobodyFact", () => {
-  const seat = { active: true, status: "available" as const, capacity: 1, targetPlanIds: ["p"] }
+  const seat = { active: true, status: "available" as const, capacity: 1, targetPlanIds: ["p"], plans: [{ ownDesk: true }, { ownDesk: false }] }
 
   it("does not offer a desk everybody sits at as if it stood empty", () => {
     expect(nobodyFact(seat)).toEqual({ value: "Nobody", note: "Shared with everybody" })
     expect(nobodyFact({ ...seat, status: "occupied" })).toEqual({ value: "Nobody", note: "The open space is full" })
+  })
+
+  it("offers a desk that every plan of it promises to one member", () => {
+    const own = { ...seat, plans: [{ ownDesk: true }] }
+    expect(nobodyFact(own).note).toBe("Free to give")
+    expect(nobodyFact({ ...own, status: "occupied" }).note).toBe("Sold, but not given yet")
+  })
+
+  it("does not promise a desk whose plans are not known", () => {
+    expect(nobodyFact({ ...seat, plans: [] }).note).toBe("Shared with everybody")
   })
 
   it("offers a free office", () => {

@@ -5,7 +5,7 @@ import { buildBoard, type Board } from "@/app/today/board"
 import { addDays } from "@/components/booking/calendar/types"
 import { formatPriceHt } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
-import type { AssignmentDto, PlanDto, ResourceDto, ResourceHolderDto, ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
+import type { AssignmentDto, PlanDto, ResourceDto, ResourceHolderDto, ResourcePlanDto, ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import type { Fact, PriceTile } from "@/components/cards/parts"
 import { priceTiles, roomNow } from "./room-facts"
 
@@ -57,8 +57,14 @@ export function roomHolder({ id, assignments = [], holds = [] }: Pick<ResourceDt
 }
 
 /** What to say of a room nobody has. People without a desk of their own sit at any of the desks. */
-export function nobodyFact({ active, status, ...room }: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds">): Fact {
-  const note = isDesk(room)
+export function nobodyFact({
+  active,
+  status,
+  plans,
+  ...room
+}: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds"> & { plans: Pick<ResourcePlanDto, "ownDesk">[] }): Fact {
+  const ownDesk = plans.length > 0 && plans.every((plan) => plan.ownDesk)
+  const note = isDesk(room) && !ownDesk
     ? { available: "Shared with everybody", occupied: "The open space is full" }
     : // A desk inside an office is under no plan: it goes with the office.
       { available: "Free to give", occupied: room.targetPlanIds.length > 0 ? "Sold, but not given yet" : null }
