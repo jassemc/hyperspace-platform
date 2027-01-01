@@ -1,12 +1,13 @@
 import type { SaleDocument } from "@/components/form/document"
 import { createInvoice, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import type { ChargeDto, PaymentMethod } from "@/lib/service/HsService"
+import { totalOf } from "./invoices/invoice-selection"
 import { unfinishedBy, type Unfinished } from "./sale-steps"
 
 /** The charges this sale made. */
-async function chargesOf(membershipId: string): Promise<string[]> {
+async function chargesOf(membershipId: string): Promise<ChargeDto[]> {
   const page = await getListCharges({ limit: 100, offset: 0, sort: "DESC", uninvoiced: true, membershipId })
-  return ((page.results ?? []) as ChargeDto[]).map(({ id }) => id)
+  return (page.results ?? []) as ChargeDto[]
 }
 
 /**
@@ -32,8 +33,10 @@ export async function billSale({
   if (document === "later") return []
 
   try {
-    const chargeIds = await chargesOf(membershipId)
-    if (chargeIds.length === 0) return []
+    const charges = await chargesOf(membershipId)
+    // Nothing to pay needs no document: no charges, or a discount takes all of them off.
+    if (totalOf(charges) === 0) return []
+    const chargeIds = charges.map(({ id }) => id)
 
     if (document === "ticket") {
       if (!method || method === "withholding") {

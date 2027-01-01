@@ -38,6 +38,9 @@ describe("canBeGiven", () => {
   it("takes one for rooms with any plan", () => {
     expect(canBeGiven({ ...always, kind: "resource_rate", appliesToAll: false }, "p-1", true, today)).toBe(true)
   })
+  it("has no free time in a room, which a membership would give at every booking", () => {
+    expect(canBeGiven({ ...always, kind: "resource_rate", freeCount: 2 }, "p-1", false, today)).toBe(false)
+  })
 })
 
 describe("formatDiscountValue", () => {

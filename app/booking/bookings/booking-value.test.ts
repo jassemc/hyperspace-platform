@@ -8,7 +8,7 @@ const value = { roomListHt: 120, discountHt: -30, roomHt: 90, extrasHt: 15, extr
 const booking = (over: Partial<BookingDto> = {}) =>
   bookingValue({ status: "confirmed", isFree: false, priceHt: 90, roomListHt: 120, discount, extras: [], value, ...over } as BookingDto)
 
-const applied = (source: "code" | "membership" | "plan", code = "MEMBER10") => ({ discountId: "d2", code, source, amountHt: -30 })
+const applied = (source: "code" | "membership" | "plan", code = "MEMBER10") => ({ discountId: "d2", code, source, voucherCode: null, amountHt: -30 })
 
 describe("discountName", () => {
   it("says where the discount comes from", () => {

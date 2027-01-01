@@ -2,6 +2,7 @@ import type { BookingDto, BookingValueDto, QuoteDiscountDto, QuoteExtraDto } fro
 
 const FROM: Record<QuoteDiscountDto["source"], string> = {
   code: "",
+  voucher: ", from a voucher",
   membership: ", from their membership",
   plan: ", from their plan",
 }

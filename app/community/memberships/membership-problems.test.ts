@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { withDiscountWords } from "./membership-problems"
+import { keepDoubt, withDiscountWords } from "./membership-problems"
 
 const said = (problemType: string, error: string) => withDiscountWords({ success: false, problemType, error, status: 422 }).error
 
@@ -21,5 +21,36 @@ describe("withDiscountWords", () => {
   it("leaves any other refusal as it is", () => {
     const other = { success: false, problemType: "plan_archived", error: "x" }
     expect(withDiscountWords(other)).toBe(other)
+  })
+})
+
+describe("withDiscountWords for a voucher", () => {
+  it("shows the sentence of the API", () => {
+    expect(said("voucher_used", "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership")).toBe("Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership.")
+    expect(said("voucher_expired", "The last day of voucher K7PM-4XQ2 was 31 Mar 2027")).toBe("The last day of voucher K7PM-4XQ2 was 31 Mar 2027.")
+    expect(said("voucher_wrong_kind", "This voucher is for a room, not for a membership")).toBe("This voucher is for a room, not for a membership.")
+    expect(said("discount_not_eligible", "Voucher K7PM-4XQ2 is not for this plan")).toBe("Voucher K7PM-4XQ2 is not for this plan.")
+  })
+  it("says it like the field when the code is unknown", () => {
+    expect(said("voucher_not_found", 'No voucher has the code "ABC"')).toBe("This code does not exist.")
+  })
+})
+
+describe("keepDoubt", () => {
+  const used = { success: false, problemType: "voucher_used", error: "x" }
+
+  it("says that the first try may have worked when the voucher is used at the second", () => {
+    expect(keepDoubt(used, true)).toMatchObject({
+      error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first.",
+      unsure: true,
+    })
+    expect(keepDoubt(used, true, "x y").error).toBe("x y")
+  })
+  it("changes nothing when every answer was clear, or when it is saved", () => {
+    expect(keepDoubt(used, undefined)).toBe(used)
+    expect(keepDoubt({ success: true }, true)).toEqual({ success: true })
+  })
+  it("keeps the doubt after another refusal", () => {
+    expect(keepDoubt({ success: false, problemType: "plan_archived", error: "x" }, true)).toMatchObject({ error: "x", unsure: true })
   })
 })

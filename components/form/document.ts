@@ -62,6 +62,9 @@ export const withMethod = (answers: DocumentAnswers, method: DeskMethod): Docume
   picked: method === "" ? "invoice" : answers.picked,
 })
 
+/** Said in place of the document and the payment of a sale that comes to zero. */
+export const NOTHING_TO_PAY = "Nothing to pay, so there is no invoice."
+
 /** For a summary, e.g. "Receipt, bank transfer". `paidBy` is null when there is nothing to pay. */
 export function documentText(document: SaleDocument, paidBy: DeskMethod | null): string {
   if (document === "later") return "Later"

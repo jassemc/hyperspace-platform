@@ -260,18 +260,6 @@ export interface BusinessSettingsDto {
    */
   paymentDays: number;
   /**
-   * No effect any more: each membership has its own `autoRenew` (DECISIONS #260). Goes away once no
-   * app sends it.
-   * @example false
-   */
-  autoRenewMemberships: boolean;
-  /**
-   * The day (Africa/Tunis) the old switch was last turned on; null while it is off. No effect any more.
-   * @format date
-   * @example "2026-12-30"
-   */
-  autoRenewFrom: string | null;
-  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -328,8 +316,6 @@ export interface UpdateBusinessSettingsDto {
    * @example 30
    */
   paymentDays?: number;
-  /** No effect any more: set `autoRenew` on the membership instead (DECISIONS #260). */
-  autoRenewMemberships?: boolean;
 }
 
 /**
@@ -1080,7 +1066,7 @@ export interface CreatePlanDto {
   extraIds?: Array<string>;
   /**
    * Rate discounts for every membership on this plan; full replace, not contractual.
-   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one.
+   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one, discount_not_eligible for free time.
    */
   rateDiscountIds?: Array<string>;
 }
@@ -1132,7 +1118,7 @@ export interface UpdatePlanDto {
   extraIds?: Array<string>;
   /**
    * Rate discounts for every membership on this plan; full replace, not contractual.
-   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one.
+   * 404 discount_not_found; 422 discount_not_rate_kind unless an active resource_rate one, discount_not_eligible for free time.
    */
   rateDiscountIds?: Array<string>;
 }
@@ -1915,13 +1901,13 @@ export interface CreateDiscountDto {
   /** @example 15 */
   amountOffHt?: number;
   /**
-   * Free time instead of percentOff/amountOffHt, with freeUnit; plan discounts only.
+   * Free time instead of percentOff/amountOffHt, with freeUnit. For a room, only through a voucher or chosen on one booking.
    * @min 1
    * @max 366
    * @example 1
    */
   freeCount?: number;
-  /** Set with freeCount; a plan takes day, week or month (422 discount_free_time_invalid). */
+  /** Set with freeCount; a plan takes day, week or month, a room hour or day (422 discount_free_time_invalid). */
   freeUnit?: FreeTimeUnit;
   /**
    * Bills a plan discount is on, omitted = always; not with free time (422 discount_duration_invalid).
@@ -2005,6 +1991,159 @@ export interface UpdateDiscountDto {
   validFrom?: string | null;
   /** @example "2026-12-31" */
   validUntil?: string | null;
+}
+
+export type VoucherState = "open" | "used" | "expired" | "cancelled";
+
+export interface DiscountScopeDto {
+  /** @example false */
+  all: boolean;
+  /** Plan ids, or room price ids for a `resource_rate` discount. */
+  ids: Array<string>;
+}
+
+export interface VoucherMemberDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Sami Ben Ali" */
+  name: string;
+}
+
+export interface VoucherDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /**
+   * As people read it; capitals, spaces and the dash do not matter when it is typed.
+   * @example "K7PM-4XQ2"
+   */
+  code: string;
+  state: VoucherState;
+  /**
+   * The discount it was copied from; null when that is gone.
+   * @format uuid
+   */
+  discountId: string | null;
+  /** @example "1FREEWEEK" */
+  discountCode: string;
+  /** @example "1 free week" */
+  discountName: string;
+  kind: DiscountKind;
+  /** @example null */
+  percentOff: number | null;
+  /** @example null */
+  amountOffHt: number | null;
+  /**
+   * Free time instead of a percentage or an amount, with `freeUnit`.
+   * @example 1
+   */
+  freeCount: number | null;
+  freeUnit: FreeTimeUnit | null;
+  /**
+   * Bills it is on once used; null = always.
+   * @example null
+   */
+  durationCycles: number | null;
+  /**
+   * False when no other membership discount may be beside it.
+   * @example true
+   */
+  combinable: boolean;
+  scope: DiscountScopeDto;
+  /** The person it was given to, a record only: whoever has the code can use it. */
+  member: VoucherMemberDto | null;
+  /** @example "Sara's friend" */
+  holderName: string | null;
+  /**
+   * Last day it can be used, in Tunis time; null = none.
+   * @example "2027-03-31"
+   */
+  validUntil: string | null;
+  note: string | null;
+  /**
+   * The email of the user who made it: users have no other name. Null when unknown.
+   * @example "staff@hscowork.com"
+   */
+  createdByName: string | null;
+  /** @format date-time */
+  usedAt: string | null;
+  /**
+   * The membership it was used on.
+   * @format uuid
+   */
+  membershipId: string | null;
+  /**
+   * The booking it was used on.
+   * @format uuid
+   */
+  bookingId: string | null;
+  /** @format date-time */
+  cancelledAt: string | null;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
+export interface CreateVouchersDto {
+  /**
+   * An active discount in its dates, else 422 discount_not_eligible. Its terms are copied now.
+   * @format uuid
+   */
+  discountId: string;
+  /**
+   * How many vouchers to make, each with its own code.
+   * @min 1
+   * @max 100
+   * @default 1
+   * @example 1
+   */
+  count?: number;
+  /** @format uuid */
+  memberId?: string | null;
+  /**
+   * Who it is given to, when that is nobody on record.
+   * @example "Sara's friend"
+   */
+  holderName?: string | null;
+  /**
+   * Left out = the discount's last day, else 3 months from today; null = no last day. Not before today.
+   * @format date
+   * @example "2027-03-31"
+   */
+  validUntil?: string | null;
+  note?: string | null;
+}
+
+export type DiscountCodeType = "discount" | "voucher" | "unknown";
+
+/** Why it cannot be used; null when it can, or when nothing has the code. */
+export type DiscountCodeReason = "used" | "expired" | "cancelled" | "archived" | "not_started" | "ended";
+
+export interface DiscountCodeDto {
+  type: DiscountCodeType;
+  /**
+   * If it can be used today. What it counts for is checked when it is used.
+   * @example true
+   */
+  usable: boolean;
+  /** Why it cannot be used; null when it can, or when nothing has the code. */
+  reason: DiscountCodeReason | null;
+  /** Only for type `discount`. */
+  discount: DiscountDto | null;
+  /** Only for type `voucher`. */
+  voucher: VoucherDto | null;
 }
 
 export interface ChargeMemberDto {
@@ -2951,13 +3090,6 @@ export interface MembershipPlanDto {
   code?: string | null;
 }
 
-export interface DiscountScopeDto {
-  /** @example false */
-  all: boolean;
-  /** Plan ids, or room price ids for a `resource_rate` discount. */
-  ids: Array<string>;
-}
-
 export interface MembershipDiscountDto {
   /**
    * The membership's own copy, not the discount; empty on a quote.
@@ -2969,6 +3101,11 @@ export interface MembershipDiscountDto {
    * @format uuid
    */
   discountId?: string | null;
+  /**
+   * The voucher that gave it; null = staff chose the discount.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
   kind: DiscountKind;
   /** @example "STUDENT" */
   code: string;
@@ -3115,6 +3252,10 @@ export interface PlannedPlanChangeDto {
    * @example false
    */
   priceOnly: boolean;
+  /** What the move adds as it starts, less what was given meanwhile; their `id` is empty. */
+  addedDiscounts: Array<MembershipDiscountDto>;
+  /** The `id` of the discounts that end with the move. */
+  removedDiscountIds: Array<string>;
 }
 
 export type DayPassPayment = "not_invoiced" | "open" | "paid" | "refunded";
@@ -3125,6 +3266,11 @@ export interface DayPassDto {
   /** @example 1 */
   halfDaysUsed: number;
   payment: DayPassPayment;
+  /**
+   * Nothing to pay: its price is 0, or a discount takes all of it off. False once refunded.
+   * @example false
+   */
+  free: boolean;
 }
 
 export interface MembershipDto {
@@ -3376,7 +3522,12 @@ export interface PlanChangeDto {
 
 export interface GivenDiscountDto {
   /** @format uuid */
-  discountId: string;
+  discountId?: string;
+  /**
+   * As typed: capitals, spaces and dashes do not matter. Used once; a preview or quote only checks it.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string;
   /**
    * It does not count for a cycle that starts, or a booking, after this day. Not before today.
    * @format date
@@ -3810,6 +3961,12 @@ export interface BookingDiscountDto {
   percentOff: number | null;
   /** @example null */
   amountOffHt: number | null;
+  /**
+   * Free hours or days instead, with `freeUnit`; both are missing when it gives none.
+   * @example 2
+   */
+  freeCount?: number | null;
+  freeUnit?: FreeTimeUnit | null;
   /** Missing on a booking confirmed before the rateScope field existed. */
   rateScope?: DiscountRateScopeDto | null;
 }
@@ -3822,8 +3979,13 @@ export interface QuoteDiscountDto {
   discountId: string | null;
   /** @example "MEMBER10" */
   code: string;
-  /** `code`: chosen by staff or a code, `membership`: given to a membership, `plan`: comes with its plan. */
-  source: "code" | "membership" | "plan";
+  /** `code`: chosen by staff or a code, `voucher`: from one, `membership`: given to it, `plan`: of its plan. */
+  source: "code" | "voucher" | "membership" | "plan";
+  /**
+   * The voucher behind it, for `voucher` only; `code` stays the code of the discount.
+   * @example null
+   */
+  voucherCode: string | null;
   /**
    * Negative HT amount taken off the room line.
    * @example -5
@@ -3936,6 +4098,11 @@ export interface BookingDto {
    * priced before it was kept: show `discount` for those.
    */
   appliedDiscount?: QuoteDiscountDto | null;
+  /**
+   * The voucher used on it. Null when none is, also once the booking is cancelled: it can be used again.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
   /** Room, discount and extras added up: lists and pages show it and never work it out (DECISIONS #243). */
   value: BookingValueDto;
   /**
@@ -4180,6 +4347,12 @@ export interface CreateBookingDto {
    */
   discountId?: string;
   /**
+   * Staff only (403 `voucher_staff_only`), as typed, not with a `discountId`. Used when the booking is
+   * saved and only if no other discount takes off more; else it stays open.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
+  /**
    * Whether the customer's credits may pay. Staff have to say so: omitted, they
    * are not used. A member's own booking uses them unless false (DECISIONS #175).
    * @example true
@@ -4246,6 +4419,12 @@ export interface BookingQuoteDto {
    * @example null
    */
   codeDiscountApplies?: boolean | null;
+  /**
+   * Whether the booking would use the voucher sent: false when another discount takes off more,
+   * credits pay all, or the booking is free. Null when none was sent.
+   * @example null
+   */
+  voucherApplies?: boolean | null;
   /** Flat per-booking add-ons (§6.3) — never credit-covered. */
   extras: Array<QuoteExtraDto>;
   /**
@@ -4329,11 +4508,17 @@ export interface UpdateBookingDto {
   useCredits?: boolean;
   status?: "no_show";
   /**
-   * Omitted = unchanged, null = remove; else 404 discount_not_found or 422
-   * discount_not_eligible. CONFIRMED: money re-run; PENDING: stored for confirm.
+   * Omitted = unchanged, null = no discount, which does not take a voucher off; else 404 discount_not_found
+   * or 422 discount_not_eligible. CONFIRMED: money re-run; PENDING: stored for confirm.
    * @format uuid
    */
   discountId?: string | null;
+  /**
+   * Staff only. Omitted, or the one it has = kept while it wins, also past its last day; null = taken off.
+   * Another, or a `discountId`, opens it again. PENDING: 422 `voucher_at_confirm`.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
   /**
    * Reschedule: both times or neither (`reschedule_requires_both`). The
    * resource never moves (rate, extras and credits depend on it).
@@ -4370,6 +4555,12 @@ export interface ConfirmBookingDto {
    * @example "ROOM10"
    */
   discountCode?: string | null;
+  /**
+   * A voucher, as typed, not with another choice (422 `discount_or_voucher`). Used only if no other
+   * discount takes off more; else it stays open.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
 }
 
 export interface BookingCreditReturnSourceDto {
@@ -7052,6 +7243,31 @@ export interface ListDiscountsParams {
   /**
    * The search term to filter results.
    * @example "LOYAL"
+   */
+  q?: string;
+}
+
+export interface ListVouchersParams {
+  /**
+   * The number of items to skip before starting to collect the result set, starting from 0.
+   * @default 0
+   * @example 0
+   */
+  offset?: number;
+  /**
+   * The number of items to retrieve per page.
+   * @default 10
+   * @example 10
+   */
+  limit?: number;
+  /** The direction to sort the results, either 'ASC' or 'DESC'. */
+  sort?: Sort;
+  state?: VoucherState;
+  /** @format uuid */
+  memberId?: string;
+  /**
+   * Part of the code as typed, of the name of who it was given to, or of the discount's code.
+   * @example "k7pm-4xq2"
    */
   q?: string;
 }
@@ -9827,6 +10043,135 @@ export namespace Api {
   }
 
   /**
+ * @description Filters by state and by the person it was given to. `q` looks in the code as typed, in the names and in the code of the discount.
+ * @tags Vouchers
+ * @name ListVouchers
+ * @summary List vouchers, newest first
+ * @request GET:/api/v1/vouchers
+ * @secure
+ * @response `200` `{
+    results: Array<VoucherDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+*/
+  export namespace ListVouchers {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * The number of items to skip before starting to collect the result set, starting from 0.
+       * @default 0
+       * @example 0
+       */
+      offset?: number;
+      /**
+       * The number of items to retrieve per page.
+       * @default 10
+       * @example 10
+       */
+      limit?: number;
+      /** The direction to sort the results, either 'ASC' or 'DESC'. */
+      sort?: Sort;
+      state?: VoucherState;
+      /** @format uuid */
+      memberId?: string;
+      /**
+       * Part of the code as typed, of the name of who it was given to, or of the discount's code.
+       * @example "k7pm-4xq2"
+       */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = {
+      results: Array<VoucherDto>;
+      meta: PageMetaDto;
+    };
+  }
+
+  /**
+   * @description Each one gives the discount one time. The terms are copied: a later edit or archive of the discount does not change the voucher.
+   * @tags Vouchers
+   * @name CreateVouchers
+   * @summary Make vouchers
+   * @request POST:/api/v1/vouchers
+   * @secure
+   * @response `201` `Array<VoucherDto>` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<VoucherDto>`
+   */
+  export namespace CreateVouchers {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateVouchersDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = Array<VoucherDto>;
+  }
+
+  /**
+   * @description The code stops working, for good. An open or expired voucher can be cancelled, a used one cannot.
+   * @tags Vouchers
+   * @name CancelVoucher
+   * @summary Cancel a voucher
+   * @request POST:/api/v1/vouchers/{id}/cancel
+   * @secure
+   * @response `200` `(VoucherDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `VoucherDto`
+   */
+  export namespace CancelVoucher {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VoucherDto;
+  }
+
+  /**
+   * @description A discount, a voucher or nothing, and if it can be used today. Always 200, and it never uses the voucher. A live discount goes before an archived one with the same code.
+   * @tags Discounts
+   * @name LookUpDiscountCode
+   * @summary Say what a typed code is
+   * @request GET:/api/v1/discount-codes/{code}
+   * @secure
+   * @response `200` `(DiscountCodeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DiscountCodeDto`
+   */
+  export namespace LookUpDiscountCode {
+    export type RequestParams = {
+      code: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = DiscountCodeDto;
+  }
+
+  /**
  * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
  * @tags Billing
  * @name ListCharges
@@ -10947,7 +11292,7 @@ export namespace Api {
   }
 
   /**
-   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
+   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. A voucher in discounts is used by the sale. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
    * @tags Memberships
    * @name CreateMembership
    * @summary Create a membership (§6.1)
@@ -10956,6 +11301,8 @@ export namespace Api {
    * @response `201` `(MembershipDto)` 201
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11086,7 +11433,7 @@ export namespace Api {
   }
 
   /**
-   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
+   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`. A voucher in `discounts` is used when the change is saved, also for the next renewal; it opens again when that change is dropped or replaced.
    * @tags Memberships
    * @name ChangeMembershipPlan
    * @summary Move a membership to another plan
@@ -11113,7 +11460,7 @@ export namespace Api {
   }
 
   /**
-   * @description Does nothing when none is planned.
+   * @description Does nothing when none is planned. The vouchers the change used open again. It works after the membership has ended too.
    * @tags Memberships
    * @name DropMembershipPlanChange
    * @summary Drop the change of plan or price planned for the next renewal
@@ -11220,7 +11567,7 @@ export namespace Api {
   }
 
   /**
-   * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. Answers the membership as GET /memberships/:id does.
+   * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. A voucher is used by this, and opens again when the discount is removed before any bill had it. Answers the membership as GET /memberships/:id does.
    * @tags Memberships
    * @name AddMembershipDiscount
    * @summary Give a discount to a membership
@@ -11230,7 +11577,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11247,7 +11594,7 @@ export namespace Api {
   }
 
   /**
-   * @description The same refusals as giving the discount. Saves nothing. `nextBill` is null when no bill will come.
+   * @description The same refusals as giving the discount. Saves nothing and uses no voucher. `nextBill` is null when no bill will come.
    * @tags Memberships
    * @name PreviewMembershipDiscount
    * @summary The next bill and the usual price with one more discount
@@ -11257,7 +11604,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `((ResponseErrorDto))` 404
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -11950,7 +12297,7 @@ export namespace Api {
   }
 
   /**
-   * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+   * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike). Staff may send a `voucherCode` instead of a `discountId`: it is used when it wins the price, and stays open when another discount takes off more, which `voucherCode` null in the answer says.
    * @tags Bookings
    * @name CreateBooking
    * @summary Create a booking (§6.3 credit-first pricing)
@@ -11959,7 +12306,7 @@ export namespace Api {
    * @response `201` `(BookingDto)` 201
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12093,7 +12440,7 @@ export namespace Api {
   }
 
   /**
-   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
    * @tags Bookings
    * @name UpdateBooking
    * @summary Update a booking (metadata, no_show, reschedule, extras)
@@ -12120,7 +12467,7 @@ export namespace Api {
   }
 
   /**
-   * @description Runs the exact create pipeline (validation + §6.3 pricing) and returns the quote — units, credits covered, remainder price and TTC total — without booking anything. The portal pre-flight; create re-computes the quote server-side.
+   * @description Runs the exact create pipeline (validation + §6.3 pricing) and returns the quote — units, credits covered, remainder price and TTC total — without booking anything. The portal pre-flight; create re-computes the quote server-side. A voucher is checked, never used: `voucherApplies` says if the booking would use it.
    * @tags Bookings
    * @name ValidateBooking
    * @summary Validate a booking (dry-run quote, nothing persisted)
@@ -12129,7 +12476,8 @@ export namespace Api {
    * @response `200` `(BookingQuoteDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12270,7 +12618,7 @@ export namespace Api {
   }
 
   /**
-   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
+   * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. Its voucher can be used again, also when the booking was invoiced. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
    * @tags Bookings
    * @name CancelBooking
    * @summary Cancel a booking (refunds credits, voids uninvoiced charge)
@@ -12350,7 +12698,7 @@ export namespace Api {
   }
 
   /**
-   * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary.
+   * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary. A `voucherCode` is used when it wins the price.
    * @tags Bookings
    * @name ConfirmBooking
    * @summary Staff confirmation of website booking requests.
@@ -12711,7 +13059,7 @@ export namespace Api {
    * @response `201` `(OnboardingResultDto)` 201
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -12736,8 +13084,8 @@ export namespace Api {
    * @response `200` `(MembershipQuoteDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -12752,7 +13100,7 @@ export namespace Api {
   }
 
   /**
-   * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up.
+   * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up. A voucher is checked, not used.
    * @tags Memberships
    * @name QuoteMembership
    * @summary Price a membership sale (dry-run, nothing persisted)
@@ -12761,7 +13109,8 @@ export namespace Api {
    * @response `200` `(MembershipQuoteDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -16092,6 +16441,122 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+ * @description Filters by state and by the person it was given to. `q` looks in the code as typed, in the names and in the code of the discount.
+ *
+ * @tags Vouchers
+ * @name ListVouchers
+ * @summary List vouchers, newest first
+ * @request GET:/api/v1/vouchers
+ * @secure
+ * @response `200` `{
+    results: Array<VoucherDto>,
+    meta: PageMetaDto,
+
+}` 200
+ * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+ * @response `403` `((ResponseErrorDto))` 403 403
+ * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+ * @response `429` `(ResponseErrorDto)` Too Many Requests
+ * @response `500` `(ResponseErrorDto)` Internal Server Error
+ * @response `default` `void`
+ */
+    listVouchers: (query: ListVouchersParams, params: RequestParams = {}) =>
+      this.http.request<
+        {
+          results: Array<VoucherDto>;
+          meta: PageMetaDto;
+        },
+        ResponseErrorDto | void
+      >({
+        path: `/api/v1/vouchers`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Each one gives the discount one time. The terms are copied: a later edit or archive of the discount does not change the voucher.
+     *
+     * @tags Vouchers
+     * @name CreateVouchers
+     * @summary Make vouchers
+     * @request POST:/api/v1/vouchers
+     * @secure
+     * @response `201` `Array<VoucherDto>` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<VoucherDto>`
+     */
+    createVouchers: (data: CreateVouchersDto, params: RequestParams = {}) =>
+      this.http.request<Array<VoucherDto>, ResponseErrorDto | Array<VoucherDto>>({
+        path: `/api/v1/vouchers`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The code stops working, for good. An open or expired voucher can be cancelled, a used one cannot.
+     *
+     * @tags Vouchers
+     * @name CancelVoucher
+     * @summary Cancel a voucher
+     * @request POST:/api/v1/vouchers/{id}/cancel
+     * @secure
+     * @response `200` `(VoucherDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `VoucherDto`
+     */
+    cancelVoucher: (id: string, params: RequestParams = {}) =>
+      this.http.request<VoucherDto, ResponseErrorDto | VoucherDto>({
+        path: `/api/v1/vouchers/${id}/cancel`,
+        method: "POST",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description A discount, a voucher or nothing, and if it can be used today. Always 200, and it never uses the voucher. A live discount goes before an archived one with the same code.
+     *
+     * @tags Discounts
+     * @name LookUpDiscountCode
+     * @summary Say what a typed code is
+     * @request GET:/api/v1/discount-codes/{code}
+     * @secure
+     * @response `200` `(DiscountCodeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DiscountCodeDto`
+     */
+    lookUpDiscountCode: (code: string, params: RequestParams = {}) =>
+      this.http.request<DiscountCodeDto, ResponseErrorDto | DiscountCodeDto>({
+        path: `/api/v1/discount-codes/${code}`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
  * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
  *
  * @tags Billing
@@ -17025,7 +17490,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
+     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. A voucher in discounts is used by the sale. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
      *
      * @tags Memberships
      * @name CreateMembership
@@ -17035,6 +17500,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(MembershipDto)` 201
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -17133,7 +17600,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
+     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`. A voucher in `discounts` is used when the change is saved, also for the next renewal; it opens again when that change is dropped or replaced.
      *
      * @tags Memberships
      * @name ChangeMembershipPlan
@@ -17162,7 +17629,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Does nothing when none is planned.
+     * @description Does nothing when none is planned. The vouchers the change used open again. It works after the membership has ended too.
      *
      * @tags Memberships
      * @name DropMembershipPlanChange
@@ -17274,7 +17741,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. Answers the membership as GET /memberships/:id does.
+     * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. A voucher is used by this, and opens again when the discount is removed before any bill had it. Answers the membership as GET /memberships/:id does.
      *
      * @tags Memberships
      * @name AddMembershipDiscount
@@ -17285,7 +17752,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -17303,7 +17770,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description The same refusals as giving the discount. Saves nothing. `nextBill` is null when no bill will come.
+     * @description The same refusals as giving the discount. Saves nothing and uses no voucher. `nextBill` is null when no bill will come.
      *
      * @tags Memberships
      * @name PreviewMembershipDiscount
@@ -17314,7 +17781,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `((ResponseErrorDto))` 404
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -17935,7 +18402,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike).
+     * @description Members book for themselves (source=portal); staff book for any member XOR company XOR `newPerson`, who is added with the booking or not at all (source=staff). Pricing: room_hour credits first (scope from the GRANTS the membership holds — a wildcard grant covers any type — drained soonest-expiring first), remainder at the member rate — or the visitor rate without a membership. price_ht is NULL when fully credit-covered. Conflicts are impossible at the database level (GiST exclusion constraint). Staff may pass isFree + freeReason: no credits are consumed and no charges written (room and extras alike). Staff may send a `voucherCode` instead of a `discountId`: it is used when it wins the price, and stays open when another discount takes off more, which `voucherCode` null in the answer says.
      *
      * @tags Bookings
      * @name CreateBooking
@@ -17945,7 +18412,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(BookingDto)` 201
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -18043,7 +18510,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
      *
      * @tags Bookings
      * @name UpdateBooking
@@ -18072,7 +18539,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Runs the exact create pipeline (validation + §6.3 pricing) and returns the quote — units, credits covered, remainder price and TTC total — without booking anything. The portal pre-flight; create re-computes the quote server-side.
+     * @description Runs the exact create pipeline (validation + §6.3 pricing) and returns the quote — units, credits covered, remainder price and TTC total — without booking anything. The portal pre-flight; create re-computes the quote server-side. A voucher is checked, never used: `voucherApplies` says if the booking would use it.
      *
      * @tags Bookings
      * @name ValidateBooking
@@ -18082,7 +18549,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(BookingQuoteDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -18236,7 +18704,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
+     * @description Staff cancel anytime; members while now < startsAt − the resource's cancellationHours. The booking’s consumed credits are restored (the linked ledger rows are removed) and its charge is deleted when not yet invoiced. Cancelled bookings free the slot. An optional `reason` is kept on the booking for staff and sent to nobody. Its voucher can be used again, also when the booking was invoiced. With `closeLead`, staff also close the open lead of a website request as lost, with the same reason; without it the lead stays as it is.
      *
      * @tags Bookings
      * @name CancelBooking
@@ -18320,7 +18788,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary.
+     * @description Staff-only. Re-checks availability, prices the booking per §6.3 (typically the visitor rate → a booking charge) and flips it to confirmed — from then on it blocks the slot. The open lead the website request created moves to won. Optional body { isFree, freeReason } confirms a partner request as complimentary. A `voucherCode` is used when it wins the price.
      *
      * @tags Bookings
      * @name ConfirmBooking
@@ -18611,7 +19079,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `201` `(OnboardingResultDto)` 201
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -18640,8 +19108,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(MembershipQuoteDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -18659,7 +19127,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up.
+     * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up. A voucher is checked, not used.
      *
      * @tags Memberships
      * @name QuoteMembership
@@ -18669,7 +19137,8 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(MembershipQuoteDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error

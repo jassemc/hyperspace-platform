@@ -33,7 +33,7 @@ describe("quoteSummary", () => {
     const { lines } = quoteSummary(
       quote({
         priceHt: 30,
-        discount: { discountId: "d", code: "WELCOME", source: "code", amountHt: -10 },
+        discount: { discountId: "d", code: "WELCOME", source: "code", voucherCode: null, amountHt: -10 },
         extras: [{ extraId: "e", name: "Coffee", priceHt: 5, vatRate: 19, totalTtc: 5.95 }],
         grandTotalHt: 35,
         grandTotalTtc: 41.65,
@@ -49,7 +49,7 @@ describe("quoteSummary", () => {
   })
 
   it("says which discount won, and over which one", () => {
-    const own = quote({ discount: { discountId: "d", code: "MEMBER10", source: "membership", amountHt: -10 } })
+    const own = quote({ discount: { discountId: "d", code: "MEMBER10", source: "membership", voucherCode: null, amountHt: -10 } })
     expect(quoteSummary(own, false).lines[1]).toEqual({ label: "Discount MEMBER10, from their membership", amount: "-10 TND" })
     expect(quoteSummary(own, false, "LOYAL5").lines[1].label).toBe("Discount MEMBER10, from their membership, larger than LOYAL5")
   })

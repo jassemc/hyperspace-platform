@@ -3,6 +3,18 @@ import type { ActionState } from "@/lib/action-state"
 /** Said when a save was sent and the connection dropped. */
 export const NO_ANSWER = "No answer came back, so this may or may not be saved. Reload the page before you try again."
 
+const MAY_BE_SAVED = "This voucher was just used, so the sale may be saved already. Look at the person’s page first."
+export const CHANGE_MAY_BE_SAVED = "This voucher was just used, so the change may be saved already. Reload the page first."
+
+/**
+ * After a save without a clear answer, a used voucher can mean that it went through. The doubt goes
+ * on with every further try of the same form.
+ */
+export function keepDoubt<S extends ActionState>(state: S, unsure: boolean | undefined, words = MAY_BE_SAVED): S {
+  if (!unsure || state.success) return state
+  return { ...state, unsure: true, ...(state.problemType === "voucher_used" && { error: words }) }
+}
+
 /** What a refused membership means to the person at the desk. */
 export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
   customer_required: "Choose a customer first.",
@@ -16,6 +28,8 @@ export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
 
 /** `discount_not_eligible` stands for many reasons, which only the API's sentence tells apart. */
 function notEligible(reason: string, code: string | undefined, plan: string | undefined, advice: string): string {
+  // The API names a voucher as people read it.
+  if (reason.startsWith("Voucher ")) return `${reason}.`
   const name = code ?? "One of the discounts"
   if (reason.startsWith("The last day of")) return `The last day of ${code ?? "a discount"} is over. Choose a later one.`
   if (reason.includes("moves to")) {
@@ -34,6 +48,11 @@ export function withDiscountWords<S extends ActionState>(state: S, advice = "Tak
     discount_already_given: `${code ?? "One of the discounts"} is on this membership already.`,
     discount_not_eligible: notEligible(reason, code, other, advice),
     discount_not_found: "A chosen discount no longer exists. Close the form and open it again.",
+    voucher_not_found: "This code does not exist.",
+    voucher_used: reason && `${reason}.`,
+    voucher_expired: reason && `${reason}.`,
+    voucher_cancelled: reason && `${reason}.`,
+    voucher_wrong_kind: reason && `${reason}.`,
     membership_discount_not_found: "A discount is no longer on this membership. Reload the page.",
   }
   const error = words[state.problemType ?? ""]

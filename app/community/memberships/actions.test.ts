@@ -216,6 +216,14 @@ describe("discounts", () => {
     expect(await changePriceAction("ms-1", { priceHt: 10, startsFrom: "now" })).toMatchObject({ success: false, error })
   })
 
+  it("may be saved already when their voucher is used at the second try", async () => {
+    const used = refused("voucher_used", "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership", 409)
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("timeout")).mockRejectedValue(used)
+    const first = await createMembershipAction({}, form(PERSON))
+    expect(await createMembershipAction(first, form(PERSON))).toMatchObject({ error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first." })
+    expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error: "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership." })
+  })
+
   it("stay as they are when the membership is edited", async () => {
     await updateMembershipAction({}, form({ id: "ms-1", discountId: "d-1", name: "Desk" }))
     expect(vi.mocked(updateMembership).mock.calls[0][1]).not.toHaveProperty("discountId")

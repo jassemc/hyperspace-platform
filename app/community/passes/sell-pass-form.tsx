@@ -6,10 +6,12 @@ import { memberPath } from "@/app/community/members/[id]/member-route"
 import { AnsweredLeads, HasPlanAlready } from "@/app/community/memberships/buyer-records"
 import { documentTotals } from "@/app/billing/invoices/invoice-selection"
 import { saleTotals } from "@/app/community/memberships/quote-price"
+import { useChosenDiscounts } from "@/app/community/memberships/use-chosen-discounts"
 import { useMembershipQuote } from "@/app/community/memberships/use-quote"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { paidNowText } from "@/components/form/document"
+import { NOTHING_TO_PAY, paidNowText } from "@/components/form/document"
+import { DiscountsField } from "@/components/form/discounts-field"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -47,10 +49,11 @@ export function SellPassForm({
   const today = businessToday()
   const seats = useSeats(today)
   const memberId = buyer?.kind === "member" ? buyer.id : undefined
-  const priced = useMembershipQuote(pass ? { planId: pass.id, startsAt: today } : null)
-  const { document, paidBy, choice } = useDocumentChoice({
+  const discounts = useChosenDiscounts({ plan: pass, firstDay: today, forRooms: false })
+  const priced = useMembershipQuote(pass ? { planId: pass.id, startsAt: today, discounts: discounts.given } : null)
+  const { document, paidBy, free, choice } = useDocumentChoice({
     payer: buyer,
-    total: priced.quote?.dueAtCreationTtc ?? null,
+    total: priced.error ? null : (priced.quote?.dueAtCreationTtc ?? null),
     unpaidAllowed: true,
   })
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
@@ -106,15 +109,15 @@ export function SellPassForm({
           {pass && priced.quote && (
             <SummarySection>
               <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
-                <SummaryPrice {...documentTotals(saleTotals(priced.quote, document))} paid={paidNowText(document, paidBy)} />
+                <SummaryPrice {...documentTotals(saleTotals(priced.quote, free ? "later" : document))} paid={paidNowText(document, paidBy)} />
               </div>
-              {priced.error && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
+              {priced.error && !discounts.problem && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
             </SummarySection>
           )}
           <SaveBlock
             label={enter ? "Sell and check in" : "Sell"}
             pending={pending}
-            missing={chooseFirst([!buyer && "a person", !pass && "a pass"]) ?? newPersonGap(buyer?.person)}
+            missing={chooseFirst([!buyer && "a person", !pass && "a pass"]) ?? newPersonGap(buyer?.person) ?? discounts.problem ?? (priced.settled ? null : "Working out the price…")}
             error={error}
           />
         </>
@@ -129,7 +132,9 @@ export function SellPassForm({
       </SelectField>
       {memberId && pass && <HasPlanAlready memberId={memberId} planId={pass.id} startsAt={today} />}
 
-      <DocumentChoice {...choice} />
+      {pass && <DiscountsField {...discounts.field} />}
+
+      {free ? <p>{NOTHING_TO_PAY}</p> : <DocumentChoice {...choice} />}
 
       {memberId && pass && <AnsweredLeads key={memberId} memberId={memberId} planId={pass.id} />}
 

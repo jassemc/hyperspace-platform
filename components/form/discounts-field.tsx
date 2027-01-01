@@ -1,16 +1,17 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { formatDiscountValue, lastsWords } from "@/app/billing/discounts/discount-meta"
 import { businessToday } from "@/lib/format"
-import type { DiscountDto } from "@/lib/service/HsService"
+import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
 import { AddList, type AddRow } from "./add-list"
-import { givenDiscounts, type ChosenDiscount } from "./chosen-discounts"
+import { chosenId, chosenTerms, givenDiscounts, type ChosenDiscount, type ChosenTerms } from "./chosen-discounts"
 import { DayField } from "./fields"
+import { VoucherField } from "./voucher-field"
 
 export type { ChosenDiscount }
 
-function discountRow(discount: DiscountDto, once: boolean): AddRow {
+function discountRow(discount: Omit<ChosenTerms, "discountId" | "voucherCode"> & { id: string }, once: boolean): AddRow {
   const forPlan = discount.kind === "plan"
   const lasts = once ? "once" : lastsWords(discount)
   return {
@@ -19,6 +20,16 @@ function discountRow(discount: DiscountDto, once: boolean): AddRow {
     detail: `${discount.name}, ${forPlan ? lasts : "on room bookings"}`,
     amount: formatDiscountValue(discount),
     group: forPlan ? "Off the plan" : "Off rooms",
+  }
+}
+
+/** A voucher by what it gives, as its code says nothing to staff. */
+export function voucherRow(voucher: VoucherDto, once: boolean) {
+  const value = formatDiscountValue(voucher)
+  return {
+    id: voucher.id,
+    title: voucher.percentOff == null ? value : `${value} off`,
+    detail: `Voucher ${voucher.code}, ${voucher.discountCode}, ${once ? "once" : lastsWords(voucher)}`,
   }
 }
 
@@ -33,6 +44,7 @@ export function DiscountsField({
   hint,
   firstDay = "",
   once = false,
+  code = null,
 }: Readonly<{
   /** Those that can be given now. */
   offered: DiscountDto[]
@@ -47,24 +59,26 @@ export function DiscountsField({
   firstDay?: string
   /** For a plan sold once, whose only bill they reduce. */
   once?: boolean
+  /** Takes a typed code too. */
+  code?: Omit<ComponentProps<typeof VoucherField>, "kind"> | null
 }>) {
   const today = businessToday()
-  const setLastDay = (discountId: string, lastDay: string) =>
-    onChange(value.map((one) => (one.discountId === discountId ? { discountId, lastDay } : one)))
+  const setLastDay = (id: string, lastDay: string) => onChange(value.map((one) => (chosenId(one) === id ? { ...one, lastDay } : one)))
 
-  const chosen = value.flatMap(({ discountId, lastDay }): AddRow[] => {
-    const discount = offered.find(({ id }) => id === discountId)
-    if (!discount) return []
-    const goesOn = !discount.freeCount && !discount.durationCycles && !(once && discount.kind === "plan")
+  const chosen = value.flatMap((one): AddRow[] => {
+    const id = chosenId(one)
+    const terms = chosenTerms(one, offered)
+    if (!terms) return []
+    const goesOn = !terms.freeCount && !terms.durationCycles && !(once && terms.kind === "plan")
     return [
       {
-        ...discountRow(discount, once),
+        ...("voucher" in one ? voucherRow(one.voucher, once) : discountRow({ id, ...terms }, once)),
         below: goesOn && (
           <DayField
             label="Last day, if it has one"
-            name={`lastDay-${discountId}`}
-            value={lastDay}
-            onChange={(day) => setLastDay(discountId, day)}
+            name={`lastDay-${id}`}
+            value={one.lastDay}
+            onChange={(day) => setLastDay(id, day)}
             min={firstDay > today ? firstDay : today}
             placeholder="No end"
             clearable
@@ -86,10 +100,11 @@ export function DiscountsField({
         addTitle="Add a discount"
         findLabel="Find a discount"
         chosen={chosen}
-        offered={offered.filter(({ id }) => !value.some(({ discountId }) => discountId === id)).map((discount) => discountRow(discount, once))}
+        offered={offered.filter(({ id }) => !value.some((one) => chosenId(one) === id)).map((discount) => discountRow(discount, once))}
         onAdd={(discountId) => onChange([...value, { discountId, lastDay: "" }])}
-        onRemove={(discountId) => onChange(value.filter((one) => one.discountId !== discountId))}
+        onRemove={(id) => onChange(value.filter((one) => chosenId(one) !== id))}
       />
+      {code && <VoucherField kind="plan" {...code} />}
     </>
   )
 }

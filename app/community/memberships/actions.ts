@@ -51,7 +51,7 @@ import { asEnum } from "@/lib/search-params"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
 import { membershipCustomer, payerOf } from "./membership-customer"
-import { withDiscountChangeWords, withDiscountWords } from "./membership-problems"
+import { keepDoubt, withDiscountChangeWords, withDiscountWords } from "./membership-problems"
 
 
 function revalidate() {
@@ -147,7 +147,8 @@ export async function createMembershipAction(
     return unfinished.length === 0 ? { success: true } : { success: false, made: { ...payer, unfinished } }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
-    return { ...withDiscountWords(problem(error, "Failed to create membership")), ...(mayBeSaved(error) && { error: unsure }) }
+    const state = { ...withDiscountWords(problem(error, "Failed to create membership")), ...(mayBeSaved(error) && { error: unsure, unsure: true }) }
+    return keepDoubt(state, prevState.unsure)
   }
 }
 
@@ -297,7 +298,7 @@ async function changed(answer: Promise<PlanChangeDto>, fallback: string): Promis
   } catch (error) {
     // A change that starts now can give free time, so a second try could count double.
     const unsure = "No clear answer came back, so the change may or may not be saved. Reload the page before you try again."
-    return { ...withDiscountWords(problem(error, fallback)), ...(mayBeSaved(error) && { error: unsure }) }
+    return { ...withDiscountWords(problem(error, fallback)), ...(mayBeSaved(error) && { error: unsure, unsure: true }) }
   }
 }
 
@@ -338,7 +339,7 @@ export async function addDiscountAction(id: string, given: GivenDiscountDto): Pr
   } catch (error) {
     // Free time can be given twice, so a second try could count double.
     const unsure = "No clear answer came back, so the discount may or may not be added. Reload the page before you try again."
-    return { ...withDiscountChangeWords(problem(error, "The discount could not be added.")), ...(mayBeSaved(error) && { error: unsure }) }
+    return { ...withDiscountChangeWords(problem(error, "The discount could not be added.")), ...(mayBeSaved(error) && { error: unsure, unsure: true }) }
   }
 }
 

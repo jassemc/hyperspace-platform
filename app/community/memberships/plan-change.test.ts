@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { formatHt, formatSum } from "@/lib/format"
 import type { MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
-import { billBlocker, heldDiscounts, keptBeside, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
+import { billBlocker, heldDiscounts, keptBeside, plannedDiscounts, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
 
 const change = (over: Partial<PlanChangeDto>): PlanChangeDto =>
   ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, invoicedHt: 0, totalHt: 300, lines: [], credits: [], ...over }) as PlanChangeDto
@@ -166,5 +166,23 @@ describe("heldDiscounts", () => {
     // The free week may be given again, and one whose last day is over by then does not count.
     expect(beside("now")).toEqual([["student", "rooms", "week"], ["d-student", "d-rooms"]])
     expect(beside("next_renewal")).toEqual([["rooms"], ["d-rooms"]])
+  })
+})
+
+describe("plannedDiscounts", () => {
+  const discounts = [{ id: "row-1", code: "STUDENT" }, { id: "row-2", code: "LOYAL" }, { id: "row-3", code: "SUMMER" }]
+  const words = (plannedChange: object | null) => plannedDiscounts({ discounts, plannedChange } as unknown as MembershipDto)
+
+  it("names what a planned move ends and adds, and the voucher behind it", () => {
+    const addedDiscounts = [{ code: "FREEWEEK", voucherCode: "K7PM-4XQ2" }, { code: "TEAM", voucherCode: null }]
+    expect(words({ removedDiscountIds: ["row-1", "row-3"], addedDiscounts })).toEqual([
+      "Ends STUDENT, SUMMER",
+      "Adds FREEWEEK from voucher K7PM-4XQ2, TEAM",
+    ])
+  })
+
+  it("has nothing to say when no discount changes", () => {
+    expect(words({ removedDiscountIds: [], addedDiscounts: [] })).toEqual([])
+    expect(words(null)).toEqual([])
   })
 })

@@ -42,6 +42,8 @@ export function useDocumentChoice({
 
   return {
     document,
+    /** There is nothing to pay. */
+    free,
     paidBy: free ? null : methodFor(answers.method, document, unpaidAllowed),
     choice: {
       offered,

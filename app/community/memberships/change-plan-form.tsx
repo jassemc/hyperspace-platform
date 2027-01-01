@@ -46,6 +46,8 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
     firstDay: (startsFrom === "next_renewal" && membership.nextRenewalAt) || today,
     beside: kept.rows,
     taken: kept.taken,
+    // This change replaces the planned one, whose vouchers open again.
+    reusable: membership.plannedChange?.addedDiscounts.flatMap(({ voucherCode }) => voucherCode ?? []),
   })
 
   const offered = plan?.extras ?? []

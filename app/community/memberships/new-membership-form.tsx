@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
-import { documentText, paidNowText } from "@/components/form/document"
+import { documentText, NOTHING_TO_PAY, paidNowText } from "@/components/form/document"
 import { DiscountsField } from "@/components/form/discounts-field"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
@@ -91,7 +91,7 @@ export function NewMembershipForm({
   const price = priced.quote ? quotePrice(priced.quote, extras.map(({ name }) => name)) : null
   const memberId = customer?.kind === "member" ? customer.id : seatId
   const payer = membershipPayer({ customer, seatId, billTo })
-  const { document, paidBy, choice } = useDocumentChoice({ payer, total: price?.firstTotal ?? null, later: true, unpaidAllowed: true })
+  const { document, paidBy, free, choice } = useDocumentChoice({ payer, total: priced.error ? null : (price?.firstTotal ?? null), later: true, unpaidAllowed: true })
   const seats = useSeats(startsAt)
   const full = plan && seats ? fullForPlan(plan, seats, startsAt === businessToday()) : null
   const once = plan?.kind === "one_off"
@@ -110,6 +110,8 @@ export function NewMembershipForm({
   const missing =
     chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
     discounts.problem ??
+    // The price decides whether there is something to pay.
+    (priced.settled ? null : "Working out the price…") ??
     (credits.checking ? "Checking their bookings…" : null)
   const chooseSeat = (id: string) => {
     setSeatId(id)
@@ -224,7 +226,9 @@ export function NewMembershipForm({
     {
       value: "payment",
       label: "Payment",
-      content: (
+      content: free ? (
+        <p>{NOTHING_TO_PAY}</p>
+      ) : (
         <>
           <DocumentChoice {...choice} />
           {document === "later" && (
@@ -274,7 +278,7 @@ export function NewMembershipForm({
               { label: "Plan", value: plan?.name },
               { label: "Runs", value: runs(startsAt, endsAt, once) },
               ...(plan && !once ? [autoRenewFact(autoRenew)] : []),
-              { label: "Payment", value: documentText(document, paidBy) },
+              { label: "Payment", value: free ? "Nothing to pay" : documentText(document, paidBy) },
             ]}
           />
           {plan && !price && <p className="text-sm text-muted-foreground">{priced.error ?? "Working out the price…"}</p>}
@@ -307,7 +311,7 @@ export function NewMembershipForm({
               )}
             </SummarySection>
           )}
-          {price && document !== "later" && (
+          {price && !free && document !== "later" && (
             <SummarySection>
               <SummaryPrice
                 {...firstBill(price, { document, paidBy })}

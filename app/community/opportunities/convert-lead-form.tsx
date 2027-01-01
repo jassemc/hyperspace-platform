@@ -12,10 +12,11 @@ import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
+import { lookUpCode } from "@/components/form/voucher-field"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { businessToday } from "@/lib/format"
 import { getListResources, getPlan } from "@/lib/service"
-import type { OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
+import type { DiscountCodeDto, OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
 import { openEnd, runs } from "../memberships/membership-dates"
@@ -24,7 +25,7 @@ import { useCreditBookings } from "../memberships/use-credit-bookings"
 import { onboardLeadAction, type OnboardState } from "./actions"
 import { endAfterStartChange, formatRequestedDates, onboardingDates } from "./requested-dates"
 import { quotePrice } from "@/app/community/memberships/quote-price"
-import { startingDiscounts, unusableCode } from "./starting-discounts"
+import { hasCode, startingDiscounts, unusableCode } from "./starting-discounts"
 import { useConversionQuote } from "./use-conversion-quote"
 
 interface ConvertLeadFormProps {
@@ -56,15 +57,20 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const loadPlan = useCallback(async () => ({ results: [await getPlan(planId!)] }), [planId])
   const plans = useList<PlanDto>(planId ? loadPlan : null)
   const plan = plans.items?.[0]
+  const loadCode = useCallback(async () => ({ results: [await lookUpCode(theirCode!)] }), [theirCode])
+  const codes = useList<DiscountCodeDto>(theirCode ? loadCode : null)
+  const readingCode = Boolean(theirCode) && !codes.items && !codes.failed
+  const typed = { theirCode, answer: codes.items?.[0], plan }
   const discounts = useChosenDiscounts({
-    plan,
-    planState: plan ? "chosen" : plans.failed ? "failed" : "loading",
+    // What they start with needs both.
+    plan: readingCode ? undefined : plan,
+    planState: plans.failed ? "failed" : plan && !readingCode ? "chosen" : "loading",
     firstDay: startsAt,
-    start: (offered) => startingDiscounts(offered, { theirCode, offerCode }),
+    start: (offered) => startingDiscounts(offered, { ...typed, offerCode }),
   })
-  const readingDiscounts = discounts.loading || (!plan && !plans.failed)
-  const unread = discounts.failed || plans.failed
-  const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, theirCode)
+  const readingDiscounts = discounts.loading || readingCode || (!plan && !plans.failed)
+  const unread = discounts.failed || plans.failed || (codes.failed && !hasCode(discounts.offered, theirCode))
+  const unusable = readingDiscounts || unread ? null : unusableCode(discounts.offered, typed)
   const rooms = useList<ResourceDto>(planId ? loadRooms : null)
   // An open-space seat is sold with the plan and given to nobody.
   const shared = rooms.items?.some(({ id, resourceType }) => id === ownRoom?.id && !resourceType?.canAssign) ? ownRoom : null

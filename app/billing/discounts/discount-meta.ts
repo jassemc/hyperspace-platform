@@ -33,7 +33,8 @@ export function canBeGiven(
   today = todayInTunis()
 ): boolean {
   if (d.status !== "active" || !isInWindow(d, today)) return false
-  if (d.kind !== "plan") return true
+  // Free time in a room is for one booking: a membership would give it at every one.
+  if (d.kind !== "plan") return !d.freeCount
   if (soldOnce && d.freeCount) return false
   return d.appliesToAll || (planId !== undefined && d.planIds.includes(planId))
 }

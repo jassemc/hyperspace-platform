@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { HttpError } from "@hscowork/service-generator/runtime"
 import { primaryLocation } from "@/lib/locations"
 import { checkIn, createInvoice, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import { sellPassAction } from "./actions"
@@ -65,5 +66,35 @@ describe("sellPassAction", () => {
     const state = await sellPassAction({}, form({ document: "ticket", method: "cash", checkIn: "on" }))
     expect(state).toMatchObject({ success: false, sold: { memberId: "m-1", unfinished: [{ step: "ticket" }] } })
     expect(checkIn).toHaveBeenCalledTimes(1)
+  })
+
+  it("sells it with its discounts", async () => {
+    const discounts = [{ discountId: "d-1" }, { voucherCode: "K7PM-4XQ2" }]
+    await sellPassAction({}, form({ discounts: JSON.stringify(discounts) }))
+    expect(vi.mocked(createMembership).mock.calls[0][0].discounts).toEqual(discounts)
+  })
+
+  it("sells nothing when the discounts cannot be read", async () => {
+    expect(await sellPassAction({}, form({ discounts: "[{" }))).toMatchObject({ error: "The discounts could not be read. Close the form and open it again." })
+    expect(createMembership).not.toHaveBeenCalled()
+  })
+
+  it("makes no document and takes no money for a pass with nothing to pay", async () => {
+    vi.mocked(getListCharges).mockResolvedValue({ results: [{ id: "c-1", amountHt: 14, vat: 2.66 }, { id: "c-2", amountHt: -14, vat: -2.66 }] } as never)
+    expect(await sellPassAction({}, form({ checkIn: "on" }))).toEqual({ success: true })
+    for (const call of [createInvoice, createTicket, recordPayment]) expect(call).not.toHaveBeenCalled()
+    expect(checkIn).toHaveBeenCalledTimes(1)
+  })
+
+  it("names a discount that is refused", async () => {
+    vi.mocked(createMembership).mockRejectedValue(new HttpError("x", 422, { type: "discounts_not_combinable", detail: 'Discount "SUMMER" cannot be combined with "STUDENT"' }))
+    expect(await sellPassAction({}, form({}))).toMatchObject({ error: "SUMMER cannot be combined with STUDENT." })
+  })
+
+  it("says that the pass may be sold when its voucher is used at the second try", async () => {
+    const used = new HttpError("x", 409, { type: "voucher_used", detail: "Voucher K7PM-4XQ2 was used on 3 Jan 2027 for a membership" })
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("timeout")).mockRejectedValue(used)
+    const first = await sellPassAction({}, form({}))
+    expect(await sellPassAction(first, form({}))).toMatchObject({ error: "This voucher was just used, so the sale may be saved already. Look at the person’s page first." })
   })
 })

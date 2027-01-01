@@ -10,6 +10,8 @@ export type ActionState = {
     /** RFC 9457 `type`, e.g. "membership_already_cancelled" — so the UI can react, not just report. */
     problemType?: string
     status?: number
+    /** No clear answer came back, now or at an earlier try, so it may be saved all the same. */
+    unsure?: boolean
 }
 
 /** Refusals whose own words mean nothing to the person at the desk. */

@@ -1,12 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { ChangePlanDto, PlanChangeDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
 import type { PlanChangeState } from "./actions"
-import { NO_ANSWER } from "./membership-problems"
+import { CHANGE_MAY_BE_SAVED, keepDoubt, NO_ANSWER } from "./membership-problems"
 import { PLAN_CHANGE_PROBLEMS, planChangeBill } from "./plan-change"
 
 /** Amounts are typed digit by digit; ask once they pause. */
@@ -75,6 +75,8 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A try without a clear answer may have saved it.
+  const unsure = useRef(false)
   const { state, askAgain } = useChangePreview(membershipId, terms, preview)
   const change = state?.change
 
@@ -84,7 +86,8 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
     setPending(true)
     setError(null)
     try {
-      const result = await save(membershipId, terms)
+      const result = keepDoubt(await save(membershipId, terms), unsure.current, CHANGE_MAY_BE_SAVED)
+      unsure.current = Boolean(result.unsure)
       if (result.success && result.change) {
         toast.success(done(result.change))
         router.refresh()
@@ -93,6 +96,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
         setError(words(result, failed))
       }
     } catch {
+      unsure.current = true
       setError(NO_ANSWER)
     } finally {
       setPending(false)

@@ -43,6 +43,11 @@ describe("useDocumentChoice", () => {
     expect(html).not.toContain("Paid by")
   })
 
+  it("tells the form when there is nothing to pay", () => {
+    const Free = ({ total }: { total: number | null }) => <>{String(useDocumentChoice({ payer: PERSON, total }).free)}</>
+    expect([0, null, 12].map((total) => renderToStaticMarkup(<Free total={total} />))).toEqual(["true", "false", "false"])
+  })
+
   it("asks as usual while the total is not known yet", () => {
     const html = draw({ payer: PERSON, total: null, unpaidAllowed: true })
     expect(html).toContain("Now: invoice, cash")

@@ -1,19 +1,22 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { formatDiscountValue, lastsWords } from "@/app/billing/discounts/discount-meta"
+import { chosenId, chosenTerms } from "@/components/form/chosen-discounts"
+import { voucherRow } from "@/components/form/discounts-field"
 import { DayField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryPrice } from "@/components/form/summary"
+import { VoucherField } from "@/components/form/voucher-field"
 import { formatHt } from "@/lib/format"
 import type { DiscountDto, MembershipDto } from "@/lib/service/HsService"
 import { addDiscountAction, previewDiscountAction } from "./actions"
-import { addableDiscounts, addedDiscountWords, lastDayHint } from "./added-discount"
-import { NO_ANSWER } from "./membership-problems"
+import { addableDiscounts, addedDiscountWords, lastDayHint, takenDiscounts } from "./added-discount"
+import { CHANGE_MAY_BE_SAVED, keepDoubt, NO_ANSWER } from "./membership-problems"
 import { membershipSnapshot } from "./membership-snapshot"
 import { cycleMonthsOf, dayWords, nextBillLines } from "./membership-value"
 import { useChosenDiscounts } from "./use-chosen-discounts"
@@ -37,15 +40,26 @@ export function AddDiscountDialog({
     plan: { id: membership.planId, kind: once ? "one_off" : "recurring" },
     firstDay: today,
     beside: membership.discounts,
+    taken: takenDiscounts(membership),
+    single: true,
   })
   const [note, setNote] = useState("")
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A try without a clear answer may have added it.
+  const unsure = useRef(false)
 
   const offered = addableDiscounts(discounts.offered, membership)
   const [given] = discounts.given
-  const lastDay = discounts.field.value[0]?.lastDay ?? ""
-  const chosen = offered.find(({ id }) => id === given?.discountId)
+  const [one] = discounts.field.value
+  const lastDay = one?.lastDay ?? ""
+  const chosen = one && chosenTerms(one, offered)
+  const picked = () => {
+    if (!one) return null
+    if ("voucher" in one) return voucherRow(one.voucher, once)
+    const discount = offered.find(({ id }) => id === chosenId(one))
+    return discount ? option(discount) : null
+  }
   const { state: answer, askAgain } = useChangePreview(membership.id, given && !discounts.problem ? given : null, previewDiscountAction)
 
   const nextBill = answer?.preview ? answer.preview.nextBill : given ? undefined : membership.nextBill
@@ -63,15 +77,17 @@ export function AddDiscountDialog({
     setPending(true)
     setError(null)
     try {
-      const result = await addDiscountAction(membership.id, { ...given, ...(note.trim() && { note: note.trim() }) })
+      const result = keepDoubt(await addDiscountAction(membership.id, { ...given, ...(note.trim() && { note: note.trim() }) }), unsure.current, CHANGE_MAY_BE_SAVED)
+      unsure.current = Boolean(result.unsure)
       if (result.success) {
-        toast.success(`${chosen.code} added`)
+        toast.success(`${chosen.voucherCode ? `Voucher ${chosen.voucherCode}` : chosen.code} added`)
         router.refresh()
         onClose()
       } else {
         setError(result.error ?? "The discount could not be added.")
       }
     } catch {
+      unsure.current = true
       setError(NO_ANSWER)
     } finally {
       setPending(false)
@@ -108,15 +124,17 @@ export function AddDiscountDialog({
         options={discounts.loading ? null : offered.map(option)}
         failed={discounts.failed}
         empty={`There is no other discount for ${once ? "rooms" : "this plan"}.`}
-        value={chosen ? option(chosen) : null}
+        value={picked()}
         onChange={(next) => discounts.field.onChange(next ? [{ discountId: next.id, lastDay: "" }] : [])}
       />
-      {chosen && !chosen.freeCount && !chosen.durationCycles && (
+      {/* The only bill of a plan sold once is made, and a voucher here is never for rooms. */}
+      {discounts.field.code && !once && <VoucherField kind="plan" {...discounts.field.code} />}
+      {one && chosen && !chosen.freeCount && !chosen.durationCycles && (
         <DayField
           label="Last day, if it has one"
           name="lastDay"
           value={lastDay}
-          onChange={(day) => discounts.field.onChange([{ discountId: chosen.id, lastDay: day }])}
+          onChange={(day) => discounts.field.onChange([{ ...one, lastDay: day }])}
           min={today}
           hint={lastDayHint(chosen, lastDay, membership.nextBill, today)}
           placeholder="No end"
