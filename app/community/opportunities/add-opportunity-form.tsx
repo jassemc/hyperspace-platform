@@ -18,8 +18,9 @@ import type { ActionState } from "@/lib/action-state"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { formatPriceHt, formatSum } from "@/lib/format"
 import { getListPlans, getListResources } from "@/lib/service"
-import type { OpportunityDto, OpportunityInterest, PlanDto, ResourceDto } from "@/lib/service/HsService"
+import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
+import { lostReasonGap } from "./lost-reason"
 import {
   OPPORTUNITY_INTEREST_LABELS,
   OPPORTUNITY_INTEREST_VALUES,
@@ -46,6 +47,8 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const asked = opportunity?.requestedExtras ?? []
   const [member, setMember] = useState(() => openingCustomer({ memberId: opportunity?.memberId, name: opportunity?.member?.fullName }))
   const [interest, setInterest] = useState<OpportunityInterest>(opportunity?.interest ?? "coworking")
+  const [stage, setStage] = useState<OpportunityStage>(opportunity?.stage ?? "new")
+  const [lostReason, setLostReason] = useState(opportunity?.lostReason ?? "")
   const [plan, setPlan] = useState<PickerOption | null>(() => {
     const own = opportunity?.requestedPlan
     return own ? { id: own.id, title: own.name, detail: formatPriceHt(own.priceHt) } : null
@@ -80,6 +83,9 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
     extras.length !== asked.length ||
     extras.some(({ extraId }) => !asked.some((other) => other.extraId === extraId))
 
+  // One lost before reasons were kept can be edited without giving one.
+  const reasonGap = stage === "lost" && (opportunity?.stage !== "lost" || opportunity.lostReason) ? lostReasonGap(lostReason) : null
+
   const ownRoom = opportunity?.requestedResource
   const keptRooms = (rooms.items ?? []).filter(({ id, active, resourceType }) => id === ownRoom?.id || (active && resourceType?.canAssign))
   // The one they have now stays on offer when the list does not have it.
@@ -110,13 +116,19 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
               ))}
             </SelectField>
             {opportunity?.stage !== "won" && (
-              <SelectField name="stage" label="Stage" defaultValue={opportunity?.stage ?? "new"} hint="It becomes won when you turn it into a membership.">
+              <SelectField name="stage" label="Stage" value={stage} onChange={(event) => setStage(event.target.value as OpportunityStage)} hint="It becomes won when you turn it into a membership.">
                 {OPPORTUNITY_STAGE_EDITABLE_VALUES.map((option) => (
                   <option key={option} value={option}>{OPPORTUNITY_STAGE_LABELS[option]}</option>
                 ))}
               </SelectField>
             )}
           </div>
+
+          {stage === "lost" && (
+            <Field id="lostReason" label="Why it is lost" hint="For your team. It is not sent to the customer.">
+              <TextArea id="lostReason" name="lostReason" maxLength={500} value={lostReason} onChange={(event) => setLostReason(event.target.value)} />
+            </Field>
+          )}
 
           <TextField name="source" label="How they found us" placeholder="Website, a friend, walked in" defaultValue={opportunity?.source ?? ""} />
         </>
@@ -276,7 +288,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
           <SaveBlock
             label={opportunity ? "Save changes" : "Add opportunity"}
             pending={pending}
-            missing={chooseFirst([!member && "a person"]) ?? newPersonGap(member?.person)}
+            missing={chooseFirst([!member && "a person"]) ?? newPersonGap(member?.person) ?? reasonGap}
             error={error}
           />
         </>

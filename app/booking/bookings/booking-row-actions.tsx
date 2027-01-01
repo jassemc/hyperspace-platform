@@ -60,8 +60,8 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
         booking={booking}
         label={label}
         pending={pending === "cancel"}
-        onConfirm={async (reason) => {
-          if (await cancel(reason)) setAsking(null)
+        onConfirm={async (reason, closeLead) => {
+          if (await cancel(reason, closeLead)) setAsking(null)
         }}
       />
 

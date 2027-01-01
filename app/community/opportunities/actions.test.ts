@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { onboardLead, quoteOnboarding } from "@/lib/service"
-import { onboardLeadAction, quoteOnboardingAction } from "./actions"
+import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { createOpportunityAction, onboardLeadAction, quoteOnboardingAction, updateOpportunityAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
-vi.mock("@/lib/service", () => ({ onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
+vi.mock("@/lib/service", () => ({ createOpportunity: vi.fn(), onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData()
@@ -37,4 +37,15 @@ it("says in plain words why a price or a save is refused", async () => {
   const error = "SUMMER cannot be combined with STUDENT."
   expect(await onboardLeadAction({}, form({}))).toMatchObject({ success: false, error })
   expect(await quoteOnboardingAction({ opportunityId: "o-1", discounts: [] })).toEqual({ error })
+})
+
+it("sends why a lead is lost, and leaves the reason alone when the form has no such field", async () => {
+  await updateOpportunityAction({}, form({ id: "o-1", stage: "lost", lostReason: " Too far " }))
+  await updateOpportunityAction({}, form({ id: "o-1", stage: "contacted" }))
+  const [[, lost], [, moved]] = vi.mocked(updateOpportunity).mock.calls
+  expect(lost).toMatchObject({ stage: "lost", lostReason: "Too far" })
+  expect(moved.lostReason).toBeUndefined()
+
+  await createOpportunityAction({}, form({ memberId: "m-1", interest: "coworking", stage: "lost", lostReason: "Too far" }))
+  expect(createOpportunity).toHaveBeenCalledWith(expect.objectContaining({ stage: "lost", lostReason: "Too far" }))
 })

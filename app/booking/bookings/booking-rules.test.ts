@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { arrival, bookingMessage, cancelText, cancelWords, confirmWarning, doneText, extrasChanged, pastQuestion } from "./booking-rules"
+import { arrival, asksAboutLead, bookingMessage, cancelText, cancelWords, confirmWarning, doneText, extrasChanged, pastQuestion } from "./booking-rules"
 
 const now = new Date("2026-12-28T12:00:00Z")
 const booking = { status: "confirmed", isFree: false, startsAt: "2026-12-29T09:00:00Z" } as const
@@ -29,6 +29,14 @@ describe("cancelWords", () => {
   })
   it("cancels one that was confirmed", () => {
     expect(cancelWords("confirmed")).toMatchObject({ title: "Cancel this booking?", button: "Cancel booking" })
+  })
+})
+
+describe("asksAboutLead", () => {
+  it("asks only when a website request is declined, since only that has an open lead", () => {
+    expect(asksAboutLead({ status: "pending", source: "public" })).toBe(true)
+    expect(asksAboutLead({ status: "confirmed", source: "public" })).toBe(false)
+    expect(asksAboutLead({ status: "pending", source: "staff" })).toBe(false)
   })
 })
 

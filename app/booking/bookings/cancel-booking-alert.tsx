@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Field, TextArea } from "@/components/form/fields"
+import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
+import { Choices, Field, TextArea } from "@/components/form/fields"
 import type { BookingDto } from "@/lib/service/HsService"
-import { cancelText, cancelWords } from "./booking-rules"
+import { asksAboutLead, cancelText, cancelWords } from "./booking-rules"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -19,8 +20,8 @@ interface QuestionProps {
   booking: BookingDto
   label: string
   pending: boolean
-  /** Gets why, as typed; empty when nothing was. */
-  onConfirm: (reason: string) => void
+  /** Gets why, as typed, and whether the opportunity of the request is closed as lost with it. */
+  onConfirm: (reason: string, closeLead: boolean) => void
 }
 
 /** Declining or cancelling frees the slot and cannot be undone here, so it asks first. */
@@ -41,7 +42,11 @@ export function CancelBookingAlert({
 
 function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps>) {
   const [reason, setReason] = useState("")
+  const [lead, setLead] = useState<"open" | "lost">("open")
+  const [asked, setAsked] = useState(false)
   const words = cancelWords(booking.status)
+  const closeLead = lead === "lost"
+  const gap = closeLead ? lostReasonGap(reason) : null
   return (
     <>
       <AlertDialogHeader>
@@ -50,7 +55,25 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
           {cancelText(booking, label)}
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <Field id="cancel-reason" label="Reason (optional)" hint="For your team. It is not sent to the customer.">
+      {asksAboutLead(booking) && (
+        <Choices
+          label="What happens to the opportunity?"
+          name="cancel-lead"
+          value={lead}
+          onChange={setLead}
+          labelClassName="text-base font-medium"
+          options={[
+            { value: "open", label: "Keep the opportunity open, to follow up" },
+            { value: "lost", label: "Close the opportunity as lost" },
+          ]}
+        />
+      )}
+      <Field
+        id="cancel-reason"
+        label={closeLead ? "Reason" : "Reason (optional)"}
+        hint={`For your team${closeLead ? ", kept on the opportunity too" : ""}. It is not sent to the customer.`}
+        problem={asked ? gap : null}
+      >
         <TextArea
           id="cancel-reason"
           maxLength={500}
@@ -61,7 +84,14 @@ function Question({ booking, label, pending, onConfirm }: Readonly<QuestionProps
       </Field>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>Keep it</AlertDialogCancel>
-        <Button variant="destructive" disabled={pending} onClick={() => onConfirm(reason)}>
+        <Button
+          variant="destructive"
+          disabled={pending}
+          onClick={() => {
+            setAsked(true)
+            if (!gap) onConfirm(reason, closeLead)
+          }}
+        >
           {pending ? words.busy : words.button}
         </Button>
       </AlertDialogFooter>

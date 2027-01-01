@@ -19,6 +19,8 @@ interface OpportunityRowActionsProps {
   opportunity: OpportunityDto
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
+  /** Lost asks why first. */
+  onLose: (opportunity: OpportunityDto) => void
   /** Drawn on the blue head of the panel instead of in a row. */
   onPanel?: boolean
   /** It is being read again, so what can be done may change. */
@@ -35,6 +37,7 @@ export function OpportunityRowActions({
   opportunity,
   onEdit,
   onConvert,
+  onLose,
   onPanel = false,
   disabled = false,
   onDone,
@@ -84,7 +87,8 @@ export function OpportunityRowActions({
               <DropdownMenuItem
                 key={value}
                 onSelect={async () => {
-                  if (await moveTo(value)) onDone?.()
+                  if (value === "lost") onLose(opportunity)
+                  else if (await moveTo(value)) onDone?.()
                 }}
               >
                 <ArrowRight />

@@ -115,7 +115,8 @@ export function useBookingMutations(booking: BookingDto) {
         ...(opts.useCredits === undefined ? {} : { useCredits: opts.useCredits ? "yes" : "no" }),
       }),
     setCredits,
-    cancel: (reason: string) => run("cancel", cancelBookingAction, cancelling.done, cancelling.failed, { reason }),
+    cancel: (reason: string, closeLead = false) =>
+      run("cancel", cancelBookingAction, cancelling.done, cancelling.failed, { reason, ...(closeLead && { closeLead: "yes" }) }),
     markNoShow: () =>
       run("no_show", markNoShowAction, "marked as a no-show", "Failed to mark as no-show"),
     arrival: arrival(booking),
