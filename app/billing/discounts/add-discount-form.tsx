@@ -30,10 +30,14 @@ const loadPlans = () => getListPlans(PAGE)
 const loadRates = () => getListResourceRates(PAGE)
 const loadTypes = () => getListResourceTypes(PAGE)
 
+const FREE_ROOM_TIME = "For one booking, by voucher or chosen by staff. For free hours every month, use the credits of a plan."
+
 const KINDS = [
   { value: "plan" as const, label: "Memberships", detail: "Chosen when a membership is made. It lowers what they pay." },
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
+
+const FREE_KINDS = KINDS.map((option) => (option.value === "resource_rate" ? { ...option, detail: FREE_ROOM_TIME } : option))
 
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
@@ -129,7 +133,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               <p className="text-sm text-muted-foreground">This cannot change. For the other kind, add a new discount.</p>
             </div>
           ) : (
-            <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={KINDS} className="sm:grid-cols-2" />
+            <Choices label="What is it for" name="kind" value={kind} onChange={setKind} options={free ? FREE_KINDS : KINDS} className="sm:grid-cols-2" />
           )}
 
           {forPlans && (
@@ -216,11 +220,7 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
             />
           )}
-          {free && !forPlans && (
-            <p className="text-sm text-muted-foreground">
-              For one booking, by voucher or chosen by staff. For free hours every month, use the credits of a plan.
-            </p>
-          )}
+          {free && !forPlans && <p className="text-sm text-muted-foreground">{FREE_ROOM_TIME}</p>}
           {forPlans && !free && (
             <div className="grid gap-3">
               <Choices

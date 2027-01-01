@@ -161,12 +161,12 @@ function CancelVoucher({ voucher: { id, code }, onClose }: Readonly<{ voucher: V
       if (result.success) toast.success(`Voucher ${code} cancelled`)
       else toast.error(result.error)
       onClose()
-      // After a refusal too: the list was behind.
-      router.refresh()
     } catch {
       toast.error("No answer came back. Look at the list before you try again.")
     } finally {
       setPending(false)
+      // After a refusal too: the list was behind.
+      router.refresh()
     }
   }
 

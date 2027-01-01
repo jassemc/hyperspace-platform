@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { canBeGiven, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
+import type { DiscountDto } from "@/lib/service/HsService"
+import { canBeGiven, discountsForPlan, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 const today = "2027-01-10"
 const active = { status: "active" as const, validFrom: null, validUntil: null }
@@ -61,4 +62,13 @@ it("says how long it lasts", () => {
   expect(lastsWords({ durationCycles: 1 })).toBe("on one bill")
   expect(lastsWords({ durationCycles: 3 })).toBe("on 3 bills")
   expect(lastsWords({ durationCycles: null, freeCount: 1 })).toBe("until used up")
+})
+
+describe("discountsForPlan", () => {
+  const room = (id: string, freeCount: number | null = null) => ({ id, freeCount }) as DiscountDto
+  it("leaves out free hours and days, which a plan would give at every booking, but keeps one it has", () => {
+    const all = [room("ten"), room("two-hours", 2), room("one-day", 1)]
+    expect(discountsForPlan(all, []).map(({ id }) => id)).toEqual(["ten"])
+    expect(discountsForPlan(all, ["one-day"]).map(({ id }) => id)).toEqual(["ten", "one-day"])
+  })
 })

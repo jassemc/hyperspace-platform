@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Copy } from "lucide-react"
 import { type Customer, CustomerPicker } from "@/components/form/customer-picker"
 import { Choices, DayField, Field, TextArea, TextField } from "@/components/form/fields"
@@ -43,6 +44,7 @@ export function NewVoucherForm({ onClose }: Readonly<{ onClose: () => void }>) {
   // Null until staff choose or clear it: then it follows the discount.
   const [chosenDay, setLastDay] = useState<string | null>(null)
   const discounts = useList<DiscountDto>(loadDiscounts)
+  const router = useRouter()
   const { save, pending, error, state } = useFormSave<NewVouchersState>({
     action: createVouchersAction,
     done: ({ codes = [] }) => (codes.length === 1 ? "Voucher made" : `${codes.length} vouchers made`),
@@ -50,6 +52,10 @@ export function NewVoucherForm({ onClose }: Readonly<{ onClose: () => void }>) {
     // It stays open to show the codes.
     onClose: () => {},
   })
+  // Staff are sent to the list behind the form, which a lost connection left as it was.
+  useEffect(() => {
+    if (state.unsure) router.refresh()
+  }, [state, router])
 
   const discount = discounts.items?.find(({ id }) => id === discountId)
   const options = discounts.items && voucherOptions(discounts.items)
@@ -81,7 +87,8 @@ export function NewVoucherForm({ onClose }: Readonly<{ onClose: () => void }>) {
     <FormDialog
       title="New voucher"
       description="A code that gives a discount one time. Whoever has it can use it."
-      onClose={onClose}
+      // Closed while it saves, nobody would read the codes or the refusal.
+      onClose={() => !pending && onClose()}
       onSubmit={save}
       aside={
         <>

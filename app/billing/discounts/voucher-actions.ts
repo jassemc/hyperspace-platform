@@ -19,10 +19,18 @@ const PROBLEMS: Record<string, string> = {
   voucher_not_found: "This voucher no longer exists.",
 }
 
-/** `unclear` is said when it may be saved all the same. */
+function refreshVouchers() {
+  revalidatePath("/billing/discounts")
+  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
+}
+
+/** `unclear` is said when it may be saved all the same. It sends staff to the list, so that is read again. */
 function refused(error: unknown, fallback: string, unclear: string): ActionState {
   const state = problem(error, fallback)
-  if (mayBeSaved(error)) return { ...state, error: unclear, unsure: true }
+  if (mayBeSaved(error)) {
+    refreshVouchers()
+    return { ...state, error: unclear, unsure: true }
+  }
   return { ...state, error: PROBLEMS[state.problemType ?? ""] ?? state.error }
 }
 
@@ -55,11 +63,6 @@ function newVouchers(formData: FormData): CreateVouchersDto {
     validUntil: textOrNull(formData, "validUntil"),
     note: text(formData, "note"),
   }
-}
-
-function refreshVouchers() {
-  revalidatePath("/billing/discounts")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
 }
 
 export async function createVouchersAction(prevState: NewVouchersState, formData: FormData): Promise<NewVouchersState> {

@@ -39,6 +39,10 @@ export function canBeGiven(
   return d.appliesToAll || (planId !== undefined && d.planIds.includes(planId))
 }
 
+/** Free time in a room is for one booking, and a plan would give it at every one. A plan that has it can lose it. */
+export const discountsForPlan = <T extends Pick<DiscountDto, "id" | "freeCount">>(discounts: T[], ofPlan: string[]): T[] =>
+  discounts.filter(({ id, freeCount }) => !freeCount || ofPlan.includes(id))
+
 /** When it can be given, in words. */
 export function validity({ validFrom, validUntil }: Pick<DiscountDto, "validFrom" | "validUntil">): string {
   if (validFrom && validUntil) return `${formatCalendarDate(validFrom)} to ${formatCalendarDate(validUntil)}`
