@@ -27,6 +27,8 @@ interface CardTable {
   /** Absent when they could not be loaded. */
   rows: ReactNode[][] | null | undefined
   emptyMessage: string
+  /** Takes the place of the usual message when the rows could not be loaded. */
+  failure?: ReactNode
 }
 
 /**
@@ -89,8 +91,8 @@ export function ReportCard({
 }
 
 /** A chart, and the table that says the same folded under it. */
-export function ChartAndTable({ chart, headers, rows, emptyMessage }: Readonly<CardTable & { chart?: ReactNode }>) {
-  if (!rows) return <p className="text-destructive">{FIGURES_FAILED}</p>
+export function ChartAndTable({ chart, headers, rows, emptyMessage, failure }: Readonly<CardTable & { chart?: ReactNode }>) {
+  if (!rows) return failure ?? <p className="text-destructive">{FIGURES_FAILED}</p>
   if (rows.length === 0) return <Nothing>{emptyMessage}</Nothing>
 
   if (headers.length === 0) return chart

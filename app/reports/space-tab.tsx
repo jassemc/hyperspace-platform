@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { bookingStats, bookingTotals } from "@/app/booking/bookings/stats"
+import { noLocationYet } from "@/lib/locations"
 import { openSpaceFigures } from "./figures"
 import { spaceNow } from "./now-figures"
 import { OccupancySection } from "./occupancy-section"
@@ -26,5 +27,5 @@ async function SpaceNow({ period }: Readonly<{ period: ReportPeriod }>) {
   const today = await reportToday()
   const { from, to } = spaceRange(period, today) ?? yesterdayAlone(today)
   const [space, stats] = await Promise.all([openSpaceFigures(from, to), bookingStats()])
-  return <NowCard groups={spaceNow(space, stats && bookingTotals(stats))} />
+  return <NowCard groups={spaceNow(space, stats && bookingTotals(stats), !space && (await noLocationYet()))} />
 }

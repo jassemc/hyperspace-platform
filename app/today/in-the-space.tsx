@@ -1,7 +1,10 @@
 import Link from "next/link"
 import { CheckoutButton } from "@/app/booking/checkins/checkout-button"
+import { NoLocation } from "@/components/no-location"
 import { seats as seatWords } from "@/components/booking/calendar/seats"
 import { dayKey, formatTimeOfDay } from "@/lib/format"
+import { isAdmin } from "@/lib/auth/role"
+import { noLocationYet } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import type { CheckinDto, EntitlementUsed } from "@/lib/service/HsService"
 import { dayHours } from "./day-hours"
@@ -21,6 +24,14 @@ const ENTITLEMENT_LABELS: Record<EntitlementUsed, string> = {
 }
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const
+
+/** Why there is no chart: the API cannot tell how full a space is without a location. */
+async function NoHours() {
+  if (!(await noLocationYet())) {
+    return <p className="py-2 text-destructive">Could not load how full it was today. Reload to try again.</p>
+  }
+  return <NoLocation canAdd={await isAdmin()} />
+}
 
 export async function InTheSpace() {
   const [{ location, timeZone, date }, page, buckets] = await Promise.all([loadDay(), loadOpenCheckins(), loadOccupancy()])
@@ -50,7 +61,7 @@ export async function InTheSpace() {
       }`}
     >
       {hours.length > 0 && <HoursChart hours={hours} seats={seats} />}
-      {!buckets && <p className="py-2 text-destructive">Could not load how full it was today. Reload to try again.</p>}
+      {!buckets && <NoHours />}
       <ul className="@container">
         {people.map((checkin) => {
           const name = checkin.member?.fullName || "Unknown person"

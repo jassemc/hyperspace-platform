@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { bookingStats } from "@/app/booking/bookings/stats"
 import { getAnalyticsOccupancy, getAnalyticsOpenSpace, getAnalyticsRoomTypes } from "@/lib/service"
+import { noLocationYet } from "@/lib/locations"
 import { FIGURES_FAILED } from "./figures-text"
 import { readPeriod } from "./report-period"
 import { SpaceTab } from "./space-tab"
@@ -15,7 +16,7 @@ vi.mock("@/app/booking/bookings/stats", async () => ({
   ...(await import("@/app/booking/bookings/totals")),
   bookingStats: vi.fn(),
 }))
-vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
+vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis", noLocationYet: vi.fn() }))
 
 const TODAY = "2026-10-15"
 const running = readPeriod("2026-09", "2026-10", TODAY)
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
   at(TODAY)
   vi.spyOn(console, "warn").mockImplementation(() => {})
+  answer(noLocationYet, false)
   answer(getAnalyticsOpenSpace, openSpace())
   answer(getAnalyticsRoomTypes, [roomType("Office", { paidHours: 22 })])
   answer(getAnalyticsOccupancy, [day("2026-09-07", 3, 5), day("2026-09-08", 6, 4), day("2026-10-14", 12, 1200)])
@@ -309,4 +311,23 @@ it.each([
   expect(cards.get(title)).toContain(FIGURES_FAILED)
   expect(cards.get(title)).not.toMatch(/<table|No check-ins|font-extrabold tracking-tight tabular-nums/)
   expect([...cards.values()].filter((markup) => markup.includes(FIGURES_FAILED))).toHaveLength(1)
+})
+
+it("leads to the locations when there is none yet, instead of speaking of a failure", async () => {
+  for (const load of [getAnalyticsOpenSpace, getAnalyticsRoomTypes, getAnalyticsOccupancy]) fail(load)
+  answer(noLocationYet, true)
+  const card = await openSpaceTab()
+  for (const title of [GRID, ROOMS, PEOPLE]) {
+    expect(card(title)).toContain("No location yet.")
+    expect(card(title)).toContain('href="/settings/locations"')
+    expect(card(title)).not.toContain(FIGURES_FAILED)
+  }
+  expect(card("Now").match(/no location yet, add one/g)).toHaveLength(2)
+  expect(card("Now").match(/href="\/settings\/locations"/g)).toHaveLength(2)
+  expect(card("Now")).not.toContain("could not be loaded")
+})
+
+it("does not ask about the locations when everything loaded", async () => {
+  await openSpaceTab()
+  expect(noLocationYet).not.toHaveBeenCalled()
 })
