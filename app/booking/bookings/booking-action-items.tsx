@@ -3,7 +3,7 @@ import { Ban, Check, Edit, Undo2, UserCheck, UserX } from "lucide-react"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import type { useBookingMutations } from "./use-booking-mutations"
 
-export type BookingQuestion = "confirm" | "cancel" | "no_show"
+export type BookingQuestion = "confirm" | "cancel" | "no_show" | "bring_back"
 /** What is done at once, because the menu can take it back. */
 export type BookingChange = "undoNoShow" | "markArrived" | "undoArrival"
 
@@ -18,7 +18,7 @@ export function BookingActionItems({
 }: Readonly<{
   can: Pick<
     ReturnType<typeof useBookingMutations>,
-    "canEdit" | "editHint" | "canConfirm" | "canCancel" | "canMarkNoShow" | "canUndoNoShow" | "arrival" | "confirmHint" | "cancelHint" | "noShowHint"
+    "canEdit" | "editHint" | "canConfirm" | "canCancel" | "canMarkNoShow" | "canUndoNoShow" | "canBringBack" | "arrival" | "confirmHint" | "cancelHint" | "noShowHint"
   >
   /** Left out where the page has no booking form. */
   onEdit?: () => void
@@ -32,7 +32,7 @@ export function BookingActionItems({
 }>) {
   const shows = (possible: boolean) => possible || !onlyPossible
   const edits = onEdit && shows(can.canEdit)
-  const asks = can.arrival !== "no" || shows(can.canConfirm || can.canMarkNoShow || can.canUndoNoShow || can.canCancel)
+  const asks = can.arrival !== "no" || shows(can.canConfirm || can.canMarkNoShow || can.canUndoNoShow || can.canBringBack || can.canCancel)
 
   return (
     <>
@@ -66,6 +66,12 @@ export function BookingActionItems({
         <DropdownMenuItem disabled={!can.canMarkNoShow} onSelect={() => onAsk("no_show")} title={can.noShowHint}>
           <UserX />
           Mark as no-show
+        </DropdownMenuItem>
+      )}
+      {can.canBringBack && (
+        <DropdownMenuItem onSelect={() => onAsk("bring_back")}>
+          <Undo2 />
+          Bring back
         </DropdownMenuItem>
       )}
       {shows(can.canCancel) && (

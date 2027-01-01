@@ -24,7 +24,7 @@ interface QuestionProps {
   onConfirm: (reason: string, closeLead: boolean) => void
 }
 
-/** Declining or cancelling frees the slot and cannot be undone here, so it asks first. */
+/** Declining or cancelling frees the slot, which someone else can take before it is brought back, so it asks first. */
 export function CancelBookingAlert({
   open,
   onOpenChange,

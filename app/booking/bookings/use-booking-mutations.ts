@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { BookingCreditChoiceDto, BookingDto, BookingFreeReason } from "@/lib/service/HsService"
 import { arrival, bookingMessage, cancelWords, doneText, type BookingMutationKind } from "./booking-rules"
-import { arrivalAction, cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction, undoNoShowAction } from "./actions"
+import { arrivalAction, bringBackAction, cancelBookingAction, confirmBookingAction, markNoShowAction, setBookingCreditsAction, undoNoShowAction } from "./actions"
 
 export interface ConfirmOptions {
   isFree: boolean
@@ -135,6 +135,9 @@ export function useBookingMutations(booking: BookingDto) {
     arrival: arrival(booking),
     markArrived: () => run("arrival", arrivalAction, "marked as arrived", "Failed to mark as arrived", { arrived: "yes" }),
     undoArrival: () => run("arrival", arrivalAction, "is no longer marked as arrived", "Failed to undo the arrival"),
+    canBringBack: booking.status === "cancelled",
+    bringBack: (useCredits: boolean) =>
+      run("bring_back", bringBackAction, "is back", "Failed to bring the booking back", { useCredits: useCredits ? "yes" : "no" }),
     canUndoNoShow: booking.status === "no_show",
     undoNoShow: () => run("no_show_undone", undoNoShowAction, "is no longer a no-show", "Failed to take the no-show back"),
   }

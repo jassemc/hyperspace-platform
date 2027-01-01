@@ -1866,6 +1866,32 @@ const meta = {
 
     {
       namespace: "api",
+      method: "GET",
+      usage: "getBringBackPreview",
+      path: "/api/v1/bookings/${id}/bring-back",
+      functionName: "getBringBackPreview",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(BringBackPreviewDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "POST",
+      usage: "bringBackBooking",
+      path: "/api/v1/bookings/${id}/bring-back",
+      functionName: "bringBackBooking",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: { name: "data", optional: false, type: "BringBackBookingDto" },
+      responseType: "(BookingDto)",
+    },
+
+    {
+      namespace: "api",
       method: "POST",
       usage: "confirmBooking",
       path: "/api/v1/bookings/${id}/confirm",

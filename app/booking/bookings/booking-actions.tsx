@@ -13,6 +13,7 @@ import type { BookingCreditOptionsDto, BookingDto } from "@/lib/service/HsServic
 import { toast } from "sonner"
 import { getCreditOptionsAction } from "./actions"
 import { BookingActionItems, type BookingQuestion } from "./booking-action-items"
+import { BringBackDialog } from "./bring-back-dialog"
 import { CancelBookingAlert } from "./cancel-booking-alert"
 import { ConfirmBookingDialog } from "./confirm-booking-dialog"
 import { spendLabel } from "./credit-question"
@@ -40,14 +41,14 @@ export function BookingActions({
   disabled?: boolean
 }>) {
   const can = useBookingMutations(booking)
-  const { label, pending, confirm, cancel, markNoShow, setCredits } = can
+  const { label, pending, confirm, cancel, markNoShow, bringBack, setCredits } = can
   const [asking, setAsking] = useState<BookingQuestion | null>(null)
   /** Fresh from the API, so the question never shows figures from when the panel opened. */
   const [credits, setCreditsAsked] = useState<BookingCreditOptionsDto | null>(null)
   const [loading, setLoading] = useState(false)
   const busy = disabled || loading || pending !== null
   const hasCredits = Boolean(creditOptions?.use || creditOptions?.giveBack)
-  const hasActions = (onEdit && can.canEdit) || hasCredits || can.canConfirm || can.canMarkNoShow || can.canUndoNoShow || can.canCancel
+  const hasActions = (onEdit && can.canEdit) || hasCredits || can.canConfirm || can.canMarkNoShow || can.canUndoNoShow || can.canBringBack || can.canCancel
 
   const askCredits = async (kind: "use" | "giveBack") => {
     setLoading(true)
@@ -143,6 +144,14 @@ export function BookingActions({
         pending={pending === "cancel"}
         onConfirm={(reason, closeLead) => answer(cancel(reason, closeLead))}
       />
+      {asking === "bring_back" && (
+        <BringBackDialog
+          onOpenChange={close}
+          booking={booking}
+          pending={pending === "bring_back"}
+          onBringBack={(useCredits) => answer(bringBack(useCredits))}
+        />
+      )}
       {/* Mounted only while open: it seeds its choices from the booking once, on mount. */}
       {asking === "confirm" && (
         <ConfirmBookingDialog
