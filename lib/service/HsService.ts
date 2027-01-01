@@ -2512,7 +2512,7 @@ export interface CreateInvoiceDto {
   companyId?: string;
   /**
    * Charges to invoice; omit to take ALL the customer's uninvoiced
-   * charges.
+   * charges, but not a membership bill that adds up to 0.
    */
   chargeIds?: Array<string>;
   /**
@@ -7319,7 +7319,7 @@ export interface ListChargesParams {
    */
   membershipId?: string;
   kind?: ChargeKind;
-  /** true → only charges not yet on an invoice. */
+  /** true → only charges not yet on an invoice, without membership bills that add up to 0. */
   uninvoiced?: boolean;
   /** The search term to filter results. */
   q?: string;
@@ -10194,7 +10194,7 @@ export namespace Api {
   }
 
   /**
- * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
+ * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up, so without the lines of a membership bill that adds up to 0); `q` matches the description and the customer name.
  * @tags Billing
  * @name ListCharges
  * @summary List charges
@@ -10244,7 +10244,7 @@ export namespace Api {
        */
       membershipId?: string;
       kind?: ChargeKind;
-      /** true → only charges not yet on an invoice. */
+      /** true → only charges not yet on an invoice, without membership bills that add up to 0. */
       uninvoiced?: boolean;
       /** The search term to filter results. */
       q?: string;
@@ -10426,7 +10426,7 @@ export namespace Api {
   }
 
   /**
-   * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
+   * @description Claims the given chargeIds — or ALL charges that `GET /charges?uninvoiced=true` lists for the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
    * @tags Billing
    * @name CreateInvoice
    * @summary Issue an invoice (§6.4)
@@ -12487,7 +12487,7 @@ export namespace Api {
   }
 
   /**
-   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
+   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, when the booking is made free, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
    * @tags Bookings
    * @name UpdateBooking
    * @summary Update a booking (metadata, no_show, reschedule, extras)
@@ -16604,7 +16604,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up); `q` matches the description and the customer name.
+ * @description Staff/admin billing screen. Filter by customer, kind and `uninvoiced=true` (what the next invoice would pick up, so without the lines of a membership bill that adds up to 0); `q` matches the description and the customer name.
  *
  * @tags Billing
  * @name ListCharges
@@ -16783,7 +16783,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Claims the given chargeIds — or ALL uninvoiced charges of the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
+     * @description Claims the given chargeIds — or ALL charges that `GET /charges?uninvoiced=true` lists for the customer — race-safely, freezes HT/VAT/TTC totals (VAT rounded per line, plus the timbre when there is something to pay), copies both parties and draws the next PREFIX-YYYY-NNNN number. A negative selection produces a credit note. Invoices are born issued (status sent). Charges of cancelled/pending bookings are never billable: the sweep skips them silently, an explicit chargeIds selection naming one fails with 422. The same goes for lines that take back a sale made on a ticket.
      *
      * @tags Billing
      * @name CreateInvoice
@@ -18581,7 +18581,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
+     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. The voucher of a booking stays while it wins the price, also past its last day; it opens again when it does not, when the booking is made free, or with `voucherCode` null, another voucher or a `discountId`. Members may edit inside the cancellation window.
      *
      * @tags Bookings
      * @name UpdateBooking
