@@ -12,6 +12,15 @@ interface SaveState {
   unsure?: boolean
 }
 
+/** No answer came back. It keeps what an earlier try saved, such as a new person, or the next one adds it again. */
+export const unanswered = <S extends SaveState>(previous: S): S => ({
+  ...previous,
+  success: false,
+  problemType: undefined,
+  error: "No answer came back, so this may or may not be saved. Check the list before you try again.",
+  unsure: true,
+}) as S
+
 /**
  * Saves a form and says how it went. What was typed stays after a refusal:
  * the action gets the fields directly, not as a form `action`, which React
@@ -43,7 +52,7 @@ export function useFormSave<S extends SaveState>({
         return next
       } catch (error) {
         console.error("The form could not be sent", error)
-        return { error: "No answer came back, so this may or may not be saved. Check the list before you try again.", unsure: true } as S
+        return unanswered(previous as S)
       }
     },
     {} as Awaited<S>
