@@ -46,7 +46,7 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
             placeholder="Goes on"
             clearable={!cancelled}
           />
-          {renews && <AutoRenewField value={autoRenew} onChange={setAutoRenew} />}
+          {renews && <AutoRenewField value={autoRenew} saved={membership.autoRenew} onChange={setAutoRenew} />}
         </>
       ),
     },

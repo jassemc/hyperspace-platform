@@ -3,10 +3,19 @@
 import { CheckField } from "@/components/form/fields"
 
 /** Whether it renews without a click. Posts "false" too: left out, the API ticks a new one. */
-export function AutoRenewField({ value, onChange }: Readonly<{ value: boolean; onChange: (value: boolean) => void }>) {
+export function AutoRenewField({
+  value,
+  saved,
+  onChange,
+}: Readonly<{
+  value: boolean
+  /** What an edited membership has. Unchanged it is not posted, so an old form undoes nobody's choice. */
+  saved?: boolean
+  onChange: (value: boolean) => void
+}>) {
   return (
     <div>
-      <input type="hidden" name="autoRenew" value={String(value)} />
+      {value !== saved && <input type="hidden" name="autoRenew" value={String(value)} />}
       <CheckField checked={value} onChange={(event) => onChange(event.target.checked)} aria-describedby="auto-renew-hint">
         Renew automatically
       </CheckField>

@@ -17,3 +17,9 @@ it("sends the choice when not ticked too, as leaving it out would tick it", () =
   expect(html).not.toContain("checked")
   expect(html).toContain("It does not end. When the next period is due, it waits on Today until you press Renew.")
 })
+
+it("sends nothing while it is as saved, so an old form does not undo a colleague's choice", () => {
+  const edited = (value: boolean) => renderToStaticMarkup(<AutoRenewField value={value} saved onChange={() => {}} />)
+  expect(edited(true)).not.toContain('name="autoRenew"')
+  expect(edited(false)).toContain('<input type="hidden" name="autoRenew" value="false"/>')
+})

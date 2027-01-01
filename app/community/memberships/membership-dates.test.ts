@@ -23,22 +23,17 @@ describe("dueRenewal", () => {
 })
 
 describe("renewalWords", () => {
-  const words = (autoRenew: boolean, nextRenewalAt: string | null, status: MembershipDto["status"] = "active") =>
-    renewalWords({ autoRenew, nextRenewalAt, status }, "2026-12-29")
+  const words = (autoRenew: boolean, nextRenewalByHand: boolean, nextRenewalAt: string | null = "2026-12-01") =>
+    renewalWords({ autoRenew, nextRenewalAt, nextRenewalByHand })
   it("says how a membership renews", () => {
-    expect(words(true, "2027-01-01")).toBe("Renews automatically")
-    expect(words(true, "2026-12-29")).toBe("Renews automatically")
-    expect(words(false, "2027-01-01")).toBe("Renewed by hand")
-    expect(words(false, "2026-12-01")).toBe("Renewed by hand")
+    expect(words(true, false)).toBe("Renews automatically")
+    expect(words(false, true)).toBe("Renewed by hand")
   })
-  it("asks for one click when a period from before is still open", () => {
-    expect(words(true, "2026-12-01")).toBe("Renew it by hand this time, then it renews automatically")
-  })
-  it("does not ask for it while paused, as a paused membership is not billed", () => {
-    expect(words(true, "2026-12-01", "paused")).toBe("Renews automatically")
+  it("asks for the button only for what was due before it was ticked", () => {
+    expect(words(true, true)).toBe("Renew what is overdue by hand, then it renews automatically")
   })
   it("says nothing when no renewal will come", () => {
-    expect(words(true, null)).toBeNull()
+    expect(words(true, false, null)).toBeNull()
   })
 })
 

@@ -22,16 +22,15 @@ export function dueRenewal({ status, nextRenewalAt }: MembershipDto, today: stri
   return nextRenewalAt === today ? "Renewal due today" : `Renewal due since ${dayAndMonth(nextRenewalAt, today)}`
 }
 
-/** Whether the next period needs a click. One from before today was left to staff, so it needs one even when ticked. */
-export function renewalWords(
-  { autoRenew, nextRenewalAt, status }: Pick<MembershipDto, "autoRenew" | "nextRenewalAt" | "status">,
-  today: string,
-): string | null {
+/** How its next period is renewed. Ticked, one due from before the tick still waits for the button. */
+export function renewalWords({
+  autoRenew,
+  nextRenewalAt,
+  nextRenewalByHand,
+}: Pick<MembershipDto, "autoRenew" | "nextRenewalAt" | "nextRenewalByHand">): string | null {
   if (!nextRenewalAt) return null
   if (!autoRenew) return "Renewed by hand"
-  return status === "active" && nextRenewalAt < today
-    ? "Renew it by hand this time, then it renews automatically"
-    : "Renews automatically"
+  return nextRenewalByHand ? "Renew what is overdue by hand, then it renews automatically" : "Renews automatically"
 }
 
 /** What Renew adds, and a warning when that cycle has not started. The day it ends is the API's to work out. */

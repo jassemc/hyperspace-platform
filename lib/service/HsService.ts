@@ -260,7 +260,7 @@ export interface BusinessSettingsDto {
    */
   paymentDays: number;
   /**
-   * No effect any more: each membership has its own `autoRenew` (DECISIONS #258). Goes away once no
+   * No effect any more: each membership has its own `autoRenew` (DECISIONS #260). Goes away once no
    * app sends it.
    * @example false
    */
@@ -328,7 +328,7 @@ export interface UpdateBusinessSettingsDto {
    * @example 30
    */
   paymentDays?: number;
-  /** No effect any more: set `autoRenew` on the membership instead (DECISIONS #258). */
+  /** No effect any more: set `autoRenew` on the membership instead (DECISIONS #260). */
   autoRenewMemberships?: boolean;
 }
 
@@ -3189,7 +3189,7 @@ export interface MembershipDto {
   cycle: MembershipCycleDto;
   /**
    * Whether its next cycles are billed without a click, on a draft invoice for staff to issue.
-   * False for a plan paid once (DECISIONS #258).
+   * False for a plan paid once (DECISIONS #260).
    * @example true
    */
   autoRenew: boolean;
@@ -3199,6 +3199,12 @@ export interface MembershipDto {
    * @example "2026-09-01"
    */
   nextRenewalAt?: string | null;
+  /**
+   * That renewal needs the Renew button: renewed by hand, or due from before `autoRenew` was
+   * turned on. Only when one membership is read (DECISIONS #260).
+   * @example false
+   */
+  nextRenewalByHand?: boolean;
   /** What that renewal will charge, null when none will come. Only when one membership is read. */
   nextBill?: MembershipNextBillDto | null;
   /**

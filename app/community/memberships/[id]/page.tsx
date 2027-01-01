@@ -58,7 +58,7 @@ export default async function MembershipPage({ params }: Readonly<{ params: Prom
           {membership.nextRenewalAt && (
             <>
               <p>{dueRenewal(membership, today) ?? `Next renewal ${longDate(membership.nextRenewalAt, today)}`}</p>
-              <p>{renewalWords(membership, today)}</p>
+              <p>{renewalWords(membership)}</p>
             </>
           )}
           {membership.plannedChange && (
