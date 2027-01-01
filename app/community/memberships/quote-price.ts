@@ -1,5 +1,5 @@
 import type { DocumentQuoteDto, MembershipQuoteDto } from "@/lib/service/HsService"
-import { formatHt, formatSum, formatTtc } from "@/lib/format"
+import { formatHt, formatTtc, formatTtcAmount } from "@/lib/format"
 import type { DeskMethod, SaleDocument } from "@/components/form/document"
 
 interface PriceLine {
@@ -39,9 +39,9 @@ const withoutRest = (quote: MembershipQuoteDto): MembershipQuoteDto =>
 export function quotePrice(given: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
   const quote = withoutRest(given)
   const fees = quote.lines.filter(({ kind }) => kind === "plan_fee")
-  const lines = fees.map(({ amountHt, vat }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt + vat) }))
+  const lines = fees.map(({ amountHt, vat }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatTtcAmount(amountHt + vat) }))
   for (const { kind, discountCode, amountHt, vat } of quote.lines) {
-    if (kind === "discount") lines.push({ label: `Discount ${discountCode}`, amount: formatSum(amountHt + vat) })
+    if (kind === "discount") lines.push({ label: `Discount ${discountCode}`, amount: formatTtcAmount(amountHt + vat) })
   }
 
   const once: PriceLine[] = []
@@ -54,7 +54,7 @@ export function quotePrice(given: MembershipQuoteDto, extraNames: string[]): Mem
     ht: formatHt(quote.cycleNetHt),
     usual: quote.usualNetHt === quote.cycleNetHt ? null : { label: "Then every time", amount: formatTtc(quote.usualNetTtc) },
     once,
-    first: formatSum(quote.dueAtCreationTtc),
+    first: formatTtcAmount(quote.dueAtCreationTtc),
     firstTotal: quote.dueAtCreationTtc,
     stampDuty: quote.stampDuty,
   }
@@ -67,9 +67,9 @@ export function firstBill(
 ) {
   const timbre = document === "invoice" ? stampDuty : 0
   return {
-    lines: [{ label: "First time", amount: first }, ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatSum(timbre) }] : [])],
+    lines: [{ label: "First time", amount: first }, ...(timbre > 0 ? [{ label: "Timbre fiscal", amount: formatTtcAmount(timbre) }] : [])],
     totalLabel: paidBy ? "To pay now" : "To pay",
-    total: formatSum(Math.round((firstTotal + timbre) * 1000) / 1000),
+    total: formatTtcAmount(Math.round((firstTotal + timbre) * 1000) / 1000),
   }
 }
 

@@ -8,7 +8,7 @@ import { memberPath } from "@/app/community/members/[id]/member-route"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { StaffRole } from "@/lib/auth/staff-role"
 import type { InvoiceDto } from "@/lib/service/HsService"
-import { formatDate, formatPriceHt, formatTtc, todayInTunis } from "@/lib/format"
+import { formatDate, formatExactTtc, formatPriceHt, todayInTunis } from "@/lib/format"
 import { canRecordRefund, invoiceStatusTag, isCreditNote, owedBack } from "./credit-note"
 import { autoRenewalTag, invoiceTitle } from "./invoice-actions"
 import { leftToPay } from "./left-to-pay"
@@ -81,7 +81,7 @@ export const createColumns = ({
     accessorKey: "totalTtc",
     header: "Total",
     meta: { stacked: `col-start-1 ${third}` },
-    cell: ({ row }) => <span>{formatTtc(row.original.totalTtc)}</span>,
+    cell: ({ row }) => <span>{formatExactTtc(row.original.totalTtc)}</span>,
   },
   {
     accessorKey: "paid",

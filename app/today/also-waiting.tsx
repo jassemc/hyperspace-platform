@@ -9,7 +9,7 @@ import { dueRenewal } from "@/app/community/memberships/membership-dates"
 import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { IconHexagon } from "@/components/hexagon"
 import { Button } from "@/components/ui/button"
-import { formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
+import { formatExactTtc, formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
 import type { BookingDto, InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
 import { Nothing, RecordSection } from "@/components/record/record-section"
 import { AnswerRequest, BookingAnswers, RequestName } from "./answer-booking"
@@ -162,7 +162,7 @@ function waitingGroups(waiting: WaitingDto, today: string, now: number): Waiting
           <TodayRow
             name={invoiceCustomer(invoice)}
             title={<RowLink href={`/billing/invoices/${invoice.id}`}>{invoiceCustomer(invoice)}</RowLink>}
-            detail={inShort("Draft invoice", formatTtc(invoice.totalTtc))}
+            detail={inShort("Draft invoice", formatExactTtc(invoice.totalTtc))}
             action={<Review href={`/billing/invoices/${invoice.id}`} label={`Review the draft invoice for ${invoiceCustomer(invoice)}`} />}
           />
         ),

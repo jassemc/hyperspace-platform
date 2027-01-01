@@ -1,5 +1,5 @@
 import { sentence } from "@/components/record/account"
-import { formatCalendarDate, formatHt, formatSum, formatTtc } from "@/lib/format"
+import { formatCalendarDate, formatHt, formatTtc, formatTtcAmount } from "@/lib/format"
 import type { ChangePlanDto, GivenDiscountDto, MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
 import { membershipSnapshot } from "./membership-snapshot"
 import { agreedAmount } from "./quote-price"
@@ -61,21 +61,21 @@ export function planChangeBill(change: PlanChangeDto) {
   const period =
     invoicedHt === 0
       ? [
-          { label: change.planName, amount: formatSum(feesTtc) },
+          { label: change.planName, amount: formatTtcAmount(feesTtc) },
           ...change.lines
             .filter(({ kind }) => kind === "discount")
-            .map((line) => ({ label: `Discount ${line.discountCode}`, amount: formatSum(withVat(line)) })),
+            .map((line) => ({ label: `Discount ${line.discountCode}`, amount: formatTtcAmount(withVat(line)) })),
         ]
       : // Its lines are only the difference to what was invoiced.
         [
-          { label: change.planName, amount: formatSum(periodTtc) },
-          { label: "Already invoiced", amount: formatSum(-invoicedTtc) },
+          { label: change.planName, amount: formatTtcAmount(periodTtc) },
+          { label: "Already invoiced", amount: formatTtcAmount(-invoicedTtc) },
         ]
   return {
     lines: [
       ...period,
-      ...(deposit === 0 ? [] : [{ label: "Deposit to add", amount: formatSum(deposit) }]),
-      ...(setupFee === 0 ? [] : [{ label: "Setup fee", amount: formatSum(setupFee) }]),
+      ...(deposit === 0 ? [] : [{ label: "Deposit to add", amount: formatTtcAmount(deposit) }]),
+      ...(setupFee === 0 ? [] : [{ label: "Setup fee", amount: formatTtcAmount(setupFee) }]),
     ],
     totalLabel: totalHt < 0 ? "To give back" : "To invoice",
     total: formatTtc(Math.abs(totalTtc)),

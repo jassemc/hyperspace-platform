@@ -31,7 +31,7 @@ describe("planChangeBill", () => {
     expect(bill.lines).toEqual([
       { label: "Big", amount: formatSum(357) },
       { label: "Discount STUDENT", amount: formatSum(-47.6) },
-      { label: "Discount FREEWEEK", amount: formatSum(-44.426) },
+      { label: "Discount FREEWEEK", amount: formatSum(-44.43) },
     ])
     expect(bill.then).toEqual({ label: "Then every time", amount: formatTtc(309.4) })
   })

@@ -64,7 +64,7 @@ async function Figures({ periods }: Readonly<{ periods: ReturnType<typeof moneyP
           </Link>
         )}
       </Figure>
-      <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges?.uninvoicedTtc} unit="TND TTC" className="bg-accent" />
+      <Figure title="Ready to invoice" href="/billing/charges?status=uninvoiced" amount={charges ? Math.round(charges.uninvoicedTtc * 100) / 100 : undefined} unit="TND TTC" className="bg-accent" />
       <Figure title="Spent" href="/billing/expenses" amount={spent?.spent} className="bg-secondary" spark={spentDays ? { kind: "bars", values: spentDays } : undefined}>
         {spentToday ? `${formatPriceHt(spentToday.spent)} today` : "Today could not be loaded"}
       </Figure>

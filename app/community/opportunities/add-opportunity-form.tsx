@@ -21,7 +21,7 @@ import type { ActionState } from "@/lib/action-state"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import { HtField } from "@/components/form/price-fields"
-import { businessToday, formatHt, formatHtAsTtc, formatSum, formatTtc, priceTtc } from "@/lib/format"
+import { businessToday, formatHt, formatHtAsTtc, formatTtc, formatTtcAmount, priceTtc } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
@@ -281,7 +281,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
             <SummarySection>
               {revalued ? (
                 <SummaryPrice
-                  lines={[{ label: "Plan", amount: formatSum(priceTtc(planFee, vatRate)) }, ...extras.map((extra) => ({ label: extra.name, amount: formatSum(priceTtc(extra.priceHt, extra.vatRate)) }))]}
+                  lines={[{ label: "Plan", amount: formatTtcAmount(priceTtc(planFee, vatRate)) }, ...extras.map((extra) => ({ label: extra.name, amount: formatTtcAmount(priceTtc(extra.priceHt, extra.vatRate)) }))]}
                   totalLabel="Worth"
                   total={formatTtc(valueTtc ?? 0)}
                   ht={formatHt(value)}

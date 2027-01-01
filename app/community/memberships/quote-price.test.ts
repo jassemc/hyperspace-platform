@@ -56,7 +56,7 @@ describe("quotePrice", () => {
     expect(price.lines).toEqual([
       { label: "Plan", amount: formatSum(476) },
       { label: "Discount STUDENT", amount: formatSum(-95.2) },
-      { label: "Discount FREEWEEK", amount: formatSum(-88.854) },
+      { label: "Discount FREEWEEK", amount: formatSum(-88.85) },
     ])
     expect(price.usual).toEqual({ label: "Then every time", amount: formatTtc(380.8) })
   })

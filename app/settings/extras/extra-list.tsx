@@ -6,7 +6,7 @@ import { rowMenu, SetupName } from "@/components/setup/setup-table"
 import { NoValue, StackedLabel } from "@/components/stacked-label"
 import { useEditing } from "@/components/setup/use-editing"
 import { PricePair } from "@/components/price-pair"
-import { formatPriceHt, formatSum, priceTtc } from "@/lib/format"
+import { formatPriceHt, formatTtcAmount, priceTtc } from "@/lib/format"
 import type { ExtraDto } from "@/lib/service/HsService"
 import { cn } from "@/lib/utils"
 import { AddExtraForm } from "./add-extra-form"
@@ -51,7 +51,7 @@ export function ExtraList({ extras, canManage }: Readonly<{ extras: ExtraDto[] |
             cell: ({ priceHt, vatRate }) => (
               <>
                 <StackedLabel>TTC</StackedLabel>
-                <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>
+                <span className="font-bold">{formatTtcAmount(priceTtc(priceHt, vatRate))}</span>
               </>
             ),
           },
