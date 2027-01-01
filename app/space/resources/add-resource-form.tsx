@@ -1,21 +1,20 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
+import { readList } from "@/components/form/read-list"
 import { SlugField } from "@/components/form/slug-field"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { getListAmenities, getListLocations, getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, AvailabilityPeriodDto, LocationDto, PlanDto, ResourceDto, ResourceRateDto, ResourceTypeDto, WeeklyOpeningHoursDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { createResourceAction, type RoomState, updateResourceAction } from "./actions"
 import { priceFact } from "./card-facts"
 import { ownHoursProblem } from "./own-hours"
-import { roomChoicesAction } from "./panel-data"
 import { RoomDates } from "./room-dates"
 import { RoomFormAmenities } from "./room-form-amenities"
 import { RoomFormPhoto, useRoomPhoto } from "./room-form-photo"
@@ -35,16 +34,12 @@ interface AddResourceFormProps {
   startType?: { id: string; name: string }
 }
 
-const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
-const loadLocations = () => getListLocations(PAGE)
-const loadTypes = () => getListResourceTypes(PAGE)
-const loadAmenities = () => getListAmenities(PAGE)
-const loadRooms = async () => {
-  const results = await roomChoicesAction()
-  if (!results) throw new Error("The rooms could not be loaded")
-  return { results }
-}
-const loadPlans = () => getListPlans({ ...PAGE, status: "active" })
+const loadLocations = () => readList("locations")
+const loadTypes = () => readList("resourceTypes")
+const loadAmenities = () => readList("amenities")
+const loadRooms = () => readList("roomChoices")
+const loadPlans = () => readList("plansOnSale")
+const loadRates = () => readList("resourceRates")
 
 /** The room is there without its photo, so the form closes and says so. */
 async function addRoom(previous: RoomState, data: FormData): Promise<RoomState> {
@@ -86,8 +81,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
   const types = useList<ResourceTypeDto>(loadTypes)
   const amenities = useList<AmenityDto>(loadAmenities)
   const plans = useList<PlanDto>(loadPlans)
-  const loadRates = useCallback(() => getListResourceRates({ ...PAGE, resourceTypeId: typeId }), [typeId])
-  const rates = useList<ResourceRateDto>(typeId ? loadRates : null)
+  const rates = useList<ResourceRateDto>(loadRates)
   const rooms = useList<RoomChoice>(loadRooms)
   // A room goes by the name of its type, which can be changed here.
   const typeLabel =
@@ -246,7 +240,7 @@ function ResourceForm({ onClose, editingResource: room, startType }: Readonly<Ad
               <RoomFormPrices
                 typeId={typeId}
                 typeName={typeName}
-                listed={rates.items}
+                listed={rates.items?.filter(({ resourceTypeId }) => resourceTypeId === typeId) ?? null}
                 failed={rates.failed}
                 saved={room?.rates ?? []}
                 leftover={sections.prices === "leftover"}

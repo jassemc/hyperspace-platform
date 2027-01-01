@@ -19,7 +19,7 @@ const FIGURES: StatsCacheTag[] = [
 ]
 
 /** Kept for every page, by the menu or the forms, so a save names the ones it changes. */
-type KeptForMenu = "bookings" | "opportunities" | "resourceTypes" | "locations" | "businessSettings"
+type KeptForMenu = "bookings" | "opportunities" | "resourceTypes" | "locations" | "rooms" | "businessSettings"
 
 /**
  * After a save: the open page comes back fresh with the answer, and no page visited before is shown from memory.

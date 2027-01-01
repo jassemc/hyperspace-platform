@@ -8,7 +8,6 @@ import { BookingCalendarSection } from "./calendar-section"
 import { CalendarSkeleton } from "@/components/booking/calendar/calendar-skeleton"
 import { firstParam } from "@/lib/search-params"
 import { primaryTimeZone } from "@/lib/locations"
-import { bookingLookups } from "./lookups"
 import { BookingsToAnswer, pendingBookings } from "@/components/shell/counts"
 import { ListHeader } from "@/components/list-page"
 
@@ -17,7 +16,7 @@ export default async function BookingsPage({
 }: Readonly<{ searchParams?: Promise<Record<string, string | string[] | undefined>> }>) {
     const resolvedSearchParams = (await searchParams) ?? {}
     const isCalendar = firstParam(resolvedSearchParams.view) === "calendar"
-    const [timeZone, lookups, waiting] = await Promise.all([primaryTimeZone(), bookingLookups(), pendingBookings()])
+    const [timeZone, waiting] = await Promise.all([primaryTimeZone(), pendingBookings()])
 
     return (
         <div className="w-full pt-6 pb-8">
@@ -31,7 +30,7 @@ export default async function BookingsPage({
                         className="min-w-0 flex-1 basis-56 sm:w-72 sm:flex-none"
                     />
                 )}
-                <AddBookingButton timeZone={timeZone} lookups={lookups} />
+                <AddBookingButton timeZone={timeZone} />
             </ListHeader>
             {isCalendar ? (
                 <Suspense fallback={<CalendarSkeleton />}>

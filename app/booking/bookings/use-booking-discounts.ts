@@ -1,21 +1,17 @@
 "use client"
 
 import { useCallback } from "react"
+import { readList } from "@/components/form/read-list"
 import { useList } from "@/components/form/use-list"
-import { lookUpCode } from "@/components/form/voucher-field"
-import { allPages } from "@/lib/all-pages"
-import { getListDiscounts } from "@/lib/service"
 import type { DiscountCodeDto, DiscountDto, ResourceDto } from "@/lib/service/HsService"
 import { roomDiscounts, typedNote } from "./discount-lookup"
 
-const loadDiscounts = async () => ({
-  results: await allPages<DiscountDto>((page) => getListDiscounts({ ...page, sort: "ASC", kind: "resource_rate", status: "active" })),
-})
+const loadDiscounts = () => readList("discounts", "resource_rate")
 
 /** The discounts for a room, and what the code is that the customer typed on the website. */
 export function useBookingDiscounts(room: ResourceDto | undefined, typed: string | null) {
   const list = useList<DiscountDto>(loadDiscounts)
-  const loadCode = useCallback(async () => ({ results: [await lookUpCode(typed!)] }), [typed])
+  const loadCode = useCallback(() => readList("discountCode", typed!), [typed])
   const codes = useList<DiscountCodeDto>(typed ? loadCode : null)
   const answer = codes.items?.[0]
 

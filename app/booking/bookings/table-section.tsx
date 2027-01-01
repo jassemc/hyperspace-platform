@@ -15,10 +15,10 @@ import {
   type SearchParamsInput,
 } from "@/lib/search-params"
 import { primaryTimeZone } from "@/lib/locations"
+import { roomNames } from "@/lib/room-names"
 import { BookingTable } from "./booking-table"
 import { BOOKING_SOURCE_VALUES } from "./booking-status"
 import { bookingListView } from "./list-view"
-import { bookingLookups } from "./lookups"
 
 export async function BookingTableSection({
   searchParams,
@@ -39,7 +39,7 @@ export async function BookingTableSection({
   const ahead = bookingListView({ ...params, status: "upcoming" }, waiting, now)
   const filters = { q, source, resourceId, to, createdFrom, createdTo }
 
-  const [{ results, total }, stats, upcomingElsewhere, lookups, timeZone] = await Promise.all([
+  const [{ results, total }, stats, upcomingElsewhere, rooms, timeZone] = await Promise.all([
     loadPage<BookingDto>(
       "bookings",
       getListBookings({ ...filters, limit, offset, sort, status, from }),
@@ -50,8 +50,8 @@ export async function BookingTableSection({
     // The stats count by status only. On its own tab the list already has the number.
     tab === "upcoming" ? null : countBookings({ ...filters, status: ahead.status, from: ahead.from }),
     // Only bookable rooms: a booking of a retired one stays in the list, it is
-    // just no longer a filter. The create dialog wants the same list.
-    bookingLookups(),
+    // just no longer a filter.
+    roomNames(),
     // Rows may span locations; the first location's zone is the page's.
     primaryTimeZone(),
   ])
@@ -60,9 +60,7 @@ export async function BookingTableSection({
     <BookingTable
       data={results}
       totalCount={total}
-      resources={lookups.resources}
-      members={lookups.members}
-      companies={lookups.companies}
+      rooms={rooms ?? []}
       timeZone={timeZone}
       stats={stats}
       tab={tab}

@@ -7,6 +7,7 @@ import { ExtrasField } from "@/components/form/extras-field"
 import { CheckField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { startPrice } from "@/components/form/price-fields"
+import { readList } from "@/components/form/read-list"
 import { SlugField } from "@/components/form/slug-field"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { TagList } from "@/components/form/tag-list"
@@ -16,7 +17,6 @@ import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
 import { formatHt, formatHtAsTtc } from "@/lib/format"
-import { getListAmenities, getListDiscounts, getListExtras, getListPlanCategories, getListResourceTypes } from "@/lib/service"
 import type { AmenityDto, DiscountDto, ExtraDto, PlanCategoryDto, PlanDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createPlanAction, updatePlanAction } from "./actions"
 import { termsOf, withoutUnchangedTerms } from "./plan-changes"
@@ -32,12 +32,11 @@ interface AddPlanFormProps {
   editingPlan?: PlanDto | null
 }
 
-const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
-const loadCategories = () => getListPlanCategories(PAGE)
-const loadAmenities = () => getListAmenities(PAGE)
-const loadTypes = () => getListResourceTypes(PAGE)
-const loadExtras = () => getListExtras(PAGE)
-const loadRoomDiscounts = () => getListDiscounts({ ...PAGE, kind: "resource_rate", status: "active" })
+const loadCategories = () => readList("planCategories")
+const loadAmenities = () => readList("amenities")
+const loadTypes = () => readList("resourceTypes")
+const loadExtras = () => readList("extras")
+const loadRoomDiscounts = () => readList("discounts", "resource_rate")
 
 /** So many are named beside the form; the rest are counted. */
 const NAMED = 6

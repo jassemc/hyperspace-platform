@@ -6,19 +6,17 @@ import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { longDate } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
-import { allPages } from "@/lib/all-pages"
 import { businessToday, nextDay } from "@/lib/format"
-import { getListMemberships } from "@/lib/service"
 import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { createAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
-import { loadRoomsToGive } from "./load-rooms"
 import { endWithin, firstDayFor, planNote, roomChoice, stillFree, takenIn } from "./room-choice"
 
 /** Where the form was opened from: that side is fixed, the other one is chosen. */
@@ -34,10 +32,8 @@ interface AssignmentFormDialogProps {
   onCreated?: () => void
 }
 
-/** All that have not ended: a desk can be given before the first day. */
-const loadMemberships = async () => ({
-  results: (await allPages<MembershipDto>((page) => getListMemberships({ ...page, sort: "ASC" }))).filter(({ status }) => status !== "ended"),
-})
+const loadRooms = () => readList("roomsToGive")
+const loadMemberships = () => readList("membershipsNotEnded")
 
 export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>) {
   return props.open ? <AssignmentForm {...props} /> : null
@@ -45,7 +41,7 @@ export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>)
 
 function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<AssignmentFormDialogProps>) {
   const forMembership = anchor.kind === "membership"
-  const rooms = useList<ResourceDto>(forMembership ? loadRoomsToGive : null)
+  const rooms = useList<ResourceDto>(forMembership ? loadRooms : null)
   const memberships = useList<MembershipDto>(forMembership ? null : loadMemberships)
   const [picked, setPicked] = useState<PickerOption | null>(null)
   const [startsAt, setStartsAt] = useState(() => (forMembership ? firstDayFor(anchor.membership, businessToday()) : businessToday()))

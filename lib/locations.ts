@@ -1,10 +1,18 @@
 import { cache } from "react"
+import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { cachedStats } from "@/lib/cached-stats"
 import { getListLocations } from "@/lib/service"
 import type { LocationDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
+
+/** All locations, closed ones too. Cached: they hardly ever change. Null when they could not be loaded. */
+export const allLocations = cachedStats(
+  STATS_CACHE_TAGS.locations,
+  (params): Promise<LocationDto[]> => allPages<LocationDto>((page) => getListLocations({ ...page, sort: "ASC" }, params)),
+  "stats:locations all",
+)
 
 /**
  * The site staff work at. One is the common case; with several the first wins.
@@ -30,4 +38,9 @@ export const noLocationYet = cache(async (): Promise<boolean> => {
  */
 export async function primaryTimeZone(): Promise<string> {
   return (await primaryLocation())?.timezone ?? DEFAULT_TIMEZONE
+}
+
+/** Their names by id, for rows that carry only the id. Empty when they could not be loaded. */
+export async function locationNames(): Promise<Record<string, string>> {
+  return Object.fromEntries(((await allLocations()) ?? []).map(({ id, name }) => [id, name]))
 }

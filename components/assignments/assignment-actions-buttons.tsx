@@ -7,6 +7,7 @@ import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -14,13 +15,11 @@ import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
-import { getMembership } from "@/lib/service"
 import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { endAssignmentAction, relocateAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 import { assignmentChanges, assignmentState, type Days } from "./assignment-state"
 import { RemoveAssignmentAlert } from "./remove-assignment-alert"
-import { loadRoomsToGive } from "./load-rooms"
 import { planNote, roomChoice, stillFree } from "./room-choice"
 
 interface AssignmentActionButtonsProps {
@@ -72,10 +71,12 @@ export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsP
   )
 }
 
+const loadRooms = () => readList("roomsToGive")
+
 function MoveForm({ assignment, membershipId, resourceName, today, days, onChanged, onClose }: FormProps) {
-  const rooms = useList<ResourceDto>(loadRoomsToGive)
+  const rooms = useList<ResourceDto>(loadRooms)
   // Only for its plan, so the form works without it.
-  const loadMembership = useCallback(async () => ({ results: [await getMembership(membershipId)] }), [membershipId])
+  const loadMembership = useCallback(() => readList("membership", membershipId), [membershipId])
   const membership = useList<MembershipDto>(loadMembership).items?.[0]
   const [picked, setPicked] = useState<PickerOption | null>(null)
   const [day, setDay] = useState("")

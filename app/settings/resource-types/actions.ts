@@ -19,7 +19,7 @@ export async function createResourceTypeAction(prevState: ActionState, formData:
     if (!slug) return { success: false, error: "Fill in the slug, in Latin letters." }
 
     await createResourceType({ name, slug, icon: text(formData, "icon"), ...use })
-    refreshPages("resourceTypes")
+    refreshPages("resourceTypes", "rooms")
     return { success: true }
   } catch (error) {
     return problem(error, "The room type could not be saved.")
@@ -37,7 +37,7 @@ export async function updateResourceTypeAction(prevState: ActionState, formData:
       icon: textOrNull(formData, "icon"),
       ...chosenUse(formData),
     })
-    refreshPages("resourceTypes")
+    refreshPages("resourceTypes", "rooms")
     return { success: true }
   } catch (error) {
     return problem(error, "The room type could not be saved.")

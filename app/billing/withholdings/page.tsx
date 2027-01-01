@@ -88,7 +88,7 @@ function Withholdings({ report, period }: Readonly<{ report: WithholdingReportDt
                 <TableCell>{dayOf(row.paidAt)}</TableCell>
                 <TableCell className="whitespace-normal wrap-anywhere">{row.customerName}</TableCell>
                 <TableCell>
-                  <Link href={`/billing/invoices/${row.invoiceId}`} className="font-semibold underline underline-offset-4">
+                  <Link href={`/billing/invoices/${row.invoiceId}`} prefetch={false} className="font-semibold underline underline-offset-4">
                     {row.invoiceNumber}
                   </Link>
                 </TableCell>
@@ -127,6 +127,7 @@ function Stacked({ report }: Readonly<{ report: WithholdingReportDto }>) {
             <p className="text-sm wrap-anywhere">Certificate {row.certificateNumber}</p>
             <Link
               href={`/billing/invoices/${row.invoiceId}`}
+              prefetch={false}
               className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
             >
               {row.invoiceNumber}

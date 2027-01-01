@@ -1,31 +1,28 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
-import { loadOrNull } from "@/lib/auth/load-or-null"
-import { getBookingCalendar, getListLocations, getListResourceTypes } from "@/lib/service"
-import type { BookingCalendarDto, LocationDto, ResourceTypeDto } from "@/lib/service/HsService"
-import { pageResult, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
+import { allLocations } from "@/lib/locations"
+import { roomTypes } from "@/lib/room-types"
+import { getBookingCalendar } from "@/lib/service"
+import type { BookingCalendarDto } from "@/lib/service/HsService"
+import { resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
 import { CalendarFilters } from "@/components/booking/calendar/calendar-filters"
 import { calendarState } from "@/components/booking/calendar/calendar-state"
 import { CalendarViews } from "@/components/booking/calendar/calendar-views"
 import { rangeFor, todayIn } from "@/components/booking/calendar/types"
-import { bookingLookups } from "./lookups"
 import { ViewToggle } from "./view-toggle"
-
-const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
 
 export async function BookingCalendarSection({
   searchParams,
   timeZone: primaryZone,
 }: Readonly<{ searchParams?: SearchParamsInput; timeZone: string }>) {
-  const [params, typePage, locationPage, lookups] = await Promise.all([
+  const [params, everyType, everyLocation] = await Promise.all([
     resolveSearchParams(searchParams),
-    loadOrNull("resource types", getListResourceTypes(PAGE)),
-    loadOrNull("locations", getListLocations(PAGE)),
-    // Seeds the booking form, so opening it fetches nothing.
-    bookingLookups(),
+    // Both kept: the open calendar is drawn again every minute.
+    roomTypes(),
+    allLocations(),
   ])
   // canBook is the flag, not bookingMode, which describes pricing.
-  const types = pageResult<ResourceTypeDto>(typePage).results.filter((type) => type.canBook)
-  const locations = pageResult<LocationDto>(locationPage).results.filter((location) => location.active)
+  const types = (everyType ?? []).filter((type) => type.canBook)
+  const locations = (everyLocation ?? []).filter((location) => location.active)
 
   const asked = calendarState(params, todayIn(primaryZone))
   // The API refuses rooms of two locations at once, so the first one opens. A
@@ -73,7 +70,6 @@ export async function BookingCalendarSection({
         // Without rooms the API answers in UTC, which is nobody's day.
         calendar={calendar.resources.length > 0 ? calendar : { ...calendar, timezone: timeZone }}
         state={state}
-        lookups={lookups}
         renderedAt={Date.now()}
       />
     </>

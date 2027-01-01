@@ -18,12 +18,12 @@ import { CheckField, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { businessToday, formatHtAsTtc } from "@/lib/format"
-import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 import { sellPassAction, type SaleState } from "./actions"
 import { passesOf } from "./pass-sale"
@@ -33,7 +33,7 @@ const PROBLEMS: Record<string, string> = {
   plan_archived: "That pass is no longer sold. Close the form and open it again.",
 }
 
-const loadPlans = () => getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
+const loadPlans = () => readList("plansOnSale")
 
 /** A pass for somebody at the desk: sold, billed, paid and checked in with one save. Mount it only while open. */
 export function SellPassForm({

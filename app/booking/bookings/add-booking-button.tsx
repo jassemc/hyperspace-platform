@@ -4,17 +4,13 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { BookingFormDialog } from "./booking-form-dialog"
-import type { BookingLookups } from "./lookups"
 
 export function AddBookingButton({
   timeZone,
-  lookups,
   defaultMemberId,
   defaultCompanyId,
   defaultCustomerName,
 }: Readonly<{
-  /** Fetched by the page so opening the dialog issues no requests. */
-  lookups: BookingLookups
   /** The location's zone, from the page — every time in the form is
    *  written and read in it, so there is nothing sane to default to. */
   timeZone: string
@@ -22,7 +18,7 @@ export function AddBookingButton({
   defaultMemberId?: string
   /** Opened from a company's page: the customer starts on the company. */
   defaultCompanyId?: string
-  /** Their name, which the first hundred names may lack. */
+  /** Their name. */
   defaultCustomerName?: string
 }>) {
   const [isOpen, setIsOpen] = useState(false)
@@ -37,9 +33,6 @@ export function AddBookingButton({
         <BookingFormDialog
           isOpen={isOpen}
           onClose={() => setIsOpen(false)}
-          resources={lookups.resources}
-          members={lookups.members}
-          companies={lookups.companies}
           timeZone={timeZone}
           prefill={
             defaultMemberId || defaultCompanyId

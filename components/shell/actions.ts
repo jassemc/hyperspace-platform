@@ -20,7 +20,6 @@ import type {
   PlanDto,
 } from "@/lib/service/HsService"
 import { invoiceStatusLabel } from "@/app/billing/invoices/credit-note"
-import { bookingLookups, type BookingLookups } from "@/app/booking/bookings/lookups"
 import { membershipPath } from "@/app/community/memberships/[id]/membership-route"
 import { MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
 import {
@@ -157,10 +156,9 @@ function membershipHit({ id, name, company, member }: MembershipDto, state: stri
   }
 }
 
-/** What the booking form needs, read when it is asked for rather than on every page. */
-export async function bookingFormAction(): Promise<{ lookups: BookingLookups; timeZone: string }> {
-  const [lookups, timeZone] = await Promise.all([bookingLookups(), primaryTimeZone()])
-  return { lookups, timeZone }
+/** The zone the booking form writes its times in. The form loads its lists itself. */
+export async function bookingFormAction(): Promise<{ timeZone: string }> {
+  return { timeZone: await primaryTimeZone() }
 }
 
 export async function openBookingAction(

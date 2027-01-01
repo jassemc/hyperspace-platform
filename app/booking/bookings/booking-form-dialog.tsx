@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation"
 import { CustomerPicker } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
 import { newPersonGap } from "@/components/form/new-person"
+import { readList } from "@/components/form/read-list"
 import { useFormSave } from "@/components/form/use-form-save"
-import type { BookingDto, BookingQuoteDto, CompanyDto, MemberDto, ResourceDto } from "@/lib/service/HsService"
+import { useList } from "@/components/form/use-list"
+import type { BookingDto, BookingQuoteDto, ResourceDto } from "@/lib/service/HsService"
 import { withDoubt } from "@/lib/action-state"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { checkFreeChangeAction, createBookingAction, updateBookingAction, validateBookingAction, type ActionState, type FreeChangeState } from "./actions"
@@ -31,17 +33,14 @@ import { BookingTimeField } from "./booking-time-field"
 import { askedCode } from "./booking-value"
 import { bookingDuration, bookingWhen } from "./booking-when"
 import { useBookingDiscounts } from "./use-booking-discounts"
-import { useBookingRooms } from "./use-booking-rooms"
 import { noShowBlocker } from "./use-booking-mutations"
+
+const loadRooms = () => readList("roomsToBook")
 
 interface BookingFormDialogProps {
   isOpen: boolean
   onClose: () => void
   editingBooking?: BookingDto | null
-  /** Seeds (see lookups.ts); rooms are fetched when absent. */
-  resources?: ResourceDto[]
-  members?: MemberDto[]
-  companies?: CompanyDto[]
   prefill?: BookingPrefill
   /** Zone every wall-clock string in this form is written in. */
   timeZone: string
@@ -59,9 +58,6 @@ export function BookingFormDialog(props: Readonly<BookingFormDialogProps>) {
 function BookingForm({
   onClose,
   editingBooking,
-  resources: seedResources,
-  members,
-  companies,
   prefill,
   timeZone,
 }: Readonly<BookingFormDialogProps>) {
@@ -83,9 +79,10 @@ function BookingForm({
     if (state.unsure) router.refresh()
   }, [state, router])
 
-  const { rooms, failed: roomsFailed } = useBookingRooms(seedResources)
+  const { items, failed: roomsFailed } = useList<ResourceDto>(loadRooms)
+  const rooms = items ?? []
   const [resourceId, setResourceId] = useState(editingBooking?.resourceId ?? prefill?.resourceId ?? "")
-  const [customer, setCustomer] = useState(() => seedCustomer(editingBooking, prefill, members, companies))
+  const [customer, setCustomer] = useState(() => seedCustomer(editingBooking, prefill))
   const [slot, setSlot] = useState<SlotDraft | null>(() => seedSlot(editingBooking, prefill, timeZone))
   const [timeWrong, setTimeWrong] = useState<string | null>(null)
   const [extraIds, setExtraIds] = useState(() => (editingBooking?.extras ?? []).map(({ extraId }) => extraId))
@@ -305,13 +302,16 @@ function BookingForm({
         onProblem={setTimeWrong}
       />
 
-      <BookingExtras
-        room={room}
-        value={extraIds}
-        onChange={setExtraIds}
-        editing={editing}
-        initialExtraIds={(editingBooking?.extras ?? []).map(({ extraId }) => extraId)}
-      />
+      {/* While the rooms load, every booked extra would read as no longer offered. */}
+      {(items || roomsFailed) && (
+        <BookingExtras
+          room={room}
+          value={extraIds}
+          onChange={setExtraIds}
+          editing={editing}
+          initialExtraIds={(editingBooking?.extras ?? []).map(({ extraId }) => extraId)}
+        />
+      )}
 
       {editingBooking && (
         <div>

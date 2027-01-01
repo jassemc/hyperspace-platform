@@ -4,9 +4,9 @@ import { useCallback, useState } from "react"
 import { CheckField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock } from "@/components/form/summary"
 import { useList } from "@/components/form/use-list"
-import { getResource } from "@/lib/service"
 import type { BookingCreditChoiceDto, BookingDto, ResourceDto } from "@/lib/service/HsService"
 import { BookingDiscount } from "./booking-discount"
 import { confirmWarning } from "./booking-rules"
@@ -30,7 +30,7 @@ export function ConfirmBookingDialog({ onOpenChange, booking, pending, onConfirm
   const [isFree, setIsFree] = useState(false)
   const [question, setQuestion] = useState<BookingCreditChoiceDto | null>(null)
   const [reason, setReason] = useState<FreeReasonChoice>("")
-  const loadRoom = useCallback(async () => ({ results: [await getResource(booking.resourceId)] }), [booking.resourceId])
+  const loadRoom = useCallback(() => readList("room", booking.resourceId), [booking.resourceId])
   const rooms = useList<ResourceDto>(loadRoom)
   const room = rooms.items?.[0]
   const kept = booking.discount ?? null

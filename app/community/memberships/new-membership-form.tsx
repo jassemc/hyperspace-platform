@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
@@ -13,12 +13,13 @@ import { HtField } from "@/components/form/price-fields"
 import { FormSection } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
 import { newPersonGap } from "@/components/form/new-person"
+import { readList } from "@/components/form/read-list"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
 import { businessToday } from "@/lib/format"
-import { getListMembers } from "@/lib/service"
 import type { MemberDto, PlanDto } from "@/lib/service/HsService"
 import { createMembershipAction, type CreatedMembershipState } from "./actions"
 import { fullForPlan } from "@/app/booking/checkins/seats"
@@ -344,21 +345,8 @@ function CompanySeat({
   billTo: BillTo
   onBillTo: (billTo: BillTo) => void
 }>) {
-  const [people, setPeople] = useState<MemberDto[] | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    getListMembers({ limit: 100, offset: 0, sort: "ASC", companyId })
-      .then((page) => !cancelled && setPeople((page.results ?? []) as MemberDto[]))
-      .catch((failure) => {
-        console.error("Failed to load the people of the company", failure)
-        if (!cancelled) setFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [companyId])
+  const load = useCallback(() => readList("peopleOf", companyId), [companyId])
+  const { items: people, failed } = useList<MemberDto>(load)
 
   const hint = () => {
     if (failed) return "The people of this company could not be loaded, so only the company itself can be chosen."

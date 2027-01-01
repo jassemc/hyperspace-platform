@@ -10,10 +10,10 @@ import {
   type SearchParamsInput,
 } from "@/lib/search-params"
 import { primaryTimeZone } from "@/lib/locations"
+import { roomNames } from "@/lib/room-names"
 import { BookingTable } from "@/app/booking/bookings/booking-table"
 import { AddBookingButton } from "@/app/booking/bookings/add-booking-button"
 import { BOOKING_SOURCE_VALUES, BOOKING_STATUS_VALUES } from "@/app/booking/bookings/booking-status"
-import { bookingLookups, type BookingLookups } from "@/app/booking/bookings/lookups"
 import { TabHeader } from "@/components/record/tab-header"
 
 export async function BookingsTab({
@@ -33,8 +33,7 @@ export async function BookingsTab({
   // The counts follow every filter but the status, which they are for.
   const filters = { q, source, resourceId, from, to, createdFrom, createdTo, memberId: member.id }
 
-  const empty: BookingLookups = { resources: [], members: [], companies: [] }
-  const [response, stats, lookups, timeZone] = await Promise.all([
+  const [response, stats, rooms, timeZone] = await Promise.all([
     getListBookings({ limit, offset, sort: "DESC", status, ...filters }).catch(
       (error) => {
         escalateAuthError(error)
@@ -43,7 +42,7 @@ export async function BookingsTab({
       }
     ),
     getBookingStats(filters).catch(() => null) as Promise<BookingStatsDto | null>,
-    bookingLookups().catch(() => empty),
+    roomNames(),
     primaryTimeZone().catch(() => "UTC"),
   ])
   const { results, total } = response ? pageResult<BookingDto>(response) : { results: null, total: 0 }
@@ -51,14 +50,12 @@ export async function BookingsTab({
   return (
     <div className="w-full">
       <TabHeader title="Bookings" search="Find a title or note">
-        <AddBookingButton lookups={lookups} timeZone={timeZone} defaultMemberId={member.id} defaultCustomerName={member.fullName} />
+        <AddBookingButton timeZone={timeZone} defaultMemberId={member.id} defaultCustomerName={member.fullName} />
       </TabHeader>
       <BookingTable
         data={results}
         totalCount={total}
-        resources={lookups.resources}
-        members={lookups.members}
-        companies={lookups.companies}
+        rooms={rooms ?? []}
         timeZone={timeZone}
         hideCustomer
         searchElsewhere

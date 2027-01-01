@@ -8,12 +8,12 @@ import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
-import { getListExtras, getListResourceTypes } from "@/lib/service"
 import type { ExtraDto, RateIntervalType, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createResourceRateAction, updateResourceRateAction } from "./actions"
 import { INTERVALS_BY_BOOKING_MODE, RATE_INTERVAL_LABELS, supportsWeekendVariant } from "./rate-meta"
@@ -25,8 +25,8 @@ interface AddResourceRateFormProps {
   resourceTypeNames?: Record<string, string>
 }
 
-const loadTypes = () => getListResourceTypes({ limit: 100, offset: 0, sort: "ASC" })
-const loadExtras = () => getListExtras({ limit: 100, offset: 0, sort: "ASC" })
+const loadTypes = () => readList("resourceTypes")
+const loadExtras = () => readList("extras")
 const typeOption = ({ id, name }: ResourceTypeDto) => ({ id, title: name, detail: "" })
 
 export function AddResourceRateForm(props: Readonly<AddResourceRateFormProps>) {
