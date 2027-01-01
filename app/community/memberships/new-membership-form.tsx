@@ -11,6 +11,7 @@ import { DayField, Field, SelectField, TextArea, TextField } from "@/components/
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
+import { newPersonGap } from "@/components/form/new-person"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useDocumentChoice } from "@/components/form/use-document-choice"
@@ -110,6 +111,7 @@ export function NewMembershipForm({
   )
   const missing =
     chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
+    newPersonGap(customer?.person) ??
     discounts.problem ??
     // The price decides whether there is something to pay.
     (priced.settled ? null : "Working out the price…") ??
@@ -141,6 +143,7 @@ export function NewMembershipForm({
         <>
           <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
             <CustomerPicker
+              addNew
               value={customer}
               onChange={(next) => {
                 setCustomer(next)
@@ -155,7 +158,7 @@ export function NewMembershipForm({
 
           {customer?.kind === "company" && <CompanySeat key={customer.id} companyId={customer.id} memberId={seatId} onChange={chooseSeat} billTo={billTo} onBillTo={setBillTo} />}
 
-          {customer && plan && (
+          {customer && !customer.person && plan && (
             <HasPlanAlready
               memberId={memberId || undefined}
               companyId={memberId ? undefined : customer.id}

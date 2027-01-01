@@ -10,6 +10,7 @@ import {
 import { MoreHorizontal } from "lucide-react"
 import type { BookingDto } from "@/lib/service/HsService"
 import { BookingActionItems, type BookingQuestion } from "./booking-action-items"
+import { BringBackDialog } from "./bring-back-dialog"
 import { CancelBookingAlert } from "./cancel-booking-alert"
 import { ConfirmBookingDialog } from "./confirm-booking-dialog"
 import { MarkNoShowAlert } from "./mark-no-show-alert"
@@ -28,14 +29,11 @@ interface BookingRowActionsProps {
  */
 export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowActionsProps>) {
   const can = useBookingMutations(booking)
-  const { label, pending, confirm, cancel, markNoShow } = can
+  const { label, pending, confirm, cancel, markNoShow, bringBack } = can
   const [asking, setAsking] = useState<BookingQuestion | null>(null)
   const close = (open: boolean) => {
     if (!open) setAsking(null)
   }
-
-  // A cancelled booking has nothing left to do, so no menu of grey items.
-  if (!can.canEdit && !can.canConfirm && !can.canMarkNoShow && !can.canCancel) return null
 
   return (
     <>
@@ -50,7 +48,8 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onChange={(change) => can[change]()} />
+          {/* A cancelled booking can only come back, so no grey items around it. */}
+          <BookingActionItems can={can} onEdit={onEdit} onAsk={setAsking} onChange={(change) => can[change]()} onlyPossible={can.canBringBack} />
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -78,6 +77,17 @@ export function BookingRowActions({ booking, onEdit }: Readonly<BookingRowAction
             const answer = await confirm(opts)
             if (answer === true) setAsking(null)
             return answer
+          }}
+        />
+      )}
+
+      {asking === "bring_back" && (
+        <BringBackDialog
+          onOpenChange={close}
+          booking={booking}
+          pending={pending === "bring_back"}
+          onBringBack={async (useCredits) => {
+            if (await bringBack(useCredits)) setAsking(null)
           }}
         />
       )}

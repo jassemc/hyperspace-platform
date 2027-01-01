@@ -12,6 +12,8 @@ import {
   setBookingArrival,
   setBookingCredits,
   undoNoShow,
+  bringBackBooking,
+  getBringBackPreview,
   getConfirmBookingCreditChoice,
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
@@ -30,6 +32,7 @@ import type {
   BookingCreditOptionsDto,
   BookingDto,
   BookingPriceOptionDto,
+  BringBackPreviewDto,
   ConfirmBookingDto,
   CreateBookingDto,
   CreditTransactionDto,
@@ -49,6 +52,7 @@ import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import { pageResult } from "@/lib/search-params"
 import { BOOKING_DOUBTS, withVoucherSentence } from "./booking-problems"
+import { bringBackRefusal } from "./bring-back"
 import { unusedVoucher } from "./booking-quote"
 import { guestNames } from "./guests"
 import { postedChange } from "./posted-discount"
@@ -429,6 +433,29 @@ export async function undoNoShowAction(prevState: ActionState, formData: FormDat
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to take the no-show back")
+  }
+}
+
+/** What bringing a cancelled booking back would do, or why it cannot come back. */
+export async function previewBringBackAction(id: string): Promise<{ preview?: BringBackPreviewDto; error?: string }> {
+  try {
+    return { preview: (await getBringBackPreview(id)) as BringBackPreviewDto }
+  } catch (error) {
+    return { error: bringBackRefusal(problem(error, "This could not be checked. Close it and try again.")) }
+  }
+}
+
+/** Makes a cancelled booking what it was, at the price that was agreed. */
+export async function bringBackAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const id = text(formData, "id")
+    if (!id) return { success: false, error: "Booking ID is required" }
+
+    await bringBackBooking(id, { useCredits: creditAnswer(formData) ?? false })
+    revalidate()
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: bringBackRefusal(problem(error, "Failed to bring the booking back")) }
   }
 }
 

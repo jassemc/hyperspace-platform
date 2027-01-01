@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("./actions", () => ({
   arrivalAction: vi.fn(),
+  bringBackAction: vi.fn(),
   cancelBookingAction: vi.fn(),
   confirmBookingAction: vi.fn(),
   markNoShowAction: vi.fn(),

@@ -19,6 +19,7 @@ import type {
   AnalyticsRunningCostsParams,
   AnalyticsTrialDaysParams,
   BookingQuoteRequestDto,
+  BringBackBookingDto,
   CancelBookingDto,
   ChangePlanDto,
   ChangePriceDto,
@@ -711,6 +712,14 @@ export async function setBookingArrival(id: string, data: SetArrivalDto, params?
 
 export async function undoNoShow(id: string, params?: RequestParams) {
   return hsService.api.undoNoShow(id, params);
+}
+
+export async function getBringBackPreview(id: string, params?: RequestParams) {
+  return hsService.api.getBringBackPreview(id, params);
+}
+
+export async function bringBackBooking(id: string, data: BringBackBookingDto, params?: RequestParams) {
+  return hsService.api.bringBackBooking(id, data, params);
 }
 
 export async function confirmBooking(id: string, data?: ConfirmBookingDto, params?: RequestParams) {

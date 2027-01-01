@@ -1,3 +1,4 @@
+import { EMAIL_TAKEN } from "@/components/form/new-person"
 import { type ActionState, withDoubt } from "@/lib/action-state"
 
 /** Said when a save was sent and the connection dropped. */
@@ -18,6 +19,7 @@ export const priceError = ({ error, problemType }: { error: string | null; probl
 /** What a refused membership means to the person at the desk. */
 export const MEMBERSHIP_PROBLEMS: Record<string, string> = {
   customer_required: "Choose a customer first.",
+  member_email_taken: EMAIL_TAKEN,
   plan_archived: "That plan is no longer sold. Choose another one.",
   membership_before_company_start: "The membership cannot start before the company became a customer. Choose a later day.",
   membership_end_before_start: "The last day is before the first day.",

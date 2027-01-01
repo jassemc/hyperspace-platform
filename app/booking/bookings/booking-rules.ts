@@ -47,7 +47,9 @@ export function extrasChanged(booked: string[], picked: string[]): boolean {
   return next.size !== new Set(booked).size || booked.some((id) => !next.has(id))
 }
 
-export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "arrival" | "credits"
+export type BookingMutationKind = "confirm" | "cancel" | "no_show" | "no_show_undone" | "arrival" | "credits" | "bring_back"
+
+export const TAKEN_SINCE = "Someone else has the room at this time now, so this booking cannot come back."
 
 export const PROBLEMS: Record<string, string> = {
   no_show_requires_staff: "Only staff can flag a no-show.",
@@ -60,6 +62,7 @@ export const PROBLEMS: Record<string, string> = {
   arrival_too_early: "Arrival can be marked from the day of the booking on.",
   booking_credits_fixed: "The credits of this booking can no longer be changed. Reload to see how it stands now.",
   booking_credits_unchanged: "The credits changed in the meantime. Reload and try again.",
+  booking_not_cancelled: "This booking is no longer cancelled. Reload to see its current state.",
   booking_already_cancelled: "This booking is already cancelled.",
   discount_code_invalid:
     "The discount kept on this booking is archived or outside its dates. Pick another discount or \"No discount\".",
@@ -78,8 +81,7 @@ export function bookingMessage(
   { error, problemType = "" }: { error?: string; problemType?: string },
   fallback: string,
 ): string {
-  if (kind === "no_show_undone" && problemType === "booking_conflict")
-    return "Someone else has the room at this time now, so this booking cannot come back."
+  if ((kind === "no_show_undone" || kind === "bring_back") && problemType === "booking_conflict") return TAKEN_SINCE
   return PROBLEMS[problemType] ?? error ?? fallback
 }
 
