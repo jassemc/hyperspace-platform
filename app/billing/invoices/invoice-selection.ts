@@ -7,9 +7,6 @@ type Amounts = Pick<ChargeDto, "amountHt" | "vat">
 /** With VAT and without the timbre, from what the API says each line is. Only tells which documents fit: the price shown is the server's. */
 export const totalOf = (charges: Amounts[]) => Math.round(charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0) * 1000) / 1000
 
-/** Before VAT, which decides if there is anything to pay: VAT is rounded line by line, which can leave 0.001 over. */
-export const totalHtOf = (charges: Pick<Amounts, "amountHt">[]) => Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000) / 1000
-
 /** The server's totals for a document as the summary shows them. Nothing is worked out here. */
 export function documentTotals({ lineCount, totalHt, totalVat, stampDuty, totalTtc }: DocumentQuoteDto) {
   return {
@@ -27,6 +24,17 @@ type Line = Amounts & Pick<ChargeDto, "reversesKind" | "description" | "bookingI
 
 const refundKinds = (charges: Pick<ChargeDto, "reversesKind">[]) => new Set(charges.flatMap(({ reversesKind }) => reversesKind ?? []))
 const notOfTicket = <T extends Pick<ChargeDto, "reversesKind">>(charges: T[]) => charges.filter(({ reversesKind }) => reversesKind !== "ticket")
+
+/**
+ * What the lines come to, and zero when there is nothing to pay: VAT is rounded line by line, which can leave 0.001
+ * of each over. A receipt that gives money back is checked by the API to the last 0.001, so there nothing is left out.
+ */
+export function totalToPay(charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]): number {
+  const total = totalOf(charges)
+  const beforeVat = Math.round(charges.reduce((sum, { amountHt }) => sum + amountHt, 0) * 1000)
+  const onlyRounding = beforeVat === 0 && Math.abs(Math.round(total * 1000)) <= charges.length
+  return onlyRounding && !refundKinds(charges).has("ticket") ? 0 : total
+}
 
 /** The API's rule: a ticket never gives back more than its lines take back from tickets. */
 const paysTooMuchBack = (charges: (Amounts & Pick<ChargeDto, "reversesKind">)[]) =>
@@ -78,7 +86,7 @@ export function selectionProblem(
   if (paysTooMuchBack(charges)) {
     return `A receipt only gives back what was paid on a receipt. ${untick(others.filter(({ amountHt }) => amountHt < 0), "an invoice")}`
   }
-  if (totalHtOf(charges) !== 0) return null
+  if (totalOf(charges) !== 0) return null
   const sales = others.filter(({ amountHt }) => amountHt > 0)
   return `The refund of a receipt goes on a receipt, which cannot be zero. ${sales.length > 0 ? untick(sales, "a document") : "Tick or untick a charge."}`
 }

@@ -18,7 +18,7 @@ export function useDocumentChoice({
 }: {
   /** Who pays, not who uses it. */
   payer: Pick<Customer, "id"> | null
-  /** Before VAT, which decides if it is free, and without the timbre. Null while nothing is chosen that has a price. */
+  /** Zero when it is free, which a sale knows from its price before VAT. Without the timbre. Null while nothing is chosen that has a price. */
   total: number | null
   /** The form can leave the billing for another day. */
   later?: boolean
