@@ -18,14 +18,15 @@ export function SummaryFacts({ facts }: Readonly<{ facts: { label: string; value
   )
 }
 
-/** The amounts behind a total. On a phone only the total stays in view, with `paid`: how its money is recorded by the save. */
+/** The amounts behind a total. On a phone only the total stays in view, with `then`, what is paid later, and `paid`: how its money is recorded by the save. */
 export function SummaryPrice({
   lines,
   totalLabel,
   total,
+  then,
   paid,
   note,
-}: Readonly<{ lines: { label: string; amount: string }[]; totalLabel: string; total: string; paid?: string | null; note?: ReactNode }>) {
+}: Readonly<{ lines: { label: string; amount: string }[]; totalLabel: string; total: string; then?: { label: string; amount: string } | null; paid?: string | null; note?: ReactNode }>) {
   return (
     <>
       <dl className="hidden space-y-1.5 text-sm lg:block">
@@ -40,6 +41,12 @@ export function SummaryPrice({
         <span className="font-bold">{totalLabel}</span>
         <span className="text-2xl font-extrabold tabular-nums tracking-tight">{total}</span>
       </div>
+      {then && (
+        <div className="mt-1 flex justify-between gap-4 text-sm">
+          <span>{then.label}</span>
+          <span className="shrink-0 tabular-nums">{then.amount}</span>
+        </div>
+      )}
       {paid && <p className="text-sm font-semibold">{paid}</p>}
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
     </>
@@ -61,6 +68,7 @@ export function SaveBlock({
   pending,
   pendingLabel = "Saving…",
   missing = null,
+  onRetry,
   missingTone = "quiet",
   error,
 }: Readonly<{
@@ -69,6 +77,8 @@ export function SaveBlock({
   pendingLabel?: string
   /** What still has to be answered; the button waits for it. */
   missing?: string | null
+  /** Set when `missing` is a failure that may pass. */
+  onRetry?: () => void
   /** Strong where it says what to change, not only what is still empty. */
   missingTone?: "quiet" | "strong"
   error: string | null
@@ -101,6 +111,11 @@ export function SaveBlock({
         </p>
       )}
       {missing && <p className={cn("mb-2 text-sm", missingTone === "strong" ? "font-medium text-foreground" : "text-muted-foreground")}>{missing}</p>}
+      {missing && onRetry && (
+        <Button type="button" variant="outline" size="touch" className="mb-2 w-full" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
       <Button type="submit" size="touch" className="w-full" disabled={pending || missing !== null}>
         {pending ? pendingLabel : label}
       </Button>

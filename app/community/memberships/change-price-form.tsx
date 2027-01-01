@@ -22,7 +22,7 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
   const priceNow = membershipSnapshot(membership).plan?.priceHt
   const priceHt = agreedAmount(typed)
   const valid = priceHt !== undefined && priceHt >= 0
-  const { change, bill, blocked, pending, error, submit, close } = useTermsChange<ChangePriceDto>({
+  const { change, bill, blocked, askAgain, pending, error, submit, close } = useTermsChange<ChangePriceDto>({
     membershipId: membership.id,
     terms: valid && startsFrom ? { priceHt, startsFrom } : null,
     preview: previewPriceChangeAction,
@@ -62,13 +62,13 @@ export function ChangePriceForm({ membership, onClose }: Readonly<{ membership: 
               <SummaryPrice {...bill} />
             </SummarySection>
           )}
-          <SaveBlock label="Change price" pending={pending} missing={missing()} error={error} />
+          <SaveBlock label="Change price" pending={pending} missing={missing()} onRetry={askAgain} error={error} />
         </>
       }
     >
       <TextField
         label="New price"
-        hint="In TND HT, for this membership only. Extras, discount, credits and deposit stay."
+        hint="In TND HT, for this membership only. Extras, discounts, credits and deposit stay."
         name="priceHt"
         type="number"
         min="0"

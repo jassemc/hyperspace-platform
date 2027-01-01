@@ -4,20 +4,29 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { ChangePlanDto, PlanChangeDto } from "@/lib/service/HsService"
+import type { ActionState } from "@/lib/action-state"
 import type { PlanChangeState } from "./actions"
+import { NO_ANSWER } from "./membership-problems"
 import { PLAN_CHANGE_PROBLEMS, planChangeBill } from "./plan-change"
 
 /** Amounts are typed digit by digit; ask once they pause. */
 const PAUSE_MS = 300
 
-type Call<T> = (membershipId: string, terms: T) => Promise<PlanChangeState>
+type Call<T, S = PlanChangeState> = (membershipId: string, terms: T) => Promise<S>
 
 const words = (state: PlanChangeState, fallback: string) => PLAN_CHANGE_PROBLEMS[state.problemType ?? ""] ?? state.error ?? fallback
 
-/** The API's answer to `terms`, worked out without saving; null while they are not complete or not answered. */
-function useChangePreview<T>(membershipId: string, terms: T | null, preview: Call<T>) {
+/** It broke down or could not be reached. A refusal stays the same however often it is asked. */
+export const canAskAgain = ({ success, status }: ActionState): boolean => !success && (status === undefined || status >= 500)
+
+/**
+ * The API's answer to `terms`, worked out without saving: `state` is null while they are not complete or not
+ * answered, `askAgain` is there when asking the same once more can help.
+ */
+export function useChangePreview<T, S extends ActionState>(membershipId: string, terms: T | null, preview: Call<T, S>) {
   const key = JSON.stringify(terms)
-  const [answer, setAnswer] = useState<{ key: string; state: PlanChangeState } | null>(null)
+  const [answer, setAnswer] = useState<{ key: string; state: S } | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const asked = JSON.parse(key) as T | null
@@ -25,16 +34,21 @@ function useChangePreview<T>(membershipId: string, terms: T | null, preview: Cal
     let cancelled = false
     const timer = setTimeout(() => {
       preview(membershipId, asked)
-        .catch((): PlanChangeState => ({ success: false, error: "The change could not be worked out. Try again." }))
+        .catch(() => ({ success: false, error: "The change could not be worked out. Try again." }) as S)
         .then((state) => !cancelled && setAnswer({ key, state }))
     }, PAUSE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [key, membershipId, preview])
+  }, [key, membershipId, preview, attempt])
 
-  return terms && answer?.key === key ? answer.state : null
+  const state = terms && answer?.key === key ? answer.state : null
+  const askAgain = () => {
+    setAnswer(null)
+    setAttempt((count) => count + 1)
+  }
+  return { state, askAgain: state && canAskAgain(state) ? askAgain : undefined }
 }
 
 /**
@@ -61,7 +75,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const state = useChangePreview(membershipId, terms, preview)
+  const { state, askAgain } = useChangePreview(membershipId, terms, preview)
   const change = state?.change
 
   // Plain state, not a form action: the page behind redraws while this waits, which could lose the answer.
@@ -79,7 +93,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
         setError(words(result, failed))
       }
     } catch {
-      setError("No answer came back, so this may or may not be saved. Reload the page before you try again.")
+      setError(NO_ANSWER)
     } finally {
       setPending(false)
     }
@@ -90,6 +104,7 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
     bill: change ? planChangeBill(change) : null,
     /** Why it cannot be saved yet, once `terms` is complete. */
     blocked: state ? (state.success ? null : words(state, failed)) : "Working out the change…",
+    askAgain,
     pending,
     error,
     submit,

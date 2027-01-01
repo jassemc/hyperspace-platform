@@ -1,6 +1,7 @@
 import type { BookingQuoteDto } from "@/lib/service/HsService"
 import { chooseFirst } from "@/components/form/missing"
 import { formatSum as money } from "@/lib/format"
+import { discountName } from "./booking-value"
 
 export interface QuoteSummary {
   lines: { label: string; amount: string }[]
@@ -14,8 +15,8 @@ function credits(quote: BookingQuoteDto): string {
   return `${quote.creditsCovered} ${unit}${quote.creditsCovered === 1 ? "" : "s"} of credit`
 }
 
-/** The price check as lines a person can read out to the customer. */
-export function quoteSummary(quote: BookingQuoteDto, isFree: boolean): QuoteSummary {
+/** The price check as lines a person can read out to the customer. `chosenCode` is the discount staff chose. */
+export function quoteSummary(quote: BookingQuoteDto, isFree: boolean, chosenCode?: string): QuoteSummary {
   if (isFree) {
     const normal = quote.grandTotalTtc > 0 ? `Normally ${money(quote.grandTotalTtc)} TTC.` : null
     return { lines: [], total: "Free", note: normal }
@@ -28,7 +29,7 @@ export function quoteSummary(quote: BookingQuoteDto, isFree: boolean): QuoteSumm
     lines.push({ label: quote.creditsCovered > 0 ? "Rest of the room" : "Room", amount: money(roomPrice) })
   }
   if (quote.discount) {
-    lines.push({ label: `Discount ${quote.discount.code}`, amount: money(-quote.discount.amountHt) })
+    lines.push({ label: `Discount ${discountName(quote.discount, chosenCode)}`, amount: money(quote.discount.amountHt) })
   }
   for (const extra of quote.extras) lines.push({ label: extra.name, amount: money(extra.priceHt) })
   const vat = quote.grandTotalTtc - quote.grandTotalHt

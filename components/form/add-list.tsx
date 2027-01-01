@@ -16,6 +16,8 @@ export interface AddRow {
   amount?: string
   /** Rows of one group stand together under its name. */
   group?: string
+  /** A question about it, once it is chosen. */
+  below?: ReactNode
 }
 
 /** The rows by group, those without one last. */
@@ -90,19 +92,22 @@ export function AddList({
         {chosen.length > 0 && (
           <ul className="-mx-2 mt-2">
             {chosen.map((row, at) => (
-              <li key={row.id} className="flex min-h-14 items-center gap-3 border-b px-2 py-1.5">
-                <RowText row={row} />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  data-list="chosen"
-                  aria-label={`Take off ${row.title}`}
-                  onClick={() => change(() => onRemove(row.id), "chosen", at)}
-                  className="size-11 shrink-0"
-                >
-                  <X aria-hidden="true" />
-                </Button>
+              <li key={row.id} className="border-b px-2 py-1.5">
+                <div className="flex min-h-11 items-center gap-3">
+                  <RowText row={row} />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    data-list="chosen"
+                    aria-label={`Take off ${row.title}`}
+                    onClick={() => change(() => onRemove(row.id), "chosen", at)}
+                    className="size-11 shrink-0"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </div>
+                {row.below && <div className="pt-2.5 pb-3">{row.below}</div>}
               </li>
             ))}
           </ul>

@@ -1,24 +1,34 @@
 "use client"
 
-import { useState } from "react"
-import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
+import { useCallback, useState } from "react"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
-import { SelectField, TextField } from "@/components/form/fields"
+import { DiscountsField } from "@/components/form/discounts-field"
+import { TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { FormSection } from "@/components/form/form-section"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
+import { useList } from "@/components/form/use-list"
 import { longDate } from "@/components/record/account"
 import { businessToday } from "@/lib/format"
-import type { ChangePlanDto, MembershipDto } from "@/lib/service/HsService"
+import { getMembership } from "@/lib/service"
+import type { MembershipDto } from "@/lib/service/HsService"
 import { changePlanAction, previewPlanChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
-import { agreedAmount } from "./quote-price"
+import { HeldDiscounts } from "./held-discounts"
 import { membershipSnapshot } from "./membership-snapshot"
-import { planChangeCredits } from "./plan-change"
-import { usePlanDiscounts } from "./use-plan-discounts"
+import { billBlocker, heldDiscounts, keptBeside, planChangeCredits, planChangeTerms } from "./plan-change"
+import { useChosenDiscounts } from "./use-chosen-discounts"
 import { usePlanPicker } from "./use-plan-picker"
 import { useTermsChange } from "./use-terms-change"
+
+/** The membership with what is on its current bill only, which a list leaves out. */
+function useWithBill(membership: MembershipDto) {
+  const { id, runningBillDiscounts } = membership
+  const load = useCallback(async () => ({ results: [await getMembership(id)] }), [id])
+  const { items, failed } = useList<MembershipDto>(runningBillDiscounts ? null : load)
+  return { whole: items?.[0] ?? membership, loading: !runningBillDiscounts && !items && !failed, failed }
+}
 
 /** Mount it only while open. The figures on the right come from the API, which works out the change without saving it. */
 export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: MembershipDto; onClose: () => void }>) {
@@ -26,26 +36,21 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
   const { plan, picker } = usePlanPicker({ recurring: true })
   const [startsFrom, setStartsFrom] = useState<Start | "">("")
   const [extraIds, setExtraIds] = useState<string[]>([])
-  const [discountId, setDiscountId] = useState("")
+  const [unticked, setUnticked] = useState<string[]>([])
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "" })
-  const discounts = usePlanDiscounts()
+  const { whole, loading, failed } = useWithBill(membership)
+  const held = plan ? heldDiscounts(whole, { planId: plan.id, startsFrom, unticked }) : []
+  const kept = keptBeside(held, startsFrom, membership.nextRenewalAt)
+  const discounts = useChosenDiscounts({
+    plan,
+    firstDay: (startsFrom === "next_renewal" && membership.nextRenewalAt) || today,
+    beside: kept.rows,
+    taken: kept.taken,
+  })
 
-  // Extras and discount belong to a plan: one the plan does not have never counts.
   const offered = plan?.extras ?? []
-  const fitting = plan ? discounts.forPlan(plan.id) : []
-  const discount = fitting.find(({ id }) => id === discountId)
-  const terms: ChangePlanDto | null =
-    plan && startsFrom
-      ? {
-          planId: plan.id,
-          startsFrom,
-          extraIds: offered.filter(({ id }) => extraIds.includes(id)).map(({ id }) => id),
-          discountId: discount?.id,
-          priceHt: agreedAmount(agreed.priceHt),
-          deposit: agreedAmount(agreed.deposit),
-        }
-      : null
-  const { change, bill, blocked, pending, error, submit, close } = useTermsChange({
+  const terms = planChangeTerms({ plan, startsFrom, extraIds, given: discounts.given, held, agreed })
+  const { change, bill, blocked, askAgain, pending, error, submit, close } = useTermsChange({
     membershipId: membership.id,
     terms,
     preview: previewPlanChangeAction,
@@ -59,7 +64,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
   const missing = () => {
     if (!plan) return "Choose a plan."
     if (!startsFrom) return "Choose when the change counts."
-    return blocked
+    return billBlocker(startsFrom, { loading, failed }) ?? discounts.problem ?? blocked
   }
 
   const agree = (field: keyof typeof agreed) => ({
@@ -91,7 +96,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
               <SummaryPrice {...bill} />
             </SummarySection>
           )}
-          <SaveBlock label="Change plan" pending={pending} missing={missing()} error={error} />
+          <SaveBlock label="Change plan" pending={pending} missing={missing()} onRetry={askAgain} error={error} />
         </>
       }
     >
@@ -122,14 +127,13 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
           </div>
         </FormSection>
       )}
-      {fitting.length > 0 && (
-        <SelectField name="discountId" label="Discount" value={discount?.id ?? ""} onChange={(event) => setDiscountId(event.target.value)}>
-          <option value="">No discount</option>
-          {fitting.map((item) => (
-            <option key={item.id} value={item.id}>{`${item.code}, ${formatDiscountValue(item)}`}</option>
-          ))}
-        </SelectField>
+      {held.length > 0 && (
+        <HeldDiscounts
+          rows={held}
+          onTick={(id, ticked) => setUnticked(ticked ? unticked.filter((other) => other !== id) : [...unticked, id])}
+        />
       )}
+      {plan && <DiscountsField {...discounts.field} title={held.length > 0 ? "New discounts" : "Discounts"} />}
       <FormSection
         title="Agreed amounts"
         hint="In TND HT, for this membership only. Empty keeps the plan’s own amount. Only what a deposit adds to the one already charged is billed."

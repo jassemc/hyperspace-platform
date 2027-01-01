@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
 import { UnfinishedSale } from "@/app/billing/unfinished-sale"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { documentText, paidNowText } from "@/components/form/document"
+import { DiscountsField } from "@/components/form/discounts-field"
 import { DocumentChoice } from "@/components/form/document-choice"
 import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
@@ -29,10 +29,11 @@ import { openEnd, runs } from "./membership-dates"
 import { agreedAmount as amount, firstBill, quotePrice } from "./quote-price"
 import { useMembershipQuote } from "./use-quote"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { useChosenDiscounts } from "./use-chosen-discounts"
 import { useCreditBookings } from "./use-credit-bookings"
-import { usePlanDiscounts } from "./use-plan-discounts"
 import { usePlanPicker } from "./use-plan-picker"
 
+const firstTime = (months: PlanDto["cycleMonths"]) => (!months ? "Price" : months === 1 ? "First month" : `First ${months} months`)
 const everyTime = (months: PlanDto["cycleMonths"]) => (!months ? "Price" : months === 1 ? "Every month" : `Every ${months} months`)
 
 export function NewMembershipForm({
@@ -49,11 +50,10 @@ export function NewMembershipForm({
   const [billTo, setBillTo] = useState<BillTo>("company")
   const { plan, planId, picker } = usePlanPicker()
   const [extraIds, setExtraIds] = useState<string[]>([])
-  const [discountId, setDiscountId] = useState("")
   const [startsAt, setStartsAt] = useState(() => businessToday())
   const [endsAt, setEndsAt] = useState("")
   const [agreed, setAgreed] = useState({ priceHt: "", deposit: "", setupFee: "" })
-  const discounts = usePlanDiscounts()
+  const discounts = useChosenDiscounts({ plan, firstDay: startsAt })
   // Kept here, and closed below, without waiting for the save to settle: it waits for the
   // page behind the form to be redrawn.
   const [made, setMade] = useState<CreatedMembershipState["made"]>()
@@ -70,18 +70,16 @@ export function NewMembershipForm({
     onClose,
   })
 
-  // Extras and discount belong to a plan: one the plan does not have never counts.
+  // Extras belong to a plan: one the plan does not have never counts.
   const offered = plan?.extras ?? []
   const extras = offered.filter(({ id }) => extraIds.includes(id))
-  const fitting = plan ? discounts.forPlan(plan.id) : []
-  const discount = fitting.find(({ id }) => id === discountId)
   const priced = useMembershipQuote(
     plan && startsAt
       ? {
           planId: plan.id,
           startsAt,
           extraIds: extras.map(({ id }) => id),
-          discountId: discount?.id,
+          discounts: discounts.given,
           priceHt: amount(agreed.priceHt),
           deposit: amount(agreed.deposit),
           setupFee: amount(agreed.setupFee),
@@ -109,6 +107,7 @@ export function NewMembershipForm({
   )
   const missing =
     chooseFirst([!customer && "a customer", !plan && "a plan", !startsAt && "a first day"]) ??
+    discounts.problem ??
     (credits.checking ? "Checking their bookings…" : null)
   const chooseSeat = (id: string) => {
     setSeatId(id)
@@ -201,27 +200,10 @@ export function NewMembershipForm({
     {
       value: "price",
       label: "Price",
+      ticked: discounts.given.length,
       content: (
         <>
-          <SelectField
-            name="discountId"
-            label="Discount"
-            value={discount?.id ?? ""}
-            onChange={(event) => setDiscountId(event.target.value)}
-            disabled={fitting.length === 0}
-            hint={
-              discounts.failed
-                ? "The discounts could not be loaded. Close the form and open it again to use one."
-                : plan && !discounts.loading && fitting.length === 0
-                  ? "There is no discount for this plan."
-                  : null
-            }
-          >
-            <option value="">{plan ? "No discount" : "Choose a plan first"}</option>
-            {fitting.map((item) => (
-              <option key={item.id} value={item.id}>{`${item.code}, ${formatDiscountValue(item)}`}</option>
-            ))}
-          </SelectField>
+          <DiscountsField {...discounts.field} hint="Extras, deposit and setup fee are never reduced." />
           <FormSection
             title="Agreed amounts"
             hint="In TND HT, for this membership only. Empty keeps the plan’s own amount; 0 waives it."
@@ -294,9 +276,14 @@ export function NewMembershipForm({
           {plan && price && (
             <SummarySection>
               <div className={priced.settled && !priced.error ? undefined : "opacity-50"}>
-                <SummaryPrice lines={price.lines} totalLabel={everyTime(plan.cycleMonths)} total={price.total} />
+                <SummaryPrice
+                  lines={price.lines}
+                  totalLabel={(price.usual ? firstTime : everyTime)(plan.cycleMonths)}
+                  total={price.total}
+                  then={price.usual}
+                />
               </div>
-              {priced.error && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
+              {priced.error && !discounts.problem && <p className="mt-1 text-sm text-destructive">{priced.error}</p>}
               {price.once.length > 0 && (
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {price.once.map((line) => (

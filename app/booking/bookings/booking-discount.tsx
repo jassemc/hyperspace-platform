@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { getListDiscounts } from "@/lib/service"
 import type { BookingDiscountDto, DiscountDto, ResourceDto } from "@/lib/service/HsService"
 import { discountIneligibilityReason, formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
-import { liveFirstByCode } from "./discount-lookup"
+import { codeOfChoice, liveFirstByCode } from "./discount-lookup"
 
 /** The discounts that fit the chosen room, and why a requested code does not. */
 export function BookingDiscount({
@@ -20,7 +20,7 @@ export function BookingDiscount({
 }: Readonly<{
   room: ResourceDto | undefined
   value: string
-  onChange: (discountId: string) => void
+  onChange: (discountId: string, code?: string) => void
   editing: boolean
   /** The discount already on the booking, or "". */
   initialDiscountId: string
@@ -130,7 +130,7 @@ export function BookingDiscount({
           id="discountId"
           name="discountId"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(e.target.value, codeOfChoice(e.target.value, eligibleDiscounts, initialDiscountSnapshot))}
           disabled={!room}
           className="h-11 md:text-base"
         >

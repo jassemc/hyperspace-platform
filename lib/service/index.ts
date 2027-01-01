@@ -66,6 +66,7 @@ import type {
   GetSeatsParams,
   GetTicketReportParams,
   GetVisitHistoryParams,
+  GivenDiscountDto,
   GrantCreditDto,
   InvoiceToTicketDto,
   ListAmenitiesParams,
@@ -530,6 +531,18 @@ export async function changeMembershipPrice(id: string, data: ChangePriceDto, pa
 
 export async function previewMembershipPriceChange(id: string, data: ChangePriceDto, params?: RequestParams) {
   return hsService.api.previewMembershipPriceChange(id, data, params);
+}
+
+export async function addMembershipDiscount(id: string, data: GivenDiscountDto, params?: RequestParams) {
+  return hsService.api.addMembershipDiscount(id, data, params);
+}
+
+export async function previewMembershipDiscount(id: string, data: GivenDiscountDto, params?: RequestParams) {
+  return hsService.api.previewMembershipDiscount(id, data, params);
+}
+
+export async function removeMembershipDiscount(id: string, rowId: string, params?: RequestParams) {
+  return hsService.api.removeMembershipDiscount(id, rowId, params);
 }
 
 export async function cancelMembership(id: string, params?: RequestParams) {

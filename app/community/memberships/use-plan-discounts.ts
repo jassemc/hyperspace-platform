@@ -1,31 +1,24 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { formatDiscountValue, isInWindow } from "@/app/billing/discounts/discount-meta"
-import { getDiscount, getListDiscounts } from "@/lib/service"
-import type { DiscountDto, MembershipDto } from "@/lib/service/HsService"
+import { canBeGiven } from "@/app/billing/discounts/discount-meta"
+import { getListDiscounts } from "@/lib/service"
+import type { DiscountDto, DiscountKind } from "@/lib/service/HsService"
 
-/** The plan discounts in use now, and the membership's own one if it left that list. */
-export function usePlanDiscounts(membership?: MembershipDto | null) {
+// 100 is the API's page cap.
+const listed = async (kind: DiscountKind) =>
+  ((await getListDiscounts({ limit: 100, offset: 0, sort: "ASC", status: "active", kind })).results ?? []) as DiscountDto[]
+
+/** The discounts in use now, those for the plan before those for rooms. */
+export function usePlanDiscounts() {
   const [discounts, setDiscounts] = useState<DiscountDto[]>([])
-  const [own, setOwn] = useState<DiscountDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const ownId = membership?.discountId ?? null
 
   useEffect(() => {
     let cancelled = false
-    const load = async () => {
-      // 100 is the API's page cap.
-      const page = await getListDiscounts({ limit: 100, offset: 0, sort: "ASC", status: "active", kind: "plan" })
-      const list = (page.results ?? []) as DiscountDto[]
-      if (cancelled) return
-      setDiscounts(list)
-      if (!ownId || list.some(({ id }) => id === ownId)) return
-      const discount = (await getDiscount(ownId)) as DiscountDto
-      if (!cancelled) setOwn(discount)
-    }
-    load()
+    Promise.all([listed("plan"), listed("resource_rate")])
+      .then((lists) => !cancelled && setDiscounts(lists.flat()))
       .catch((error) => {
         console.error("Failed to load the discounts", error)
         if (!cancelled) setFailed(true)
@@ -34,23 +27,9 @@ export function usePlanDiscounts(membership?: MembershipDto | null) {
     return () => {
       cancelled = true
     }
-  }, [ownId])
+  }, [])
 
-  const forPlan = (planId: string | undefined) =>
-    discounts.filter((discount) => isInWindow(discount) && (discount.appliesToAll || (planId !== undefined && discount.planIds.includes(planId))))
+  const forPlan = (planId: string | undefined, soldOnce = false) => discounts.filter((discount) => canBeGiven(discount, planId, soldOnce))
 
-  /**
-   * An option for the membership's own discount when the plan no longer offers
-   * it: without one, an untouched save would take the discount away. Built
-   * from the membership itself when the lookup failed.
-   */
-  const ownOption = () => {
-    if (!ownId || forPlan(membership?.planId).some(({ id }) => id === ownId)) return null
-    const known = discounts.find(({ id }) => id === ownId) ?? own
-    if (known) return { id: ownId, label: `${known.code}, ${formatDiscountValue(known)} (no longer offered)` }
-    const copy = membership?.discount
-    return { id: ownId, label: copy?.code ? `${copy.code}, ${formatDiscountValue(copy)}` : "The discount it has now" }
-  }
-
-  return { forPlan, ownOption: ownOption(), loading, failed }
+  return { forPlan, loading, failed }
 }

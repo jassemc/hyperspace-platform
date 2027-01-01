@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import type { DiscountDto } from "@/lib/service/HsService"
 import { archiveDiscountAction } from "./actions"
 import { AddDiscountForm } from "./add-discount-form"
-import { DISCOUNT_STATE_TONES, discountState, formatDiscountValue, validity } from "./discount-meta"
+import { DISCOUNT_STATE_TONES, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 type Names = Record<string, string>
 
@@ -79,7 +79,14 @@ export function DiscountList({
             head: "Takes off",
             stacked: "col-start-1 row-start-2",
             className: "tabular-nums whitespace-nowrap",
-            cell: (discount) => <span className="font-bold">{formatDiscountValue(discount).replace(/ off$/, "")}</span>,
+            cell: (discount) => (
+              <>
+                <span className="font-bold">{formatDiscountValue(discount).replace(/ off$/, "")}</span>
+                {discount.kind === "plan" && (
+                  <span className="block text-muted-foreground @max-2xl:inline @max-2xl:before:content-[',_']">{lastsWords(discount)}</span>
+                )}
+              </>
+            ),
           },
           {
             head: "On",
@@ -91,7 +98,7 @@ export function DiscountList({
               </>
             ),
           },
-          { head: "When", stacked: "col-span-2 row-start-4", cell: validity },
+          { head: "Can be given", stacked: "col-span-2 row-start-4", cell: validity },
           {
             head: "Status",
             stacked: "col-start-2 row-start-2 justify-self-end",

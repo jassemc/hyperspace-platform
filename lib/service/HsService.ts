@@ -853,6 +853,8 @@ export interface ExtraDto {
 
 export type DiscountKind = "plan" | "resource_rate";
 
+export type FreeTimeUnit = "hour" | "day" | "week" | "month";
+
 export type DiscountStatus = "active" | "archived";
 
 export interface DiscountDto {
@@ -871,6 +873,19 @@ export interface DiscountDto {
   percentOff?: number | null;
   /** @example null */
   amountOffHt?: number | null;
+  /** @example null */
+  freeCount?: number | null;
+  freeUnit?: FreeTimeUnit | null;
+  /**
+   * Bills the discount is on; null = always.
+   * @example 3
+   */
+  durationCycles?: number | null;
+  /**
+   * False refuses any other discount beside it.
+   * @example true
+   */
+  combinable: boolean;
   /** @example "2026-09-01" */
   validFrom?: string | null;
   /** @example "2026-12-31" */
@@ -1881,6 +1896,28 @@ export interface CreateDiscountDto {
   /** @example 15 */
   amountOffHt?: number;
   /**
+   * Free time instead of percentOff/amountOffHt, with freeUnit; plan discounts only.
+   * @min 1
+   * @max 366
+   * @example 1
+   */
+  freeCount?: number;
+  /** Set with freeCount; a plan takes day, week or month (422 discount_free_time_invalid). */
+  freeUnit?: FreeTimeUnit;
+  /**
+   * Bills a plan discount is on, omitted = always; not with free time (422 discount_duration_invalid).
+   * @min 1
+   * @max 120
+   * @example 3
+   */
+  durationCycles?: number;
+  /**
+   * False refuses any other discount beside it; default true.
+   * @default true
+   * @example true
+   */
+  combinable?: boolean;
+  /**
    * Any kind may be time-boxed.
    * @example "2026-09-01"
    */
@@ -1912,6 +1949,12 @@ export interface UpdateDiscountDto {
    * @example "10LOYALTY"
    */
   code?: string;
+  /**
+   * False refuses any other discount beside it; default true.
+   * @default true
+   * @example true
+   */
+  combinable?: boolean;
   planIds?: Array<string>;
   resourceRateIds?: Array<string>;
   /**
@@ -1931,6 +1974,14 @@ export interface UpdateDiscountDto {
   percentOff?: number | null;
   /** @example 15 */
   amountOffHt?: number | null;
+  /** @example 1 */
+  freeCount?: number | null;
+  freeUnit?: FreeTimeUnit | null;
+  /**
+   * null = the discount lasts always.
+   * @example 3
+   */
+  durationCycles?: number | null;
   /** @example "2026-09-01" */
   validFrom?: string | null;
   /** @example "2026-12-31" */
@@ -2881,24 +2932,80 @@ export interface MembershipPlanDto {
   code?: string | null;
 }
 
+export interface DiscountScopeDto {
+  /** @example false */
+  all: boolean;
+  /** Plan ids, or room price ids for a `resource_rate` discount. */
+  ids: Array<string>;
+}
+
 export interface MembershipDiscountDto {
-  /** @format uuid */
-  discountId: string;
-  /** @example "10LOYALTY" */
+  /**
+   * The membership's own copy, not the discount; empty on a quote.
+   * @example "7b0c2f0e-1f8e-4c39-9d0a-3f4f0c1b2a10"
+   */
+  id: string;
+  /**
+   * The discount it was copied from; null when that is gone.
+   * @format uuid
+   */
+  discountId?: string | null;
+  kind: DiscountKind;
+  /** @example "STUDENT" */
   code: string;
-  /** @example 10 */
+  /** @example "Student 20%" */
+  name: string;
+  /** @example 20 */
   percentOff?: number | null;
   /** @example null */
   amountOffHt?: number | null;
-  /** True when a percentage leaves the extras at full price; absent on memberships sold before that rule. */
-  planFeeOnly?: boolean;
+  /**
+   * False when a percentage reduces the extras too, on memberships sold before that rule.
+   * @example true
+   */
+  planFeeOnly: boolean;
+  /**
+   * Free time instead of a percentage or an amount, with `freeUnit`.
+   * @example null
+   */
+  freeCount?: number | null;
+  freeUnit?: FreeTimeUnit | null;
+  /**
+   * Bills it is on; null = always.
+   * @example 3
+   */
+  durationCycles?: number | null;
+  /**
+   * False when no other membership discount may be beside it.
+   * @example true
+   */
+  combinable: boolean;
+  scope: DiscountScopeDto;
+  /** @example "2027-09-30" */
+  lastDay?: string | null;
+  note?: string | null;
+  /**
+   * Null on a quote.
+   * @format date-time
+   */
+  addedAt?: string | null;
+  /**
+   * Bills it still reduces; null = always, or free time.
+   * @example 2
+   */
+  billsLeft?: number | null;
+  /**
+   * Free days not used yet; null when it gives no free time.
+   * @example null
+   */
+  freeDaysLeft?: number | null;
 }
 
 export interface MembershipCycleDto {
   /** @example 200 */
   planListHt: number;
   /**
-   * What the discount takes off the plan, 0 or negative.
+   * What the discounts take off the plan, 0 or negative.
    * @example -20
    */
   planDiscountHt: number;
@@ -2910,15 +3017,48 @@ export interface MembershipCycleDto {
    */
   extrasHt: number;
   /**
-   * What the discount takes off the extras, 0 or negative.
+   * What the discounts take off the extras, 0 or negative.
    * @example 0
    */
   extrasDiscountHt: number;
   /** @example -20 */
   discountHt: number;
   /**
-   * Plan and extras less the discount.
+   * Plan and extras less the discounts.
    * @example 200
+   */
+  totalHt: number;
+}
+
+export interface MembershipQuoteLineDto {
+  kind: ChargeKind;
+  /** @example "Private Office — cycle 1 (2026-09-08)" */
+  description: string;
+  /**
+   * HT dinars; negative on `discount` lines.
+   * @example 900
+   */
+  amountHt: number;
+  /** @example 19 */
+  vatRate: number;
+  /**
+   * On a discount line and on the fee line it reduces (#55); null elsewhere.
+   * @example "LAUNCH20"
+   */
+  discountCode?: string | null;
+}
+
+export interface MembershipNextBillDto {
+  /**
+   * First day of the cycle it is for, the same as `nextRenewalAt`.
+   * @example "2027-02-01"
+   */
+  startsAt: string;
+  /** Fees and discounts; with a planned change of plan on its terms, and the deposit it adds. */
+  lines: Array<MembershipQuoteLineDto>;
+  /**
+   * Sum of `lines`, HT in dinars.
+   * @example 295.333
    */
   totalHt: number;
 }
@@ -2945,7 +3085,7 @@ export interface PlannedPlanChangeDto {
   /** @example "Full Time" */
   planName: string;
   /**
-   * Plan and extras less the discount, per cycle, HT in dinars.
+   * Plan and extras less the discounts that last, per cycle, HT in dinars.
    * @example 300
    */
   cycleNetHt: number;
@@ -3007,13 +3147,26 @@ export interface MembershipDto {
   status: MembershipStatus;
   notes?: string | null;
   /**
-   * Soft reference to the discount snapshotted in planSnapshot.plan.discount.
+   * What still counts, oldest first, room discounts too; for a plan sold once what was on its
+   * bill. `planSnapshot.plan.discount` is an old copy, not to be read.
+   */
+  discounts: Array<MembershipDiscountDto>;
+  /**
+   * On the last bill only, not in `discounts` any more: used up, or its last day is over. A change of plan
+   * now can remove them by `id`. Only when one membership is read.
+   */
+  runningBillDiscounts?: Array<MembershipDiscountDto>;
+  /**
+   * `discount.discountId`; read `discounts` instead.
    * @format uuid
    */
   discountId?: string | null;
-  /** Snapshot copy of the applied discount (planSnapshot.plan.discount ?? null). */
+  /** The first of `discounts` with kind `plan`, or null; read `discounts` instead. */
   discount?: MembershipDiscountDto | null;
-  /** The cycle as charged: forms and lists show it and never work it out (DECISIONS #243). */
+  /**
+   * The usual price of a cycle: with the discounts that last always, for a plan sold once with
+   * those of its bill. Forms and lists show it and never work it out (DECISIONS #243).
+   */
   cycle: MembershipCycleDto;
   /**
    * The day the next cycle is to be billed, past when its renewal is overdue. Null when
@@ -3021,6 +3174,8 @@ export interface MembershipDto {
    * @example "2026-09-01"
    */
   nextRenewalAt?: string | null;
+  /** What that renewal will charge, null when none will come. Only when one membership is read. */
+  nextBill?: MembershipNextBillDto | null;
   /**
    * Deposit still held, HT in dinars: paid (on a paid invoice) less given back with
    * `POST /memberships/:id/deposit-return`. Only on `GET /memberships/:id`.
@@ -3116,7 +3271,7 @@ export interface UpdateMembershipDto {
   name?: string;
   notes?: string;
   /**
-   * Replace (uuid) or clear (null) the discount — affects future, non-invoiced cycles only.
+   * Replace (uuid) or clear (null) the one plan discount, from the next bill on; 409 for several.
    * @format uuid
    */
   discountId?: string | null;
@@ -3129,24 +3284,6 @@ export interface UpdateMembershipDto {
 }
 
 export type PlanChangeStart = "now" | "next_renewal";
-
-export interface MembershipQuoteLineDto {
-  kind: ChargeKind;
-  /** @example "Private Office — cycle 1 (2026-09-08)" */
-  description: string;
-  /**
-   * HT dinars; negative on `discount` lines.
-   * @example 900
-   */
-  amountHt: number;
-  /** @example 19 */
-  vatRate: number;
-  /**
-   * On a discount line and on the fee line it reduces (#55); null elsewhere.
-   * @example "LAUNCH20"
-   */
-  discountCode?: string | null;
-}
 
 export interface PlanChangeCreditsDto {
   /** @example "meeting_room_hours" */
@@ -3201,6 +3338,18 @@ export interface PlanChangeDto {
   credits: Array<PlanChangeCreditsDto>;
 }
 
+export interface GivenDiscountDto {
+  /** @format uuid */
+  discountId: string;
+  /**
+   * It does not count for a cycle that starts, or a booking, after this day. Not before today.
+   * @format date
+   * @example "2027-09-30"
+   */
+  lastDay?: string | null;
+  note?: string | null;
+}
+
 export interface ChangePlanDto {
   /** @format uuid */
   planId: string;
@@ -3219,11 +3368,15 @@ export interface ChangePlanDto {
    */
   deposit?: number;
   /**
-   * Plan discount to apply on every cycle (spec §5.2).
+   * The same as `discounts` with this one only.
    * @format uuid
    */
   discountId?: string;
   startsFrom: PlanChangeStart;
+  /** Discounts to add. With this or `removeDiscountIds`, `discountId` is ignored. */
+  discounts?: Array<GivenDiscountDto>;
+  /** The `id` of entries in `discounts` or `runningBillDiscounts` of the membership, not the discount's. */
+  removeDiscountIds?: Array<string>;
 }
 
 export interface ChangePriceDto {
@@ -3233,6 +3386,16 @@ export interface ChangePriceDto {
    */
   priceHt: number;
   startsFrom: PlanChangeStart;
+}
+
+export interface DiscountPreviewDto {
+  /** Null when no bill will come, so the discount would take nothing off the plan. */
+  nextBill?: MembershipNextBillDto | null;
+  /**
+   * The usual price of a cycle on the terms of now, as `cycle.totalHt` of the membership.
+   * @example 370
+   */
+  usualNetHt: number;
 }
 
 export interface MembershipPauseDto {
@@ -3615,6 +3778,23 @@ export interface BookingDiscountDto {
   rateScope?: DiscountRateScopeDto | null;
 }
 
+export interface QuoteDiscountDto {
+  /**
+   * Null for one given to a membership when the discount it was copied from is gone.
+   * @format uuid
+   */
+  discountId: string | null;
+  /** @example "MEMBER10" */
+  code: string;
+  /** `code`: chosen by staff or a code, `membership`: given to a membership, `plan`: comes with its plan. */
+  source: "code" | "membership" | "plan";
+  /**
+   * Negative HT amount taken off the room line.
+   * @example -5
+   */
+  amountHt: number;
+}
+
 export interface BookingValueDto {
   /**
    * The room before the discount; null when free or covered by credits.
@@ -3713,8 +3893,13 @@ export interface BookingDto {
    * @example "ROOM10"
    */
   requestedDiscountCode?: string | null;
-  /** The resource-rate discount staff applied at confirm, or null (spec §5.4). */
+  /** The resource-rate discount staff chose, or null; `appliedDiscount` is the one really used. */
   discount?: BookingDiscountDto | null;
+  /**
+   * The one discount taken off the room. Null when nothing was, while PENDING, and on bookings
+   * priced before it was kept: show `discount` for those.
+   */
+  appliedDiscount?: QuoteDiscountDto | null;
   /** Room, discount and extras added up: lists and pages show it and never work it out (DECISIONS #243). */
   value: BookingValueDto;
   /**
@@ -3978,20 +4163,6 @@ export interface QuoteConsumptionDto {
 
 /** Which rate audience applies to the charged remainder. */
 export type RateAudience = "member" | "visitor";
-
-export interface QuoteDiscountDto {
-  /** @format uuid */
-  discountId: string;
-  /** @example "MEMBER10" */
-  code: string;
-  /** Which candidate won the single-discount rule (spec §5.4). */
-  source: "code" | "plan";
-  /**
-   * Negative HT amount taken off the room line.
-   * @example -5
-   */
-  amountHt: number;
-}
 
 export interface BookingQuoteDto {
   /** @format uuid */
@@ -4921,6 +5092,8 @@ export interface OnboardLeadDto {
    * @example "SUMMER26"
    */
   discountCode?: string | null;
+  /** The discounts of the new membership; `discountCode` is ignored when this is sent. */
+  discounts?: Array<GivenDiscountDto>;
   /**
    * The member's upcoming confirmed bookings the new credits should pay for, as listed by
    * POST /memberships/coverable-bookings. Omitted or empty covers none.
@@ -4954,7 +5127,9 @@ export interface MembershipQuotePricedLineDto {
 export interface MembershipQuoteDto {
   /** @example "Private Office" */
   planName: string;
-  /** The plan discount that will be snapshotted onto the membership, or null. */
+  /** What the sale would give, as it stands before the first bill; each `id` is empty. */
+  discounts: Array<MembershipDiscountDto>;
+  /** The first of `discounts` with kind `plan`, or null; read `discounts` instead. */
   discount?: MembershipDiscountDto | null;
   lines: Array<MembershipQuotePricedLineDto>;
   /**
@@ -4972,6 +5147,11 @@ export interface MembershipQuoteDto {
    * @example 752
    */
   cycleNetHt: number;
+  /**
+   * A cycle with only the discounts that last always; for a plan sold once the same as cycleNetHt.
+   * @example 752
+   */
+  usualNetHt: number;
   /**
    * Plan and extras deposits together — list price, never discounted.
    * @example 900
@@ -5031,6 +5211,8 @@ export interface OnboardingQuoteDto {
   startsAt?: string;
   /** @example "SUMMER26" */
   discountCode?: string | null;
+  /** The discounts of the new membership; `discountCode` is ignored when this is sent. */
+  discounts?: Array<GivenDiscountDto>;
 }
 
 export interface CreateMembershipDto {
@@ -5086,8 +5268,10 @@ export interface CreateMembershipDto {
    * @example 0
    */
   setupFee?: number;
+  /** The discounts to give, one or more; `discountId` is ignored when this is sent. */
+  discounts?: Array<GivenDiscountDto>;
   /**
-   * Plan discount to apply on every cycle (spec §5.2).
+   * The same as `discounts` with this one only.
    * @format uuid
    */
   discountId?: string;
@@ -5123,8 +5307,10 @@ export interface QuoteMembershipDto {
    * @example 0
    */
   setupFee?: number;
+  /** The discounts to give, one or more; `discountId` is ignored when this is sent. */
+  discounts?: Array<GivenDiscountDto>;
   /**
-   * Plan discount to apply on every cycle (spec §5.2).
+   * The same as `discounts` with this one only.
    * @format uuid
    */
   discountId?: string;
@@ -10693,7 +10879,7 @@ export namespace Api {
   }
 
   /**
-   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
+   * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
    * @tags Memberships
    * @name CreateMembership
    * @summary Create a membership (§6.1)
@@ -10779,7 +10965,7 @@ export namespace Api {
   }
 
   /**
-   * @description Members reach only memberships held by themselves or their employer company. planSnapshot carries the contractual terms.
+   * @description Members reach only memberships held by themselves or their employer company, without the notes staff wrote on its discounts. planSnapshot carries the contractual terms.
    * @tags Memberships
    * @name GetMembership
    * @summary Get a membership
@@ -10805,7 +10991,7 @@ export namespace Api {
   }
 
   /**
-   * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
+   * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the plan discount that counts, or null to take it off — the bills written already stay as they are. The one it has now changes nothing; with several plan discounts any other value is refused, use the discounts endpoints. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
    * @tags Memberships
    * @name UpdateMembership
    * @summary Update a membership label/notes/discount/end date
@@ -10815,6 +11001,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `409` `(ResponseErrorDto)` Conflict
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -10831,7 +11018,7 @@ export namespace Api {
   }
 
   /**
-   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+   * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
    * @tags Memberships
    * @name ChangeMembershipPlan
    * @summary Move a membership to another plan
@@ -10840,7 +11027,7 @@ export namespace Api {
    * @response `200` `(PlanChangeDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -10893,7 +11080,7 @@ export namespace Api {
    * @response `200` `(PlanChangeDto)` 200
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
-   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `404` `((ResponseErrorDto))` 404
    * @response `409` `((ResponseErrorDto))` 409
    * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -10911,7 +11098,7 @@ export namespace Api {
   }
 
   /**
-   * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added.
+   * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added. That bill keeps the discounts it had: one added since counts from the next bill on, one removed since still counts.
    * @tags Memberships
    * @name ChangeMembershipPrice
    * @summary Change the price of one membership
@@ -10962,6 +11149,88 @@ export namespace Api {
     export type RequestBody = ChangePriceDto;
     export type RequestHeaders = {};
     export type ResponseBody = PlanChangeDto;
+  }
+
+  /**
+   * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. Answers the membership as GET /memberships/:id does.
+   * @tags Memberships
+   * @name AddMembershipDiscount
+   * @summary Give a discount to a membership
+   * @request POST:/api/v1/memberships/{id}/discounts
+   * @secure
+   * @response `201` `(MembershipDto)` 201
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MembershipDto`
+   */
+  export namespace AddMembershipDiscount {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = GivenDiscountDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipDto;
+  }
+
+  /**
+   * @description The same refusals as giving the discount. Saves nothing. `nextBill` is null when no bill will come.
+   * @tags Memberships
+   * @name PreviewMembershipDiscount
+   * @summary The next bill and the usual price with one more discount
+   * @request POST:/api/v1/memberships/{id}/discounts/preview
+   * @secure
+   * @response `200` `(DiscountPreviewDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `(ResponseErrorDto)` Conflict
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `DiscountPreviewDto`
+   */
+  export namespace PreviewMembershipDiscount {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = GivenDiscountDto;
+    export type RequestHeaders = {};
+    export type ResponseBody = DiscountPreviewDto;
+  }
+
+  /**
+   * @description `rowId` is the `id` in the `discounts` of the membership, not the discount. Bills made already keep it, so a plan discount of a plan sold once cannot go. Answers the membership as GET /memberships/:id does.
+   * @tags Memberships
+   * @name RemoveMembershipDiscount
+   * @summary Take a discount off a membership
+   * @request DELETE:/api/v1/memberships/{id}/discounts/{rowId}
+   * @secure
+   * @response `200` `(MembershipDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `((ResponseErrorDto))` 404
+   * @response `409` `((ResponseErrorDto))` 409
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `MembershipDto`
+   */
+  export namespace RemoveMembershipDiscount {
+    export type RequestParams = {
+      id: string;
+      rowId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MembershipDto;
   }
 
   /**
@@ -12365,7 +12634,7 @@ export namespace Api {
   }
 
   /**
-   * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the code and those bookings — to change what is sold, PATCH the opportunity first.
+   * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the discounts (or one code) and those bookings — to change what is sold, PATCH the opportunity first.
    * @tags Onboarding
    * @name OnboardLead
    * @summary Onboard a lead (opportunity → membership + assignment)
@@ -12390,7 +12659,7 @@ export namespace Api {
   }
 
   /**
-   * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
+   * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the discounts or the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
    * @tags Onboarding
    * @name QuoteOnboarding
    * @summary Quote a lead conversion (dry-run, nothing persisted)
@@ -12415,7 +12684,7 @@ export namespace Api {
   }
 
   /**
-   * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+   * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up.
    * @tags Memberships
    * @name QuoteMembership
    * @summary Price a membership sale (dry-run, nothing persisted)
@@ -12425,7 +12694,7 @@ export namespace Api {
    * @response `401` `(ResponseErrorDto)` 401 Unauthorized
    * @response `403` `((ResponseErrorDto))` 403 403
    * @response `404` `(ResponseErrorDto)` Not Found
-   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
    * @response `429` `(ResponseErrorDto)` Too Many Requests
    * @response `500` `(ResponseErrorDto)` Internal Server Error
    * @response `default` `MembershipQuoteDto`
@@ -16688,7 +16957,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
+     * @description Single transaction: validates the customer (member XOR company), snapshots the plan + benefits, grants initial credits (with expiry), writes the plan_fee (and deposit) charge. Status is derived from the dates. An optional endsAt makes the membership fixed-term (inclusive last active day). Optional overrides: priceHt and deposit (0 = waived) write into the snapshot only; name defaults to the plan name. discounts are copied to the membership with their terms of today; the old discountId counts as a list of one and is ignored beside discounts. Credits the plan grants also pay for the bookings in creditBookingIds, earliest first.
      *
      * @tags Memberships
      * @name CreateMembership
@@ -16741,7 +17010,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Members reach only memberships held by themselves or their employer company. planSnapshot carries the contractual terms.
+     * @description Members reach only memberships held by themselves or their employer company, without the notes staff wrote on its discounts. planSnapshot carries the contractual terms.
      *
      * @tags Memberships
      * @name GetMembership
@@ -16767,7 +17036,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the snapshotted discount, or null to clear it — affects future, non-invoiced cycles only. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
+     * @description Cosmetic fields (name/notes) plus the two contractual levers editable post-creation. discountId: set to replace the plan discount that counts, or null to take it off — the bills written already stay as they are. The one it has now changes nothing; with several plan discounts any other value is refused, use the discounts endpoints. endsAt: move the INCLUSIVE last active day with no notice period (today or a past date ends the membership at once), or null to make it open-ended; assignments are capped at endsAt + 1 in the same transaction, and a later end never re-extends assignments capped earlier. Other contractual terms (startsAt included) are frozen in planSnapshot.
      *
      * @tags Memberships
      * @name UpdateMembership
@@ -16778,6 +17047,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `409` `(ResponseErrorDto)` Conflict
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
@@ -16795,7 +17065,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back.
+     * @description `next_renewal` keeps the change with the membership until its next cycle is billed. `now` puts the new plan in place of the old one for the whole running cycle: charges not on an issued invoice are replaced, an invoiced cycle gets a line with the difference, and the new credits are given less what was used in this cycle. Old plan credits are never kept. A higher deposit is charged for the difference; a lower one gives nothing back. With `discounts` or `removeDiscountIds`, even empty, the membership keeps its discounts but those removed; one that is not for the new plan must be removed, else 422 `discount_not_eligible`. The running bill then keeps the discounts it had: one added since counts from the next bill on. With neither field, `discountId` is the only plan discount after the change; while several count that is refused with 409 `membership_has_several_discounts`.
      *
      * @tags Memberships
      * @name ChangeMembershipPlan
@@ -16805,7 +17075,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(PlanChangeDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -16859,7 +17129,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `200` `(PlanChangeDto)` 200
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
-     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `404` `((ResponseErrorDto))` 404
      * @response `409` `((ResponseErrorDto))` 409
      * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
@@ -16878,7 +17148,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added.
+     * @description Credits, deposit, extras and discount stay, also on a plan no longer sold. `next_renewal` keeps the price until the next cycle is billed. `now` counts for the whole running cycle: its fee is replaced, or on an invoiced cycle a line with the difference added. That bill keeps the discounts it had: one added since counts from the next bill on, one removed since still counts.
      *
      * @tags Memberships
      * @name ChangeMembershipPrice
@@ -16931,6 +17201,91 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Copied with its terms of today, beside the discounts the membership has. It counts from the next bill on; bills made already do not change. While a move to another plan waits it must also be for that plan, and go with the discounts the move adds. On a plan sold once only room discounts can be added: its bill is made. Answers the membership as GET /memberships/:id does.
+     *
+     * @tags Memberships
+     * @name AddMembershipDiscount
+     * @summary Give a discount to a membership
+     * @request POST:/api/v1/memberships/{id}/discounts
+     * @secure
+     * @response `201` `(MembershipDto)` 201
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MembershipDto`
+     */
+    addMembershipDiscount: (id: string, data: GivenDiscountDto, params: RequestParams = {}) =>
+      this.http.request<MembershipDto, ResponseErrorDto | MembershipDto>({
+        path: `/api/v1/memberships/${id}/discounts`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The same refusals as giving the discount. Saves nothing. `nextBill` is null when no bill will come.
+     *
+     * @tags Memberships
+     * @name PreviewMembershipDiscount
+     * @summary The next bill and the usual price with one more discount
+     * @request POST:/api/v1/memberships/{id}/discounts/preview
+     * @secure
+     * @response `200` `(DiscountPreviewDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `(ResponseErrorDto)` Conflict
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `DiscountPreviewDto`
+     */
+    previewMembershipDiscount: (id: string, data: GivenDiscountDto, params: RequestParams = {}) =>
+      this.http.request<DiscountPreviewDto, ResponseErrorDto | DiscountPreviewDto>({
+        path: `/api/v1/memberships/${id}/discounts/preview`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `rowId` is the `id` in the `discounts` of the membership, not the discount. Bills made already keep it, so a plan discount of a plan sold once cannot go. Answers the membership as GET /memberships/:id does.
+     *
+     * @tags Memberships
+     * @name RemoveMembershipDiscount
+     * @summary Take a discount off a membership
+     * @request DELETE:/api/v1/memberships/{id}/discounts/{rowId}
+     * @secure
+     * @response `200` `(MembershipDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `((ResponseErrorDto))` 404
+     * @response `409` `((ResponseErrorDto))` 409
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `MembershipDto`
+     */
+    removeMembershipDiscount: (id: string, rowId: string, params: RequestParams = {}) =>
+      this.http.request<MembershipDto, ResponseErrorDto | MembershipDto>({
+        path: `/api/v1/memberships/${id}/discounts/${rowId}`,
+        method: "DELETE",
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -18178,7 +18533,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the code and those bookings — to change what is sold, PATCH the opportunity first.
+     * @description ONE transaction: creates the membership from the opportunity (requested plan, extras, quoted plan-fee figure), grants its initial credits and charges, and marks the opportunity won. Those credits also pay for the bookings in creditBookingIds, earliest first. When the opportunity names a space it is assigned from day one (assignable resources only, for now); when it names none the membership is created anyway and `assignment` comes back null, for staff to assign later. The request carries the dates, the discounts (or one code) and those bookings — to change what is sold, PATCH the opportunity first.
      *
      * @tags Onboarding
      * @name OnboardLead
@@ -18207,7 +18562,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
+     * @description Prices the membership the opportunity would become — the first cycle's plan fee and extras at list price, the discount lines for the discounts or the code as sent (keep / replace / drop, same semantics as POST /onboarding), the deposits (never discounted, and labelled so) and the setup fee — exactly as the conversion will write them. The convert-lead drawer calls this as staff change the code; the conversion re-computes everything itself.
      *
      * @tags Onboarding
      * @name QuoteOnboarding
@@ -18236,7 +18591,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description What POST /memberships would charge for these terms: the first cycle with its discount, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again.
+     * @description What POST /memberships would charge for these terms: the first cycle with its discounts, the deposits and the setup fee, line by line, each with its VAT. The totals come with VAT, and stampDuty is what an invoice adds on top. Forms show this instead of working the price out themselves; the sale computes it again. usualNetHt is the price once free time and discounts for a number of bills are used up.
      *
      * @tags Memberships
      * @name QuoteMembership
@@ -18247,7 +18602,7 @@ export class HsService<SecurityDataType extends unknown> {
      * @response `401` `(ResponseErrorDto)` 401 Unauthorized
      * @response `403` `((ResponseErrorDto))` 403 403
      * @response `404` `(ResponseErrorDto)` Not Found
-     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
      * @response `429` `(ResponseErrorDto)` Too Many Requests
      * @response `500` `(ResponseErrorDto)` Internal Server Error
      * @response `default` `MembershipQuoteDto`

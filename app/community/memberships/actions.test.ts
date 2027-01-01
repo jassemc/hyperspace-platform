@@ -1,16 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { revalidatePath, revalidateTag } from "next/cache"
-import { createInvoice, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
-import { createMembershipAction } from "./actions"
+import { addMembershipDiscount, changeMembershipPlan, changeMembershipPrice, createInvoice, createMembership, createTicket, getListCharges, previewMembershipDiscount, quoteMembership, recordPayment, removeMembershipDiscount, updateMembership } from "@/lib/service"
+import { addDiscountAction, changePlanAction, changePriceAction, createMembershipAction, previewDiscountAction, quoteMembershipAction, removeDiscountAction, updateMembershipAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({
+  addMembershipDiscount: vi.fn(),
+  changeMembershipPlan: vi.fn(),
+  changeMembershipPrice: vi.fn(),
   createInvoice: vi.fn(),
   createMembership: vi.fn(),
   createTicket: vi.fn(),
   getListCharges: vi.fn(),
+  previewMembershipDiscount: vi.fn(),
+  quoteMembership: vi.fn(),
   recordPayment: vi.fn(),
+  removeMembershipDiscount: vi.fn(),
+  updateMembership: vi.fn(),
 }))
 
 const form = (fields: Record<string, string>) => {
@@ -43,6 +50,7 @@ describe("createMembershipAction", () => {
       planId: "p-1",
       startsAt: "2027-02-01",
       extraIds: [],
+      discounts: [],
       wonOpportunityIds: [],
     })
     nothingBilled()
@@ -127,5 +135,121 @@ describe("createMembershipAction", () => {
     expect(state).toMatchObject({ success: false, problemType: "plan_archived" })
     expect(state.made).toBeUndefined()
     nothingBilled()
+  })
+})
+
+describe("discounts", () => {
+  const discounts = [{ discountId: "d-1", lastDay: "2027-09-30" }, { discountId: "d-2" }]
+  const refused = (type: string, detail: string, status = 422) => new HttpError("x", status, { type, detail })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.mocked(createMembership).mockResolvedValue({ id: "ms-1" } as never)
+  })
+
+  it("are sent as a list with a sale, and never one alone", async () => {
+    await createMembershipAction({}, form({ ...PERSON, discounts: JSON.stringify(discounts) }))
+    const sent = vi.mocked(createMembership).mock.calls[0][0]
+    expect(sent.discounts).toEqual(discounts)
+    expect(sent).not.toHaveProperty("discountId")
+  })
+
+  it("sell nothing when the list cannot be read", async () => {
+    expect(await createMembershipAction({}, form({ ...PERSON, discounts: "[{" }))).toMatchObject({
+      success: false,
+      error: "The discounts could not be read. Close the form and open it again.",
+    })
+    expect(createMembership).not.toHaveBeenCalled()
+  })
+
+  it("are refused in plain words by a sale, its price and a change of plan", async () => {
+    const twice = refused("discount_already_given", 'Discount "STUDENT" is on this membership already')
+    vi.mocked(createMembership).mockRejectedValue(twice)
+    vi.mocked(quoteMembership).mockRejectedValue(twice)
+    vi.mocked(changeMembershipPlan).mockRejectedValue(twice)
+    const error = "STUDENT is on this membership already."
+    expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
+  })
+
+  it.each([
+    ["discount_not_found", 'Discount with id "0b1c" not found', "A chosen discount no longer exists. Close the form and open it again."],
+    ["membership_discount_not_found", 'Discount "0b1c" not found on membership "ms-1"', "A discount is no longer on this membership. Reload the page."],
+  ])("are never named by an id after %s in a sale or a change of plan", async (type, detail, error) => {
+    const gone = refused(type, detail, 404)
+    vi.mocked(createMembership).mockRejectedValue(gone)
+    vi.mocked(quoteMembership).mockRejectedValue(gone)
+    vi.mocked(changeMembershipPlan).mockRejectedValue(gone)
+    expect(await createMembershipAction({}, form(PERSON))).toMatchObject({ error })
+    expect(await quoteMembershipAction({ planId: "p-1" })).toEqual({ error })
+    expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ error })
+  })
+
+  it.each([new Error("timeout"), new HttpError("x", 502, { type: "x", detail: "x" })])("may be given by a change of plan or price without a clear answer: %s", async (failure) => {
+    vi.mocked(changeMembershipPlan).mockRejectedValue(failure)
+    vi.mocked(changeMembershipPrice).mockRejectedValue(failure)
+    const error = "No clear answer came back, so the change may or may not be saved. Reload the page before you try again."
+    expect(await changePlanAction("ms-1", { planId: "p-1", startsFrom: "now" })).toMatchObject({ success: false, error })
+    expect(await changePriceAction("ms-1", { priceHt: 10, startsFrom: "now" })).toMatchObject({ success: false, error })
+  })
+
+  it("stay as they are when the membership is edited", async () => {
+    await updateMembershipAction({}, form({ id: "ms-1", discountId: "d-1", name: "Desk" }))
+    expect(vi.mocked(updateMembership).mock.calls[0][1]).not.toHaveProperty("discountId")
+  })
+
+  it("are added to a membership, which its page then shows", async () => {
+    expect(await addDiscountAction("ms-1", { discountId: "d-1", note: "Card seen" })).toEqual({ success: true })
+    expect(addMembershipDiscount).toHaveBeenCalledExactlyOnceWith("ms-1", { discountId: "d-1", note: "Card seen" })
+    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships/[id]", "page")
+  })
+
+  it("show the next bill before they are added, and save nothing", async () => {
+    const preview = { nextBill: null, usualNetHt: 370 }
+    vi.mocked(previewMembershipDiscount).mockResolvedValue(preview as never)
+    expect(await previewDiscountAction("ms-1", { discountId: "d-1" })).toEqual({ success: true, preview })
+    expect(addMembershipDiscount).not.toHaveBeenCalled()
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["discount_not_eligible", 422, 'Discount "STUDENT" cannot be applied to this membership', "STUDENT cannot be used for this membership. Choose another one."],
+    ["discount_not_eligible", 422, 'Discount "STUDENT" is not for "Full time", the plan this membership moves to', "This membership moves to Full time, and STUDENT is not for that plan. Choose another one, or drop the planned change first."],
+    ["discount_not_eligible", 422, 'Discount "STUDENT" would change nothing: this plan is sold once and its only bill is made', "This plan is sold once and its only bill is made, so STUDENT would take nothing off."],
+    ["discount_not_eligible", 422, 'The last day of discount "STUDENT" is over', "The last day of STUDENT is over. Choose a later one."],
+    ["discounts_not_combinable", 422, 'Discount "SUMMER" cannot be combined with "STUDENT"', "SUMMER cannot be combined with STUDENT."],
+    ["discount_already_given", 422, 'Discount "STUDENT" is on this membership already', "STUDENT is on this membership already."],
+    ["discount_not_found", 404, 'Discount with id "0b1c" not found', "A chosen discount no longer exists. Close the form and open it again."],
+    ["membership_ended", 409, "x", "This membership is cancelled or has ended, so its discounts can no longer change."],
+    ["membership_not_found", 404, "x", "This membership no longer exists."],
+  ])("are refused with %s in plain words, before and at the save", async (type, status, detail, error) => {
+    vi.mocked(addMembershipDiscount).mockRejectedValue(refused(type, detail, status))
+    vi.mocked(previewMembershipDiscount).mockRejectedValue(refused(type, detail, status))
+    expect(await addDiscountAction("ms-1", { discountId: "d-1" })).toMatchObject({ success: false, error })
+    expect(await previewDiscountAction("ms-1", { discountId: "d-1" })).toMatchObject({ success: false, error })
+  })
+
+  it("may be added although no answer came back, as a free week can be given twice", async () => {
+    vi.mocked(addMembershipDiscount).mockRejectedValue(new Error("timeout"))
+    expect(await addDiscountAction("ms-1", { discountId: "d-1" })).toMatchObject({
+      success: false,
+      error: "No clear answer came back, so the discount may or may not be added. Reload the page before you try again.",
+    })
+  })
+
+  it("are taken off by the membership’s own row", async () => {
+    expect(await removeDiscountAction({}, form({ id: "ms-1", rowId: "row-1" }))).toEqual({ success: true })
+    expect(removeMembershipDiscount).toHaveBeenCalledExactlyOnceWith("ms-1", "row-1")
+    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships/[id]", "page")
+  })
+
+  it.each([
+    ["membership_sold_once", 409, "This plan is sold once and its only bill has this discount, so it stays."],
+    ["membership_discount_not_found", 404, "A discount is no longer on this membership. Reload the page."],
+    ["membership_ended", 409, "This membership is cancelled or has ended, so its discounts can no longer change."],
+  ])("stay on after %s, and staff read why", async (type, status, error) => {
+    vi.mocked(removeMembershipDiscount).mockRejectedValue(refused(type, "x", status))
+    expect(await removeDiscountAction({}, form({ id: "ms-1", rowId: "row-1" }))).toMatchObject({ success: false, error })
   })
 })

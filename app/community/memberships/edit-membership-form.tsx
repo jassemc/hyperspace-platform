@@ -1,8 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { formatDiscountValue } from "@/app/billing/discounts/discount-meta"
-import { DayField, Field, SelectField, TextArea, TextField } from "@/components/form/fields"
+import { DayField, Field, TextArea, TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -12,13 +11,10 @@ import { updateMembershipAction } from "./actions"
 import { runs } from "./membership-dates"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
 import { planChangeBlocker } from "./plan-change"
-import { usePlanDiscounts } from "./use-plan-discounts"
 
-/** The API lets only the name, discount, last day and notes change. */
+/** The API lets only the name, last day and notes change. */
 export function EditMembershipForm({ membership, onClose }: Readonly<{ membership: MembershipDto; onClose: () => void }>) {
-  const [discountId, setDiscountId] = useState(membership.discountId ?? "")
   const [endsAt, setEndsAt] = useState(membership.endsAt ?? "")
-  const { forPlan, ownOption, loading, failed } = usePlanDiscounts(membership)
   const { save, pending, error } = useFormSave<ActionState>({
     action: updateMembershipAction,
     done: "Membership saved",
@@ -29,9 +25,6 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
   const customer = [membership.member?.fullName, membership.company?.name].filter(Boolean).join(", ")
   const cancelled = Boolean(membership.cancelledAt)
 
-  const fitting = forPlan(membership.planId)
-  const discountCode = fitting.find(({ id }) => id === discountId)?.code ?? (ownOption?.id === discountId ? ownOption.label : undefined)
-
   const tabs: FormTab[] = [
     {
       value: "details",
@@ -39,31 +32,16 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
       content: (
         <>
           <TextField name="name" label="Name" defaultValue={membership.name} required data-autofocus />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <DayField
-              label="Last day"
-              hint={cancelled ? "It is cancelled, so it must have one." : "It ends that evening, without a notice period. Empty means it goes on."}
-              name="endsAt"
-              value={endsAt}
-              onChange={setEndsAt}
-              min={membership.startsAt}
-              placeholder="Goes on"
-              clearable={!cancelled}
-            />
-            <SelectField
-              name="discountId"
-              label="Discount"
-              value={discountId}
-              onChange={(event) => setDiscountId(event.target.value)}
-              hint={failed ? "The discounts could not be loaded. The one it has now is kept." : "Counts from the next charge on."}
-            >
-              <option value="">No discount</option>
-              {ownOption && <option value={ownOption.id}>{ownOption.label}</option>}
-              {fitting.map((discount) => (
-                <option key={discount.id} value={discount.id}>{`${discount.code}, ${formatDiscountValue(discount)}`}</option>
-              ))}
-            </SelectField>
-          </div>
+          <DayField
+            label="Last day"
+            hint={cancelled ? "It is cancelled, so it must have one." : "It ends that evening, without a notice period. Empty means it goes on."}
+            name="endsAt"
+            value={endsAt}
+            onChange={setEndsAt}
+            min={membership.startsAt}
+            placeholder="Goes on"
+            clearable={!cancelled}
+          />
         </>
       ),
     },
@@ -92,14 +70,12 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
               { label: "Customer", value: customer },
               { label: "Plan", value: membership.plan.name },
               { label: "Runs", value: runs(membership.startsAt, endsAt) },
-              { label: "Discount", value: discountId && (discountCode ?? "The one it has now"), empty: "None" },
             ]}
           />
           <SaveBlock
             label="Save changes"
             pending={pending}
-            // Until the discounts are here, its own may have no option to stand for it.
-            missing={loading ? "Loading its discount…" : cancelled && !endsAt ? "A cancelled membership must keep a last day." : null}
+            missing={cancelled && !endsAt ? "A cancelled membership must keep a last day." : null}
             error={error}
           />
         </>

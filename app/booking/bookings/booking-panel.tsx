@@ -15,6 +15,7 @@ import { roomUrl } from "@/lib/navigation-config"
 import { getBookingPanelAction, type BookingPanelData } from "./actions"
 import { BookingActions } from "./booking-actions"
 import { bookedExtras, bookingPrice } from "./booking-price"
+import { askedCode } from "./booking-value"
 import { creditsLeft } from "./credit-question"
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS, BOOKING_STATUS_TONES } from "./booking-status"
 import { bookingDuration, bookingWhen } from "./booking-when"
@@ -25,12 +26,6 @@ export const customerOf = (booking: BookingDto) =>
 
 const customerPage = ({ member, company }: BookingDto) =>
   member ? `/community/members/${member.id}` : company ? `/community/companies/${company.id}` : undefined
-
-/** Whether the code the customer typed is used; nothing when the price already names it. */
-function askedCode({ requestedDiscountCode: code, discount, isFree, status }: BookingDto) {
-  if (!code || isFree || discount?.code === code) return null
-  return { code, state: status === "pending" ? "Not decided yet" : "Not used" }
-}
 
 /** The room's whole day, so an answer never needs the calendar. */
 function RoomDay({ booking, day }: Readonly<{ booking: BookingDto; day: Board }>) {

@@ -1,5 +1,5 @@
 import type { DocumentQuoteDto, MembershipQuoteDto } from "@/lib/service/HsService"
-import { formatSum, formatTtc } from "@/lib/format"
+import { formatHt, formatSum, formatTtc } from "@/lib/format"
 import type { DeskMethod, SaleDocument } from "@/components/form/document"
 
 interface PriceLine {
@@ -8,9 +8,11 @@ interface PriceLine {
 }
 
 export interface MembershipPrice {
-  /** What is paid every time, before VAT, then the VAT. */
+  /** What the first cycle costs, before VAT, then the VAT. */
   lines: PriceLine[]
   total: string
+  /** What is paid once the discounts that end are over, before VAT; null when that is the same. */
+  usual: PriceLine | null
   /** Paid one time only, with VAT. */
   once: PriceLine[]
   /** All that is charged when the membership is created. */
@@ -31,7 +33,9 @@ export const agreedAmount = (typed: string) => (typed.trim() === "" || !Number.i
 export function quotePrice(quote: MembershipQuoteDto, extraNames: string[]): MembershipPrice {
   const fees = quote.lines.filter(({ kind }) => kind === "plan_fee")
   const lines = fees.map(({ amountHt }, index) => ({ label: index === 0 ? "Plan" : (extraNames[index - 1] ?? "Extra"), amount: formatSum(amountHt) }))
-  if (quote.discount) lines.push({ label: `Discount ${quote.discount.code}`, amount: formatSum(quote.cycleDiscountHt) })
+  for (const { kind, discountCode, amountHt } of quote.lines) {
+    if (kind === "discount") lines.push({ label: `Discount ${discountCode}`, amount: formatSum(amountHt) })
+  }
   if (quote.cycleVat !== 0) lines.push({ label: "VAT", amount: formatSum(quote.cycleVat) })
 
   const once: PriceLine[] = []
@@ -41,6 +45,7 @@ export function quotePrice(quote: MembershipQuoteDto, extraNames: string[]): Mem
   return {
     lines,
     total: formatSum(quote.cycleTtc),
+    usual: quote.usualNetHt === quote.cycleNetHt ? null : { label: "Then every time", amount: formatHt(quote.usualNetHt) },
     once,
     first: formatSum(quote.dueAtCreationTtc),
     firstTotal: quote.dueAtCreationTtc,
