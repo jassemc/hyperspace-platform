@@ -36,7 +36,7 @@ export function RoomHolders({
             <AssignmentDates assignment={assignment} today={today} />
             {assignment.notes && <p className="text-muted-foreground">{assignment.notes}</p>}
           </div>
-          <AssignmentActionButtons assignment={assignment} resourceName={room.name} today={today} />
+          <AssignmentActionButtons assignment={assignment} membershipId={membership.id} resourceName={room.name} today={today} />
         </li>
         )
       })}

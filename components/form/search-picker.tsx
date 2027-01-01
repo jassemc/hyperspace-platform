@@ -10,6 +10,9 @@ export interface PickerOption {
   id: string
   title: string
   detail: string
+  /** In sight, but not possible now; `note` says why. */
+  disabled?: boolean
+  note?: string
 }
 
 /**
@@ -67,6 +70,7 @@ export function SearchPicker({
   }, [current])
 
   const choose = (option: PickerOption) => {
+    if (option.disabled) return
     moveFocus.current = true
     setActive(0)
     onChoose(option)
@@ -155,15 +159,18 @@ export function SearchPicker({
             id={`${id}-${index}`}
             role="option"
             aria-selected={index === current}
+            aria-disabled={option.disabled}
             onClick={() => choose(option)}
             onMouseMove={() => index !== current && setActive(index)}
             className={cn(
               "flex min-h-11 cursor-pointer flex-wrap items-baseline content-center gap-x-2.5 border-b px-3.5 py-1.5 last:border-b-0",
-              index === current && "bg-accent"
+              index === current && "bg-accent",
+              option.disabled && "cursor-not-allowed text-muted-foreground"
             )}
           >
             <span className="font-semibold">{option.title}</span>
             {option.detail && <span className="text-sm text-muted-foreground">{option.detail}</span>}
+            {option.note && <span className="w-full text-sm">{option.note}</span>}
           </li>
         ))}
       </ul>
