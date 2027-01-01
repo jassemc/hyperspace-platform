@@ -1,18 +1,19 @@
 import { statusTabs } from "@/app/space/resources/resource-status"
+import { loadOrNull } from "@/lib/auth/load-or-null"
 import { isAdmin } from "@/lib/auth/role"
 import { loadAll } from "@/lib/load-all"
-import { getListResources, getListResourceTypes } from "@/lib/service"
-import type { ResourceDto, ResourceTypeDto } from "@/lib/service/HsService"
+import { getListResourceTypes, getResourceCounts } from "@/lib/service"
+import type { ResourceCountsDto, ResourceTypeDto } from "@/lib/service/HsService"
 import type { TypeRooms } from "./room-type-card"
 import { RoomTypeList } from "./room-type-list"
 
 /** "4 reserved, 6 free soon" for the rooms of each type. */
-function byType(rooms: ResourceDto[]): Record<string, TypeRooms> {
+function byType(counts: ResourceCountsDto): Record<string, TypeRooms> {
   return Object.fromEntries(
-    [...Map.groupBy(rooms, ({ resourceTypeId }) => resourceTypeId)].map(([id, own]) => [
-      id,
+    counts.byType.map((own) => [
+      own.resourceTypeId,
       {
-        total: own.length,
+        total: own.total,
         note: statusTabs(own)
           .filter(({ count }) => count)
           .map(({ label, count }) => `${count} ${label.toLowerCase()}`)
@@ -24,9 +25,9 @@ function byType(rooms: ResourceDto[]): Record<string, TypeRooms> {
 
 export default async function RoomTypesPage() {
   const canManage = await isAdmin()
-  const [types, rooms] = await Promise.all([
+  const [types, counts] = await Promise.all([
     loadAll<ResourceTypeDto>("room types", getListResourceTypes),
-    loadAll<ResourceDto>("rooms", getListResources),
+    loadOrNull("room counts", getResourceCounts({}) as Promise<ResourceCountsDto>),
   ])
-  return <RoomTypeList types={types} rooms={rooms && byType(rooms)} canManage={canManage} />
+  return <RoomTypeList types={types} rooms={counts && byType(counts)} canManage={canManage} />
 }

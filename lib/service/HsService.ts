@@ -1155,6 +1155,54 @@ export interface UpdatePlanDto {
   rateDiscountIds?: Array<string>;
 }
 
+export interface CategoryPlanDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Orbit" */
+  name: string;
+  /**
+   * Not on the website, and only admins see it.
+   * @example false
+   */
+  hidden: boolean;
+}
+
+export interface PlanCategoryListItemDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @example "domiciliation" */
+  slug: string;
+  /** @example "Domiciliation" */
+  name: string;
+  /** @example "Registered business address services." */
+  description?: string | null;
+  /** @example 3 */
+  sortOrder: number;
+  /**
+   * True only for the migration-shipped defaults; never API-writable.
+   * @example true
+   */
+  isDefault: boolean;
+  /** The active plans of the category that the caller may see, oldest first. */
+  plansOnSale: Array<CategoryPlanDto>;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
 export interface CreatePlanCategoryDto {
   /**
    * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
@@ -1652,6 +1700,40 @@ export interface ResourceDto {
    * @example "2025-05-25T10:03:33.169Z"
    */
   updatedAt: string;
+}
+
+export interface ListCountDto {
+  /**
+   * The tab: a status, or a name such as `overdue` that the endpoint documents.
+   * @example "sent"
+   */
+  key: string;
+  /** @example 3 */
+  count: number;
+}
+
+export interface ResourceTypeCountsDto {
+  /**
+   * All rows; not the sum of `counts`, as a row may be under two tabs.
+   * @example 42
+   */
+  total: number;
+  /** Every tab, always, also with 0. */
+  counts: Array<ListCountDto>;
+  /** @format uuid */
+  resourceTypeId: string;
+}
+
+export interface ResourceCountsDto {
+  /**
+   * All rows; not the sum of `counts`, as a row may be under two tabs.
+   * @example 42
+   */
+  total: number;
+  /** Every tab, always, also with 0. */
+  counts: Array<ListCountDto>;
+  /** The same counts for each room type; a type without rooms is left out. */
+  byType: Array<ResourceTypeCountsDto>;
 }
 
 export interface ResourceStatusDto {
@@ -2335,6 +2417,16 @@ export interface ChargeDto {
    * @example "2025-05-25T10:03:33.169Z"
    */
   updatedAt: string;
+}
+
+export interface ListCountsDto {
+  /**
+   * All rows; not the sum of `counts`, as a row may be under two tabs.
+   * @example 42
+   */
+  total: number;
+  /** Every tab, always, also with 0. */
+  counts: Array<ListCountDto>;
 }
 
 export interface ChargeStatsDto {
@@ -7533,6 +7625,25 @@ export interface ListResourcesParams {
   q?: string;
 }
 
+export interface ResourceCountsParams {
+  /** @format uuid */
+  locationId?: string;
+  /** @format uuid */
+  resourceTypeId?: string;
+  /**
+   * When true, keep only resources whose type allows booking (`canBook`).
+   * @example true
+   */
+  canBook?: boolean;
+  /**
+   * When true, keep only resources whose type can be given to a membership (`canAssign`).
+   * @example true
+   */
+  canAssign?: boolean;
+  /** The search term to filter results. */
+  q?: string;
+}
+
 export interface ListResourceRatesParams {
   /**
    * The number of items to skip before starting to collect the result set, starting from 0.
@@ -7677,6 +7788,26 @@ export interface ListChargesParams {
   q?: string;
 }
 
+export interface ChargeCountsParams {
+  /** @format uuid */
+  memberId?: string;
+  /**
+   * Only the rows a discount code produced or reduced (case-insensitive).
+   * @example "LAUNCH20"
+   */
+  discountCode?: string;
+  /** @format uuid */
+  companyId?: string;
+  /**
+   * Only the charges a membership produced: plan fees, deposits charged and given back, discounts.
+   * @format uuid
+   */
+  membershipId?: string;
+  kind?: ChargeKind;
+  /** The search term to filter results. */
+  q?: string;
+}
+
 export interface ListInvoicesParams {
   /**
    * The number of items to skip before starting to collect the result set, starting from 0.
@@ -7713,6 +7844,29 @@ export interface ListInvoicesParams {
   companyId?: string;
   /** true → only `sent` invoices past their due date, longest overdue first (`sort` is ignored). */
   overdue?: boolean;
+  /** The search term to filter results. */
+  q?: string;
+}
+
+export interface InvoiceCountsParams {
+  /** Only invoices, or only tickets; both when left out. */
+  kind?: InvoiceKind;
+  /**
+   * First day of issue listed, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+   * @format date
+   * @example "2026-12-01"
+   */
+  issuedFrom?: string;
+  /**
+   * Last day of issue listed, included, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+   * @format date
+   * @example "2026-12-31"
+   */
+  issuedTo?: string;
+  /** @format uuid */
+  memberId?: string;
+  /** @format uuid */
+  companyId?: string;
   /** The search term to filter results. */
   q?: string;
 }
@@ -8111,6 +8265,33 @@ export interface ListBookingsParams {
   isFree?: boolean;
   /** The search term to filter results. */
   q?: string;
+}
+
+export interface BookingCountsParams {
+  q?: string;
+  /** @format uuid */
+  resourceId?: string;
+  /** @example "2026-08-01T00:00:00Z" */
+  from?: string;
+  /** @example "2026-08-31T23:59:59Z" */
+  to?: string;
+  /**
+   * When the booking was requested, not when it happens, as in the list.
+   * @example "2026-09-11T17:00:00Z"
+   */
+  createdFrom?: string;
+  /** @example "2026-09-14T09:00:00Z" */
+  createdTo?: string;
+  source?: BookingSource;
+  /** @format uuid */
+  memberId?: string;
+  /** @format uuid */
+  companyId?: string;
+  /**
+   * Query strings arrive as text; "true"/"false" become booleans.
+   * @example true
+   */
+  isFree?: boolean;
 }
 
 export interface GetBookingStatsParams {
@@ -9441,14 +9622,14 @@ export namespace Api {
   }
 
   /**
- * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes.
+ * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes. `plansOnSale` names the active plans of each; only admins see the hidden ones.
  * @tags Plan Categories
  * @name ListPlanCategories
  * @summary List plan categories
  * @request GET:/api/v1/plan-categories
  * @secure
  * @response `200` `{
-    results: Array<PlanCategoryDto>,
+    results: Array<PlanCategoryListItemDto>,
     meta: PageMetaDto,
 
 }` 200
@@ -9482,7 +9663,7 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = {
-      results: Array<PlanCategoryDto>;
+      results: Array<PlanCategoryListItemDto>;
       meta: PageMetaDto;
     };
   }
@@ -9773,6 +9954,46 @@ export namespace Api {
     export type RequestBody = CreateResourceDto;
     export type RequestHeaders = {};
     export type ResponseBody = ResourceDto;
+  }
+
+  /**
+   * @description Takes the filters of the list, except `status`, and shows members the same ones as the list. Keys: every derived status. `byType` has the same counts for each room type.
+   * @tags Resources
+   * @name ResourceCounts
+   * @summary How many resources each tab holds
+   * @request GET:/api/v1/resources/counts
+   * @secure
+   * @response `200` `(ResourceCountsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ResourceCountsDto`
+   */
+  export namespace ResourceCounts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      locationId?: string;
+      /** @format uuid */
+      resourceTypeId?: string;
+      /**
+       * When true, keep only resources whose type allows booking (`canBook`).
+       * @example true
+       */
+      canBook?: boolean;
+      /**
+       * When true, keep only resources whose type can be given to a membership (`canAssign`).
+       * @example true
+       */
+      canAssign?: boolean;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ResourceCountsDto;
   }
 
   /**
@@ -10654,6 +10875,47 @@ export namespace Api {
   }
 
   /**
+   * @description Takes the filters of the list, except `uninvoiced`, which is the one key. No amounts.
+   * @tags Billing
+   * @name ChargeCounts
+   * @summary How many charges each tab holds
+   * @request GET:/api/v1/charges/counts
+   * @secure
+   * @response `200` `(ListCountsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ListCountsDto`
+   */
+  export namespace ChargeCounts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @format uuid */
+      memberId?: string;
+      /**
+       * Only the rows a discount code produced or reduced (case-insensitive).
+       * @example "LAUNCH20"
+       */
+      discountCode?: string;
+      /** @format uuid */
+      companyId?: string;
+      /**
+       * Only the charges a membership produced: plan fees, deposits charged and given back, discounts.
+       * @format uuid
+       */
+      membershipId?: string;
+      kind?: ChargeKind;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ListCountsDto;
+  }
+
+  /**
    * @description Covers the charges `GET /charges?uninvoiced=true` lists.
    * @tags Billing
    * @name ChargeStats
@@ -10821,6 +11083,50 @@ export namespace Api {
     export type RequestBody = CreateInvoiceDto;
     export type RequestHeaders = {};
     export type ResponseBody = InvoiceDto;
+  }
+
+  /**
+   * @description Takes the filters of the list, except `status` and `overdue`, which are the tabs. Keys: every status, and `overdue`, whose invoices are also counted under `sent`. No amounts.
+   * @tags Billing
+   * @name InvoiceCounts
+   * @summary How many invoices each tab holds
+   * @request GET:/api/v1/invoices/counts
+   * @secure
+   * @response `200` `(ListCountsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ListCountsDto`
+   */
+  export namespace InvoiceCounts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Only invoices, or only tickets; both when left out. */
+      kind?: InvoiceKind;
+      /**
+       * First day of issue listed, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+       * @format date
+       * @example "2026-12-01"
+       */
+      issuedFrom?: string;
+      /**
+       * Last day of issue listed, included, `YYYY-MM-DD` in Tunis time; leaves drafts out.
+       * @format date
+       * @example "2026-12-31"
+       */
+      issuedTo?: string;
+      /** @format uuid */
+      memberId?: string;
+      /** @format uuid */
+      companyId?: string;
+      /** The search term to filter results. */
+      q?: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ListCountsDto;
   }
 
   /**
@@ -12906,6 +13212,54 @@ export namespace Api {
     export type RequestBody = CreateBookingDto;
     export type RequestHeaders = {};
     export type ResponseBody = BookingDto;
+  }
+
+  /**
+   * @description Staff/admin only. Takes the filters of the list, except `status`. Keys: every status, and `upcoming`: confirmed and not over yet, also counted under `confirmed`. No amounts; those are in the stats.
+   * @tags Bookings
+   * @name BookingCounts
+   * @summary How many bookings each tab holds
+   * @request GET:/api/v1/bookings/counts
+   * @secure
+   * @response `200` `(ListCountsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ListCountsDto`
+   */
+  export namespace BookingCounts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      q?: string;
+      /** @format uuid */
+      resourceId?: string;
+      /** @example "2026-08-01T00:00:00Z" */
+      from?: string;
+      /** @example "2026-08-31T23:59:59Z" */
+      to?: string;
+      /**
+       * When the booking was requested, not when it happens, as in the list.
+       * @example "2026-09-11T17:00:00Z"
+       */
+      createdFrom?: string;
+      /** @example "2026-09-14T09:00:00Z" */
+      createdTo?: string;
+      source?: BookingSource;
+      /** @format uuid */
+      memberId?: string;
+      /** @format uuid */
+      companyId?: string;
+      /**
+       * Query strings arrive as text; "true"/"false" become booleans.
+       * @example true
+       */
+      isFree?: boolean;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ListCountsDto;
   }
 
   /**
@@ -16143,7 +16497,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes.
+ * @description Sales groupings behind the website service sections (coworking, private offices, domiciliation, …), in display order. Defaults are shipped by migrations (isDefault); staff-created categories extend the vocabulary without code changes. `plansOnSale` names the active plans of each; only admins see the hidden ones.
  *
  * @tags Plan Categories
  * @name ListPlanCategories
@@ -16151,7 +16505,7 @@ export class HsService<SecurityDataType extends unknown> {
  * @request GET:/api/v1/plan-categories
  * @secure
  * @response `200` `{
-    results: Array<PlanCategoryDto>,
+    results: Array<PlanCategoryListItemDto>,
     meta: PageMetaDto,
 
 }` 200
@@ -16165,7 +16519,7 @@ export class HsService<SecurityDataType extends unknown> {
     listPlanCategories: (query: ListPlanCategoriesParams, params: RequestParams = {}) =>
       this.http.request<
         {
-          results: Array<PlanCategoryDto>;
+          results: Array<PlanCategoryListItemDto>;
           meta: PageMetaDto;
         },
         ResponseErrorDto | void
@@ -16440,6 +16794,32 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Takes the filters of the list, except `status`, and shows members the same ones as the list. Keys: every derived status. `byType` has the same counts for each room type.
+     *
+     * @tags Resources
+     * @name ResourceCounts
+     * @summary How many resources each tab holds
+     * @request GET:/api/v1/resources/counts
+     * @secure
+     * @response `200` `(ResourceCountsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ResourceCountsDto`
+     */
+    resourceCounts: (query: ResourceCountsParams, params: RequestParams = {}) =>
+      this.http.request<ResourceCountsDto, ResponseErrorDto | ResourceCountsDto>({
+        path: `/api/v1/resources/counts`,
+        method: "GET",
+        query: query,
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -17263,6 +17643,32 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Takes the filters of the list, except `uninvoiced`, which is the one key. No amounts.
+     *
+     * @tags Billing
+     * @name ChargeCounts
+     * @summary How many charges each tab holds
+     * @request GET:/api/v1/charges/counts
+     * @secure
+     * @response `200` `(ListCountsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ListCountsDto`
+     */
+    chargeCounts: (query: ChargeCountsParams, params: RequestParams = {}) =>
+      this.http.request<ListCountsDto, ResponseErrorDto | ListCountsDto>({
+        path: `/api/v1/charges/counts`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Covers the charges `GET /charges?uninvoiced=true` lists.
      *
      * @tags Billing
@@ -17403,6 +17809,32 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Takes the filters of the list, except `status` and `overdue`, which are the tabs. Keys: every status, and `overdue`, whose invoices are also counted under `sent`. No amounts.
+     *
+     * @tags Billing
+     * @name InvoiceCounts
+     * @summary How many invoices each tab holds
+     * @request GET:/api/v1/invoices/counts
+     * @secure
+     * @response `200` `(ListCountsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ListCountsDto`
+     */
+    invoiceCounts: (query: InvoiceCountsParams, params: RequestParams = {}) =>
+      this.http.request<ListCountsDto, ResponseErrorDto | ListCountsDto>({
+        path: `/api/v1/invoices/counts`,
+        method: "GET",
+        query: query,
+        secure: true,
         format: "json",
         ...params,
       }),
@@ -19257,6 +19689,32 @@ export class HsService<SecurityDataType extends unknown> {
         body: data,
         secure: true,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Takes the filters of the list, except `status`. Keys: every status, and `upcoming`: confirmed and not over yet, also counted under `confirmed`. No amounts; those are in the stats.
+     *
+     * @tags Bookings
+     * @name BookingCounts
+     * @summary How many bookings each tab holds
+     * @request GET:/api/v1/bookings/counts
+     * @secure
+     * @response `200` `(ListCountsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ListCountsDto`
+     */
+    bookingCounts: (query: BookingCountsParams, params: RequestParams = {}) =>
+      this.http.request<ListCountsDto, ResponseErrorDto | ListCountsDto>({
+        path: `/api/v1/bookings/counts`,
+        method: "GET",
+        query: query,
+        secure: true,
         format: "json",
         ...params,
       }),

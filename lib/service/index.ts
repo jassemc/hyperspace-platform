@@ -18,12 +18,14 @@ import type {
   AnalyticsRoomTypesParams,
   AnalyticsRunningCostsParams,
   AnalyticsTrialDaysParams,
+  BookingCountsParams,
   BookingQuoteRequestDto,
   BringBackBookingDto,
   CancelBookingDto,
   ChangePlanDto,
   ChangePriceDto,
   ChangeVisitPersonDto,
+  ChargeCountsParams,
   CheckOutDto,
   CompanyStatsParams,
   ConfirmBookingDto,
@@ -73,6 +75,7 @@ import type {
   GetVisitHistoryParams,
   GivenDiscountDto,
   GrantCreditDto,
+  InvoiceCountsParams,
   InvoiceToTicketDto,
   ListAmenitiesParams,
   ListAssignmentsParams,
@@ -113,6 +116,7 @@ import type {
   QuoteMembershipDto,
   RefundTicketDto,
   RelocateAssignmentDto,
+  ResourceCountsParams,
   ResumeMembershipDto,
   ReturnDepositDto,
   SetArrivalDto,
@@ -285,6 +289,10 @@ export async function createResource(data: CreateResourceDto, params?: RequestPa
   return hsService.api.createResource(data, params);
 }
 
+export async function getResourceCounts(query: ResourceCountsParams, params?: RequestParams) {
+  return hsService.api.resourceCounts(query, params);
+}
+
 export async function getResource(id: string, params?: RequestParams) {
   return hsService.api.getResource(id, params);
 }
@@ -397,6 +405,10 @@ export async function createCharge(data: CreateChargeDto, params?: RequestParams
   return hsService.api.createCharge(data, params);
 }
 
+export async function getChargeCounts(query: ChargeCountsParams, params?: RequestParams) {
+  return hsService.api.chargeCounts(query, params);
+}
+
 export async function getChargeStats(params?: RequestParams) {
   return hsService.api.chargeStats(params);
 }
@@ -415,6 +427,10 @@ export async function getListInvoices(query: ListInvoicesParams, params?: Reques
 
 export async function createInvoice(data: CreateInvoiceDto, params?: RequestParams) {
   return hsService.api.createInvoice(data, params);
+}
+
+export async function getInvoiceCounts(query: InvoiceCountsParams, params?: RequestParams) {
+  return hsService.api.invoiceCounts(query, params);
 }
 
 export async function getInvoiceStats(params?: RequestParams) {
@@ -679,6 +695,10 @@ export async function getListBookings(query: ListBookingsParams, params?: Reques
 
 export async function createBooking(data: CreateBookingDto, params?: RequestParams) {
   return hsService.api.createBooking(data, params);
+}
+
+export async function getBookingCounts(query: BookingCountsParams, params?: RequestParams) {
+  return hsService.api.bookingCounts(query, params);
 }
 
 export async function getBookingStats(query: GetBookingStatsParams, params?: RequestParams) {
