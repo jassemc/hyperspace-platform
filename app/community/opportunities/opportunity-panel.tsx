@@ -53,6 +53,7 @@ export function OpportunityPanel({
   opportunity,
   onEdit,
   onConvert,
+  onLose,
   checking,
   ...place
 }: Readonly<
@@ -60,6 +61,7 @@ export function OpportunityPanel({
     opportunity: OpportunityDto
     onEdit: (opportunity: OpportunityDto) => void
     onConvert: (opportunity: OpportunityDto) => void
+    onLose: (opportunity: OpportunityDto, focusBack: () => void) => void
   }
 >) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -94,6 +96,7 @@ export function OpportunityPanel({
           opportunity={opportunity}
           onEdit={onEdit}
           onConvert={onConvert}
+          onLose={onLose}
           onPanel
           disabled={checking}
           onDone={() => heading.current?.focus()}
@@ -158,6 +161,7 @@ export function OpportunityPanel({
           </PanelNote>
         </PanelRow>
         {closedAt && <PanelRow label="Closed">{formatDate(closedAt)}</PanelRow>}
+        {opportunity.lostReason && <PanelText label="Why lost">{opportunity.lostReason}</PanelText>}
         {planId && <PlanBenefits key={planId} planId={planId} />}
         {notes && <PanelText label="Notes">{notes}</PanelText>}
       </dl>

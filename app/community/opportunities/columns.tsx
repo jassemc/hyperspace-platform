@@ -16,6 +16,7 @@ interface ColumnsProps {
   onOpen: (opportunity: OpportunityDto) => void
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
+  onLose: (opportunity: OpportunityDto, focusBack: () => void) => void
 }
 
 export const createColumns = ({
@@ -23,6 +24,7 @@ export const createColumns = ({
   onOpen,
   onEdit,
   onConvert,
+  onLose,
 }: ColumnsProps): ColumnDef<OpportunityDto>[] => [
   {
     id: "member",
@@ -82,6 +84,6 @@ export const createColumns = ({
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
-    cell: ({ row }) => <OpportunityRowActions opportunity={row.original} onEdit={onEdit} onConvert={onConvert} />,
+    cell: ({ row }) => <OpportunityRowActions opportunity={row.original} onEdit={onEdit} onConvert={onConvert} onLose={onLose} />,
   },
 ]

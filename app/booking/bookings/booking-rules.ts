@@ -24,6 +24,10 @@ export function cancelWords(status: BookingDto["status"]) {
     : { title: "Cancel this booking?", button: "Cancel booking", busy: "Cancelling…", done: "cancelled", failed: "Failed to cancel" }
 }
 
+/** Whether declining it asks about its opportunity: only a website request brings one that is still open. */
+export const asksAboutLead = ({ status, source }: Pick<BookingDto, "status" | "source">) =>
+  status === "pending" && source === "public"
+
 /** The message after an answer. "This booking" reads well in a question, not here. */
 export const doneText = (title: string | null | undefined, done: string) => `${title || "Booking"} ${done}`
 

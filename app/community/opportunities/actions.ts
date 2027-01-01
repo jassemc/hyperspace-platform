@@ -70,6 +70,7 @@ function opportunityFields(formData: FormData) {
     expectedValue: clearable(formData, "expectedValue", num(formData, "expectedValue")),
     source: clearable(formData, "source", text(formData, "source")),
     notes: clearable(formData, "notes", text(formData, "notes")),
+    lostReason: clearable(formData, "lostReason", text(formData, "lostReason")),
     requestedPlanId: clearable(
       formData,
       "requestedPlanId",
@@ -130,6 +131,7 @@ export async function createOpportunityAction(
       expectedValue: fields.expectedValue ?? undefined,
       source: fields.source ?? undefined,
       notes: fields.notes ?? undefined,
+      lostReason: fields.lostReason ?? undefined,
       requestedPlanId: fields.requestedPlanId ?? undefined,
       requestedResourceId: fields.requestedResourceId ?? undefined,
       requestedPlanPriceHt: fields.requestedPlanPriceHt ?? undefined,
@@ -160,6 +162,8 @@ export async function updateOpportunityAction(
     if (!id) return { success: false, error: "The opportunity is missing. Reload the page." }
 
     const data: UpdateOpportunityDto = opportunityFields(formData)
+    // Someone may have closed it since the form was opened.
+    if (data.stage === text(formData, "previousStage")) delete data.stage
 
     await updateOpportunity(id, data)
     revalidate()

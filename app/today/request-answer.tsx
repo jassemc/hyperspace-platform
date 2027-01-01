@@ -46,8 +46,8 @@ export function RequestQuestion({
         booking={booking}
         label={`${requestCustomer(booking)}'s booking of ${booking.resource.name}`}
         pending={pending === "cancel"}
-        onConfirm={async (reason) => {
-          if (await cancel(reason)) onDone()
+        onConfirm={async (reason, closeLead) => {
+          if (await cancel(reason, closeLead)) onDone()
         }}
       />
     </>

@@ -37,6 +37,7 @@ import type {
   UpdateBookingDto,
 } from "@/lib/service/HsService"
 import { postedPerson } from "@/components/form/new-person"
+import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
 import { rangeFor } from "@/components/booking/calendar/types"
@@ -377,7 +378,12 @@ export async function cancelBookingAction(
     const id = text(formData, "id")
     if (!id) return { success: false, error: "Booking ID is required" }
 
-    await cancelBooking(id, { reason: text(formData, "reason") })
+    const reason = text(formData, "reason")
+    const closeLead = formData.get("closeLead") === "yes"
+    const gap = closeLead ? lostReasonGap(reason ?? "") : null
+    if (gap) return { success: false, error: gap }
+
+    await cancelBooking(id, { reason, ...(closeLead && { closeLead }) })
     revalidate()
     return { success: true }
   } catch (error) {

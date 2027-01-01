@@ -13,6 +13,7 @@ import { openOpportunityAction } from "./actions"
 import { AddOpportunityForm } from "./add-opportunity-form"
 import { createColumns } from "./columns"
 import { ConvertLeadForm } from "./convert-lead-form"
+import { LoseOpportunityDialog } from "./lose-opportunity-dialog"
 import { OpportunityPanel } from "./opportunity-panel"
 import {
   OPPORTUNITY_INTEREST_LABELS,
@@ -83,6 +84,8 @@ export function OpportunityTable({
   ]
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityDto | null>(null)
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
+  const [losing, setLosing] = useState<{ opportunity: OpportunityDto; focusBack: () => void } | null>(null)
+  const askWhyLost = (opportunity: OpportunityDto, focusBack: () => void) => setLosing({ opportunity, focusBack })
   const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
   const beside = useBeside({
     selected,
@@ -93,6 +96,7 @@ export function OpportunityTable({
         opportunity={opportunity}
         onEdit={setEditingOpportunity}
         onConvert={setConvertingOpportunity}
+        onLose={askWhyLost}
         {...place}
       />
     ),
@@ -103,6 +107,7 @@ export function OpportunityTable({
     onOpen: openDetails,
     onEdit: setEditingOpportunity,
     onConvert: setConvertingOpportunity,
+    onLose: askWhyLost,
   })
 
   return (
@@ -140,6 +145,7 @@ export function OpportunityTable({
           editingOpportunity={editingOpportunity}
         />
       )}
+      {losing && <LoseOpportunityDialog key={losing.opportunity.id} {...losing} onClose={() => setLosing(null)} />}
       {convertingOpportunity && (
         <ConvertLeadForm
           key={convertingOpportunity.id}

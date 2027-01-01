@@ -1,5 +1,6 @@
 "use client"
 
+import { useRef } from "react"
 import { panelIconButton } from "@/components/beside/panel"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,8 @@ interface OpportunityRowActionsProps {
   opportunity: OpportunityDto
   onEdit: (opportunity: OpportunityDto) => void
   onConvert: (opportunity: OpportunityDto) => void
+  /** Lost asks why first; the second part puts the keyboard back afterwards. */
+  onLose: (opportunity: OpportunityDto, focusBack: () => void) => void
   /** Drawn on the blue head of the panel instead of in a row. */
   onPanel?: boolean
   /** It is being read again, so what can be done may change. */
@@ -35,12 +38,14 @@ export function OpportunityRowActions({
   opportunity,
   onEdit,
   onConvert,
+  onLose,
   onPanel = false,
   disabled = false,
   onDone,
 }: Readonly<OpportunityRowActionsProps>) {
   const { id, member, stage } = opportunity
   const { pending, moveTo } = useOpportunityStage({ id, name: member?.fullName || "Unnamed customer" })
+  const trigger = useRef<HTMLButtonElement>(null)
   const busy = disabled || pending
   const Icon = pending ? Loader2 : MoreHorizontal
   const label = <span className="sr-only">Open actions for {member?.fullName || "this opportunity"}</span>
@@ -51,13 +56,13 @@ export function OpportunityRowActions({
     // dialog closes.
     <DropdownMenu modal={false}>
       {onPanel ? (
-        <DropdownMenuTrigger disabled={busy} className={panelIconButton}>
+        <DropdownMenuTrigger ref={trigger} disabled={busy} className={panelIconButton}>
           <Icon className={pending ? "size-5 animate-spin" : "size-5"} />
           {label}
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-11" disabled={busy}>
+          <Button ref={trigger} variant="ghost" size="icon" className="size-11" disabled={busy}>
             <Icon className={pending ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
             {label}
           </Button>
@@ -84,7 +89,8 @@ export function OpportunityRowActions({
               <DropdownMenuItem
                 key={value}
                 onSelect={async () => {
-                  if (await moveTo(value)) onDone?.()
+                  if (value === "lost") onLose(opportunity, () => trigger.current?.focus())
+                  else if (await moveTo(value)) onDone?.()
                 }}
               >
                 <ArrowRight />
