@@ -15,6 +15,10 @@ export type AppUser = {
  * role-less session is turned into a destination rather than an empty
  * screen (#75 / S-11). `reason` reaches the login page so it can explain
  * itself instead of looking like an unprompted logout.
+ *
+ * Only the signed token is read: asking Supabase here held back every
+ * page of another section, skeleton included. A deleted or banned user is
+ * refused by the API, which does ask, and sent away by the page's loads.
  */
 export async function getAuthenticatedUser(): Promise<AppUser> {
   const supabase = await createClient();
@@ -24,19 +28,6 @@ export async function getAuthenticatedUser(): Promise<AppUser> {
     redirect("/auth/login?reason=expired");
   }
 
-  const { data: userData } = await supabase.auth.getUser();
-  const supabaseUser = userData?.user;
-
-  if (!supabaseUser) {
-    redirect("/auth/login?reason=expired");
-  }
-
-  return {
-    name:
-      supabaseUser.user_metadata?.full_name ||
-      supabaseUser.email?.split("@")[0] ||
-      "User",
-    email: supabaseUser.email || "",
-    id: supabaseUser.id,
-  };
+  const { sub, email = "", user_metadata } = data.claims;
+  return { id: sub, email, name: user_metadata?.full_name || email.split("@")[0] || "User" };
 }

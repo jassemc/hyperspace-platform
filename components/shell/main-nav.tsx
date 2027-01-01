@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, use, useEffect, useId, useState, type ReactNode } from "react"
+import { createContext, Suspense, use, useEffect, useId, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown } from "lucide-react"
@@ -11,6 +11,7 @@ import type { AppUser } from "@/lib/auth/user"
 import { activeUrl, isOpen, isWithin, navigation, phoneTabs, roomTypeUrl, ROOMS_URL, type NavGroup, type NavItem } from "@/lib/navigation-config"
 import type { RoomType } from "@/lib/room-types"
 import { cn } from "@/lib/utils"
+import { Going, useMarked } from "./going"
 import { QuickActions } from "./quick-actions"
 import { useChosenSections } from "./use-chosen-sections"
 
@@ -25,6 +26,8 @@ interface MainNavProps {
 
 const row =
   "flex min-h-9.5 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-foreground"
+
+const Marked = createContext<ReturnType<typeof useMarked>>({ marked: undefined, onGoing: () => {} })
 
 // Links here do not prefetch: that renders the other section's whole shell, badge
 // counts included, and the API allows about 100 requests a minute for everyone.
@@ -45,14 +48,15 @@ function AdminOnly({ admin, children }: Readonly<{ admin: Promise<boolean>; chil
 }
 
 function NavLink({ item, active, badge, className }: Readonly<{ item: NavItem; active?: string; badge?: ReactNode; className?: string }>) {
-  const here = item.url === active
+  const { marked, onGoing } = use(Marked)
   return (
     <Link
       href={item.url}
       prefetch={false}
-      aria-current={here ? "page" : undefined}
-      className={cn(row, className, here && "bg-accent font-extrabold")}
+      aria-current={item.url === active ? "page" : undefined}
+      className={cn(row, className, item.url === marked && "bg-accent font-extrabold")}
     >
+      <Going url={item.url} onGoing={onGoing} />
       {item.title}
       {badge}
     </Link>
@@ -132,14 +136,17 @@ function useActiveUrl() {
 
 export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProps>) {
   const active = useActiveUrl()
+  const entries = useMarked(active)
 
   return (
     <div className="flex min-h-full flex-col gap-5 px-3 py-5.5">
       <HomeLink />
       <nav aria-label="Main" className="flex flex-col gap-3">
-        {navigation.map((group) => (
-          <Group key={group.items[0].url} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
-        ))}
+        <Marked value={entries}>
+          {navigation.map((group) => (
+            <Group key={group.items[0].url} group={group} active={active} admin={admin} roomTypes={roomTypes} badges={badges} />
+          ))}
+        </Marked>
       </nav>
       <div className="mt-auto border-t pt-3">
         <div className="px-2.5 text-sm font-bold wrap-anywhere">{user.name}</div>
@@ -156,6 +163,7 @@ export function MainNav({ user, admin, roomTypes, badges }: Readonly<MainNavProp
 export function PhoneNav(props: Readonly<MainNavProps>) {
   const pathname = usePathname()
   const active = useActiveUrl()
+  const { marked, onGoing } = useMarked(active)
   const [open, setOpen] = useState(false)
 
   // From one room type to another only the entry changes, not the path.
@@ -174,8 +182,9 @@ export function PhoneNav(props: Readonly<MainNavProps>) {
             href={item.url}
             prefetch={false}
             aria-current={item.url === active ? "page" : undefined}
-            className={cn(tab, item.url === active ? "font-extrabold" : "font-medium")}
+            className={cn(tab, item.url === marked ? "font-extrabold" : "font-medium")}
           >
+            <Going url={item.url} onGoing={onGoing} />
             {item.title}
             {props.badges[item.url]}
           </Link>
