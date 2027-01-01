@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { basisOf, changedTimes, VISIT_PROBLEMS } from "./visit-problems"
+import { basisOf, changedTimes, CHANGE_PERSON_PROBLEMS, CHECKIN_PROBLEMS, VISIT_PROBLEMS } from "./visit-problems"
 
 describe("what a refused correction means", () => {
   it("has a sentence for each refusal", () => {
@@ -7,6 +7,15 @@ describe("what a refused correction means", () => {
     for (const type of ["checkin_in_future", "checkin_not_found", "already_checked_out", "checkin_still_open", "checkout_before_checkin", "checkout_in_future"]) {
       expect(VISIT_PROBLEMS[type]).toMatch(/\.$/)
     }
+  })
+})
+
+describe("what a refused change of person means", () => {
+  it("points at a credit the old visit may hold, for two people of one company", () => {
+    expect(CHANGE_PERSON_PROBLEMS.no_entitlement_or_credits).toBe(
+      "No plan and no half-day credit covers this visit. If both share a company’s credits, delete this visit first, which gives its credit back, then check the other person in. Or choose Visitor or Trial day.",
+    )
+    expect(CHANGE_PERSON_PROBLEMS.already_checked_in).toBe(CHECKIN_PROBLEMS.already_checked_in)
   })
 })
 

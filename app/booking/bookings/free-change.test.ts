@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getUpdateBookingCreditChoice, updateBooking } from "@/lib/service"
 import { checkFreeChangeAction, updateBookingAction } from "./actions"
-import { freeChangeNote, freeChangeSummary } from "./free-change"
+import { freeChangeNote, freeChangeSummary, withoutCreditsLabel } from "./free-change"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ getUpdateBookingCreditChoice: vi.fn(), updateBooking: vi.fn() }))
@@ -15,6 +15,14 @@ describe("freeChangeNote", () => {
     expect(freeChangeNote(true, false, false)).toBe("It is charged at the price shown, like a new booking.")
     expect(freeChangeNote(true, true, true)).toBeNull()
     expect(freeChangeNote(false, false, true)).toBeNull()
+  })
+})
+
+describe("withoutCreditsLabel", () => {
+  it("keeps a price only when there is one to keep", () => {
+    expect(withoutCreditsLabel({ editing: true, freeChanged: false })).toBe("Keep the price")
+    expect(withoutCreditsLabel({ editing: true, freeChanged: true })).toBe("Pay without credits")
+    expect(withoutCreditsLabel({ editing: false, freeChanged: false })).toBe("Pay without credits")
   })
 })
 

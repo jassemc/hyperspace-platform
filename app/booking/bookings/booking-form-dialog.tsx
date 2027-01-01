@@ -13,7 +13,7 @@ import { BookingExtras } from "./booking-extras"
 import { seedCustomer, seedSlot, type BookingPrefill } from "./booking-form-seed"
 import { BookingMoreFields } from "./booking-more-fields"
 import { FreeBooking, type FreeReasonChoice } from "./free-booking"
-import { freeChangeNote, freeChangeSummary } from "./free-change"
+import { freeChangeNote, freeChangeSummary, withoutCreditsLabel } from "./free-change"
 import { CreditQuestionDialog } from "./credit-question-dialog"
 import { blockingProblem, BOOKING_FORM_PROBLEMS } from "./booking-problems"
 import { missingParts, quoteSummary } from "./booking-quote"
@@ -227,7 +227,7 @@ function BookingForm({
         <CreditQuestionDialog
           choice={question}
           customer={customer?.title ?? null}
-          payLabel={editing ? "Keep the price" : "Pay without credits"}
+          payLabel={withoutCreditsLabel({ editing, freeChanged })}
           pending={pending}
           onAnswer={(useCredits) => {
             sent.set("useCredits", useCredits ? "yes" : "no")

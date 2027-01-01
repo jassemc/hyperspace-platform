@@ -9,7 +9,7 @@ import { useFormSave } from "@/components/form/use-form-save"
 import type { CheckinDto } from "@/lib/service/HsService"
 import { changeVisitPersonAction, type ChangePersonState } from "./actions"
 import { FreeVisits, useVisitHistory } from "./visit-hints"
-import { basisOf, CHECKIN_PROBLEMS } from "./visit-problems"
+import { basisOf, CHANGE_PERSON_PROBLEMS } from "./visit-problems"
 
 /** The visit was somebody else's. Mount it only while open. */
 export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visit: CheckinDto; memberName: string; onClose: () => void }>) {
@@ -21,7 +21,7 @@ export function ChangePersonForm({ visit, memberName, onClose }: Readonly<{ visi
   const { save, pending, error, state } = useFormSave<ChangePersonState>({
     action: changeVisitPersonAction,
     done: member ? `The visit is ${member.title}’s now` : "The visit is changed",
-    problems: CHECKIN_PROBLEMS,
+    problems: CHANGE_PERSON_PROBLEMS,
     fallback: "The visit could not be changed.",
     onClose,
   })

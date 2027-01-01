@@ -11,6 +11,10 @@ export function freeChangeNote(was: boolean, now: boolean, billed: boolean): str
     : "Its charge is removed and credits are given back."
 }
 
+/** The answer that uses no credits. A booking that was free has no price to keep. */
+export const withoutCreditsLabel = ({ editing, freeChanged }: { editing: boolean; freeChanged: boolean }): string =>
+  editing && !freeChanged ? "Keep the price" : "Pay without credits"
+
 /** What the booking costs after that change. */
 export function freeChangeSummary(isFree: boolean, price: BookingPriceOptionDto | null): QuoteSummary {
   if (isFree || !price) return { lines: [], total: "Free", note: null }

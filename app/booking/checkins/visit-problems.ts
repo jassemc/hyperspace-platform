@@ -23,6 +23,13 @@ export const CHECKIN_PROBLEMS: Record<string, string> = {
     "No plan and no half-day credit covers this visit. Sell them a membership first, or choose Visitor or Trial day.",
 }
 
+/** The old visit is still there while the other person is checked in, with the credit it used. */
+export const CHANGE_PERSON_PROBLEMS: Record<string, string> = {
+  ...CHECKIN_PROBLEMS,
+  no_entitlement_or_credits:
+    "No plan and no half-day credit covers this visit. If both share a company’s credits, delete this visit first, which gives its credit back, then check the other person in. Or choose Visitor or Trial day.",
+}
+
 export type Basis = "plan" | "visitor" | "trial"
 
 /** What "Covered by" says for a visit that is already there. */
