@@ -192,7 +192,8 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
                   empty=""
                   value={room}
                   onChange={(next) => setRoomId(next?.id ?? "")}
-                  hint={room ? "It is theirs from the first day." : plan && rooms.items ? noRoomHint(plan, rooms.items) : undefined}
+                  about={plan && rooms.items ? noRoomHint(plan, rooms.items) : undefined}
+                  hint={room ? "It is theirs from the first day." : undefined}
                 />
                 {wanted && !room && <Notice>{`${wanted.title}: ${wanted.note}. Choose another one, or give one later.`}</Notice>}
               </>

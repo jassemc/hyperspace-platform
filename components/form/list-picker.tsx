@@ -15,6 +15,7 @@ export function ListPicker({
   onChange,
   locked,
   hint,
+  about,
 }: Readonly<{
   label: string
   placeholder: string
@@ -28,6 +29,8 @@ export function ListPicker({
   onChange: (option: PickerOption | null) => void
   locked?: string
   hint?: string
+  /** Said above the list while nothing is chosen. */
+  about?: string
 }>) {
   const [term, setTerm] = useState("")
   const wanted = term.trim().toLowerCase()
@@ -56,6 +59,7 @@ export function ListPicker({
         options={found}
         message={message()}
         locked={locked}
+        about={about}
       />
       {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
     </div>
