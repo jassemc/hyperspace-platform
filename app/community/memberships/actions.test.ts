@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { revalidatePath, revalidateTag } from "next/cache"
-import { addMembershipDiscount, changeMembershipPlan, changeMembershipPrice, createInvoice, createMembership, createTicket, getListCharges, previewMembershipDiscount, quoteMembership, recordPayment, removeMembershipDiscount, updateMembership } from "@/lib/service"
+import { addMembershipDiscount, changeMembershipPlan, changeMembershipPrice, createInvoice, createMember, createMembership, createTicket, getListCharges, previewMembershipDiscount, quoteMembership, recordPayment, removeMembershipDiscount, updateMembership } from "@/lib/service"
 import { addDiscountAction, changePlanAction, changePriceAction, createMembershipAction, previewDiscountAction, quoteMembershipAction, removeDiscountAction, updateMembershipAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
@@ -10,6 +10,7 @@ vi.mock("@/lib/service", () => ({
   changeMembershipPlan: vi.fn(),
   changeMembershipPrice: vi.fn(),
   createInvoice: vi.fn(),
+  createMember: vi.fn(),
   createMembership: vi.fn(),
   createTicket: vi.fn(),
   getListCharges: vi.fn(),
@@ -54,6 +55,33 @@ describe("createMembershipAction", () => {
       wonOpportunityIds: [],
     })
     nothingBilled()
+  })
+
+  describe("for someone not on record yet", () => {
+    const NEW = { newPersonName: "Amira", newPersonPhone: "20123456" }
+    beforeEach(() => {
+      vi.mocked(createMember).mockResolvedValue({ id: "m-9" } as never)
+    })
+
+    it("adds them, then sells to them", async () => {
+      expect(await createMembershipAction({}, form(NEW))).toEqual({ success: true })
+      expect(createMember).toHaveBeenCalledWith({ fullName: "Amira", phone: "20123456", email: undefined })
+      expect(createMembership).toHaveBeenCalledWith(expect.objectContaining({ memberId: "m-9", billTo: "member" }))
+    })
+
+    it("does not add them twice when the sale is refused and tried again", async () => {
+      vi.mocked(createMembership).mockRejectedValueOnce(new Error("no"))
+      const first = await createMembershipAction({}, form(NEW))
+      expect(first.added?.memberId).toBe("m-9")
+      expect((await createMembershipAction(first, form({ ...NEW, planId: "" }))).added?.memberId).toBe("m-9")
+      expect(await createMembershipAction(first, form(NEW))).toEqual({ success: true })
+      expect(createMember).toHaveBeenCalledTimes(1)
+    })
+
+    it.each<Record<string, string>>([{ planId: "" }, { startsAt: "" }, { document: "ticket" }])("adds nobody while the form lacks something: %o", async (gap) => {
+      expect((await createMembershipAction({}, form({ ...NEW, ...gap }))).success).toBe(false)
+      expect(createMember).not.toHaveBeenCalled()
+    })
   })
 
   it.each([["true", true], ["false", false]])("sends automatic renewal %s as chosen", async (autoRenew, sent) => {

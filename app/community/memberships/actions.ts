@@ -45,8 +45,10 @@ import { billSale } from "@/app/billing/bill-sale"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { REFUND_METHODS } from "@/app/billing/invoices/payment-methods"
 import type { Unfinished } from "@/app/billing/sale-steps"
+import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedDiscounts } from "@/components/form/chosen-discounts"
 import type { SaleDocument } from "@/components/form/document"
+import { postedPerson } from "@/components/form/new-person"
 import { asEnum } from "@/lib/search-params"
 import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
@@ -97,6 +99,8 @@ export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[
 const postedAutoRenew = (formData: FormData) => (formData.has("autoRenew") ? formData.get("autoRenew") === "true" : undefined)
 
 export interface CreatedMembershipState extends ActionState {
+  /** Added for this sale, so a second try after a refusal does not add them again. */
+  added?: AddedPerson
   /** The membership is made although its billing failed: creating it again would charge twice. */
   made?: ReturnType<typeof payerOf> & { unfinished: Unfinished[] }
 }
@@ -105,22 +109,28 @@ export async function createMembershipAction(
   prevState: CreatedMembershipState,
   formData: FormData
 ): Promise<CreatedMembershipState> {
+  let added = prevState.added
+  // Who was added for the sale stays with every refusal, or the next try would add them again.
+  const refused = (error: string): CreatedMembershipState => ({ success: false, error, ...(added && { added }) })
   try {
     const document = asEnum<SaleDocument>(text(formData, "document"), ["invoice", "ticket"]) ?? "later"
     const method = asEnum(text(formData, "method"), REFUND_METHODS.map(({ value }) => value))
     const planId = text(formData, "planId")
     const startsAt = text(formData, "startsAt")
+    const discounts = postedDiscounts(formData)
+    const person = postedPerson(formData)
+
+    if (!planId) return refused("Select a plan")
+    if (!startsAt) return refused("Start date is required")
+    if (document === "ticket" && !method) return refused("Choose how it is paid.")
+    if (person) added = await addPerson(person, added)
     const customer = membershipCustomer({
-      memberId: text(formData, "memberId"),
+      memberId: person ? added?.memberId : text(formData, "memberId"),
       companyId: text(formData, "companyId"),
       billTo: text(formData, "billTo"),
     })
-
-    if (!planId) return { success: false, error: "Select a plan" }
-    if (!startsAt) return { success: false, error: "Start date is required" }
-    if (!customer) return { success: false, error: "Choose a person or a company" }
+    if (!customer) return refused("Choose a person or a company")
     const payer = payerOf(customer)
-    if (document === "ticket" && !method) return { success: false, error: "Choose how it is paid." }
 
     const data: CreateMembershipDto = {
       ...customer,
@@ -135,7 +145,7 @@ export async function createMembershipAction(
       deposit: num(formData, "deposit"),
       setupFee: num(formData, "setupFee"),
       extraIds: formData.getAll("extraIds").map(String).filter(Boolean),
-      discounts: postedDiscounts(formData),
+      discounts,
       creditBookingIds: postedBookings(formData),
       wonOpportunityIds: textList(formData, "wonOpportunityIds"),
     }
@@ -147,7 +157,7 @@ export async function createMembershipAction(
     return unfinished.length === 0 ? { success: true } : { success: false, made: { ...payer, unfinished } }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
-    const state = { ...withDiscountWords(problem(error, "Failed to create membership")), ...(mayBeSaved(error) && { error: unsure, unsure: true }) }
+    const state = { ...withDiscountWords(problem(error, "Failed to create membership")), ...(mayBeSaved(error) && { error: unsure, unsure: true }), ...(added && { added }) }
     return keepDoubt(state, prevState.unsure)
   }
 }
