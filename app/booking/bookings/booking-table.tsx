@@ -6,10 +6,8 @@ import type {
   BookingDto,
   BookingSource,
   BookingStatsDto,
-  CompanyDto,
-  MemberDto,
-  ResourceDto,
 } from "@/lib/service/HsService"
+import type { RoomName } from "@/lib/room-names"
 import type { BookingTab } from "./list-view"
 import { useOpenBooking } from "@/components/shell/open-booking"
 import { useSelectedBooking } from "./use-selected-booking"
@@ -24,9 +22,8 @@ interface BookingTableProps {
   /** Null when they could not be loaded, which must not read as none. */
   data: BookingDto[] | null
   totalCount?: number
-  resources?: ResourceDto[]
-  members?: MemberDto[]
-  companies?: CompanyDto[]
+  /** To filter by. The form loads its own. */
+  rooms?: RoomName[]
   timeZone: string
   stats?: BookingStatsDto | null
   /**
@@ -58,9 +55,7 @@ interface BookingTableProps {
 export function BookingTable({
   data,
   totalCount,
-  resources = [],
-  members,
-  companies,
+  rooms = [],
   timeZone,
   stats,
   tab,
@@ -117,7 +112,7 @@ export function BookingTable({
       label: "Resource",
       value: activeResourceId,
       // No counts here: the API's are for every tab, not for the one shown.
-      options: resources.map(({ id, name }) => ({ value: id, label: name })),
+      options: rooms.map(({ id, name }) => ({ value: id, label: name })),
     },
     {
       key: "source",
@@ -202,9 +197,6 @@ export function BookingTable({
           isOpen={isDrawerOpen}
           onClose={handleClose}
           editingBooking={editingBooking}
-          resources={resources}
-          members={members}
-          companies={companies}
           timeZone={timeZone}
           prefill={
             defaultMemberId || defaultCompanyId

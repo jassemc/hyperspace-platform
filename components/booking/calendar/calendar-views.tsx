@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react"
 import { BookingFormDialog } from "@/app/booking/bookings/booking-form-dialog"
-import type { BookingLookups } from "@/app/booking/bookings/lookups"
 import { useBookingBeside } from "@/app/booking/bookings/use-booking-beside"
 import { useSelectedBooking } from "@/app/booking/bookings/use-selected-booking"
 import { AutoRefresh } from "@/app/today/auto-refresh"
@@ -26,13 +25,10 @@ import { WeekBoard, WeekList } from "./week-board"
 export function CalendarViews({
   calendar,
   state,
-  lookups,
   renderedAt,
 }: Readonly<{
   calendar: BookingCalendarDto
   state: CalendarViewState
-  /** Fetched by the section so the form opens with no requests. */
-  lookups: BookingLookups
   /** The server's clock, so the first paint already knows what is over. */
   renderedAt: number
 }>) {
@@ -167,9 +163,6 @@ export function CalendarViews({
             startsAt: new Date(booking.time.startMs).toISOString(),
             endsAt: new Date(booking.time.endMs).toISOString(),
           }}
-          resources={lookups.resources}
-          members={lookups.members}
-          companies={lookups.companies}
           timeZone={timeZone}
         />
       )}
@@ -179,9 +172,6 @@ export function CalendarViews({
           isOpen
           onClose={() => setEditing(null)}
           editingBooking={editing}
-          resources={lookups.resources}
-          members={lookups.members}
-          companies={lookups.companies}
           timeZone={timeZone}
         />
       )}

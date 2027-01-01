@@ -4,6 +4,7 @@ import { useState } from "react"
 import { TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { HtField, PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { SlugField } from "@/components/form/slug-field"
 import { TagList } from "@/components/form/tag-list"
@@ -12,7 +13,6 @@ import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
 import { formatHtAsTtc } from "@/lib/format"
-import { getListAmenities } from "@/lib/service"
 import type { AmenityDto, ExtraDto } from "@/lib/service/HsService"
 import { createExtraAction, updateExtraAction } from "./actions"
 
@@ -22,7 +22,7 @@ interface AddExtraFormProps {
   editingExtra?: ExtraDto | null
 }
 
-const loadAmenities = () => getListAmenities({ limit: 100, offset: 0, sort: "ASC" })
+const loadAmenities = () => readList("amenities")
 
 export function AddExtraForm(props: Readonly<AddExtraFormProps>) {
   return props.isOpen ? <ExtraForm {...props} /> : null

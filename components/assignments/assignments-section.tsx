@@ -4,9 +4,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import { Nothing, RecordRows, RecordSection } from "@/components/record/record-section"
-import { allPages } from "@/lib/all-pages"
-import { getListAssignments, getListResources } from "@/lib/service"
 import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { businessToday } from "@/lib/format"
 import { AssignmentActionButtons } from "./assignment-actions-buttons"
@@ -32,17 +31,9 @@ export function AssignmentsSection({
 
   useEffect(() => {
     let stale = false
-    // All of them, as the rooms name each row.
-    Promise.all([
-      getListAssignments({ limit: 100, offset: 0, sort: "DESC", membershipId }),
-      allPages<ResourceDto>((page) => getListResources({ ...page, sort: "ASC" })),
-    ]).then(
-      ([assignments, rooms]) =>
-        !stale &&
-        setLoaded({
-          assignments: (assignments.results ?? []) as AssignmentDto[],
-          rooms,
-        }),
+    // All rooms, as they name each row.
+    Promise.all([readList("assignmentsOf", membershipId), readList("rooms")]).then(
+      ([assignments, rooms]) => !stale && setLoaded({ assignments: assignments.results, rooms: rooms.results }),
       () => !stale && setLoaded("failed"),
     )
     return () => {

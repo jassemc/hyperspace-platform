@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { readList } from "@/components/form/read-list"
+import { useList } from "@/components/form/use-list"
 import { periodWords } from "@/components/record/account"
 import { formatHtAsTtc } from "@/lib/format"
-import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 
 const option = (plan: PlanDto) => ({
@@ -12,28 +13,14 @@ const option = (plan: PlanDto) => ({
   detail: `${formatHtAsTtc(plan.priceHt, plan.vatRate)} ${periodWords(plan)}`,
 })
 
+const loadPlans = () => readList("plansOnSale")
+
 /** The plans on sale, searched and chosen by name. `picker` goes to a `SearchPicker`. */
 export function usePlanPicker({ recurring = false }: { recurring?: boolean } = {}) {
-  const [plans, setPlans] = useState<PlanDto[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { items, failed } = useList<PlanDto>(loadPlans)
+  const plans = items && (recurring ? items.filter(({ kind }) => kind === "recurring") : items)
   const [term, setTerm] = useState("")
   const [planId, setPlanId] = useState("")
-
-  useEffect(() => {
-    let cancelled = false
-    getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
-      .then((page) => {
-        const all = (page.results ?? []) as PlanDto[]
-        if (!cancelled) setPlans(recurring ? all.filter(({ kind }) => kind === "recurring") : all)
-      })
-      .catch((failure) => {
-        console.error("Failed to load the plans", failure)
-        if (!cancelled) setFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [recurring])
 
   const plan = plans?.find(({ id }) => id === planId)
   const wanted = term.trim().toLowerCase()

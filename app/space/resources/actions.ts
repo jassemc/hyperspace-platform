@@ -85,7 +85,7 @@ export async function createResourceAction(prevState: RoomState, formData: FormD
       ...ticked(formData),
     })
     const photoProblem = await savePhoto(room.id, formData)
-    refreshPages()
+    refreshPages("rooms")
     return photoProblem ? { success: true, photoProblem } : { success: true }
   } catch (error) {
     return problem(error, "The room could not be saved.")
@@ -116,7 +116,7 @@ export async function updateResourceAction(prevState: ActionState, formData: For
     }
     await updateResource(id, data as UpdateResourceDto)
     const photoProblem = await savePhoto(id, formData)
-    refreshPages()
+    refreshPages("rooms")
     if (photoProblem) return { success: false, error: `The rest is saved, but not the photo: ${photoProblem}` }
     return { success: true }
   } catch (error) {
@@ -142,7 +142,7 @@ export async function setResourceActiveAction(
     const active = formData.get("active") === "true"
 
     await updateResource(id, { active })
-    refreshPages()
+    refreshPages("rooms")
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update the resource")

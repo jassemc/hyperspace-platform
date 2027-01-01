@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { loadRoomsToGive } from "@/components/assignments/load-rooms"
 import { givenWith, stillFree } from "@/components/assignments/room-choice"
 import { ownRoomOf } from "@/components/assignments/room-missing"
 import { DiscountsField } from "@/components/form/discounts-field"
@@ -11,13 +10,12 @@ import { FormSection } from "@/components/form/form-section"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { lookUpCode } from "@/components/form/voucher-field"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { businessToday } from "@/lib/format"
-import { getPlan } from "@/lib/service"
 import type { DiscountCodeDto, OpportunityDto, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { CreditBookings } from "../memberships/credit-bookings"
 import { HasPlanAlready } from "../memberships/buyer-records"
@@ -42,6 +40,8 @@ const PROBLEMS = {
   resource_held: "This room is marked as taken from that day. Choose another room, or give one later.",
 }
 
+const loadRoomsToGive = () => readList("roomsToGive")
+
 /** Mount it only while open: it starts from the opportunity once. */
 export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFormProps>) {
   const wishedStart = opportunity.requestedDate ?? null
@@ -56,10 +56,10 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
 
   const sold = opportunity.requestedPlan ?? null
   const planId = sold?.id
-  const loadPlan = useCallback(async () => ({ results: [await getPlan(planId!)] }), [planId])
+  const loadPlan = useCallback(() => readList("plan", planId!), [planId])
   const plans = useList<PlanDto>(planId ? loadPlan : null)
   const plan = plans.items?.[0]
-  const loadCode = useCallback(async () => ({ results: [await lookUpCode(theirCode!)] }), [theirCode])
+  const loadCode = useCallback(() => readList("discountCode", theirCode!), [theirCode])
   const codes = useList<DiscountCodeDto>(theirCode ? loadCode : null)
   const readingCode = Boolean(theirCode) && !codes.items && !codes.failed
   const typed = { theirCode, answer: codes.items?.[0], plan }

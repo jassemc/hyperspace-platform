@@ -2,10 +2,10 @@
 
 import { useCallback, useState } from "react"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import { TickList } from "@/components/form/tick-list"
 import { useList } from "@/components/form/use-list"
 import { formatDate } from "@/lib/format"
-import { getListMemberships, getListOpportunities } from "@/lib/service"
 import type { MembershipDto, OpportunityDto } from "@/lib/service/HsService"
 import { answeredLeadOptions, answeredLeads, openRequests, type Ticks } from "./answered-leads"
 import { stillRuns } from "./membership-dates"
@@ -13,7 +13,7 @@ import { stillRuns } from "./membership-dates"
 /** Asks which of the buyer's open opportunities the sale wins. Posts the ticked ones as `wonOpportunityIds`. Key it by member. */
 export function AnsweredLeads({ memberId, planId }: Readonly<{ memberId: string; planId: string }>) {
   const [ticks, setTicks] = useState<Ticks>({})
-  const load = useCallback(() => getListOpportunities({ limit: 100, offset: 0, sort: "DESC", memberId }), [memberId])
+  const load = useCallback(() => readList("opportunitiesOf", memberId), [memberId])
   const { items, failed } = useList<OpportunityDto>(load)
 
   if (failed) {
@@ -46,7 +46,7 @@ export function HasPlanAlready({
   startsAt,
 }: Readonly<{ memberId?: string; companyId?: string; planId: string; startsAt: string }>) {
   const load = useCallback(
-    () => getListMemberships({ limit: 100, offset: 0, sort: "ASC", status: "active", memberId, companyId, planId }),
+    () => readList("activeMembershipsOnPlan", { memberId, companyId, planId }),
     [memberId, companyId, planId]
   )
   const own = stillRuns(useList<MembershipDto>(load).items ?? [], startsAt)

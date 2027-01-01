@@ -14,6 +14,7 @@ export const STATS_CACHE_TAGS = {
   companies: "stats:companies",
   resourceTypes: "stats:resource-types",
   locations: "stats:locations",
+  rooms: "stats:rooms",
   businessSettings: "stats:business-settings",
   payments: "stats:payments",
   invoices: "stats:invoices",

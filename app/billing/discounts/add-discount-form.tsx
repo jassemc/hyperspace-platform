@@ -8,6 +8,7 @@ import { CheckField, Choices, DayField, TextField } from "@/components/form/fiel
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
 import { listMessage } from "@/components/form/form-section"
 import { chooseFirst } from "@/components/form/missing"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
@@ -15,7 +16,6 @@ import type { ActionState } from "@/lib/action-state"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import { typedTtc } from "@/components/form/price-fields"
 import { formatHt, formatHtAsTtc, formatVatRate } from "@/lib/format"
-import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
 import { FREE_UNITS, isLimited, startingLasts, startingValueType } from "./discount-body"
@@ -27,10 +27,9 @@ interface AddDiscountFormProps {
   editingDiscount?: DiscountDto | null
 }
 
-const PAGE = { limit: 100, offset: 0, sort: "ASC" as const }
-const loadPlans = () => getListPlans(PAGE)
-const loadRates = () => getListResourceRates(PAGE)
-const loadTypes = () => getListResourceTypes(PAGE)
+const loadPlans = () => readList("plans")
+const loadRates = () => readList("resourceRates")
+const loadTypes = () => readList("resourceTypes")
 
 const FREE_ROOM_TIME = "For one booking, by voucher or chosen by staff. For free hours every month, use the credits of a plan."
 

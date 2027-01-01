@@ -1,7 +1,7 @@
-import { loadNames, loadPage } from "@/lib/load-page"
-import { primaryTimeZone } from "@/lib/locations"
+import { loadPage } from "@/lib/load-page"
+import { locationNames, primaryTimeZone } from "@/lib/locations"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
-import { getListCheckins, getListLocations } from "@/lib/service"
+import { getListCheckins } from "@/lib/service"
 import type { CheckinDto } from "@/lib/service/HsService"
 import { CheckinTable } from "./checkin-table"
 
@@ -14,7 +14,7 @@ export async function CheckinTableSection({
   const to = firstParam(params.to)
   const hereNow = firstParam(params.status) === "open"
 
-  const [{ results, total }, locationNames, timeZone] = await Promise.all([
+  const [{ results, total }, names, timeZone] = await Promise.all([
     loadPage<CheckinDto>(
       "check-ins",
       getListCheckins({
@@ -28,7 +28,7 @@ export async function CheckinTableSection({
         open: hereNow || undefined,
       }),
     ),
-    loadNames("locations", getListLocations({ limit: 100, offset: 0, sort: "ASC" })),
+    locationNames(),
     primaryTimeZone(),
   ])
 
@@ -38,7 +38,7 @@ export async function CheckinTableSection({
       key={hereNow ? "open" : "all"}
       data={results}
       totalCount={total}
-      locationNames={locationNames}
+      locationNames={names}
       timeZone={timeZone}
       activeFrom={from}
       activeTo={to}

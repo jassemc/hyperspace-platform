@@ -35,7 +35,7 @@ export function PeriodFilter({ period, named }: Readonly<{ period: DateRange; na
           const current = range.from === period.from && range.to === period.to
           return (
             <Button key={label} asChild size="touch" variant={current ? "secondary" : "outline"}>
-              <Link href={urlOf(range)} aria-current={current ? "true" : undefined}>{label}</Link>
+              <Link href={urlOf(range)} prefetch={false} aria-current={current ? "true" : undefined}>{label}</Link>
             </Button>
           )
         })}

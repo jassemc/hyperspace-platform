@@ -1,17 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import { MEMBERSHIP_STATUS_LABELS } from "@/app/community/memberships/membership-status"
 import { CustomerPicker, openingCustomer, type Customer } from "@/components/form/customer-picker"
 import { Choices, DayField, SelectField, TextField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
 import { sentence } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
-import { getListMemberships, getListPlans } from "@/lib/service"
 import type { MembershipDto, PlanDto } from "@/lib/service/HsService"
 import { grantCreditAction } from "./actions"
 import { creditTypes } from "./credit-types"
@@ -31,34 +32,16 @@ export function AddCreditForm(props: Readonly<AddCreditFormProps>) {
   return props.isOpen ? <CreditForm {...props} /> : null
 }
 
+const loadPlans = () => readList("plans")
+
 /** The customer's memberships that can still use credit; `null` when they could not be read. */
 function useMemberships(customer: Customer | null) {
-  const [answer, setAnswer] = useState<{ of: string; memberships: MembershipDto[] | null } | null>(null)
   const id = customer?.id
   const kind = customer?.kind
-  useEffect(() => {
-    if (!id) return
-    let cancelled = false
-    getListMemberships({
-      limit: 100,
-      offset: 0,
-      sort: "DESC",
-      memberId: kind === "member" ? id : undefined,
-      companyId: kind === "company" ? id : undefined,
-    })
-      .then((page) => {
-        const all = (page.results ?? []) as MembershipDto[]
-        if (!cancelled) setAnswer({ of: id, memberships: all.filter(({ status }) => status !== "ended") })
-      })
-      .catch((error) => {
-        console.error("Failed to load the memberships", error)
-        if (!cancelled) setAnswer({ of: id, memberships: null })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [id, kind])
-  return answer && answer.of === id ? answer : null
+  const load = useCallback(() => readList("membershipsOf", kind === "member" ? { memberId: id } : { companyId: id }), [id, kind])
+  const { items, failed } = useList<MembershipDto>(id ? load : null)
+  if (!items && !failed) return null
+  return { memberships: items && items.filter(({ status }) => status !== "ended") }
 }
 
 function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustomerName }: Readonly<AddCreditFormProps>) {
@@ -66,7 +49,8 @@ function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
   const [chosenId, setChosenId] = useState("")
-  const [kinds, setKinds] = useState(() => creditTypes([]))
+  // The two kinds the app itself spends stay on offer without the plans.
+  const kinds = creditTypes(useList<PlanDto>(loadPlans).items ?? [])
   const [expiresAt, setExpiresAt] = useState("")
   const { types, failed: typesFailed } = useResourceTypes()
   const answer = useMemberships(customer)
@@ -80,17 +64,6 @@ function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
     fallback: "The credit could not be added.",
     onClose,
   })
-
-  useEffect(() => {
-    let cancelled = false
-    getListPlans({ limit: 100, offset: 0, sort: "ASC" })
-      .then((page) => !cancelled && setKinds(creditTypes((page.results ?? []) as PlanDto[])))
-      // The two kinds the app itself spends stay on offer.
-      .catch((failure) => console.error("Failed to load the credit kinds of the plans", failure))
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const message = () => {
     if (!customer) return null

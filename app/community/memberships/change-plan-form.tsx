@@ -6,12 +6,12 @@ import { DiscountsField } from "@/components/form/discounts-field"
 import { FormDialog } from "@/components/form/form-dialog"
 import { HtField } from "@/components/form/price-fields"
 import { FormSection } from "@/components/form/form-section"
+import { readList } from "@/components/form/read-list"
 import { SearchPicker } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useList } from "@/components/form/use-list"
 import { longDate } from "@/components/record/account"
 import { businessToday } from "@/lib/format"
-import { getMembership } from "@/lib/service"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { changePlanAction, previewPlanChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
@@ -25,7 +25,7 @@ import { useTermsChange } from "./use-terms-change"
 /** The membership with what is on its current bill only, which a list leaves out. */
 function useWithBill(membership: MembershipDto) {
   const { id, runningBillDiscounts } = membership
-  const load = useCallback(async () => ({ results: [await getMembership(id)] }), [id])
+  const load = useCallback(() => readList("membership", id), [id])
   const { items, failed } = useList<MembershipDto>(runningBillDiscounts ? null : load)
   return { whole: items?.[0] ?? membership, loading: !runningBillDiscounts && !items && !failed, failed }
 }

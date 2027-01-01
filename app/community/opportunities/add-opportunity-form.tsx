@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { loadRoomsToGive } from "@/components/assignments/load-rooms"
 import { givenWith, roomChoice } from "@/components/assignments/room-choice"
 import { ExtraTagPicker } from "@/components/extra-tag-picker"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
@@ -12,6 +11,7 @@ import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
 import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -22,7 +22,6 @@ import { benefitLabel, sortBenefits } from "@/lib/benefits"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import { HtField } from "@/components/form/price-fields"
 import { businessToday, formatHt, formatHtAsTtc, formatTtc, formatTtcAmount, priceTtc } from "@/lib/format"
-import { getListPlans } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
 import { formReasonGap } from "./lost-reason"
@@ -42,7 +41,8 @@ interface AddOpportunityFormProps {
   editingOpportunity?: OpportunityDto | null
 }
 
-const loadPlans = () => getListPlans({ limit: 100, offset: 0, sort: "ASC", status: "active" })
+const loadPlans = () => readList("plansOnSale")
+const loadRooms = () => readList("roomsToGive")
 
 export function AddOpportunityForm(props: Readonly<AddOpportunityFormProps>) {
   return props.isOpen ? <OpportunityForm {...props} /> : null
@@ -65,7 +65,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const [end, setEnd] = useState(opportunity?.requestedEndDate ?? "")
   const vatDefault = useVatDefault()
   const plans = useList<PlanDto>(loadPlans)
-  const rooms = useList<ResourceDto>(loadRoomsToGive)
+  const rooms = useList<ResourceDto>(loadRooms)
   const { save, pending, error } = useFormSave<ActionState>({
     action: opportunity ? updateOpportunityAction : createOpportunityAction,
     done: opportunity ? "Opportunity saved" : "Opportunity added",

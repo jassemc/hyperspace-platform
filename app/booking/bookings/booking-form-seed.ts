@@ -1,5 +1,5 @@
 import { openingCustomer, type Customer } from "@/components/form/customer-picker"
-import type { BookingDto, CompanyDto, MemberDto } from "@/lib/service/HsService"
+import type { BookingDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import type { SlotDraft } from "./slot-draft"
 
@@ -30,18 +30,12 @@ export function seedSlot(
 
 export function seedCustomer(
   booking: BookingDto | null | undefined,
-  prefill: BookingPrefill | undefined,
-  members: MemberDto[] = [],
-  companies: CompanyDto[] = []
+  prefill: BookingPrefill | undefined
 ): Customer | null {
   if (booking) {
     if (booking.member) return { id: booking.member.id, kind: "member", title: booking.member.fullName, detail: "Person" }
     if (booking.company) return { id: booking.company.id, kind: "company", title: booking.company.name, detail: "Company" }
     return null
   }
-  const name =
-    prefill?.customerName ??
-    members.find(({ id }) => id === prefill?.memberId)?.fullName ??
-    companies.find(({ id }) => id === prefill?.companyId)?.name
-  return openingCustomer({ memberId: prefill?.memberId, companyId: prefill?.companyId, name })
+  return openingCustomer({ memberId: prefill?.memberId, companyId: prefill?.companyId, name: prefill?.customerName })
 }

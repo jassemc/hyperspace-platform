@@ -1,16 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { CustomerPicker, openingCustomer } from "@/components/form/customer-picker"
 import { Choices, Field, SelectField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { EMAIL_TAKEN, newPersonGap } from "@/components/form/new-person"
 import { Notice } from "@/components/form/notice"
+import { readList } from "@/components/form/read-list"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { useList } from "@/components/form/use-list"
 import { DateTimeField } from "@/components/pickers/date-time-field"
-import { getListLocations } from "@/lib/service"
 import type { LocationDto } from "@/lib/service/HsService"
 import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
@@ -20,6 +21,8 @@ import { CHECKIN_PROBLEMS, type Basis } from "./visit-problems"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
 const PROBLEMS = { ...CHECKIN_PROBLEMS, member_email_taken: EMAIL_TAKEN }
+
+const loadLocations = () => readList("locations")
 
 interface AddCheckinFormProps {
   /** Opened from a member's page: it starts on them. */
@@ -44,8 +47,8 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
   const [chosenBasis, setBasis] = useState(defaultBasis)
   // Whom the tick for another trial day was for.
   const [againFor, setAgainFor] = useState("")
-  const [locations, setLocations] = useState<LocationDto[]>([])
-  const [locationsFailed, setLocationsFailed] = useState(false)
+  const { items, failed: locationsFailed } = useList<LocationDto>(loadLocations)
+  const locations = (items ?? []).filter(({ active }) => active)
   const [locationId, setLocationId] = useState("")
 
   const { save, pending, error, state } = useFormSave<CheckInState>({
@@ -55,19 +58,6 @@ function CheckinForm({ onClose, defaultMemberId, defaultMemberName, defaultBasis
     fallback: "The check-in could not be saved.",
     onClose,
   })
-
-  useEffect(() => {
-    let cancelled = false
-    getListLocations({ limit: 100, offset: 0, sort: "ASC" })
-      .then((page) => !cancelled && setLocations(((page.results ?? []) as LocationDto[]).filter(({ active }) => active)))
-      .catch((failure) => {
-        console.error("Failed to load the locations", failure)
-        if (!cancelled) setLocationsFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // With one location the API knows which; only several need a question.
   const askLocation = locations.length > 1

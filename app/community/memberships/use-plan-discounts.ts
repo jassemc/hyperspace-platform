@@ -1,35 +1,21 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { canBeGiven } from "@/app/billing/discounts/discount-meta"
-import { getListDiscounts } from "@/lib/service"
-import type { DiscountDto, DiscountKind } from "@/lib/service/HsService"
+import { readList } from "@/components/form/read-list"
+import { useList } from "@/components/form/use-list"
+import type { DiscountDto } from "@/lib/service/HsService"
 
-// 100 is the API's page cap.
-const listed = async (kind: DiscountKind) =>
-  ((await getListDiscounts({ limit: 100, offset: 0, sort: "ASC", status: "active", kind })).results ?? []) as DiscountDto[]
+const loadPlanDiscounts = () => readList("discounts", "plan")
+const loadRoomDiscounts = () => readList("discounts", "resource_rate")
 
 /** The discounts in use now, those for the plan before those for rooms. */
 export function usePlanDiscounts() {
-  const [discounts, setDiscounts] = useState<DiscountDto[]>([])
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
+  const ofPlans = useList<DiscountDto>(loadPlanDiscounts)
+  const ofRooms = useList<DiscountDto>(loadRoomDiscounts)
+  const failed = ofPlans.failed || ofRooms.failed
+  const both = ofPlans.items && ofRooms.items && [...ofPlans.items, ...ofRooms.items]
 
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([listed("plan"), listed("resource_rate")])
-      .then((lists) => !cancelled && setDiscounts(lists.flat()))
-      .catch((error) => {
-        console.error("Failed to load the discounts", error)
-        if (!cancelled) setFailed(true)
-      })
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const forPlan = (planId: string | undefined, soldOnce = false) => (both ?? []).filter((discount) => canBeGiven(discount, planId, soldOnce))
 
-  const forPlan = (planId: string | undefined, soldOnce = false) => discounts.filter((discount) => canBeGiven(discount, planId, soldOnce))
-
-  return { forPlan, loading, failed }
+  return { forPlan, loading: !both && !failed, failed }
 }

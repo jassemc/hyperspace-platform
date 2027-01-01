@@ -8,7 +8,6 @@ vi.mock("@/lib/service", () => ({
   getListMemberships: vi.fn(empty), getListOpportunities: vi.fn(empty), getListPlans: vi.fn(empty),
 }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
-vi.mock("@/app/booking/bookings/lookups", () => ({ bookingLookups: vi.fn() }))
 
 it("finds invoices and tickets in one group that names both", async () => {
   vi.mocked(getListInvoices).mockResolvedValue({

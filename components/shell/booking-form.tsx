@@ -30,7 +30,7 @@ export function useBookingForm(prefill?: Prefill) {
   }
 
   const bookingForm = form && (
-    <BookingFormDialog isOpen onClose={() => setForm(null)} {...form.lookups} timeZone={form.timeZone} prefill={form.prefill} />
+    <BookingFormDialog isOpen onClose={() => setForm(null)} timeZone={form.timeZone} prefill={form.prefill} />
   )
 
   return { openForm, loading, bookingForm }
