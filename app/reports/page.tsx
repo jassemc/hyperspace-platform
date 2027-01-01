@@ -33,9 +33,26 @@ function OpenTab({ tab, period }: Readonly<{ tab: ReportTab; period: ReportPerio
   }
 }
 
-export default async function ReportsPage({
-  searchParams,
-}: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
+type Props = Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>
+
+export default function ReportsPage({ searchParams }: Props) {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full py-6">
+          <div className="px-4 pt-4 pb-6">
+            <PageTitle>Reports</PageTitle>
+          </div>
+          <TabSkeleton />
+        </div>
+      }
+    >
+      <Reports searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function Reports({ searchParams }: Props) {
   const role = await currentRole()
   if (role !== "admin") {
     return (

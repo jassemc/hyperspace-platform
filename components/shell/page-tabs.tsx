@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { cn } from "@/lib/utils"
+import { Going, useMarked } from "./going"
 
 /** The lists that share one menu entry, as tabs. Nothing on the other pages. */
 export function PageTabs({
@@ -10,6 +12,7 @@ export function PageTabs({
   pages,
 }: Readonly<{ label: string; pages: readonly { title: string; url: string }[] }>) {
   const pathname = usePathname()
+  const { marked, onGoing } = useMarked(pathname)
 
   // On a phone the row can be wider than the screen: bring the open list into it.
   const row = useRef<HTMLUListElement>(null)
@@ -30,8 +33,12 @@ export function PageTabs({
               href={url}
               prefetch={false}
               aria-current={url === pathname ? "page" : undefined}
-              className="flex min-h-11 items-center border-b-2 border-transparent font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current]:border-primary aria-[current]:text-foreground"
+              className={cn(
+                "flex min-h-11 items-center border-b-2 font-medium whitespace-nowrap hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground",
+                url === marked ? "border-primary text-foreground" : "border-transparent text-muted-foreground",
+              )}
             >
+              <Going url={url} onGoing={onGoing} />
               {title}
             </Link>
           </li>
