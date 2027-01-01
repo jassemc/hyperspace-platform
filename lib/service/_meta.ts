@@ -1554,6 +1554,19 @@ const meta = {
 
     {
       namespace: "api",
+      method: "DELETE",
+      usage: "deleteCheckin",
+      path: "/api/v1/checkins/${id}",
+      functionName: "deleteCheckin",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "any",
+    },
+
+    {
+      namespace: "api",
       method: "GET",
       usage: "getOccupancy",
       path: "/api/v1/attendance/occupancy",
