@@ -48,7 +48,11 @@ export function RoomHolds({ room, holds, today }: Readonly<{ room: Room; holds: 
     if (result.success || result.problemType === "resource_hold_not_found") {
       toast.success(`${room.name} is free again`)
       setFreeing(null)
-    } else toast.error(result.error)
+    } else {
+      toast.error(result.error)
+      // Its days are old: the list shows the new ones.
+      if (result.problemType === "date_range_invalid") setFreeing(null)
+    }
   }
 
   return (

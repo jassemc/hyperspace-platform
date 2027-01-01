@@ -27,6 +27,9 @@ export async function saveHoldAction(_previous: ActionState, formData: FormData)
   }
 }
 
+/** Refusals that only an outdated page runs into. */
+const OUTDATED = new Set(["resource_hold_not_found", "date_range_invalid"])
+
 /** Free from today on. One that began before today keeps those days; any other goes as if never made. */
 export async function freeHoldAction({ id, startsAt }: Pick<ResourceHeldDto, "id" | "startsAt">): Promise<ActionState> {
   try {
@@ -35,6 +38,9 @@ export async function freeHoldAction({ id, startsAt }: Pick<ResourceHeldDto, "id
     revalidatePath("/space/resources")
     return { success: true }
   } catch (error) {
-    return problem(error, "The room could not be freed.")
+    const refused = problem(error, "The room could not be freed.")
+    if (!OUTDATED.has(refused.problemType ?? "")) return refused
+    revalidatePath("/space/resources")
+    return { ...refused, error: "Someone just changed these days. Look at them again before you free it." }
   }
 }

@@ -1,3 +1,5 @@
+import { HttpError } from "@hscowork/service-generator/runtime"
+import { revalidatePath } from "next/cache"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createResourceHold, deleteResourceHold, updateResourceHold } from "@/lib/service"
 import { freeHoldAction, saveHoldAction } from "./hold-actions"
@@ -11,7 +13,7 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries({ resourceId: "seat", startsAt: "2027-01-11", reason: "JCI partner", ...fields })) data.set(name, value)
   return data
 }
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => vi.resetAllMocks())
 
 describe("saveHoldAction", () => {
   it("sends the day after the last one as the first free day", async () => {
@@ -44,5 +46,21 @@ describe("freeHoldAction", () => {
     await freeHoldAction({ id: "h", startsAt })
     expect(deleteResourceHold).toHaveBeenCalledWith("h")
     expect(updateResourceHold).not.toHaveBeenCalled()
+  })
+})
+
+describe("freeHoldAction on an outdated page", () => {
+  const refused = (type: string) => new HttpError("x", 409, { type, detail: "`startsAt` must be before `endsAt`" })
+
+  it("shows the room as it is now when someone freed it first", async () => {
+    vi.mocked(deleteResourceHold).mockRejectedValue(refused("resource_hold_not_found"))
+    expect((await freeHoldAction({ id: "h", startsAt: "2027-01-11" })).problemType).toBe("resource_hold_not_found")
+    expect(revalidatePath).toHaveBeenCalledWith("/space/resources")
+  })
+
+  it("says in plain words that its days were changed", async () => {
+    vi.mocked(updateResourceHold).mockRejectedValue(refused("date_range_invalid"))
+    expect((await freeHoldAction({ id: "h", startsAt: "2027-01-10" })).error).toBe("Someone just changed these days. Look at them again before you free it.")
+    expect(revalidatePath).toHaveBeenCalledWith("/space/resources")
   })
 })

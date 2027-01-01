@@ -227,7 +227,11 @@ describe("nobodyFact", () => {
 
   it("offers a free office", () => {
     expect(nobodyFact({ ...seat, capacity: 4 }).note).toBe("Free to give")
-    expect(nobodyFact({ ...seat, capacity: 4, status: "occupied" }).note).toBeNull()
+  })
+
+  it("says why an office nobody has is occupied, and nothing of a desk inside it", () => {
+    expect(nobodyFact({ ...seat, capacity: 4, status: "occupied" }).note).toBe("Sold, but not given yet")
+    expect(nobodyFact({ ...seat, targetPlanIds: [], status: "occupied" }).note).toBeNull()
   })
 
   it("adds nothing to an archived one", () => {

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { loadRoomsToGive } from "@/components/assignments/load-rooms"
-import { endWithin, stillFree } from "@/components/assignments/room-choice"
+import { givenWith, stillFree } from "@/components/assignments/room-choice"
 import { ownRoomOf } from "@/components/assignments/room-missing"
 import { DiscountsField } from "@/components/form/discounts-field"
 import { DayField } from "@/components/form/fields"
@@ -78,7 +78,7 @@ export function ConvertLeadForm({ onClose, opportunity }: Readonly<ConvertLeadFo
   const rooms = useList<ResourceDto>(planId ? loadRooms : null)
   // A place booked by time cannot be given: it stays on the opportunity as what they asked for.
   const ownCannotBeGiven = Boolean(ownRoom && rooms.items && !rooms.items.some(({ id }) => id === ownRoom.id))
-  const roomOptions = roomsToSell({ rooms: rooms.items, ownRoom, planId, days: { startsAt, endsAt: endWithin(endsAt, "") }, today: businessToday() })
+  const roomOptions = roomsToSell({ rooms: rooms.items, ownRoom, planId, days: givenWith(plan, startsAt, endsAt), today: businessToday() })
   const noRooms = rooms.items !== null && roomOptions.length === 0
   const wanted = roomOptions.find(({ id }) => id === roomId) ?? null
   const room = stillFree(roomOptions, wanted)

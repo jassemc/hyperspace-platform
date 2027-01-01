@@ -60,7 +60,8 @@ export function roomHolder({ id, assignments = [], holds = [] }: Pick<ResourceDt
 export function nobodyFact({ active, status, ...room }: Pick<ResourceDto, "active" | "status" | "capacity" | "targetPlanIds">): Fact {
   const note = isDesk(room)
     ? { available: "Shared with everybody", occupied: "The open space is full" }
-    : { available: "Free to give", occupied: null }
+    : // A desk inside an office is under no plan: it goes with the office.
+      { available: "Free to give", occupied: room.targetPlanIds.length > 0 ? "Sold, but not given yet" : null }
   return { value: "Nobody", note: active && (status === "available" || status === "occupied") ? note[status] : null }
 }
 

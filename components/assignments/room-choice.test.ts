@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ResourceAssignmentDto, ResourceDto } from "@/lib/service/HsService"
 import { holderDuring } from "./assignment-state"
-import { endWithin, firstDayFor, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
+import { endWithin, firstDayFor, givenWith, planNote, roomChoice, stillFree, takenNote } from "./room-choice"
 
 const today = "2027-01-01"
 const given = (startsAt: string, endsAt: string | null, membershipId = "m1", resourceId = "r1") =>
@@ -13,7 +13,7 @@ const given = (startsAt: string, endsAt: string | null, membershipId = "m1", res
     membership: { id: membershipId, name: "Full time", company: null, member: { id: "p1", fullName: "Amira Ben Salah" } },
   }) as unknown as ResourceAssignmentDto
 const room = (assignments: ResourceAssignmentDto[]) =>
-  ({ id: "r1", name: "Office", resourceType: { name: "Private office" }, assignments }) as unknown as ResourceDto
+  ({ id: "r1", active: true, name: "Office", resourceType: { name: "Private office" }, assignments }) as unknown as ResourceDto
 
 describe("holderDuring", () => {
   it("is the one without an end, whatever later day is asked", () => {
@@ -145,4 +145,33 @@ describe("firstDayFor", () => {
     expect(firstDayFor({ startsAt: "2027-02-01" }, today)).toBe("2027-02-01")
     expect(firstDayFor({ startsAt: "2026-12-01" }, today)).toBe(today)
   })
+})
+
+describe("givenWith", () => {
+  const plan = (kind: string, days: (number | null)[]) =>
+    ({ kind, benefits: days.map((expiresAfterDays) => ({ benefitKind: "credit", expiresAfterDays })) }) as unknown as Parameters<typeof givenWith>[0]
+
+  it("ends with the last credit of a plan bought once, as the API ends the membership", () => {
+    // One day: first and last are the same, and the desk is free the day after.
+    expect(givenWith(plan("one_off", [1]), today, "")).toEqual({ startsAt: today, endsAt: "2027-01-02" })
+    expect(givenWith(plan("one_off", [1, 60]), today, "")).toEqual({ startsAt: today, endsAt: "2027-03-03" })
+  })
+
+  it("has no end when a plan renews, or a credit never expires", () => {
+    expect(givenWith(plan("recurring", [30]), today, "").endsAt).toBeNull()
+    expect(givenWith(plan("one_off", []), today, "").endsAt).toBeNull()
+    expect(givenWith(undefined, today, "").endsAt).toBeNull()
+  })
+
+  it("keeps the last day staff chose", () => {
+    expect(givenWith(plan("one_off", [60]), today, "2027-01-05").endsAt).toBe("2027-01-06")
+  })
+
+  it("has no end while the first day is not chosen", () => {
+    expect(givenWith(plan("one_off", [60]), "", "")).toEqual({ startsAt: "", endsAt: null })
+  })
+})
+
+it("does not offer an archived room", () => {
+  expect(roomChoice({ ...room([]), active: false }, { startsAt: today, endsAt: null }, null, today)).toMatchObject({ disabled: true, note: "Archived" })
 })
