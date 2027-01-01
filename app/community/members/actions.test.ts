@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache"
 import { beforeEach, expect, it, vi } from "vitest"
 import { createMember, updateMember, updateMemberCompany } from "@/lib/service"
 import { createMemberAction, updateMemberAction } from "./actions"
@@ -40,8 +41,35 @@ it("clears billing details that are emptied on an edit", async () => {
   expect(updateMemberCompany).not.toHaveBeenCalled()
 })
 
-it("moves the person to the company before giving them its invoices", async () => {
-  expect(await updateMemberAction({}, form({ id: "m-1", phone: "22", companyId: "c-1", previousCompanyId: "", isBillingPerson: "on" }))).toEqual({ success: true })
+const move = { id: "m-1", phone: "22", companyId: "c-1", previousCompanyId: "c-0" }
+
+it("saves the person, then moves them, then gives them the roles in the new company", async () => {
+  expect(await updateMemberAction({}, form({ ...move, isBillingPerson: "on" }))).toEqual({ success: true })
+  const [[, details], [, roles]] = vi.mocked(updateMember).mock.calls
+  expect(details).toMatchObject({ fullName: "Leila", phone: "22" })
+  expect(details).not.toHaveProperty("isBillingPerson")
+  expect(details).not.toHaveProperty("isContactPerson")
   expect(updateMemberCompany).toHaveBeenCalledWith("m-1", { companyId: "c-1" })
-  expect(vi.mocked(updateMemberCompany).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(updateMember).mock.invocationCallOrder[0])
+  expect(roles).toEqual({ isBillingPerson: true, isContactPerson: false })
+  const [first, last] = vi.mocked(updateMember).mock.invocationCallOrder
+  const [moved] = vi.mocked(updateMemberCompany).mock.invocationCallOrder
+  expect([first, moved, last]).toEqual([first, moved, last].sort((a, b) => a - b))
+})
+
+it("gives no role when none is ticked, since the move clears them", async () => {
+  await updateMemberAction({}, form(move))
+  expect(updateMember).toHaveBeenCalledTimes(1)
+})
+
+it("leaves the person where they are when their details are refused", async () => {
+  vi.mocked(updateMember).mockRejectedValueOnce(new Error("refused"))
+  expect(await updateMemberAction({}, form(move))).toMatchObject({ success: false })
+  expect(updateMemberCompany).not.toHaveBeenCalled()
+  expect(revalidatePath).not.toHaveBeenCalled()
+})
+
+it("shows what was saved when a later step is refused", async () => {
+  vi.mocked(updateMemberCompany).mockRejectedValueOnce(new Error("refused"))
+  expect(await updateMemberAction({}, form(move))).toMatchObject({ success: false })
+  expect(revalidatePath).toHaveBeenCalled()
 })

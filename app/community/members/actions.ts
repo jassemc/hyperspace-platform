@@ -91,6 +91,28 @@ export async function createMemberAction(
   }
 }
 
+/**
+ * Employment is a separate endpoint, and a move clears both roles, so they are
+ * given last. The details go first: when they are refused, nobody has moved.
+ */
+async function updateAndMove(
+  id: string,
+  { isBillingPerson, isContactPerson, ...details }: UpdateMemberDto,
+  companyId: string | undefined,
+) {
+  await updateMember(id, details)
+  try {
+    await updateMemberCompany(id, { companyId: companyId ?? null })
+    if (isBillingPerson || isContactPerson) {
+      await updateMember(id, { isBillingPerson, isContactPerson })
+    }
+  } catch (error) {
+    // The details are saved already, so the pages must show them.
+    revalidate()
+    throw error
+  }
+}
+
 export async function updateMemberAction(
   prevState: ActionState,
   formData: FormData
@@ -112,13 +134,11 @@ export async function updateMemberAction(
     const roleError = roleWithoutCompany(data, companyId)
     if (roleError) return roleError
 
-    // Employment is a separate endpoint; only call it when the form changed it.
-    // It goes first: the roles sent below need the new company, and a move clears them.
-    const previousCompanyId = text(formData, "previousCompanyId")
-    if (companyId !== previousCompanyId) {
-      await updateMemberCompany(id, { companyId: companyId ?? null })
+    if (companyId === text(formData, "previousCompanyId")) {
+      await updateMember(id, data)
+    } else {
+      await updateAndMove(id, data, companyId)
     }
-    await updateMember(id, data)
 
     revalidate()
     return { success: true }
