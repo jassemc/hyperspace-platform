@@ -8,13 +8,16 @@ import { useFormSave } from "@/components/form/use-form-save"
 import type { ActionState } from "@/lib/action-state"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { updateMembershipAction } from "./actions"
+import { AutoRenewField, autoRenewFact } from "./auto-renew-field"
 import { runs } from "./membership-dates"
 import { MEMBERSHIP_PROBLEMS } from "./membership-problems"
+import { membershipSnapshot } from "./membership-snapshot"
 import { planChangeBlocker } from "./plan-change"
 
-/** The API lets only the name, last day and notes change. */
+/** The API lets only the name, last day, automatic renewal and notes change. */
 export function EditMembershipForm({ membership, onClose }: Readonly<{ membership: MembershipDto; onClose: () => void }>) {
   const [endsAt, setEndsAt] = useState(membership.endsAt ?? "")
+  const [autoRenew, setAutoRenew] = useState(membership.autoRenew)
   const { save, pending, error } = useFormSave<ActionState>({
     action: updateMembershipAction,
     done: "Membership saved",
@@ -24,6 +27,7 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
   })
   const customer = [membership.member?.fullName, membership.company?.name].filter(Boolean).join(", ")
   const cancelled = Boolean(membership.cancelledAt)
+  const renews = !cancelled && membershipSnapshot(membership).plan?.kind !== "one_off"
 
   const tabs: FormTab[] = [
     {
@@ -42,6 +46,7 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
             placeholder="Goes on"
             clearable={!cancelled}
           />
+          {renews && <AutoRenewField value={autoRenew} onChange={setAutoRenew} />}
         </>
       ),
     },
@@ -70,6 +75,7 @@ export function EditMembershipForm({ membership, onClose }: Readonly<{ membershi
               { label: "Customer", value: customer },
               { label: "Plan", value: membership.plan.name },
               { label: "Runs", value: runs(membership.startsAt, endsAt) },
+              ...(renews ? [autoRenewFact(autoRenew)] : []),
             ]}
           />
           <SaveBlock

@@ -93,6 +93,9 @@ export async function coverableBookingsAction(terms: SaleTerms, leftOut: string[
   }
 }
 
+/** The posted tick, or undefined when the form has none: the API then decides, or leaves it as it is. */
+const postedAutoRenew = (formData: FormData) => (formData.has("autoRenew") ? formData.get("autoRenew") === "true" : undefined)
+
 export interface CreatedMembershipState extends ActionState {
   /** The membership is made although its billing failed: creating it again would charge twice. */
   made?: ReturnType<typeof payerOf> & { unfinished: Unfinished[] }
@@ -124,6 +127,7 @@ export async function createMembershipAction(
       planId,
       startsAt,
       endsAt: text(formData, "endsAt"),
+      autoRenew: postedAutoRenew(formData),
       notes: text(formData, "notes"),
       name: text(formData, "name"),
       // Both override the plan's catalog values for this membership only.
@@ -148,7 +152,7 @@ export async function createMembershipAction(
 }
 
 /**
- * Only the label, notes and end date; discounts are added and removed one by
+ * Only the label, notes, end date and automatic renewal; discounts are added and removed one by
  * one, and the other terms live in the plan snapshot.
  */
 export async function updateMembershipAction(
@@ -165,6 +169,7 @@ export async function updateMembershipAction(
       // A submitted-but-blank date means "open-ended", omitted means
       // "leave it alone". No notice period applies — see the dialog.
       endsAt: formData.has("endsAt") ? (text(formData, "endsAt") ?? null) : undefined,
+      autoRenew: postedAutoRenew(formData),
     }
 
     await updateMembership(id, data)
