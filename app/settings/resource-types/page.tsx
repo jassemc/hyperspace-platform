@@ -26,7 +26,7 @@ export default async function RoomTypesPage() {
   const canManage = await isAdmin()
   const [types, rooms] = await Promise.all([
     loadAll<ResourceTypeDto>("room types", getListResourceTypes),
-    canManage ? loadAll<ResourceDto>("rooms", getListResources) : null,
+    loadAll<ResourceDto>("rooms", getListResources),
   ])
   return <RoomTypeList types={types} rooms={rooms && byType(rooms)} canManage={canManage} />
 }
