@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { formatHt, formatSum } from "@/lib/format"
 import type { MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
-import { billBlocker, heldDiscounts, keptBeside, plannedDiscounts, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
+import { billBlocker, heldDiscounts, keptBeside, plannedDiscounts, plannedVouchers, planChangeBill, planChangeBlocker, planChangeCredits, planChangeTerms } from "./plan-change"
 
 const change = (over: Partial<PlanChangeDto>): PlanChangeDto =>
   ({ startsFrom: "now", planName: "Big", cycleNetHt: 300, invoicedHt: 0, totalHt: 300, lines: [], credits: [], ...over }) as PlanChangeDto
@@ -179,6 +179,17 @@ describe("plannedDiscounts", () => {
       "Ends STUDENT, SUMMER",
       "Adds FREEWEEK from voucher K7PM-4XQ2, TEAM",
     ])
+  })
+
+  it("reads a change of an older API, which names none", () => {
+    expect(words({ planName: "Full Time" })).toEqual([])
+    expect(plannedVouchers({ plannedChange: { planName: "Full Time" } } as unknown as MembershipDto)).toEqual([])
+  })
+
+  it("knows the vouchers it holds", () => {
+    const addedDiscounts = [{ code: "FREEWEEK", voucherCode: "K7PM-4XQ2" }, { code: "TEAM", voucherCode: null }]
+    expect(plannedVouchers({ plannedChange: { addedDiscounts } } as unknown as MembershipDto)).toEqual(["K7PM-4XQ2"])
+    expect(plannedVouchers({ plannedChange: null } as MembershipDto)).toEqual([])
   })
 
   it("has nothing to say when no discount changes", () => {

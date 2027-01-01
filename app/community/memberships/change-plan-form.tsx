@@ -17,7 +17,7 @@ import { changePlanAction, previewPlanChangeAction } from "./actions"
 import { ChangeNotices, ChangeStart, type Start } from "./change-start"
 import { HeldDiscounts } from "./held-discounts"
 import { membershipSnapshot } from "./membership-snapshot"
-import { billBlocker, heldDiscounts, keptBeside, planChangeCredits, planChangeTerms } from "./plan-change"
+import { billBlocker, heldDiscounts, keptBeside, planChangeCredits, planChangeTerms, plannedVouchers } from "./plan-change"
 import { useChosenDiscounts } from "./use-chosen-discounts"
 import { usePlanPicker } from "./use-plan-picker"
 import { useTermsChange } from "./use-terms-change"
@@ -47,7 +47,7 @@ export function ChangePlanForm({ membership, onClose }: Readonly<{ membership: M
     beside: kept.rows,
     taken: kept.taken,
     // This change replaces the planned one, whose vouchers open again.
-    reusable: membership.plannedChange?.addedDiscounts.flatMap(({ voucherCode }) => voucherCode ?? []),
+    reusable: plannedVouchers(membership),
   })
 
   const offered = plan?.extras ?? []
