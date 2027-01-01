@@ -35,11 +35,9 @@ export async function updatePlanCategoryAction(prevState: ActionState, formData:
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "The category is missing. Reload the page." }
-    const slug = text(formData, "slug")
 
     const data = {
       name: text(formData, "name"),
-      slug: slug ? toSlug(slug) || undefined : undefined,
       description: textOrNull(formData, "description"),
       sortOrder: num(formData, "sortOrder"),
     }

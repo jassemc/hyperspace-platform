@@ -37,11 +37,9 @@ export async function updateResourceTypeAction(prevState: ActionState, formData:
   try {
     const id = text(formData, "id")
     if (!id) return { success: false, error: "The room type is missing. Reload the page." }
-    const slug = text(formData, "slug")
 
     await updateResourceType(id, {
       name: text(formData, "name"),
-      slug: slug ? toSlug(slug) || undefined : undefined,
       // Null takes it off.
       icon: textOrNull(formData, "icon"),
       ...chosenUse(formData),

@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { type ActionState, num, problem, text, textOrNull } from "@/lib/action-state"
+import { type ActionState, newSlug, num, problem, text, textOrNull } from "@/lib/action-state"
 import { createExtra, updateExtra } from "@/lib/service"
 import type { UpdateExtraDto } from "@/lib/service/HsService"
 
@@ -14,6 +14,7 @@ export async function createExtraAction(prevState: ActionState, formData: FormDa
 
     await createExtra({
       name,
+      slug: newSlug(formData, name),
       description: text(formData, "description"),
       priceHt,
       vatRate: num(formData, "vatRate"),

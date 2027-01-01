@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
+import { type ActionState, newSlug, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { archivePlan, createPlan, getPlan, unarchivePlan, updatePlan } from "@/lib/service"
 import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
@@ -50,6 +50,7 @@ export async function createPlanAction(prevState: ActionState, formData: FormDat
 
     await createPlan({
       name,
+      slug: newSlug(formData, name),
       kind,
       priceHt,
       ...fields,

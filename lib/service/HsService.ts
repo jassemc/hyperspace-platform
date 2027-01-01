@@ -824,6 +824,8 @@ export interface ExtraDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
+  /** @example "locker" */
+  slug: string;
   /** @example "Locker" */
   name: string;
   description?: string | null;
@@ -935,6 +937,8 @@ export interface PlanDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
+  /** @example "full_time" */
+  slug: string;
   /** @example "Full time +" */
   name: string;
   /** @example "FT_PLUS" */
@@ -1009,7 +1013,7 @@ export interface CreatePlanBenefitDto {
   benefitKind: BenefitKind;
   /**
    * credit: half_day | room_hour | coin; entitlement: access_business_hours |
-   * access_24_7 | domiciliation | dedicated_desk; amenity: free-form.
+   * access_24_7 | domiciliation | dedicated_desk; amenity: the slug of the amenity.
    * @example "half_day"
    */
   benefitType: string;
@@ -1036,6 +1040,12 @@ export interface CreatePlanBenefitDto {
 }
 
 export interface CreatePlanDto {
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "full_time"
+   */
+  slug?: string;
   /** @example "Full time +" */
   name: string;
   /** @example "FT_PLUS" */
@@ -1088,6 +1098,12 @@ export interface CreatePlanDto {
 }
 
 export interface UpdatePlanDto {
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "full_time"
+   */
+  slug?: string;
   /** @example "Full time +" */
   name?: string;
   /** @example "FT_PLUS" */
@@ -1141,7 +1157,7 @@ export interface UpdatePlanDto {
 
 export interface CreatePlanCategoryDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "domiciliation"
    */
   slug: string;
@@ -1158,7 +1174,7 @@ export interface CreatePlanCategoryDto {
 
 export interface UpdatePlanCategoryDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "domiciliation"
    */
   slug?: string;
@@ -1220,7 +1236,7 @@ export interface ResourceTypeDto {
 
 export interface CreateResourceTypeDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "meeting_room"
    */
   slug: string;
@@ -1240,7 +1256,7 @@ export interface CreateResourceTypeDto {
 
 export interface UpdateResourceTypeDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "meeting_room"
    */
   slug?: string;
@@ -1576,6 +1592,8 @@ export interface ResourceDto {
   parent?: ResourceRelativeDto | null;
   /** What is directly inside it, by name. On a single read only. */
   children?: Array<ResourceRelativeDto>;
+  /** @example "meeting_room" */
+  slug: string;
   /** @example "Meeting Room" */
   name: string;
   description?: string | null;
@@ -1687,6 +1705,12 @@ export interface CreateResourceDto {
    * full replace. Unknown: 404 reference_not_found, misfit: 422 rate_attachment_invalid.
    */
   rateIds?: Array<string>;
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "meeting_room"
+   */
+  slug?: string;
   /** @example "Meeting Room" */
   name: string;
   description?: string;
@@ -1758,6 +1782,12 @@ export interface UpdateResourceDto {
    * full replace. Unknown: 404 reference_not_found, misfit: 422 rate_attachment_invalid.
    */
   rateIds?: Array<string>;
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "meeting_room"
+   */
+  slug?: string;
   /** @example "Meeting Room" */
   name?: string;
   description?: string;
@@ -1870,7 +1900,7 @@ export interface UpdateResourceRateDto {
 
 export interface CreateAmenityDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "projector"
    */
   slug: string;
@@ -1882,7 +1912,7 @@ export interface CreateAmenityDto {
 
 export interface UpdateAmenityDto {
   /**
-   * Stable machine identifier (snake_case).
+   * Stable machine identifier (snake_case); a PATCH with another one is 409 `slug_is_fixed`.
    * @example "projector"
    */
   slug?: string;
@@ -1893,6 +1923,12 @@ export interface UpdateAmenityDto {
 }
 
 export interface CreateExtraDto {
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "locker"
+   */
+  slug?: string;
   /** @example "Locker" */
   name: string;
   description?: string;
@@ -1917,6 +1953,12 @@ export interface CreateExtraDto {
 }
 
 export interface UpdateExtraDto {
+  /**
+   * Stable machine identifier (snake_case), made from the name when left out. Fixed once
+   * created: a PATCH with another one is a 409 `slug_is_fixed`.
+   * @example "locker"
+   */
+  slug?: string;
   /** @example "Locker" */
   name?: string;
   description?: string;
@@ -6687,7 +6729,10 @@ export interface PublicPlanCategoryDto {
 export interface PublicPlanBenefitDto {
   /** @example "credit" */
   kind: string;
-  /** @example "half_day" */
+  /**
+   * Stable key of the benefit; for an amenity, the amenity's own slug.
+   * @example "half_day"
+   */
   type: string;
   /** @example 20 */
   amount?: number | null;
@@ -6701,6 +6746,11 @@ export interface PublicPlanBenefitDto {
 }
 
 export interface PublicPlanExtraDto {
+  /**
+   * Stable key, never shown: front ends translate the name by it.
+   * @example "catering"
+   */
+  slug: string;
   /** @format uuid */
   id: string;
   /** @example "Locker" */
@@ -6777,6 +6827,11 @@ export interface PublicPlanDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
+  /**
+   * Stable key, never shown: front ends translate the name by it.
+   * @example "full_time"
+   */
+  slug: string;
   /** @example "Part time" */
   name: string;
   /** @example "PART_TIME" */
@@ -6847,6 +6902,11 @@ export interface PublicAmenityDto {
 }
 
 export interface PublicRateExtraDto {
+  /**
+   * Stable key, never shown: front ends translate the name by it.
+   * @example "catering"
+   */
+  slug: string;
   /** @format uuid */
   id: string;
   /** @example "Locker" */
@@ -6889,6 +6949,11 @@ export interface PublicResourceRateDto {
 }
 
 export interface PublicTargetPlanDto {
+  /**
+   * Stable key, never shown: front ends translate the name by it.
+   * @example "full_time"
+   */
+  slug: string;
   /** @format uuid */
   id: string;
   /** @example "Full time +" */
@@ -6927,6 +6992,11 @@ export interface PublicResourceDto {
    * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
    */
   id: string;
+  /**
+   * Stable key, never shown: front ends translate the name by it.
+   * @example "meeting_room"
+   */
+  slug: string;
   /** @example "Meeting Room" */
   name: string;
   description?: string | null;
@@ -6958,19 +7028,7 @@ export interface PublicResourceDto {
   /** @example 8 */
   capacity: number;
   /**
-   * True for the one item that stands for all desks of a location and type: it is named
-   * after the type, and its `id` is that of one desk, to send with a request.
-   * @example true
-   */
-  pooled: boolean;
-  /**
-   * Free, but kept for a visitor whose request staff have not answered yet.
-   * @example false
-   */
-  reserved: boolean;
-  /**
-   * Free desks of a `pooled` item, else free rooms directly inside the space.
-   * Null for a space with nothing inside.
+   * Free rooms directly inside the space. Null for a space with nothing inside.
    * @example 5
    */
   availableUnitsCount?: number | null;
@@ -14730,7 +14788,7 @@ export namespace Api {
   }
 
   /**
-   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Desks of one location and type come as one `pooled` item with how many are free and how many there are; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, desks while one is free, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
+   * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Every card has a derived status badge; a desk or an office kept for a request reads as `occupied`, and so do as many of the last free desks as members without one of their own need. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
    * @tags Public (website)
    * @name PublicListResources
    * @summary Space catalog for the website
@@ -20773,7 +20831,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Desks of one location and type come as one `pooled` item with how many are free and how many there are; every card has a derived status badge. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, desks while one is free, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
+     * @description Active, visible, sellable spaces: bookable ones carry rates, plan-sold ones carry their target plans (cheapest first, each with its own `offer` — see GET /public/plans). Every card has a derived status badge; a desk or an office kept for a request reads as `occupied`, and so do as many of the last free desks as members without one of their own need. Filter by ?resourceType=<slug> for one catalog tab, and/or ?planCode=<code> for the spaces sold under one plan. ?from=<day> and ?to=<day> (YYYY-MM-DD, Africa/Tunis, `to` inclusive, `from` alone = that single day) keep only what is free: a plan-sold space for every day of the period, a bookable room when it still has one slot in the first 31 days. `availableUnitsCount` then counts the units free for the whole period, while `status` always describes today, as do `availableUntil` (last free day of a space free now) and `availableFrom` (first free day of one taken now). Server-to-server only.
      *
      * @tags Public (website)
      * @name PublicListResources
