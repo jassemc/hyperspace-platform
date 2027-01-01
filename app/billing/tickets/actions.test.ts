@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { invoiceToTicket, refundTicket, ticketToInvoice } from "@/lib/service"
 import { invoiceToTicketAction, refundTicketAction, ticketToInvoiceAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ invoiceToTicket: vi.fn(), refundTicket: vi.fn(), ticketToInvoice: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
@@ -33,10 +33,7 @@ describe.each(ACTIONS)("%s", (_, action, call, body) => {
   it("refreshes the documents, the money, and what was sold", async () => {
     vi.mocked(call).mockResolvedValue({ id: "d-2", number: "T-2027-0002" } as never)
     await action({}, sent)
-    for (const path of ["/today", "/reports", "/billing/tickets", "/billing/invoices", "/billing/payments", "/billing/charges", "/community/passes", "/community/memberships"]) {
-      expect(revalidatePath).toHaveBeenCalledWith(path)
-    }
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices/[id]", "page")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
     for (const tag of ["stats:payments", "stats:invoices", "stats:charges", "stats:memberships"]) expect(revalidateTag).toHaveBeenCalledWith(tag)
   })
 

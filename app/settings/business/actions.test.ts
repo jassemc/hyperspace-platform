@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ updateBusinessSettings: vi.fn() }))
 vi.mock("@/lib/service", () => api)
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 
 import type { BusinessSettingsDto } from "@/lib/service/HsService"
 import { updateBusinessAction } from "./actions"

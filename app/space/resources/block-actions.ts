@@ -1,17 +1,11 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, problem, text } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { createRoomBlock, deleteRoomBlock, getListRoomBlocks, updateRoomBlock } from "@/lib/service"
 import type { RoomBlockDto } from "@/lib/service/HsService"
 import { wallClockToUtcMs } from "@/lib/slots"
-
-function revalidate() {
-  revalidatePath("/space/resources")
-  revalidatePath("/booking/bookings")
-  revalidatePath("/today")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** When a room is out of use, now or later. Null when it could not be loaded. */
 export async function roomBlocksAction(resourceId: string): Promise<RoomBlockDto[] | null> {
@@ -35,7 +29,7 @@ export async function saveRoomBlockAction(_previous: ActionState, formData: Form
     if (block.endsAt <= block.startsAt) return { error: "The end must be after the start." }
 
     await (id ? updateRoomBlock(id, block) : createRoomBlock({ resourceId, ...block }))
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The block could not be saved.")
@@ -45,7 +39,7 @@ export async function saveRoomBlockAction(_previous: ActionState, formData: Form
 export async function removeRoomBlockAction(id: string): Promise<ActionState> {
   try {
     await deleteRoomBlock(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The block could not be removed.")

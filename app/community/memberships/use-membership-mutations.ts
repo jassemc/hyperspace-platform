@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { MembershipDiscountDto, MembershipDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
@@ -13,12 +12,6 @@ export type MembershipMutationKind = "cancel" | "drop" | "renew" | "pause" | "re
 export type PauseFields = { startsAt: string; endsAt?: string; reason?: string }
 export type ResumeFields = { endsAt?: string }
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>
-export type MembershipActions = { cancel: Action; renew: Action; pause: Action; resume: Action }
-
-const DEFAULT_ACTIONS: MembershipActions = {
-  cancel: cancelMembershipAction, renew: renewMembershipAction,
-  pause: pauseMembershipAction, resume: resumeMembershipAction,
-}
 
 /** Mirrors the API's rules so the menu is disabled with a reason instead of a 409. */
 export function cancelBlocker(m: MembershipDto): string | null {
@@ -29,6 +22,7 @@ export function cancelBlocker(m: MembershipDto): string | null {
 export function renewBlocker(m: MembershipDto): string | null {
   if (m.cancelledAt) return "A cancelled membership cannot be renewed"
   if (m.status === "ended") return "It has ended. Move its end date to renew it"
+  if (m.status === "paused") return "It is paused. Resume it before you renew"
   return null
 }
 export function pauseBlocker(m: MembershipDto): string | null {
@@ -66,19 +60,8 @@ function messageFor(result: ActionState, fallback: string): string {
  * Cancel / renew / pause / resume for one membership, shared by the row
  * menu (Task 8) and the company page's plans tab so the two cannot drift.
  * Resolves to true on success so a caller can close whatever it had open.
- *
- * @param actions Override for the four server actions — the company page
- * passes its `*CompanyMembershipAction` wrappers (Task 12) instead of the
- * bare ones so a company-scoped list revalidates correctly.
- * @param revalidateCompanyId The company page passes its own id so
- * member-held memberships still refresh the page the user is looking at.
  */
-export function useMembershipMutations(
-  membership: MembershipDto,
-  actions: MembershipActions = DEFAULT_ACTIONS,
-  revalidateCompanyId?: string
-) {
-  const router = useRouter()
+export function useMembershipMutations(membership: MembershipDto) {
   const [pending, setPending] = useState<MembershipMutationKind | null>(null)
   const label = membership.name || "This membership"
 
@@ -87,12 +70,9 @@ export function useMembershipMutations(
     try {
       const formData = new FormData()
       formData.set("id", membership.id)
-      // The company page's wrappers revalidate by this; harmless elsewhere.
-      const companyId = revalidateCompanyId ?? membership.companyId ?? ""
-      if (companyId) formData.set("companyId", companyId)
       for (const [k, v] of Object.entries(fields)) if (v) formData.set(k, v)
       const result = await action({}, formData)
-      if (result.success) { toast.success(`${label} ${done}`); router.refresh(); return true }
+      if (result.success) { toast.success(`${label} ${done}`); return true }
       toast.error(messageFor(result, failed))
       return false
     } catch {
@@ -117,9 +97,9 @@ export function useMembershipMutations(
     dropPlanChange: () => run("drop", dropPlanChangeAction, keptAfterDrop(membership), "The planned change could not be dropped"),
     removeDiscount: ({ id, code }: Pick<MembershipDiscountDto, "id" | "code">) =>
       run("discount", removeDiscountAction, `no longer has ${code}`, "The discount could not be removed.", { rowId: id }),
-    cancel: () => run("cancel", actions.cancel, "cancelled", "Failed to cancel membership"),
-    renew: () => run("renew", actions.renew, "renewed", "Failed to renew membership"),
-    pause: (f: PauseFields) => run("pause", actions.pause, "paused", "Failed to pause membership", { startsAt: f.startsAt, endsAt: f.endsAt ?? "", reason: f.reason ?? "" }),
-    resume: (f: ResumeFields) => run("resume", actions.resume, "resumed", "Failed to resume membership", { endsAt: f.endsAt ?? "" }),
+    cancel: () => run("cancel", cancelMembershipAction, "cancelled", "Failed to cancel membership"),
+    renew: () => run("renew", renewMembershipAction, "renewed", "Failed to renew membership"),
+    pause: (f: PauseFields) => run("pause", pauseMembershipAction, "paused", "Failed to pause membership", { startsAt: f.startsAt, endsAt: f.endsAt ?? "", reason: f.reason ?? "" }),
+    resume: (f: ResumeFields) => run("resume", resumeMembershipAction, "resumed", "Failed to resume membership", { endsAt: f.endsAt ?? "" }),
   }
 }

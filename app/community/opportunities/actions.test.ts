@@ -3,7 +3,7 @@ import { HttpError } from "@hscowork/service-generator/runtime"
 import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import { createOpportunityAction, onboardLeadAction, quoteOnboardingAction, updateOpportunityAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ createOpportunity: vi.fn(), onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {

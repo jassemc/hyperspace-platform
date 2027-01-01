@@ -3,7 +3,7 @@ import { getUpdateBookingCreditChoice, updateBooking } from "@/lib/service"
 import { checkFreeChangeAction, updateBookingAction } from "./actions"
 import { freeChangeNote, freeChangeSummary, withoutCreditsLabel } from "./free-change"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ getUpdateBookingCreditChoice: vi.fn(), updateBooking: vi.fn() }))
 
 const tray = { extraId: "x", name: "Coffee", priceHt: 25, vatRate: 19, totalTtc: 29.75 }

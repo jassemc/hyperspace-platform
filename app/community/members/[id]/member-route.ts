@@ -26,11 +26,8 @@ export function isMemberTab(value: string | undefined): value is MemberTab {
   return MEMBER_TABS.includes(value as MemberTab)
 }
 
-/** The one place the member URL is spelled, so links and revalidation agree. */
+/** The one place the member URL is spelled, so links agree. */
 export function memberPath(id: string, tab?: MemberTab): string {
   const base = `/community/members/${id}`
   return tab && tab !== "overview" ? `${base}?tab=${tab}` : base
 }
-
-/** Pattern form for `revalidatePath(..., "page")`. */
-export const MEMBER_ROUTE_PATTERN = "/community/members/[id]"

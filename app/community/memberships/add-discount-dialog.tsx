@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { formatDiscountValue, lastsWords } from "@/app/billing/discounts/discount-meta"
 import { chosenId, chosenTerms } from "@/components/form/chosen-discounts"
@@ -34,7 +33,6 @@ export function AddDiscountDialog({
   today,
   onClose,
 }: Readonly<{ membership: MembershipDto; today: string; onClose: () => void }>) {
-  const router = useRouter()
   const once = cycleMonthsOf(membership) === null
   const discounts = useChosenDiscounts({
     plan: { id: membership.planId, kind: once ? "one_off" : "recurring" },
@@ -81,7 +79,6 @@ export function AddDiscountDialog({
       setUnsure(Boolean(result.unsure))
       if (result.success) {
         toast.success(`${chosen.voucherCode ? `Voucher ${chosen.voucherCode}` : chosen.code} added`)
-        router.refresh()
         onClose()
       } else {
         setError(result.error ?? "The discount could not be added.")

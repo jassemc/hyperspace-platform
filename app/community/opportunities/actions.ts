@@ -1,7 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { postedDiscounts } from "@/components/form/chosen-discounts"
 import { postedPerson } from "@/components/form/new-person"
@@ -22,6 +20,7 @@ import type {
   RequestedExtraDto,
   UpdateOpportunityDto,
 } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** Whether the new membership also got its room. */
 export type OnboardState = ActionState & { roomGiven?: boolean }
@@ -34,17 +33,6 @@ export type OnboardState = ActionState & { roomGiven?: boolean }
 function clearable<T>(formData: FormData, field: string, value: T | undefined) {
   if (value !== undefined) return value
   return formData.has(field) ? null : undefined
-}
-
-/** Open opportunities feed member and company status, so the tags move together. */
-function revalidate() {
-  revalidatePath("/today")
-  // A new opportunity can bring a new person.
-  revalidatePath("/community/members")
-  revalidatePath("/community/opportunities")
-  revalidateTag("stats:opportunities")
-  revalidateTag("stats:members")
-  revalidateTag("stats:companies")
 }
 
 /**
@@ -147,7 +135,7 @@ export async function createOpportunityAction(
     }
 
     await createOpportunity(data)
-    revalidate()
+    refreshPages("opportunities")
     return { success: true }
   } catch (error) {
     return problem(error, "The opportunity could not be saved.")
@@ -167,7 +155,7 @@ export async function updateOpportunityAction(
     if (data.stage === text(formData, "previousStage")) delete data.stage
 
     await updateOpportunity(id, data)
-    revalidate()
+    refreshPages("opportunities")
     return { success: true }
   } catch (error) {
     return problem(error, "The opportunity could not be saved.")
@@ -201,11 +189,7 @@ export async function onboardLeadAction(prevState: OnboardState, formData: FormD
       creditBookingIds: postedBookings(formData),
     })) as OnboardingResultDto
 
-    revalidate()
-    revalidatePath("/community/memberships")
-    revalidatePath("/space/resources")
-    revalidateTag("stats:memberships")
-    revalidateTag(STATS_CACHE_TAGS.charges)
+    refreshPages("opportunities")
     return { success: true, roomGiven: Boolean(result?.assignment) }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the person’s page before you try again."

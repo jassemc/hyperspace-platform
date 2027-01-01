@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { MemberDto, MemberStatusUpdate } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
@@ -20,7 +19,6 @@ function messageFor(result: ActionState, fallback: string): string {
  * caller can close what it had open.
  */
 export function useMemberMutations(member: MemberDto) {
-  const router = useRouter()
   const [pending, setPending] = useState<MemberMutationKind | null>(null)
   const label = member.fullName || "This person"
 
@@ -33,7 +31,6 @@ export function useMemberMutations(member: MemberDto) {
       const result = await updateMemberStatusAction({}, formData)
       if (result.success) {
         toast.success(`Status updated for ${label}`)
-        router.refresh()
         return true
       }
       toast.error(messageFor(result, "Failed to update status"))

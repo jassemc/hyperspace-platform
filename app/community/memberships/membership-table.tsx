@@ -13,7 +13,6 @@ import { createColumns } from "./columns"
 import { MembershipFormDialog } from "./membership-form-dialog"
 import { MEMBERSHIP_STATUS_TABS } from "./membership-status"
 import { membershipTotals } from "./totals"
-import type { MembershipActions } from "./use-membership-mutations"
 
 interface MembershipTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -31,9 +30,6 @@ interface MembershipTableProps {
   showPlanFilter?: boolean
   /** Forwarded to the create dialog so the member select starts on them. */
   defaultMemberId?: string
-  /** The company page's own, which also refresh that page. */
-  actions?: MembershipActions
-  companyId?: string
 }
 
 export function MembershipTable({
@@ -46,8 +42,6 @@ export function MembershipTable({
   hideCustomer = false,
   showPlanFilter = true,
   defaultMemberId,
-  actions,
-  companyId,
 }: Readonly<MembershipTableProps>) {
   const router = useRouter()
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -63,7 +57,7 @@ export function MembershipTable({
     setEditingMembership(null)
   }
 
-  const columns = createColumns({ onEdit: handleEdit, hideCustomer, actions, companyId })
+  const columns = createColumns({ onEdit: handleEdit, hideCustomer })
 
   const totals = membershipTotals(stats ?? null)
 

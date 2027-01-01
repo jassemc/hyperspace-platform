@@ -17,22 +17,16 @@ import { MEMBERSHIP_STATUS_TONES, MEMBERSHIP_STATUS_LABELS } from "./membership-
 import { MembershipRowActions } from "./membership-row-actions"
 import { membershipSnapshot } from "./membership-snapshot"
 import { membershipValue, valueBreakdown } from "./membership-value"
-import type { MembershipActions } from "./use-membership-mutations"
 
 interface ColumnsProps {
   /** Off on a member's own page, where every row is theirs. */
   hideCustomer?: boolean
   onEdit: (membership: MembershipDto) => void
-  actions?: MembershipActions
-  /** The company whose page this is. */
-  companyId?: string
 }
 
 export const createColumns = ({
   onEdit,
   hideCustomer = false,
-  actions,
-  companyId,
 }: ColumnsProps): ColumnDef<MembershipDto>[] => {
   const columns: ColumnDef<MembershipDto>[] = [
   {
@@ -165,7 +159,7 @@ export const createColumns = ({
     meta: { className: "text-right", stacked: "col-start-2 row-start-1 justify-self-end" },
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
-      <MembershipRowActions membership={row.original} onEdit={onEdit} actions={actions} companyId={companyId} />
+      <MembershipRowActions membership={row.original} onEdit={onEdit} />
     ),
   },
   ]

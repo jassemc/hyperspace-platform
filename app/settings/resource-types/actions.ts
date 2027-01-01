@@ -1,20 +1,13 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, problem, text, textOrNull } from "@/lib/action-state"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { createResourceType, updateResourceType } from "@/lib/service"
 import { toSlug } from "@/lib/slug"
 import { TYPE_USES } from "./type-use"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** Undefined for a type whose settings are none of the choices, which leaves them alone. */
 const chosenUse = (formData: FormData) => TYPE_USES.find(({ value }) => value === text(formData, "use"))?.flags
-
-function revalidate() {
-  revalidateTag(STATS_CACHE_TAGS.resourceTypes)
-  revalidatePath("/settings/resource-types")
-  revalidatePath("/space/resources")
-}
 
 export async function createResourceTypeAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
@@ -26,7 +19,7 @@ export async function createResourceTypeAction(prevState: ActionState, formData:
     if (!slug) return { success: false, error: "Fill in the slug, in Latin letters." }
 
     await createResourceType({ name, slug, icon: text(formData, "icon"), ...use })
-    revalidate()
+    refreshPages("resourceTypes")
     return { success: true }
   } catch (error) {
     return problem(error, "The room type could not be saved.")
@@ -44,7 +37,7 @@ export async function updateResourceTypeAction(prevState: ActionState, formData:
       icon: textOrNull(formData, "icon"),
       ...chosenUse(formData),
     })
-    revalidate()
+    refreshPages("resourceTypes")
     return { success: true }
   } catch (error) {
     return problem(error, "The room type could not be saved.")

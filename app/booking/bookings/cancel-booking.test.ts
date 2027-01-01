@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache"
 import { cancelBooking } from "@/lib/service"
 import { cancelBookingAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ cancelBooking: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {

@@ -3,7 +3,7 @@ import { HttpError } from "@hscowork/service-generator/runtime"
 import { changeVisitPerson, checkIn, createMember, deleteCheckin, getCorrectionTerms, updateCheckin } from "@/lib/service"
 import { changeVisitPersonAction, checkInAction, correctionTermsAction, correctVisitAction, deleteVisitAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ changeVisitPerson: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), createMember: vi.fn(), deleteCheckin: vi.fn(), getCheckoutTerms: vi.fn(), getCorrectionTerms: vi.fn(), updateCheckin: vi.fn() }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: vi.fn() }))
 

@@ -1,10 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { refreshBilling } from "@/app/billing/refresh"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
   addMembershipDiscount,
   createMembership,
@@ -54,27 +49,7 @@ import { chosenBookings, postedBookings } from "./credit-booking-options"
 import { depositAmount, uninvoicedChargesHref } from "./deposit-return"
 import { membershipCustomer, payerOf } from "./membership-customer"
 import { keepDoubt, withDiscountChangeWords, withDiscountWords } from "./membership-problems"
-
-
-function revalidate() {
-  revalidatePath("/today")
-  revalidatePath("/community/memberships")
-  revalidatePath("/community/passes")
-  revalidatePath("/community/memberships/[id]", "page")
-  revalidatePath("/community/members")
-  revalidatePath("/community/companies")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-  revalidateTag("stats:memberships")
-  // A sale can win opportunities.
-  revalidatePath("/community/opportunities")
-  revalidateTag("stats:opportunities")
-  // Member/company status derive from memberships.
-  revalidateTag("stats:members")
-  revalidateTag("stats:companies")
-  // A sale, a renewal or a deposit given back adds charges.
-  revalidateTag(STATS_CACHE_TAGS.charges)
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** What decides which credits a sale brings. */
 export type SaleTerms = Omit<CoverableBookingsQueryDto, "creditBookingIds">
@@ -152,8 +127,8 @@ export async function createMembershipAction(
 
     const { id: membershipId } = (await createMembership(data)) as MembershipDto
     const unfinished = await billSale({ ...payer, membershipId, document, method, reference: text(formData, "reference") })
-    revalidate()
-    if (document !== "later") refreshBilling()
+    // A sale can win opportunities.
+    refreshPages("opportunities")
     return unfinished.length === 0 ? { success: true } : { success: false, made: { ...payer, unfinished } }
   } catch (error) {
     const unsure = "No clear answer came back, so the membership may or may not be made. Look at the customer’s page before you try again."
@@ -184,7 +159,7 @@ export async function updateMembershipAction(
     }
 
     await updateMembership(id, data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update membership")
@@ -200,7 +175,7 @@ export async function cancelMembershipAction(
     if (!id) return { success: false, error: "Membership ID is required" }
 
     await cancelMembership(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to cancel membership")
@@ -216,7 +191,7 @@ export async function renewMembershipAction(
     if (!id) return { success: false, error: "Membership ID is required" }
 
     await renewMembership(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to renew membership")
@@ -236,7 +211,7 @@ export async function pauseMembershipAction(prevState: ActionState, formData: Fo
       reason: text(formData, "reason"),
     }
     await pauseMembership(id, data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to pause membership")
@@ -250,7 +225,7 @@ export async function resumeMembershipAction(prevState: ActionState, formData: F
 
     const data: ResumeMembershipDto = { endsAt: text(formData, "endsAt") }
     await resumeMembership(id, data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to resume membership")
@@ -271,8 +246,7 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
     const { charges, depositHeldHt } = await returnMembershipDeposit(id, {
       amountHt: held === undefined ? amount : depositAmount(amount, held),
     })
-    revalidate()
-    revalidatePath("/billing/charges")
+    refreshPages()
     const returnedTtc = -charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0)
     return { success: true, returnedTtc, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
   } catch (error) {
@@ -303,9 +277,7 @@ async function previewed(answer: Promise<PlanChangeDto>): Promise<PlanChangeStat
 async function changed(answer: Promise<PlanChangeDto>, fallback: string): Promise<PlanChangeState> {
   try {
     const change = await answer
-    revalidate()
-    revalidatePath("/billing/charges")
-    revalidatePath("/billing/invoices")
+    refreshPages()
     return { success: true, change }
   } catch (error) {
     // A change that starts now can give free time, so a second try could count double.
@@ -346,7 +318,7 @@ export async function previewDiscountAction(id: string, given: GivenDiscountDto)
 export async function addDiscountAction(id: string, given: GivenDiscountDto): Promise<ActionState> {
   try {
     await addMembershipDiscount(id, given)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     // Free time can be given twice, so a second try could count double.
@@ -363,7 +335,7 @@ export async function removeDiscountAction(prevState: ActionState, formData: For
     if (!id || !rowId) return { success: false, error: "The discount could not be removed. Reload the page and try again." }
 
     await removeMembershipDiscount(id, rowId)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return withDiscountChangeWords(problem(error, "The discount could not be removed."))
@@ -376,7 +348,7 @@ export async function dropPlanChangeAction(prevState: ActionState, formData: For
     if (!id) return { success: false, error: "Membership ID is required" }
 
     await dropMembershipPlanChange(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The planned change could not be dropped.")

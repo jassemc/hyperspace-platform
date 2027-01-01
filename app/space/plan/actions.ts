@@ -1,12 +1,12 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, newSlug, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { archivePlan, createPlan, getPlan, unarchivePlan, updatePlan } from "@/lib/service"
 import type { PlanDto, PlanKind, UpdatePlanDto } from "@/lib/service/HsService"
 import { withoutUnchangedTerms, type PlanTerms } from "./plan-changes"
 import { readBenefits } from "./plan-includes"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** One plan on its own, for a link to one that is not in the list. */
 export async function openPlanAction(id: string): Promise<PlanDto | null> {
@@ -59,7 +59,7 @@ export async function createPlanAction(prevState: ActionState, formData: FormDat
       description: text(formData, "description"),
       rateDiscountIds: textList(formData, "rateDiscountIds"),
     })
-    revalidatePath("/space/plan")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be saved.")
@@ -81,7 +81,7 @@ export async function updatePlanAction(prevState: ActionState, formData: FormDat
       rateDiscountIds: textList(formData, "rateDiscountIds"),
     }
     await updatePlan(id, data as UpdatePlanDto)
-    revalidatePath("/space/plan")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be saved.")
@@ -92,9 +92,7 @@ export async function updatePlanAction(prevState: ActionState, formData: FormDat
 export async function archivePlanAction(id: string): Promise<ActionState> {
   try {
     await archivePlan(id)
-    revalidatePath("/space/plan")
-    // Rooms list the plans they offer.
-    revalidatePath("/space/resources")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The plan could not be taken off sale.")
@@ -107,7 +105,7 @@ export type SellAgainState = ActionState & { code?: string | null }
 export async function unarchivePlanAction(id: string): Promise<SellAgainState> {
   try {
     const { code } = await unarchivePlan(id)
-    revalidatePath("/space/plan")
+    refreshPages()
     return { success: true, code }
   } catch (error) {
     return problem(error, "The plan could not be put on sale again.")

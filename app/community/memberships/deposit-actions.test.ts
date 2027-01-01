@@ -3,7 +3,7 @@ import { HttpError } from "@hscowork/service-generator/runtime"
 import { returnMembershipDeposit } from "@/lib/service"
 import { returnDepositAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ returnMembershipDeposit: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {

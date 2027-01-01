@@ -19,14 +19,11 @@ import { PauseMembershipDialog } from "./pause-membership-dialog"
 import { planChangeBlocker } from "./plan-change"
 import { RenewMembershipAlert } from "./renew-membership-alert"
 import { ResumeMembershipAlert } from "./resume-membership-alert"
-import type { MembershipActions } from "./use-membership-mutations"
 import { assignBlocker, useMembershipMutations } from "./use-membership-mutations"
 
 interface MembershipRowActionsProps {
   membership: MembershipDto
   onEdit: (membership: MembershipDto) => void
-  actions?: MembershipActions
-  companyId?: string
 }
 
 /**
@@ -38,8 +35,6 @@ interface MembershipRowActionsProps {
 export function MembershipRowActions({
   membership,
   onEdit,
-  actions,
-  companyId,
 }: Readonly<MembershipRowActionsProps>) {
   const {
     label,
@@ -56,7 +51,7 @@ export function MembershipRowActions({
     pause,
     resume,
     cancel,
-  } = useMembershipMutations(membership, actions, companyId)
+  } = useMembershipMutations(membership)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [renewOpen, setRenewOpen] = useState(false)
   const [pauseOpen, setPauseOpen] = useState(false)

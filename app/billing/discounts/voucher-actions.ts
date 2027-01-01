@@ -1,11 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { type ActionState, FormError, num, problem, text, textOrNull } from "@/lib/action-state"
 import { cancelVoucher, createVouchers } from "@/lib/service"
 import type { CreateVouchersDto, VoucherDto } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 export type NewVouchersState = ActionState & { codes?: string[] }
 
@@ -19,16 +18,11 @@ const PROBLEMS: Record<string, string> = {
   voucher_not_found: "This voucher no longer exists.",
 }
 
-function refreshVouchers() {
-  revalidatePath("/billing/discounts")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-}
-
 /** `unclear` is said when it may be saved all the same. It sends staff to the list, so that is read again. */
 function refused(error: unknown, fallback: string, unclear: string): ActionState {
   const state = problem(error, fallback)
   if (mayBeSaved(error)) {
-    refreshVouchers()
+    refreshPages()
     return { ...state, error: unclear, unsure: true }
   }
   return { ...state, error: PROBLEMS[state.problemType ?? ""] ?? state.error }
@@ -68,7 +62,7 @@ function newVouchers(formData: FormData): CreateVouchersDto {
 export async function createVouchersAction(prevState: NewVouchersState, formData: FormData): Promise<NewVouchersState> {
   try {
     const made = (await createVouchers(newVouchers(formData))) as VoucherDto[]
-    refreshVouchers()
+    refreshPages()
     return { success: true, codes: made.map(({ code }) => code) }
   } catch (error) {
     return refused(
@@ -82,7 +76,7 @@ export async function createVouchersAction(prevState: NewVouchersState, formData
 export async function cancelVoucherAction(id: string): Promise<ActionState> {
   try {
     await cancelVoucher(id)
-    refreshVouchers()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return refused(error, "The voucher could not be cancelled.", "No clear answer came back. Look at the list before you try again.")

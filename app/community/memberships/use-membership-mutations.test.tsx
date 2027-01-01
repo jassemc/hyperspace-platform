@@ -3,9 +3,8 @@ import { expect, it, vi } from "vitest"
 import { toast } from "sonner"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { removeDiscountAction } from "./actions"
-import { assignBlocker, useMembershipMutations } from "./use-membership-mutations"
+import { assignBlocker, renewBlocker, useMembershipMutations } from "./use-membership-mutations"
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("./actions", () => ({
   cancelMembershipAction: vi.fn(),
@@ -33,4 +32,10 @@ it("lets staff give a room to everyone but an ended membership, as the API does"
   const blocker = (status: string) => assignBlocker({ status } as MembershipDto)
   expect(["active", "pending", "paused"].map(blocker)).toEqual([null, null, null])
   expect(blocker("ended")).toBe("An ended membership cannot be given a room")
+})
+
+it("does not offer to renew one that is paused, as the API refuses it", () => {
+  const blocker = (status: string) => renewBlocker({ status } as MembershipDto)
+  expect(blocker("paused")).toBe("It is paused. Resume it before you renew")
+  expect(blocker("active")).toBeNull()
 })

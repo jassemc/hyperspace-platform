@@ -1,15 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textOrNull } from "@/lib/action-state"
 import { createPlanCategory, updatePlanCategory } from "@/lib/service"
 import type { UpdatePlanCategoryDto } from "@/lib/service/HsService"
 import { toSlug } from "@/lib/slug"
-
-function revalidate() {
-  revalidatePath("/settings/plan-categories")
-  revalidatePath("/space/plan")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createPlanCategoryAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
@@ -24,7 +19,7 @@ export async function createPlanCategoryAction(prevState: ActionState, formData:
       description: text(formData, "description"),
       sortOrder: num(formData, "sortOrder"),
     })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The category could not be saved.")
@@ -42,7 +37,7 @@ export async function updatePlanCategoryAction(prevState: ActionState, formData:
       sortOrder: num(formData, "sortOrder"),
     }
     await updatePlanCategory(id, data as UpdatePlanCategoryDto)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The category could not be saved.")

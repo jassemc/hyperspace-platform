@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { cancelVoucher, createVouchers } from "@/lib/service"
 import { cancelVoucherAction, createVouchersAction } from "./voucher-actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ cancelVoucher: vi.fn(), createVouchers: vi.fn() }))
 
 const form = (fields: Record<string, string> = {}) => {
@@ -54,14 +54,14 @@ describe("createVouchersAction", () => {
   it("says why it is refused, and when it may be saved all the same", async () => {
     vi.mocked(createVouchers).mockRejectedValueOnce(new HttpError("x", 422, { type: "discount_not_eligible", detail: 'Discount "X" is archived or not in its dates' }))
     expect((await createVouchersAction({}, form())).error).toBe("This discount cannot be given any more. Choose another one.")
-    expect(revalidatePath).not.toHaveBeenCalled()
+    expect(revalidateTag).not.toHaveBeenCalled()
     vi.mocked(createVouchers).mockRejectedValueOnce(new Error("timeout"))
     expect(await createVouchersAction({}, form())).toMatchObject({
       error: "No clear answer came back, so the vouchers may or may not be made. Look at the list before you try again.",
       unsure: true,
     })
     // They are sent to the list, so it has to be today's.
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/discounts")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 })
 
@@ -76,6 +76,6 @@ describe("cancelVoucherAction", () => {
     expect((await cancelVoucherAction("v-1")).error).toBe("This voucher was used, so it cannot be cancelled.")
     vi.mocked(cancelVoucher).mockRejectedValueOnce(new Error("timeout"))
     expect((await cancelVoucherAction("v-1")).error).toBe("No clear answer came back. Look at the list before you try again.")
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/discounts")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 })

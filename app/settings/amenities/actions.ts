@@ -1,10 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, problem, text, textOrNull } from "@/lib/action-state"
 import { createAmenity, updateAmenity } from "@/lib/service"
 import type { UpdateAmenityDto } from "@/lib/service/HsService"
 import { toSlug } from "@/lib/slug"
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createAmenityAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
@@ -14,7 +14,7 @@ export async function createAmenityAction(prevState: ActionState, formData: Form
     if (!slug) return { success: false, error: "Fill in the slug, in Latin letters." }
 
     await createAmenity({ name, slug, icon: text(formData, "icon") })
-    revalidatePath("/settings/amenities")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The amenity could not be saved.")
@@ -32,7 +32,7 @@ export async function updateAmenityAction(prevState: ActionState, formData: Form
       icon: textOrNull(formData, "icon"),
     }
     await updateAmenity(id, data as UpdateAmenityDto)
-    revalidatePath("/settings/amenities")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The amenity could not be saved.")

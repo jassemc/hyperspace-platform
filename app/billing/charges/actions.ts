@@ -1,19 +1,10 @@
 "use server"
 
-import { revalidateTag } from "next/cache"
-import { refreshBilling } from "@/app/billing/refresh"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { num, problem, text, textOrNull, type ActionState } from "@/lib/action-state"
 import { createCharge, deleteCharge, updateCharge } from "@/lib/service"
 import type { CreateChargeDto } from "@/lib/service/HsService"
 import { CREATABLE_CHARGE_KINDS, type CreatableChargeKind } from "./charge-meta"
-
-function refreshCharges() {
-  refreshBilling()
-  // Member and company status consider charges.
-  revalidateTag(STATS_CACHE_TAGS.members)
-  revalidateTag(STATS_CACHE_TAGS.companies)
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createChargeAction(
   prevState: ActionState,
@@ -44,7 +35,7 @@ export async function createChargeAction(
     }
 
     await createCharge(data)
-    refreshCharges()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to create charge")
@@ -64,7 +55,7 @@ export async function updateChargeAction(prevState: ActionState, formData: FormD
       vatRate: num(formData, "vatRate"),
       accountingCode: textOrNull(formData, "accountingCode"),
     })
-    refreshCharges()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The charge could not be saved.")
@@ -74,7 +65,7 @@ export async function updateChargeAction(prevState: ActionState, formData: FormD
 export async function deleteChargeAction(id: string): Promise<ActionState> {
   try {
     await deleteCharge(id)
-    refreshCharges()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Could not delete the charge. Reload the page and try again.")

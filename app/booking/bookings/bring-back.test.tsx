@@ -8,7 +8,7 @@ import { BookingActionItems } from "./booking-action-items"
 import { bookingMessage } from "./booking-rules"
 import { bringBackText } from "./bring-back"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ bringBackBooking: vi.fn(), getBringBackPreview: vi.fn() }))
 vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuItem: ({ children }: { children: React.ReactNode }) => <li>{children}</li>,

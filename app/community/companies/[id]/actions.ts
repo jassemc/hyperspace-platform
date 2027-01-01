@@ -1,7 +1,6 @@
 "use server"
 
 import { escalateAuthError } from "@/lib/auth/api-auth"
-import { revalidatePath, revalidateTag } from "next/cache"
 import {
   getListMembers,
   updateMemberCompany,
@@ -10,22 +9,7 @@ import type {
   MemberDto,
 } from "@/lib/service/HsService"
 import { type ActionState, problem, text } from "@/lib/action-state"
-import {
-  cancelMembershipAction as cancelMembership,
-  renewMembershipAction as renewMembership,
-  pauseMembershipAction as pauseMembership,
-  resumeMembershipAction as resumeMembership,
-} from "@/app/community/memberships/actions"
-
-
-function revalidateCompany(companyId: string) {
-  revalidatePath(`/community/companies/${companyId}`)
-  revalidatePath("/community/companies")
-  revalidatePath("/community/members")
-  revalidateTag("stats:members")
-  revalidateTag("stats:companies")
-  revalidateTag("stats:memberships")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 /**
  * Members without a company, or null when they could not be read. The API has
@@ -54,7 +38,7 @@ export async function attachMemberAction(
     if (!memberId) return { success: false, error: "Choose a person." }
 
     await updateMemberCompany(memberId, { companyId })
-    revalidateCompany(companyId)
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The person could not be added.")
@@ -85,29 +69,9 @@ export async function reassignMemberAction(
     }
 
     await updateMemberCompany(memberId, { companyId: detach ? null : targetCompanyId ?? null })
-    if (currentCompanyId) revalidateCompany(currentCompanyId)
-    if (targetCompanyId) revalidateCompany(targetCompanyId)
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The person could not be moved.")
   }
 }
-
-/**
- * The memberships module owns the lifecycle; these only add the company page
- * to what gets revalidated, since the plans tab is what the user is looking at.
- */
-async function onCompanyPage(
-  run: (prev: ActionState, formData: FormData) => Promise<ActionState>,
-  formData: FormData
-): Promise<ActionState> {
-  const result = await run({}, formData)
-  const companyId = text(formData, "companyId")
-  if (result.success && companyId) revalidateCompany(companyId)
-  return result
-}
-
-export async function cancelCompanyMembershipAction(prev: ActionState, formData: FormData) { return onCompanyPage(cancelMembership, formData) }
-export async function renewCompanyMembershipAction(prev: ActionState, formData: FormData) { return onCompanyPage(renewMembership, formData) }
-export async function pauseCompanyMembershipAction(prev: ActionState, formData: FormData) { return onCompanyPage(pauseMembership, formData) }
-export async function resumeCompanyMembershipAction(prev: ActionState, formData: FormData) { return onCompanyPage(resumeMembership, formData) }

@@ -1,9 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import {
   createBooking,
   updateBooking,
@@ -56,6 +52,7 @@ import { bringBackRefusal } from "./bring-back"
 import { unusedVoucher } from "./booking-quote"
 import { guestNames } from "./guests"
 import { postedChange } from "./posted-discount"
+import { refreshPages } from "@/lib/refresh-pages"
 
 export type ActionState = SaveState & {
   /** Set by the dry-run check so the form can show the quote before committing. */
@@ -102,21 +99,9 @@ function toUtcIso(value: string, timeZone: string | undefined): string {
   return new Date(value).toISOString()
 }
 
+/** Answering a website request also wins its lead or brings it back. */
 function revalidate() {
-  revalidatePath("/today")
-  revalidatePath("/booking/bookings")
-  // A new booking can bring a new person.
-  revalidatePath("/community/members")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-  revalidateTag("stats:bookings")
-  // Member and company status consider booking charges.
-  revalidateTag("stats:members")
-  revalidateTag("stats:companies")
-  // Answering a website request wins its lead or brings it back.
-  revalidatePath("/community/opportunities")
-  revalidateTag("stats:opportunities")
-  revalidateTag(STATS_CACHE_TAGS.charges)
+  refreshPages("bookings", "opportunities")
 }
 
 /** Why a booking was not saved. Once it was `sent`, a failure without a clear answer may have saved it all the same. */

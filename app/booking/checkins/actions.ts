@@ -1,8 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
 import { changeVisitPerson, checkIn, checkOut, deleteCheckin, getCheckoutTerms, getCorrectionTerms, updateCheckin } from "@/lib/service"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedPerson } from "@/components/form/new-person"
@@ -10,6 +7,7 @@ import { primaryTimeZone } from "@/lib/locations"
 import { problem, text, type ActionState } from "@/lib/action-state"
 import type { CorrectionTermsDto, CreateCheckinDto, UpdateCheckinDto } from "@/lib/service/HsService"
 import type { LeavingTerms } from "./leaving"
+import { refreshPages } from "@/lib/refresh-pages"
 
 type ForceKind = NonNullable<CreateCheckinDto["force"]>
 const FORCE_KINDS: ForceKind[] = ["visitor", "trial"]
@@ -29,15 +27,6 @@ function instant(formData: FormData, field: string): string | undefined {
 const forced = (formData: FormData): ForceKind | undefined =>
   FORCE_KINDS.find((kind) => kind === text(formData, "force"))
 
-function revalidate() {
-  revalidatePath("/today")
-  revalidatePath("/booking/checkins")
-  revalidatePath("/community/passes")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  // A visit can be charged.
-  revalidateTag(STATS_CACHE_TAGS.charges)
-}
-
 export interface CheckInState extends ActionState {
   /** Added for this visit, so a second try after a refusal does not add them again. */
   added?: AddedPerson
@@ -56,8 +45,7 @@ export async function checkInAction(
     if (person) {
       added = await addPerson(person, added)
       onRecord = true
-      revalidatePath("/community/members")
-      revalidateTag(STATS_CACHE_TAGS.members)
+      refreshPages()
     }
     const memberId = person ? added?.memberId : text(formData, "memberId")
     if (!memberId) return { success: false, error: "Choose a person", added }
@@ -76,7 +64,7 @@ export async function checkInAction(
     }
 
     await checkIn(data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return { ...problem(error, "Failed to check in"), added, onRecord }
@@ -93,7 +81,7 @@ export async function checkOutAction(
 
     // Without a time they leave now.
     await checkOut(id, { checkedOutAt: instant(formData, "checkedOutAt") })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to check out")
@@ -112,7 +100,7 @@ export async function correctVisitAction(
     if (!id || !(checkedInAt || checkedOutAt)) return { success: false, error: "Change a time first" }
 
     await updateCheckin(id, { ...(checkedInAt && { checkedInAt }), ...(checkedOutAt && { checkedOutAt }) })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to correct the visit")
@@ -123,7 +111,7 @@ export async function correctVisitAction(
 export async function deleteVisitAction(id: string): Promise<ActionState> {
   try {
     await deleteCheckin(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to delete the visit")
@@ -141,7 +129,7 @@ export async function changeVisitPersonAction(
     if (!id || !memberId) return { success: false, error: "Choose a person" }
 
     await changeVisitPerson(id, { memberId, force: forced(formData) })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to change the person")

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
 import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { createInvoiceAction, discardDraftAction, issueInvoiceAction, recordPaymentAction, recordRefundAction, voidInvoiceAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ deleteDraftInvoice: vi.fn(), issueInvoice: vi.fn(), createInvoice: vi.fn(), createTicket: vi.fn(), recordPayment: vi.fn(), recordRefund: vi.fn(), voidInvoice: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
@@ -78,7 +78,7 @@ describe("the money on Today", () => {
     vi.mocked(issueInvoice).mockResolvedValue({ number: "1" } as never)
 
     expect(await action({}, data), name).toMatchObject({ success: true })
-    expect(vi.mocked(revalidateTag).mock.calls).toEqual([["stats:payments"], ["stats:invoices"], ["stats:charges"]])
+    for (const tag of ["open-page", "stats:payments", "stats:invoices", "stats:charges"]) expect(revalidateTag).toHaveBeenCalledWith(tag)
   })
 })
 
@@ -91,7 +91,7 @@ describe("the money on Today, when no clear answer came back", () => {
     failWith(new TypeError("fetch failed"))
 
     expect(await action({}, data)).toMatchObject({ success: false, unsure: true })
-    expect(vi.mocked(revalidateTag).mock.calls).toEqual([["stats:payments"], ["stats:invoices"], ["stats:charges"]])
+    for (const tag of ["open-page", "stats:payments", "stats:invoices", "stats:charges"]) expect(revalidateTag).toHaveBeenCalledWith(tag)
   })
 
   it.each(PAID)("is kept after %s was refused", async (_, action, data) => {
@@ -109,15 +109,14 @@ describe("a draft invoice", () => {
     vi.mocked(issueInvoice).mockResolvedValue({ number: "HS-2026-0073" } as never)
     expect(await issueInvoiceAction({}, form({ id: "i1" }))).toEqual({ success: true, number: "HS-2026-0073" })
     expect(issueInvoice).toHaveBeenCalledWith("i1")
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices/[id]", "page")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it("is discarded, and the lists of invoices and charges load again", async () => {
     vi.mocked(deleteDraftInvoice).mockResolvedValue(undefined as never)
     expect(await discardDraftAction({}, form({ id: "i1" }))).toEqual({ success: true })
     expect(deleteDraftInvoice).toHaveBeenCalledWith("i1")
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices")
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/charges")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it("passes on by its code that the details of the business are missing", async () => {

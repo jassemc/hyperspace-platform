@@ -10,7 +10,7 @@ import {
 } from "@/lib/service"
 import { confirmBookingAction, createBookingAction, updateBookingAction, validateBookingAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({
   confirmBooking: vi.fn(),
   createBooking: vi.fn(),

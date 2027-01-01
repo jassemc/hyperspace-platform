@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { DayField, Field, MoreFields, TextArea } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
@@ -45,7 +44,6 @@ export function AssignmentFormDialog(props: Readonly<AssignmentFormDialogProps>)
 }
 
 function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<AssignmentFormDialogProps>) {
-  const router = useRouter()
   const forMembership = anchor.kind === "membership"
   const rooms = useList<ResourceDto>(forMembership ? loadRoomsToGive : null)
   const memberships = useList<MembershipDto>(forMembership ? null : loadMemberships)
@@ -59,7 +57,6 @@ function AssignmentForm({ anchor, onOpenChange, onCreated }: Readonly<Assignment
     fallback: "The room could not be given.",
     onClose: () => {
       onCreated?.()
-      router.refresh()
       onOpenChange(false)
     },
   })

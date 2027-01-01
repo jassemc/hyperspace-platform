@@ -2,7 +2,6 @@
 
 import { StatusTag } from "@/components/status-tag"
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { SetupList } from "@/components/setup/setup-list"
 import { rowMenu, SetupName } from "@/components/setup/setup-table"
@@ -129,7 +128,6 @@ export function DiscountList({
 }
 
 function ArchiveDiscount({ discount, onClose }: Readonly<{ discount: DiscountDto | null; onClose: () => void }>) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
 
   const archive = async () => {
@@ -145,7 +143,6 @@ function ArchiveDiscount({ discount, onClose }: Readonly<{ discount: DiscountDto
       }
       toast.success(`${discount.code} archived`)
       onClose()
-      router.refresh()
     } catch {
       toast.error("No answer came back. Check the list before you try again.")
     } finally {

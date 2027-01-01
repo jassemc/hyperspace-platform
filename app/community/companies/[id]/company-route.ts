@@ -29,11 +29,8 @@ export function resolveCompanyTab(value: string | undefined): CompanyTab {
   return TAB_ALIASES[value] ?? "overview"
 }
 
-/** The one place the company URL is spelled, so links and revalidation agree. */
+/** The one place the company URL is spelled, so links agree. */
 export function companyPath(id: string, tab?: CompanyTab): string {
   const base = `/community/companies/${id}`
   return tab && tab !== "overview" ? `${base}?tab=${tab}` : base
 }
-
-/** Pattern form for `revalidatePath(..., "page")`. */
-export const COMPANY_ROUTE_PATTERN = "/community/companies/[id]"

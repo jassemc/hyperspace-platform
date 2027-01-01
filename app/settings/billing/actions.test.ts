@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ updateBusinessSettings: vi.fn() }))
 vi.mock("@/lib/service", () => api)
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import type { BusinessSettingsDto } from "@/lib/service/HsService"
 import { updateBillingAction } from "./actions"
@@ -38,7 +38,7 @@ describe("saving the billing settings", () => {
   it("makes the forms and both tabs load what was saved", async () => {
     await save({ vatRate: "7" })
     expect(revalidateTag).toHaveBeenCalledWith(STATS_CACHE_TAGS.businessSettings)
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/settings/business"], ["/settings/billing"]])
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it.each([

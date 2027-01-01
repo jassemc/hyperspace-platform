@@ -1,8 +1,7 @@
-import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, problem } from "@/lib/action-state"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { updateBusinessSettings } from "@/lib/service"
 import type { BusinessSettingsDto, UpdateBusinessSettingsDto } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 const ADDRESS_PARTS = ["street", "zip", "city", "country"] as const
 
@@ -21,9 +20,7 @@ export async function saveSettings(changed: UpdateBusinessSettingsDto, fallback:
   if (Object.keys(changed).length === 0) return { success: true }
   try {
     await updateBusinessSettings(changed)
-    revalidateTag(STATS_CACHE_TAGS.businessSettings)
-    revalidatePath("/settings/business")
-    revalidatePath("/settings/billing")
+    refreshPages("businessSettings")
     return { success: true }
   } catch (error) {
     return problem(error, fallback)

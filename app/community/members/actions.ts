@@ -1,6 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
 import {
   createMember,
   updateMember,
@@ -16,18 +15,7 @@ import type {
 import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 import { parseAddress } from "@/lib/address"
 import { memberGap } from "./member-gap"
-import { MEMBER_ROUTE_PATTERN } from "./[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
-
-
-function revalidate() {
-  revalidatePath("/community/members")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-  // A member's employer change moves company figures too.
-  revalidateTag("stats:members")
-  revalidateTag("stats:companies")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 /**
  * Fields common to create and update. `companyId` is deliberately absent —
@@ -84,7 +72,7 @@ export async function createMemberAction(
     }
 
     await createMember(data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The person could not be added.")
@@ -108,7 +96,7 @@ async function updateAndMove(
     }
   } catch (error) {
     // The details are saved already, so the pages must show them.
-    revalidate()
+    refreshPages()
     throw error
   }
 }
@@ -140,7 +128,7 @@ export async function updateMemberAction(
       await updateAndMove(id, data, companyId)
     }
 
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The person could not be saved.")
@@ -167,7 +155,7 @@ export async function updateMemberStatusAction(
     }
 
     await updateMemberStatus(id, { status })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update status")

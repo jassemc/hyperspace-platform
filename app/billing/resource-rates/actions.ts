@@ -1,9 +1,9 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { createResourceRate, updateResourceRate } from "@/lib/service"
 import type { RateIntervalType, UpdateResourceRateDto } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createResourceRateAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
@@ -26,7 +26,7 @@ export async function createResourceRateAction(prevState: ActionState, formData:
       vatRate: num(formData, "vatRate"),
       extraIds: textList(formData, "extraIds"),
     })
-    revalidatePath("/billing/resource-rates")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The price could not be saved.")
@@ -48,7 +48,7 @@ export async function updateResourceRateAction(prevState: ActionState, formData:
       extraIds: textList(formData, "extraIds"),
     }
     await updateResourceRate(id, data as UpdateResourceRateDto)
-    revalidatePath("/billing/resource-rates")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The price could not be saved.")

@@ -64,7 +64,6 @@ export function RecordPaymentDialog({
         toast.success(`Payment recorded on ${invoice.label}`)
         // Left open, a second click would record the same payment again.
         onClose()
-        router.refresh()
       } else if (result.unsure) {
         unsure()
       } else {
