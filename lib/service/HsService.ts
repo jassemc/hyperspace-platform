@@ -2302,6 +2302,11 @@ export interface ChargeStatsDto {
    */
   uninvoicedHt: number;
   /**
+   * The same with VAT, rounded per line.
+   * @example 499.8
+   */
+  uninvoicedTtc: number;
+  /**
    * How many charges `GET /charges?uninvoiced=true` lists.
    * @example 7
    */
@@ -3213,6 +3218,8 @@ export interface MembershipDiscountDto {
 export interface MembershipCycleDto {
   /** @example 200 */
   planListHt: number;
+  /** @example 238 */
+  planListTtc: number;
   /**
    * What the discounts take off the plan, 0 or negative.
    * @example -20
@@ -3225,6 +3232,8 @@ export interface MembershipCycleDto {
    * @example 20
    */
   extrasHt: number;
+  /** @example 23.8 */
+  extrasTtc: number;
   /**
    * What the discounts take off the extras, 0 or negative.
    * @example 0
@@ -3232,14 +3241,18 @@ export interface MembershipCycleDto {
   extrasDiscountHt: number;
   /** @example -20 */
   discountHt: number;
+  /** @example -23.8 */
+  discountTtc: number;
   /**
    * Plan and extras less the discounts.
    * @example 200
    */
   totalHt: number;
+  /** @example 238 */
+  totalTtc: number;
 }
 
-export interface MembershipQuoteLineDto {
+export interface MembershipQuotePricedLineDto {
   kind: ChargeKind;
   /** @example "Private Office — cycle 1 (2026-09-08)" */
   description: string;
@@ -3255,6 +3268,11 @@ export interface MembershipQuoteLineDto {
    * @example "LAUNCH20"
    */
   discountCode?: string | null;
+  /**
+   * The VAT of this line in dinars, rounded as an invoice rounds it; negative on a discount.
+   * @example 171
+   */
+  vat: number;
 }
 
 export interface MembershipNextBillDto {
@@ -3264,12 +3282,17 @@ export interface MembershipNextBillDto {
    */
   startsAt: string;
   /** Fees and discounts; with a planned change of plan on its terms, and the deposit it adds. */
-  lines: Array<MembershipQuoteLineDto>;
+  lines: Array<MembershipQuotePricedLineDto>;
   /**
    * Sum of `lines`, HT in dinars.
    * @example 295.333
    */
   totalHt: number;
+  /**
+   * The same with VAT, without the timbre.
+   * @example 351.446
+   */
+  totalTtc: number;
 }
 
 export interface MembershipResourceDto {
@@ -3298,6 +3321,11 @@ export interface PlannedPlanChangeDto {
    * @example 300
    */
   cycleNetHt: number;
+  /**
+   * The same with VAT.
+   * @example 357
+   */
+  cycleNetTtc: number;
   /** @example 1 */
   cycleMonths: number;
   /**
@@ -3415,6 +3443,11 @@ export interface MembershipDto {
    * @example 900
    */
   depositHeldHt?: number;
+  /**
+   * The same with VAT.
+   * @example 1071
+   */
+  depositHeldTtc?: number;
   /** The list only: its rooms and desks, by start (DECISIONS #178). */
   resources?: Array<MembershipResourceDto>;
   /** The plan it moves to at `nextRenewalAt`; null when none is planned (DECISIONS #225). */
@@ -3553,20 +3586,35 @@ export interface PlanChangeDto {
    */
   cycleNetHt: number;
   /**
+   * The same with VAT.
+   * @example 357
+   */
+  cycleNetTtc: number;
+  /**
    * Of this cycle, already on an issued invoice, HT; 0 when nothing is, or at the next renewal.
    * @example 200
    */
   invoicedHt: number;
   /**
+   * The same with VAT.
+   * @example 238
+   */
+  invoicedTtc: number;
+  /**
    * The new charges. On an invoiced cycle only the difference, negative when the new plan costs
    * less; at the next renewal what that renewal will charge.
    */
-  lines: Array<MembershipQuoteLineDto>;
+  lines: Array<MembershipQuotePricedLineDto>;
   /**
    * Sum of `lines`, HT in dinars.
    * @example 100
    */
   totalHt: number;
+  /**
+   * The same with VAT.
+   * @example 119
+   */
+  totalTtc: number;
   /** Only for a change that counts now; empty at the next renewal. */
   credits: Array<PlanChangeCreditsDto>;
 }
@@ -3629,6 +3677,11 @@ export interface DiscountPreviewDto {
    * @example 370
    */
   usualNetHt: number;
+  /**
+   * The same with VAT.
+   * @example 440.3
+   */
+  usualNetTtc: number;
 }
 
 export interface MembershipPauseDto {
@@ -4150,16 +4203,22 @@ export interface BookingValueDto {
    * @example 100
    */
   roomListHt: number | null;
+  /** @example 119 */
+  roomListTtc: number | null;
   /**
    * What the discount takes off the room, 0 or negative; on a PENDING one, what it would take.
    * @example -10
    */
   discountHt: number;
+  /** @example -11.9 */
+  discountTtc: number;
   /**
    * The room after the discount; null when free or covered by credits.
    * @example 90
    */
   roomHt: number | null;
+  /** @example 107.1 */
+  roomTtc: number | null;
   /** @example 10 */
   extrasHt: number;
   /** @example 11.9 */
@@ -4169,6 +4228,11 @@ export interface BookingValueDto {
    * @example 100
    */
   totalHt: number;
+  /**
+   * The same with VAT, without the timbre.
+   * @example 119
+   */
+  totalTtc: number;
 }
 
 export type BookingFreeReason = "partnership" | "internal_event" | "goodwill" | "staff";
@@ -4603,9 +4667,13 @@ export interface BookingPriceOptionDto {
    * @example 40
    */
   roomHt: number | null;
+  /** @example 47.6 */
+  roomTtc: number | null;
   extras: Array<QuoteExtraDto>;
   /** @example 65 */
   totalHt: number;
+  /** @example 77.35 */
+  totalTtc: number;
 }
 
 export interface BookingCreditSourceDto {
@@ -4957,6 +5025,11 @@ export interface OpportunityPlanDto {
    * @example 200
    */
   priceHt: number;
+  /**
+   * In percent.
+   * @example 19
+   */
+  vatRate: number;
 }
 
 export interface OpportunityResourceDto {
@@ -5550,29 +5623,6 @@ export interface OnboardLeadDto {
   creditBookingIds?: Array<string>;
 }
 
-export interface MembershipQuotePricedLineDto {
-  kind: ChargeKind;
-  /** @example "Private Office — cycle 1 (2026-09-08)" */
-  description: string;
-  /**
-   * HT dinars; negative on `discount` lines.
-   * @example 900
-   */
-  amountHt: number;
-  /** @example 19 */
-  vatRate: number;
-  /**
-   * On a discount line and on the fee line it reduces (#55); null elsewhere.
-   * @example "LAUNCH20"
-   */
-  discountCode?: string | null;
-  /**
-   * The VAT of this line in dinars, rounded as an invoice rounds it; negative on a discount.
-   * @example 171
-   */
-  vat: number;
-}
-
 export interface MembershipQuoteDto {
   /** @example "Private Office" */
   planName: string;
@@ -5599,6 +5649,11 @@ export interface MembershipQuoteDto {
    * @example 752
    */
   usualNetHt: number;
+  /**
+   * The same with VAT.
+   * @example 894.88
+   */
+  usualNetTtc: number;
   /**
    * Plan and extras deposits together — list price, never discounted.
    * @example 900
@@ -5807,6 +5862,11 @@ export interface CoverableBookingDto {
    * @example 40
    */
   savingHt: number;
+  /**
+   * The same with VAT.
+   * @example 47.6
+   */
+  savingTtc: number;
 }
 
 export interface ExpenseCategoryRefDto {
@@ -6574,6 +6634,11 @@ export interface CustomerChargesDto {
   count: number;
   /** @example 120.5 */
   totalHt: number;
+  /**
+   * The same with VAT.
+   * @example 143.395
+   */
+  totalTtc: number;
   /**
    * When the oldest of them was made.
    * @format date-time

@@ -1,5 +1,5 @@
 import { cycleWords } from "@/components/record/account"
-import { formatHt } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import type { MembershipDto, PlannedPlanChangeDto } from "@/lib/service/HsService"
 
 /** A cancelled one is leaving, not up for review. */
@@ -12,11 +12,11 @@ export function quietFor(updatedAt: string, nowMs: number): string {
   return `quiet for ${days} ${days === 1 ? "day" : "days"}`
 }
 
-/** "then Full time, 300 TND HT a month" for a renewal that moves to another plan, only the price when the plan stays. */
+/** "then Full time, 300 TND TTC a month" for a renewal that moves to another plan, only the price when the plan stays. */
 export function thenPlan(planned: PlannedPlanChangeDto | null | undefined): string {
   if (!planned) return ""
   const plan = planned.priceOnly ? "" : `${planned.planName}, `
-  return `then ${plan}${formatHt(planned.cycleNetHt)} ${cycleWords(planned.cycleMonths)}`
+  return `then ${plan}${formatTtc(planned.cycleNetTtc)} ${cycleWords(planned.cycleMonths)}`
 }
 
 /** "10 January" for a plain calendar date, read as that date in every zone. */

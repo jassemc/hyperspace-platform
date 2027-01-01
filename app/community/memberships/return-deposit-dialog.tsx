@@ -3,10 +3,10 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { TextField } from "@/components/form/fields"
+import { HtField } from "@/components/form/price-fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { SaveBlock } from "@/components/form/summary"
-import { formatHt } from "@/lib/format"
+import { formatHt, formatTtc } from "@/lib/format"
 import { returnDepositAction } from "./actions"
 import { BILL_WHAT_GOES_BACK, DEPOSIT_PROBLEMS, depositAmountProblem } from "./deposit-return"
 
@@ -15,6 +15,8 @@ export function ReturnDepositDialog({
   membershipId,
   label,
   held,
+  heldTtc,
+  vatRate,
   onClose,
 }: Readonly<{
   membershipId: string
@@ -22,6 +24,10 @@ export function ReturnDepositDialog({
   label: string
   /** The deposit still held, excluding VAT. */
   held: number
+  /** The same with VAT. */
+  heldTtc: number | null
+  /** Null when it is held at more than one rate. */
+  vatRate: number | null
   onClose: () => void
 }>) {
   const router = useRouter()
@@ -40,7 +46,7 @@ export function ReturnDepositDialog({
       const result = await returnDepositAction({}, formData)
       if (result.success) {
         const href = result.chargesHref
-        toast.success(`${formatHt(-(result.returnedHt ?? Number(amount)))} added to the charges for ${label}`, {
+        toast.success(`${result.returnedTtc === undefined ? formatHt(-Number(amount)) : formatTtc(-result.returnedTtc)} added to the charges for ${label}`, {
           description: BILL_WHAT_GOES_BACK,
           duration: 15_000,
           action: href ? { label: "See the charges", onClick: () => router.push(href) } : undefined,
@@ -58,6 +64,7 @@ export function ReturnDepositDialog({
   }
 
   const wrong = depositAmountProblem(amount, held)
+  const vatNote = vatRate === null ? " VAT is added as it was charged." : ""
   const rest = Math.round((held - Number(amount)) * 1000) / 1000
 
   return (
@@ -70,19 +77,16 @@ export function ReturnDepositDialog({
       onSubmit={submit}
       aside={<SaveBlock label="Give back deposit" pending={pending} missing={wrong} error={error} />}
     >
-      <TextField
+      <HtField
         name="amountHt"
         label="Amount, in TND HT"
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="0.001"
+        vatRate={vatRate}
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
         hint={
           !wrong && rest > 0
-            ? `${formatHt(rest)} stays held. VAT is added as it was charged.`
-            : `${formatHt(held)} is held. VAT is added as it was charged.`
+            ? `${formatHt(rest)} stays held.${vatNote}`
+            : `${heldTtc === null ? "" : `${formatTtc(heldTtc)}, `}${formatHt(held)} is held.${vatNote}`
         }
       />
     </FormDialog>

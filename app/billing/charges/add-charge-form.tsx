@@ -7,9 +7,10 @@ import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
 import { SaveBlock, SummaryPrice } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
+import { HtField } from "@/components/form/price-fields"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
-import { formatTtc, priceTtc } from "@/lib/format"
+import { formatHt, formatHtAsTtc } from "@/lib/format"
 import { apiString } from "@/lib/api-value"
 import type { ChargeDto } from "@/lib/service/HsService"
 import { createChargeAction, updateChargeAction } from "./actions"
@@ -53,7 +54,7 @@ function ChargeForm({ charge, onClose, defaultMemberId, defaultCompanyId, defaul
   const accountingCode = apiString(charge?.accountingCode) ?? ""
   // Money given back stays money given back: only its size is a typing mistake.
   const givesBack = Boolean(charge && charge.amountHt < 0)
-  const total = Number(amount) ? formatTtc(priceTtc(Number(amount), Number(vatRate) || 0)) : null
+  const total = Number(amount) ? formatHtAsTtc(Number(amount), Number(vatRate) || 0) : null
 
   return (
     <FormDialog
@@ -68,7 +69,7 @@ function ChargeForm({ charge, onClose, defaultMemberId, defaultCompanyId, defaul
       onSubmit={save}
       aside={
         <>
-          {total && <SummaryPrice lines={[]} totalLabel="Total" total={total} />}
+          {total && <SummaryPrice lines={[]} totalLabel="Total" total={total} ht={formatHt(Number(amount))} />}
           <SaveBlock label={charge ? "Save changes" : "Add charge"} pending={pending} missing={chooseFirst([!customer && "a customer"])} error={error} />
         </>
       }
@@ -81,15 +82,14 @@ function ChargeForm({ charge, onClose, defaultMemberId, defaultCompanyId, defaul
       />
       <TextField name="description" label="What is it for" placeholder="Printing, 40 pages" hint="The customer reads this on the invoice." defaultValue={charge?.description} required />
       <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
+        <HtField
           name="amountHt"
           label="Amount, in TND HT"
-          type="number"
+          vatRate={Number(vatRate) || 0}
           // The number pad of an iPhone has no minus.
           inputMode={givesBack ? "text" : "decimal"}
           min={givesBack ? undefined : "0.001"}
           max={givesBack ? "-0.001" : undefined}
-          step="0.001"
           required
           value={amount}
           onChange={(event) => setAmount(event.target.value)}

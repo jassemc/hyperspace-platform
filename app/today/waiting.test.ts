@@ -46,7 +46,7 @@ describe("quietFor", () => {
 })
 
 describe("thenPlan", () => {
-  const planned = { planId: "p1", planName: "Full time", cycleNetHt: 300, cycleMonths: 1, priceOnly: false, addedDiscounts: [], removedDiscountIds: [] }
+  const planned = { planId: "p1", planName: "Full time", cycleNetHt: 300, cycleNetTtc: 357, cycleMonths: 1, priceOnly: false, addedDiscounts: [], removedDiscountIds: [] }
 
   it("says nothing without a planned change", () => {
     expect(thenPlan(null)).toBe("")
@@ -54,11 +54,11 @@ describe("thenPlan", () => {
   })
 
   it("names the plan the renewal bills, with its price and cycle", () => {
-    expect(thenPlan(planned)).toBe("then Full time, 300 TND HT a month")
-    expect(thenPlan({ ...planned, cycleMonths: 3 })).toBe("then Full time, 300 TND HT every 3 months")
+    expect(thenPlan(planned)).toBe("then Full time, 357 TND TTC a month")
+    expect(thenPlan({ ...planned, cycleMonths: 3 })).toBe("then Full time, 357 TND TTC every 3 months")
   })
 
   it("gives only the price when the plan stays", () => {
-    expect(thenPlan({ ...planned, priceOnly: true })).toBe("then 300 TND HT a month")
+    expect(thenPlan({ ...planned, priceOnly: true })).toBe("then 357 TND TTC a month")
   })
 })

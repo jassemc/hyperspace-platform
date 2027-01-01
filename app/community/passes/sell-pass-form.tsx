@@ -22,7 +22,7 @@ import { SaveBlock, SummaryFacts, SummaryPrice, SummarySection } from "@/compone
 import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
-import { businessToday, formatPriceHt } from "@/lib/format"
+import { businessToday, formatHtAsTtc } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 import { sellPassAction, type SaleState } from "./actions"
@@ -129,8 +129,8 @@ export function SellPassForm({
       <CustomerPicker only="member" addNew value={buyer} onChange={setBuyer} />
 
       <SelectField name="planId" label="Pass" value={pass?.id ?? ""} onChange={(event) => setChosen(event.target.value)} hint={plansMessage ?? "It starts today."} disabled={passes.length === 0}>
-        {passes.map(({ id, name, priceHt }) => (
-          <option key={id} value={id}>{`${name}, ${formatPriceHt(priceHt)}`}</option>
+        {passes.map(({ id, name, priceHt, vatRate }) => (
+          <option key={id} value={id}>{`${name}, ${formatHtAsTtc(priceHt, vatRate)}`}</option>
         ))}
       </SelectField>
       {memberId && pass && <HasPlanAlready memberId={memberId} planId={pass.id} startsAt={today} />}

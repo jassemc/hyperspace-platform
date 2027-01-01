@@ -22,15 +22,15 @@ describe("stopSellingWords", () => {
 })
 
 describe("sellAgainWords", () => {
-  const plan = { priceHt: 250, hidden: false }
+  const plan = { priceHt: 250, vatRate: 19, hidden: false }
 
   it("names the price, where it shows, and what does not come back", () => {
-    expect(sellAgainWords(plan)).toMatch(/^New people can get it at 250 TND HT, and it is on the website again\./)
+    expect(sellAgainWords(plan)).toMatch(/^New people can get it at 297.5 TND TTC, and it is on the website again\./)
     expect(sellAgainWords(plan)).toContain("No room offers it until you choose it there again.")
   })
 
   it("does not promise the website for a hidden plan", () => {
-    expect(sellAgainWords({ ...plan, hidden: true })).toMatch(/^New people can get it at 250 TND HT\. It stays hidden from the website\./)
+    expect(sellAgainWords({ ...plan, hidden: true })).toMatch(/^New people can get it at 297.5 TND TTC\. It stays hidden from the website\./)
   })
 })
 

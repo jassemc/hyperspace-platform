@@ -14,7 +14,8 @@ import { useDocumentChoice } from "@/components/form/use-document-choice"
 import { useFormSave } from "@/components/form/use-form-save"
 import { StatusTag } from "@/components/status-tag"
 import { Button } from "@/components/ui/button"
-import { businessToday, formatCalendarDate, formatDate, formatHt } from "@/lib/format"
+import { PricePair } from "@/components/price-pair"
+import { businessToday, formatCalendarDate, formatDate } from "@/lib/format"
 import { pageResult } from "@/lib/search-params"
 import { getListCharges } from "@/lib/service"
 import type { ChargeDto } from "@/lib/service/HsService"
@@ -205,7 +206,7 @@ function InvoiceForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustom
                     {refundTag(charge) && <span className="mt-1 block"><StatusTag tone="waiting">{refundTag(charge)}</StatusTag></span>}
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    <span className="block font-semibold">{formatHt(charge.amountHt)}</span>
+                    <PricePair ttc={charge.amountHt + charge.vat} ht={charge.amountHt} />
                   </span>
                 </label>
               </li>

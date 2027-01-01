@@ -7,7 +7,7 @@ import { Money } from "./money"
 vi.mock("@/lib/auth/role", () => ({ isAdmin: async () => true }))
 vi.mock("@/lib/locations", () => ({ primaryTimeZone: async () => "Africa/Tunis" }))
 vi.mock("@/lib/cached-stats", () => ({
-  chargeStats: async () => ({ uninvoicedHt: 120 }),
+  chargeStats: async () => ({ uninvoicedTtc: 142.8 }),
   dailyReceived: vi.fn(),
   dailySpent: vi.fn(),
   expenseStats: async () => ({ spent: 40 }),
@@ -32,7 +32,7 @@ const tiles = async () => {
 it("draws how each amount moves, and only writes the one without a trend", async () => {
   const all = await tiles()
   for (const name of ["Received", "To collect", "Spent"]) expect(all[name]).toContain('data-slot="spark"')
-  expect(all["Ready to invoice"]).toContain(">120")
+  expect(all["Ready to invoice"]).toContain(">142.8")
   expect(all["Ready to invoice"]).not.toMatch(/data-slot="spark"|Not billed yet/)
 })
 

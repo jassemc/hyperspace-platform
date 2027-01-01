@@ -4,8 +4,8 @@ import { RowOpener } from "@/components/row-link"
 import { StatusTag } from "@/components/status-tag"
 import type { ColumnDef } from "@tanstack/react-table"
 import type { OpportunityDto } from "@/lib/service/HsService"
-import { formatDate, formatPriceHt } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { PricePair } from "@/components/price-pair"
+import { formatDate } from "@/lib/format"
 import { OPPORTUNITY_STAGE_LABELS, OPPORTUNITY_STAGE_TONES, opportunityValue } from "./opportunity-meta"
 import { RequestedAs, Wants } from "./opportunity-parts"
 import { OpportunityRowActions } from "./opportunity-row-actions"
@@ -49,15 +49,17 @@ export const createColumns = ({
   },
   {
     id: "expectedValue",
-    header: "Worth (HT)",
+    header: "Worth",
     meta: { className: "text-right", stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => {
       // Shared with the panel, so the two cannot disagree.
-      const { total } = opportunityValue(row.original)
+      const { total, totalTtc } = opportunityValue(row.original)
       return (
-        <span className={cn("text-base tabular-nums", total === null && "text-muted-foreground")}>
-          {total === null ? "No price yet" : formatPriceHt(total)}
-        </span>
+        total === null || totalTtc === null ? (
+          <span className="text-base text-muted-foreground">No price yet</span>
+        ) : (
+          <PricePair ttc={totalTtc} ht={total} className="text-base" />
+        )
       )
     },
   },

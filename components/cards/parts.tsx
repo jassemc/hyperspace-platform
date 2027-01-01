@@ -17,7 +17,10 @@ export interface Fact {
 export interface PriceTile {
   id: string
   label: string
+  /** With VAT. */
   price: string
+  /** The same without VAT, where the list shows both. */
+  ht?: string
   note: string | null
 }
 
@@ -71,14 +74,19 @@ export function Facts({ items }: Readonly<{ items: { id: string; label: string; 
 export function PriceList({ prices }: Readonly<{ prices: PriceTile[] }>) {
   return (
     <dl className="grid max-w-lg gap-3">
-      {prices.map(({ id, label, price, note }) => (
+      {prices.map(({ id, label, price, ht, note }) => (
         <div key={id} className="grid grid-cols-[auto_minmax(6rem,1fr)] items-baseline">
           <dt className="min-w-0 font-bold wrap-anywhere">{label}</dt>
           <dd className="flex items-baseline pl-2 text-lg font-extrabold whitespace-nowrap tabular-nums">
             <span aria-hidden="true" className="mr-2 min-w-4 flex-1 border-b-2 border-dotted border-input" />
             {price}
           </dd>
-          {note && <dd className="col-span-full text-sm text-muted-foreground">{note}</dd>}
+          {(ht || note) && (
+            <dd className="col-span-full flex justify-between gap-4 text-sm text-muted-foreground">
+              <span>{note}</span>
+              <span className="shrink-0 tabular-nums">{ht}</span>
+            </dd>
+          )}
         </div>
       ))}
     </dl>

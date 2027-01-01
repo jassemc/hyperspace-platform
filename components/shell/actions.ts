@@ -30,7 +30,7 @@ import {
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { PLAN_STATUS } from "@/app/space/plan/plan-words"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { formatDate, formatDateTime, formatEnumLabel, formatHt, formatPriceHt } from "@/lib/format"
+import { formatDate, formatDateTime, formatEnumLabel, formatHtAsTtc, formatPriceHt } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
 import { pageResult } from "@/lib/search-params"
 import { runSearch, type SearchGroup, type SearchHit } from "./search"
@@ -140,7 +140,7 @@ export async function searchAction(q: string): Promise<SearchGroup[]> {
         hits: pageResult<PlanDto>(await getListPlans({ ...page, sort: "ASC", q: term })).results.map((plan) => ({
           id: plan.id,
           title: plan.name,
-          detail: `${formatHt(plan.priceHt)}, ${PLAN_STATUS[plan.status].label}`,
+          detail: `${formatHtAsTtc(plan.priceHt, plan.vatRate)}, ${PLAN_STATUS[plan.status].label}`,
           href: `/space/plan?plan=${plan.id}`,
         })),
       }),

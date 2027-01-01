@@ -79,7 +79,7 @@ export function BookingPanel({
   const room = loaded?.details.resource
   const typed = loaded?.typed
   const { day, time } = bookingWhen(booking, timeZone)
-  const { price, estimate, lines } = bookingPrice(booking)
+  const { price, ht, estimate, lines } = bookingPrice(booking)
   const extras = bookedExtras(booking, room)
   const asked = askedCode(booking)
   const credits = loaded?.details.credits ?? []
@@ -132,7 +132,8 @@ export function BookingPanel({
           )}
         </PanelRow>
         <PanelRow label="Price">
-          {price.endsWith("TND") ? `${price} HT` : price}
+          {price}
+          {ht && <PanelNote>{ht}</PanelNote>}
           {estimate && (
             <PanelNote>Estimate. The discount applies when you confirm.</PanelNote>
           )}

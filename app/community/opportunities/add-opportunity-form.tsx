@@ -19,7 +19,9 @@ import { useList } from "@/components/form/use-list"
 import { periodWords } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { businessToday, formatPriceHt, formatSum } from "@/lib/format"
+import { useVatDefault } from "@/components/form/billing-defaults"
+import { HtField } from "@/components/form/price-fields"
+import { businessToday, formatHt, formatHtAsTtc, formatSum, formatTtc, priceTtc } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { OpportunityDto, OpportunityInterest, OpportunityStage, PlanDto, ResourceDto } from "@/lib/service/HsService"
 import { createOpportunityAction, updateOpportunityAction } from "./actions"
@@ -29,6 +31,7 @@ import {
   OPPORTUNITY_INTEREST_VALUES,
   OPPORTUNITY_STAGE_EDITABLE_VALUES,
   OPPORTUNITY_STAGE_LABELS,
+  opportunityValue,
 } from "./opportunity-meta"
 import { endAfterStartChange } from "./requested-dates"
 import { offeredExtras } from "./requested-extras"
@@ -53,13 +56,14 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const [lostReason, setLostReason] = useState(opportunity?.lostReason ?? "")
   const [plan, setPlan] = useState<PickerOption | null>(() => {
     const own = opportunity?.requestedPlan
-    return own ? { id: own.id, title: own.name, detail: formatPriceHt(own.priceHt) } : null
+    return own ? { id: own.id, title: own.name, detail: formatHtAsTtc(own.priceHt, own.vatRate) } : null
   })
   const [extraIds, setExtraIds] = useState(() => asked.map(({ extraId }) => extraId))
   const [quoted, setQuoted] = useState(String(opportunity?.requestedPlanPriceHt ?? ""))
   const [roomId, setRoomId] = useState(opportunity?.requestedResourceId ?? "")
   const [start, setStart] = useState(opportunity?.requestedDate ?? "")
   const [end, setEnd] = useState(opportunity?.requestedEndDate ?? "")
+  const vatDefault = useVatDefault()
   const plans = useList<PlanDto>(loadPlans)
   const rooms = useList<ResourceDto>(loadRoomsToGive)
   const { save, pending, error } = useFormSave<ActionState>({
@@ -75,8 +79,10 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
   const offered = plan ? offeredExtras(details?.extras ?? [], planChanged ? [] : asked) : []
   const extras = offered.filter(({ extraId }) => extraIds.includes(extraId))
   const planFee = quoted.trim() !== "" ? Number(quoted) : (details?.priceHt ?? (planChanged ? undefined : opportunity?.requestedPlan?.priceHt))
+  const vatRate = details?.vatRate ?? opportunity?.requestedPlan?.vatRate ?? vatDefault
   const known = plan !== null && planFee !== undefined && Number.isFinite(planFee)
   const value = known ? planFee + extras.reduce((sum, { priceHt }) => sum + priceHt, 0) : null
+  const valueTtc = known ? priceTtc(planFee, vatRate) + extras.reduce((sum, extra) => sum + priceTtc(extra.priceHt, extra.vatRate), 0) : null
   // The website works out its own value, less its offer. Only a new price replaces it.
   const revalued =
     !opportunity ||
@@ -146,7 +152,7 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
               label="Plan they want"
               placeholder="Name of a plan"
               name="requestedPlanId"
-              options={plans.items?.map((option) => ({ id: option.id, title: option.name, detail: `${formatPriceHt(option.priceHt)} ${periodWords(option)}` })) ?? null}
+              options={plans.items?.map((option) => ({ id: option.id, title: option.name, detail: `${formatHtAsTtc(option.priceHt, option.vatRate)} ${periodWords(option)}` })) ?? null}
               failed={plans.failed}
               empty="No plan is on sale. Plans are added under Billing."
               value={plan}
@@ -224,16 +230,13 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
       label: "Price",
       content: (
         <>
-          <TextField
+          <HtField
             name="requestedPlanPriceHt"
             label="Agreed price of the plan, in TND HT"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.001"
+            vatRate={vatRate}
             value={quoted}
             onChange={(event) => setQuoted(event.target.value)}
-            placeholder={details ? String(details.priceHt) : undefined}
+            usual={details?.priceHt}
             disabled={!plan}
             hint={plan ? "Empty keeps the usual price." : "Choose a plan first."}
           />
@@ -278,13 +281,14 @@ function OpportunityForm({ onClose, editingOpportunity: opportunity }: Readonly<
             <SummarySection>
               {revalued ? (
                 <SummaryPrice
-                  lines={[{ label: "Plan", amount: formatSum(planFee) }, ...extras.map(({ name, priceHt }) => ({ label: name, amount: formatSum(priceHt) }))]}
+                  lines={[{ label: "Plan", amount: formatSum(priceTtc(planFee, vatRate)) }, ...extras.map((extra) => ({ label: extra.name, amount: formatSum(priceTtc(extra.priceHt, extra.vatRate)) }))]}
                   totalLabel="Worth"
-                  total={`${formatSum(value)} HT`}
+                  total={formatTtc(valueTtc ?? 0)}
+                  ht={formatHt(value)}
                   note={details?.cycleMonths || details?.periodValue ? `The price is ${periodWords(details)}.` : undefined}
                 />
               ) : (
-                <SummaryPrice lines={[]} totalLabel="Worth" total={`${formatSum(opportunity?.expectedValue ?? value)} HT`} />
+                <SummaryPrice lines={[]} totalLabel="Worth" total={formatTtc(opportunityValue(opportunity).totalTtc ?? 0)} ht={formatHt(opportunity.expectedValue ?? value)} />
               )}
             </SummarySection>
           )}

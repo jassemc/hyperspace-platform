@@ -14,6 +14,7 @@ const quote = (over: Partial<MembershipQuoteDto> = {}) =>
     cycleDiscountHt: 0,
     cycleNetHt: 190,
     usualNetHt: 190,
+    usualNetTtc: 226.1,
     depositHt: 0,
     setupFeeHt: 0,
     dueAtCreationHt: 190,
@@ -28,15 +29,14 @@ const quote = (over: Partial<MembershipQuoteDto> = {}) =>
   }) as MembershipQuoteDto
 
 describe("quotePrice", () => {
-  it("names the plan and each extra, then the VAT, with the figures of the quote", () => {
+  it("names the plan and each extra with VAT, and the total without it beside", () => {
     const price = quotePrice(quote(), ["Locker"])
 
     expect(price.lines).toEqual([
-      { label: "Plan", amount: formatSum(160) },
-      { label: "Locker", amount: formatSum(30) },
-      { label: "VAT", amount: formatSum(36.1) },
+      { label: "Plan", amount: formatSum(190.4) },
+      { label: "Locker", amount: formatSum(35.7) },
     ])
-    expect(price.total).toBe(formatSum(226.1))
+    expect([price.total, price.ht]).toEqual([formatTtc(226.1), formatHt(190)])
     expect(price.once).toEqual([])
     expect([price.first, price.firstTotal]).toEqual([formatSum(226.1), 226.1])
   })
@@ -47,18 +47,18 @@ describe("quotePrice", () => {
       cycleDiscountHt: -154.667,
       cycleNetHt: 245.333,
       usualNetHt: 320,
+      usualNetTtc: 380.8,
       cycleVat: 46.613,
       cycleTtc: 291.946,
     })
     const price = quotePrice(discounted, [])
 
     expect(price.lines).toEqual([
-      { label: "Plan", amount: formatSum(400) },
-      { label: "Discount STUDENT", amount: formatSum(-80) },
-      { label: "Discount FREEWEEK", amount: formatSum(-74.667) },
-      { label: "VAT", amount: formatSum(46.613) },
+      { label: "Plan", amount: formatSum(476) },
+      { label: "Discount STUDENT", amount: formatSum(-95.2) },
+      { label: "Discount FREEWEEK", amount: formatSum(-88.854) },
     ])
-    expect(price.usual).toEqual({ label: "Then every time", amount: formatHt(320) })
+    expect(price.usual).toEqual({ label: "Then every time", amount: formatTtc(380.8) })
   })
 
   it("says what is paid later only when it differs", () => {
@@ -72,12 +72,12 @@ describe("quotePrice", () => {
     expect(price.firstTotal).toBe(285.6)
   })
 
-  it("calls an extra it has no name for an extra, and has no VAT line without VAT", () => {
-    const price = quotePrice(quote({ cycleVat: 0, cycleTtc: 190 }), [])
+  it("calls an extra it has no name for an extra", () => {
+    const price = quotePrice(quote(), [])
 
     expect(price.lines).toEqual([
-      { label: "Plan", amount: formatSum(160) },
-      { label: "Extra", amount: formatSum(30) },
+      { label: "Plan", amount: formatSum(190.4) },
+      { label: "Extra", amount: formatSum(35.7) },
     ])
   })
 })
@@ -132,7 +132,7 @@ describe("a sale with nothing to pay", () => {
 
   it("reads 0, whatever the rounding of the VAT leaves", () => {
     const price = quotePrice(rest, [])
-    expect([price.total, price.first, price.firstTotal, price.stampDuty]).toEqual([formatSum(0), formatSum(0), 0, 0])
+    expect([price.total, price.first, price.firstTotal, price.stampDuty]).toEqual([formatTtc(0), formatSum(0), 0, 0])
     expect(price.lines.map(({ label }) => label)).toEqual(["Plan", "Discount STUDENT", "Discount FREE"])
     expect(saleTotals(rest, "invoice")).toEqual({ lineCount: 3, totalHt: 0, totalVat: 0, stampDuty: 0, totalTtc: 0 })
   })

@@ -1,7 +1,7 @@
 import { bookingWhen } from "@/app/booking/bookings/booking-when"
 import { textList } from "@/lib/action-state"
 import type { TickOption } from "@/components/form/tick-list"
-import { formatSum } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import type { CoverableBookingDto } from "@/lib/service/HsService"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 
@@ -15,9 +15,9 @@ export function postedBookings(formData: FormData): string[] | undefined {
   return ids.length > 0 ? ids : undefined
 }
 
-function whatChanges({ credits, savingHt }: CoverableBookingDto): string {
+function whatChanges({ credits, savingTtc }: CoverableBookingDto): string {
   if (credits === 0) return "No credits left for this one"
-  return `Uses ${credits} ${credits === 1 ? "hour" : "hours"} of credits${savingHt > 0 ? `, ${formatSum(savingHt)} less` : ""}`
+  return `Uses ${credits} ${credits === 1 ? "hour" : "hours"} of credits${savingTtc > 0 ? `, ${formatTtc(savingTtc)} less` : ""}`
 }
 
 export function creditBookingOptions(bookings: CoverableBookingDto[], leftOut: string[]): TickOption[] {

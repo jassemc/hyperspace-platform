@@ -69,13 +69,14 @@ export const createColumns = ({
   },
   {
     id: "price",
-    header: "Price (HT)",
+    header: "Price",
     meta: { className: "text-right", stacked: "col-start-1 row-start-3" },
     cell: ({ row }) => {
-      const { price, estimate } = bookingPrice(row.original)
+      const { price, ht, estimate } = bookingPrice(row.original)
       return (
         <div className="flex flex-col text-base tabular-nums @max-2xl:flex-row @max-2xl:gap-x-2">
           <span>{price}</span>
+          {ht && <span className="text-sm text-muted-foreground">{ht}</span>}
           {estimate && <span className="text-muted-foreground">Estimate</span>}
         </div>
       )

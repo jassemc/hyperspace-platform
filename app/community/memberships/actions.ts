@@ -258,7 +258,7 @@ export async function resumeMembershipAction(prevState: ActionState, formData: F
 }
 
 /** `chargesHref` is where the new lines wait to be invoiced; `held` is what stays on the membership. */
-export type DepositReturnState = ActionState & { returnedHt?: number; held?: number; chargesHref?: string }
+export type DepositReturnState = ActionState & { returnedTtc?: number; held?: number; chargesHref?: string }
 
 export async function returnDepositAction(prevState: DepositReturnState, formData: FormData): Promise<DepositReturnState> {
   try {
@@ -268,12 +268,13 @@ export async function returnDepositAction(prevState: DepositReturnState, formDat
     if (!id) return { success: false, error: "The deposit could not be given back. Reload and try again." }
     if (amount === undefined || amount <= 0) return { success: false, error: "Type an amount above 0." }
 
-    const { charges, returnedHt, depositHeldHt } = await returnMembershipDeposit(id, {
+    const { charges, depositHeldHt } = await returnMembershipDeposit(id, {
       amountHt: held === undefined ? amount : depositAmount(amount, held),
     })
     revalidate()
     revalidatePath("/billing/charges")
-    return { success: true, returnedHt, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
+    const returnedTtc = -charges.reduce((sum, { amountHt, vat }) => sum + amountHt + vat, 0)
+    return { success: true, returnedTtc, held: depositHeldHt, chargesHref: uninvoicedChargesHref(charges) }
   } catch (error) {
     return problem(error, "The deposit could not be given back.")
   }

@@ -10,8 +10,9 @@ import type { MembershipDto } from "@/lib/service/HsService"
 import { CancelMembershipAlert } from "../cancel-membership-alert"
 import { ChangePlanForm } from "../change-plan-form"
 import { ChangePriceForm } from "../change-price-form"
-import { depositHeld } from "../deposit-return"
+import { depositHeld, depositVatRate } from "../deposit-return"
 import { MembershipFormDialog } from "../membership-form-dialog"
+import { membershipSnapshot } from "../membership-snapshot"
 import { PauseMembershipDialog } from "../pause-membership-dialog"
 import { planChangeBlocker } from "../plan-change"
 import { RenewMembershipAlert } from "../renew-membership-alert"
@@ -120,7 +121,7 @@ export function MembershipActions({ membership }: Readonly<{ membership: Members
           onConfirm={(fields) => closeWhen(resume(fields))}
         />
       )}
-      {open === "deposit" && <ReturnDepositDialog membershipId={membership.id} label={label} held={held} onClose={close} />}
+      {open === "deposit" && <ReturnDepositDialog membershipId={membership.id} label={label} held={held} heldTtc={membership.depositHeldTtc ?? null} vatRate={depositVatRate(membershipSnapshot(membership))} onClose={close} />}
       <CancelMembershipAlert
         open={open === "cancel"}
         onOpenChange={toggle}

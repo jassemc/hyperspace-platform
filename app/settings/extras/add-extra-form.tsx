@@ -3,14 +3,14 @@
 import { useState } from "react"
 import { TextField } from "@/components/form/fields"
 import { FormDialog, type FormTab } from "@/components/form/form-dialog"
-import { PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
+import { HtField, PriceFields, PriceWithVat, startPrice } from "@/components/form/price-fields"
 import { SaveBlock, SummaryFacts } from "@/components/form/summary"
 import { TagList } from "@/components/form/tag-list"
 import { useFormSave } from "@/components/form/use-form-save"
 import { useList } from "@/components/form/use-list"
 import { useVatDefault } from "@/components/form/billing-defaults"
 import type { ActionState } from "@/lib/action-state"
-import { formatPriceHt } from "@/lib/format"
+import { formatHtAsTtc } from "@/lib/format"
 import { getListAmenities } from "@/lib/service"
 import type { AmenityDto, ExtraDto } from "@/lib/service/HsService"
 import { createExtraAction, updateExtraAction } from "./actions"
@@ -86,13 +86,10 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
       content: (
         <>
           <PriceFields value={price} onChange={setPrice} />
-          <TextField
+          <HtField
             name="deposit"
-            label="Deposit, in TND"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.001"
+            label="Deposit, in TND HT"
+            vatRate={Number(price.vatRate) || 0}
             value={deposit}
             onChange={(event) => setDeposit(event.target.value)}
             hint="Leave it at 0 when there is none."
@@ -115,7 +112,7 @@ function ExtraForm({ onClose, editingExtra: extra }: Readonly<AddExtraFormProps>
             facts={[
               { label: "Extra", value: name.trim(), empty: "No name yet" },
               { label: "Amenity", value: icons.find(({ id }) => id === amenityId)?.name, empty: "None" },
-              { label: "Deposit", value: Number(deposit) > 0 && formatPriceHt(Number(deposit)), empty: "None" },
+              { label: "Deposit", value: Number(deposit) > 0 && formatHtAsTtc(Number(deposit), Number(price.vatRate) || 0), empty: "None" },
             ]}
           />
           <PriceWithVat value={price} />

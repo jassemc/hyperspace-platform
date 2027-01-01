@@ -6,8 +6,8 @@ const tray = { extraId: "1", name: "Coffee tray", priceHt: 25, vatRate: 19, tota
 const choice = (over: Partial<BookingCreditChoiceDto> = {}): BookingCreditChoiceDto => ({
   newCredits: 2,
   hours: 2,
-  withCredits: { credits: 2, roomHt: null, extras: [tray], totalHt: 25 },
-  withoutCredits: { credits: 0, roomHt: 40, extras: [tray], totalHt: 65 },
+  withCredits: { credits: 2, roomHt: null, roomTtc: null, extras: [tray], totalHt: 25, totalTtc: 29.75 },
+  withoutCredits: { credits: 0, roomHt: 40, roomTtc: 47.6, extras: [tray], totalHt: 65, totalTtc: 77.35 },
   sources: [{ membershipId: "m", planName: "Full time +", available: 8 }],
   invoiceNumber: null,
   ...over,
@@ -18,8 +18,8 @@ describe("creditQuestion", () => {
     expect(creditQuestion(choice(), "Hama")).toEqual({
       have: "Hama has 8 room hours left on Full time +.",
       take: "This booking would use 2 of them.",
-      withCredits: { total: "25 TND HT", parts: "Coffee tray 25 TND" },
-      withoutCredits: { total: "65 TND HT", parts: "Room 40 TND, Coffee tray 25 TND" },
+      withCredits: { total: "29.75 TND TTC", parts: "Coffee tray 29.75 TND" },
+      withoutCredits: { total: "77.35 TND TTC", parts: "Room 47.6 TND, Coffee tray 29.75 TND" },
       invoice: null,
       use: "Use 2 credits",
     })
@@ -29,7 +29,7 @@ describe("creditQuestion", () => {
     const asked = creditQuestion(
       choice({
         newCredits: 1,
-        withCredits: { credits: 1, roomHt: 20, extras: [], totalHt: 20 },
+        withCredits: { credits: 1, roomHt: 20, roomTtc: 23.8, extras: [], totalHt: 20, totalTtc: 23.8 },
         sources: [{ membershipId: "m", planName: "Part time", available: 1 }],
       }),
       "Hama",
@@ -44,14 +44,14 @@ describe("creditQuestion", () => {
       choice({
         newCredits: 1,
         hours: 3,
-        withCredits: { credits: 3, roomHt: null, extras: [], totalHt: 0 },
-        withoutCredits: { credits: 2, roomHt: 20, extras: [], totalHt: 20 },
+        withCredits: { credits: 3, roomHt: null, roomTtc: null, extras: [], totalHt: 0, totalTtc: 0 },
+        withoutCredits: { credits: 2, roomHt: 20, roomTtc: 23.8, extras: [], totalHt: 20, totalTtc: 23.8 },
       }),
       "Hama",
     )
     expect(asked.take).toBe("This booking already uses 2 credits and would use 1 more.")
     expect(asked.withCredits).toEqual({ total: "Nothing to pay", parts: null })
-    expect(asked.withoutCredits).toEqual({ total: "20 TND HT", parts: null })
+    expect(asked.withoutCredits).toEqual({ total: "23.8 TND TTC", parts: null })
   })
 
   it("names every plan, the invoice, and a room only credits can pay for", () => {
@@ -78,8 +78,8 @@ describe("creditReturn", () => {
   const source = { membershipId: "m", planName: "Full time +", credits: 2, lost: 0 }
   const giving = (...sources: (typeof source)[]) =>
     creditReturn({
-      withCredits: { credits: 2, roomHt: null, extras: [tray], totalHt: 25 },
-      withoutCredits: { credits: 0, roomHt: 40, extras: [tray], totalHt: 65 },
+      withCredits: { credits: 2, roomHt: null, roomTtc: null, extras: [tray], totalHt: 25, totalTtc: 29.75 },
+      withoutCredits: { credits: 0, roomHt: 40, roomTtc: 47.6, extras: [tray], totalHt: 65, totalTtc: 77.35 },
       sources,
     })
 
@@ -87,8 +87,8 @@ describe("creditReturn", () => {
     expect(giving(source)).toEqual({
       back: "This gives back 2 room hours to Full time +.",
       lost: null,
-      now: { total: "25 TND HT", parts: "Coffee tray 25 TND" },
-      after: { total: "65 TND HT", parts: "Room 40 TND, Coffee tray 25 TND" },
+      now: { total: "29.75 TND TTC", parts: "Coffee tray 29.75 TND" },
+      after: { total: "77.35 TND TTC", parts: "Room 47.6 TND, Coffee tray 29.75 TND" },
       giveBack: "Give back 2 credits",
     })
   })

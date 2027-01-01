@@ -1,5 +1,5 @@
 import { sentence } from "@/components/record/account"
-import { formatCalendarDate, formatHt, formatSum } from "@/lib/format"
+import { formatCalendarDate, formatHt, formatSum, formatTtc } from "@/lib/format"
 import type { ChangePlanDto, GivenDiscountDto, MembershipDiscountDto, MembershipDto, PlanChangeDto, PlanDto } from "@/lib/service/HsService"
 import { membershipSnapshot } from "./membership-snapshot"
 import { agreedAmount } from "./quote-price"
@@ -44,26 +44,32 @@ export const plannedVouchers = ({ plannedChange }: Pick<MembershipDto, "plannedC
 const sumOf = (change: PlanChangeDto, kind: string) =>
   change.lines.filter((line) => line.kind === kind).reduce((sum, { amountHt }) => sum + amountHt, 0)
 
-/** The API's answer as the lines of a bill, before VAT. They add up to `total`. */
+const withVat = ({ amountHt, vat }: PlanChangeDto["lines"][number]) => amountHt + vat
+
+const ttcOf = (change: PlanChangeDto, kind: string) =>
+  change.lines.filter((line) => line.kind === kind).reduce((sum, line) => sum + withVat(line), 0)
+
+/** The API's answer as the lines of a bill, with VAT. They add up to `total`. */
 export function planChangeBill(change: PlanChangeDto) {
-  const { invoicedHt, cycleNetHt, totalHt } = change
-  const deposit = sumOf(change, "deposit")
-  const setupFee = sumOf(change, "setup_fee")
-  const feesHt = sumOf(change, "plan_fee")
+  const { invoicedHt, invoicedTtc, cycleNetHt, cycleNetTtc, totalHt, totalTtc } = change
+  const deposit = ttcOf(change, "deposit")
+  const setupFee = ttcOf(change, "setup_fee")
+  const feesTtc = ttcOf(change, "plan_fee")
   // What this period costs with every discount on its bill. The usual price has only those that last always.
-  const periodHt = Math.round((feesHt + sumOf(change, "discount") + invoicedHt) * 1000) / 1000
+  const periodHt = Math.round((sumOf(change, "plan_fee") + sumOf(change, "discount") + invoicedHt) * 1000) / 1000
+  const periodTtc = feesTtc + ttcOf(change, "discount") + invoicedTtc
   const period =
     invoicedHt === 0
       ? [
-          { label: change.planName, amount: formatSum(feesHt) },
+          { label: change.planName, amount: formatSum(feesTtc) },
           ...change.lines
             .filter(({ kind }) => kind === "discount")
-            .map(({ discountCode, amountHt }) => ({ label: `Discount ${discountCode}`, amount: formatSum(amountHt) })),
+            .map((line) => ({ label: `Discount ${line.discountCode}`, amount: formatSum(withVat(line)) })),
         ]
       : // Its lines are only the difference to what was invoiced.
         [
-          { label: change.planName, amount: formatSum(periodHt) },
-          { label: "Already invoiced", amount: formatSum(-invoicedHt) },
+          { label: change.planName, amount: formatSum(periodTtc) },
+          { label: "Already invoiced", amount: formatSum(-invoicedTtc) },
         ]
   return {
     lines: [
@@ -71,9 +77,10 @@ export function planChangeBill(change: PlanChangeDto) {
       ...(deposit === 0 ? [] : [{ label: "Deposit to add", amount: formatSum(deposit) }]),
       ...(setupFee === 0 ? [] : [{ label: "Setup fee", amount: formatSum(setupFee) }]),
     ],
-    totalLabel: totalHt < 0 ? "To give back, HT" : "To invoice, HT",
-    total: formatSum(Math.abs(totalHt)),
-    then: periodHt === cycleNetHt ? null : { label: "Then every time", amount: formatHt(cycleNetHt) },
+    totalLabel: totalHt < 0 ? "To give back" : "To invoice",
+    total: formatTtc(Math.abs(totalTtc)),
+    ht: formatHt(Math.abs(totalHt)),
+    then: periodHt === cycleNetHt ? null : { label: "Then every time", amount: formatTtc(cycleNetTtc) },
   }
 }
 

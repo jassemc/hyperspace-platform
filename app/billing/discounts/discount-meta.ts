@@ -1,11 +1,12 @@
 import type { StatusTone } from "@/components/status-tag"
 import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
-import { formatCalendarDate, formatPriceHt, todayInTunis } from "@/lib/format"
+import { formatCalendarDate, formatHt, todayInTunis } from "@/lib/format"
 
+/** A fixed amount stays HT: what it comes to with VAT depends on the plan or room it is used on. */
 export function formatDiscountValue(d: Pick<DiscountDto, "percentOff" | "amountOffHt" | "freeCount" | "freeUnit">): string {
   if (d.freeCount && d.freeUnit) return `${d.freeCount} free ${d.freeUnit}${d.freeCount === 1 ? "" : "s"}`
   if (d.percentOff !== null && d.percentOff !== undefined) return `${d.percentOff}%`
-  if (d.amountOffHt !== null && d.amountOffHt !== undefined) return `${formatPriceHt(d.amountOffHt)} off`
+  if (d.amountOffHt !== null && d.amountOffHt !== undefined) return `${formatHt(d.amountOffHt)} off`
   return "—"
 }
 

@@ -4,7 +4,7 @@ import type { SetupColumn } from "@/components/setup/setup-table"
 import { StackedLabel } from "@/components/stacked-label"
 import { StatusTag } from "@/components/status-tag"
 import { benefitLabel, sortBenefits } from "@/lib/benefits"
-import { formatHt, formatTtc, priceTtc } from "@/lib/format"
+import { formatHt, formatHtAsTtc } from "@/lib/format"
 import type { PlanDto } from "@/lib/service/HsService"
 import { PlanMenu } from "./plan-menu"
 import { membershipCount, paid, PLAN_STATUS } from "./plan-words"
@@ -46,9 +46,9 @@ export function planColumns({
       stacked: "col-start-1 row-start-2",
       cell: (plan) => (
         <>
-          <span className="block font-bold">{formatHt(plan.priceHt)}</span>
+          <span className="block font-bold">{formatHtAsTtc(plan.priceHt, plan.vatRate)}</span>
           <span className="block text-sm text-muted-foreground">
-            {formatTtc(priceTtc(plan.priceHt, plan.vatRate))}, {paid(plan).toLowerCase()}
+            {formatHt(plan.priceHt)}, {paid(plan).toLowerCase()}
           </span>
         </>
       ),

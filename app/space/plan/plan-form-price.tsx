@@ -2,7 +2,7 @@
 
 import { Choices, TextField } from "@/components/form/fields"
 import { FormSection } from "@/components/form/form-section"
-import { type Price, PriceFields } from "@/components/form/price-fields"
+import { HtField, type Price, PriceFields } from "@/components/form/price-fields"
 import type { PlanDto } from "@/lib/service/HsService"
 import { type Cadence, cadences } from "./plan-form-model"
 
@@ -54,23 +54,17 @@ export function PlanFormPrice({
 
       <FormSection title="Paid once, at the start" hint="Leave them at 0 when there is nothing extra to pay.">
         <div className="mt-3 grid gap-5 sm:grid-cols-2">
-          <TextField
+          <HtField
             name="deposit"
             label="Deposit, in TND HT"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.001"
+            vatRate={Number(value.vatRate) || 0}
             value={value.deposit}
             onChange={(event) => onChange({ ...value, deposit: event.target.value })}
           />
-          <TextField
+          <HtField
             name="setupFee"
             label="Setup fee, in TND HT"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.001"
+            vatRate={Number(value.vatRate) || 0}
             value={value.setupFee}
             onChange={(event) => onChange({ ...value, setupFee: event.target.value })}
           />

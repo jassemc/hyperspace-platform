@@ -1,6 +1,6 @@
 import type { StatusTone } from "@/components/status-tag"
 import { lastsFor } from "@/components/record/account"
-import { formatHt } from "@/lib/format"
+import { formatHtAsTtc } from "@/lib/format"
 import type { PlanDto } from "@/lib/service/HsService"
 
 export function everyMonths(months: number): string {
@@ -37,8 +37,8 @@ export function stopSellingWords(memberships: number): string {
 }
 
 /** What happens when an archived plan is sold again, before staff agree to it. */
-export function sellAgainWords({ priceHt, hidden }: Pick<PlanDto, "priceHt" | "hidden">): string {
-  const price = `New people can get it at ${formatHt(priceHt)}`
+export function sellAgainWords({ priceHt, vatRate, hidden }: Pick<PlanDto, "priceHt" | "vatRate" | "hidden">): string {
+  const price = `New people can get it at ${formatHtAsTtc(priceHt, vatRate)}`
   const seen = hidden ? `${price}. It stays hidden from the website.` : `${price}, and it is on the website again.`
   return `${seen} Who has it already keeps their own price. No room offers it until you choose it there again.`
 }

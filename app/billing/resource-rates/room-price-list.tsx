@@ -84,24 +84,24 @@ export function RoomPriceList({
               ),
           },
           {
-            head: "Price HT",
-            className: "text-right tabular-nums whitespace-nowrap",
-            stacked: "col-start-1 row-start-3",
-            cell: ({ priceHt }) => (
-              <>
-                <StackedLabel>HT</StackedLabel>
-                {formatPriceHt(priceHt)}
-              </>
-            ),
-          },
-          {
             head: "Price TTC",
             className: "text-right tabular-nums whitespace-nowrap",
-            stacked: "col-start-2 row-start-3 justify-self-end",
+            stacked: "col-start-1 row-start-3",
             cell: ({ priceHt, vatRate }) => (
               <>
                 <StackedLabel>TTC</StackedLabel>
                 <span className="font-bold">{formatSum(priceTtc(priceHt, vatRate))}</span>
+              </>
+            ),
+          },
+          {
+            head: "Price HT",
+            className: "text-right tabular-nums whitespace-nowrap text-muted-foreground",
+            stacked: "col-start-2 row-start-3 justify-self-end",
+            cell: ({ priceHt }) => (
+              <>
+                <StackedLabel>HT</StackedLabel>
+                {formatPriceHt(priceHt)}
               </>
             ),
           },

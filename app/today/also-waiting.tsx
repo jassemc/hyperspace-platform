@@ -9,7 +9,7 @@ import { dueRenewal } from "@/app/community/memberships/membership-dates"
 import { leftToPay } from "@/app/billing/invoices/left-to-pay"
 import { IconHexagon } from "@/components/hexagon"
 import { Button } from "@/components/ui/button"
-import { formatHt, formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
+import { formatPriceHt, formatRelativeTime, formatTtc } from "@/lib/format"
 import type { BookingDto, InvoiceDto, MembershipDto, OpportunityDto, WaitingDto } from "@/lib/service/HsService"
 import { Nothing, RecordSection } from "@/components/record/record-section"
 import { AnswerRequest, BookingAnswers, RequestName } from "./answer-booking"
@@ -145,7 +145,7 @@ function waitingGroups(waiting: WaitingDto, today: string, now: number): Waiting
           <TodayRow
             name={customer.name}
             title={customer.name}
-            detail={inShort(`${customer.count} ${customer.count === 1 ? "charge" : "charges"}`, formatHt(customer.totalHt))}
+            detail={inShort(`${customer.count} ${customer.count === 1 ? "charge" : "charges"}`, formatTtc(customer.totalTtc))}
             action={<CreateInvoice customer={customer} />}
           />
         ),

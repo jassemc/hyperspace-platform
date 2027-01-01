@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react"
 import { periodWords } from "@/components/record/account"
-import { formatPriceHt } from "@/lib/format"
+import { formatHtAsTtc } from "@/lib/format"
 import { getListPlans } from "@/lib/service"
 import type { PlanDto } from "@/lib/service/HsService"
 
 const option = (plan: PlanDto) => ({
   id: plan.id,
   title: plan.name,
-  detail: `${formatPriceHt(plan.priceHt)} ${periodWords(plan)}`,
+  detail: `${formatHtAsTtc(plan.priceHt, plan.vatRate)} ${periodWords(plan)}`,
 })
 
 /** The plans on sale, searched and chosen by name. `picker` goes to a `SearchPicker`. */

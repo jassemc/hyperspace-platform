@@ -23,10 +23,11 @@ export function SummaryPrice({
   lines,
   totalLabel,
   total,
+  ht,
   then,
   paid,
   note,
-}: Readonly<{ lines: { label: string; amount: string }[]; totalLabel: string; total: string; then?: { label: string; amount: string } | null; paid?: string | null; note?: ReactNode }>) {
+}: Readonly<{ lines: { label: string; amount: string }[]; totalLabel: string; total: string; /** The total without VAT, under it. */ ht?: string | null; then?: { label: string; amount: string } | null; paid?: string | null; note?: ReactNode }>) {
   return (
     <>
       <dl className="hidden space-y-1.5 text-sm lg:block">
@@ -41,6 +42,7 @@ export function SummaryPrice({
         <span className="font-bold">{totalLabel}</span>
         <span className="text-2xl font-extrabold tabular-nums tracking-tight">{total}</span>
       </div>
+      {ht && <p className="text-right text-sm text-muted-foreground tabular-nums">{ht}</p>}
       {then && (
         <div className="mt-1 flex justify-between gap-4 text-sm">
           <span>{then.label}</span>

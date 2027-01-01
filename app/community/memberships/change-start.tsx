@@ -1,7 +1,7 @@
 import { Choices } from "@/components/form/fields"
 import { Notice } from "@/components/form/notice"
 import { longDate } from "@/components/record/account"
-import { formatHt } from "@/lib/format"
+import { formatTtc } from "@/lib/format"
 import type { ChangePlanDto, MembershipDto, PlanChangeDto } from "@/lib/service/HsService"
 import { BILL_WHAT_GOES_BACK } from "./deposit-return"
 
@@ -47,7 +47,7 @@ export function ChangeNotices({ membership, change }: Readonly<{ membership: Mem
       )}
       {change?.startsFrom === "now" && change.totalHt < 0 && (
         <Notice warn={false}>
-          The current period is already billed. A line of {formatHt(change.totalHt)} is added to Charges. {BILL_WHAT_GOES_BACK}
+          The current period is already billed. A line of {formatTtc(change.totalTtc)} is added to Charges. {BILL_WHAT_GOES_BACK}
         </Notice>
       )}
     </>

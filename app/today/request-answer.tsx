@@ -7,7 +7,7 @@ import { ConfirmBookingDialog } from "@/app/booking/bookings/confirm-booking-dia
 import { HoldLapsed } from "@/app/booking/bookings/hold-lapsed"
 import { useBookingMutations } from "@/app/booking/bookings/use-booking-mutations"
 import { Button } from "@/components/ui/button"
-import { formatPriceHt, formatRelativeTime } from "@/lib/format"
+import { formatRelativeTime, formatTtc } from "@/lib/format"
 import type { BookingDto } from "@/lib/service/HsService"
 import { requestCustomer, requestWhen } from "./board"
 
@@ -78,8 +78,8 @@ export function RequestAnswer({
     setAsking(question)
     onAnswering(question !== null)
   }
-  const { creditCovered, totalHt } = bookingValue(booking)
-  const price = booking.isFree ? "free" : creditCovered ? "paid with credits" : formatPriceHt(totalHt)
+  const { creditCovered, totalTtc } = bookingValue(booking)
+  const price = booking.isFree ? "free" : creditCovered ? "paid with credits" : formatTtc(totalTtc)
   const customer = requestCustomer(booking)
 
   return (

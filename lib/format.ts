@@ -2,7 +2,9 @@ import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 /**
  * Money and rate formatting for the API's current units.
  *
- * Prices are dinars (TND) excluding VAT — `240` is 240 TND, not millimes — and
+ * Prices are kept in dinars (TND) excluding VAT — `240` is 240 TND, not millimes — and
+ * shown with VAT first, as on the website; HT stands beside it where there is room.
+ *
  * VAT is a plain percentage (`19` is 19%, `20.5` is 20.5%). The API used to
  * express both in minor units (millimes, basis points); anything still dividing
  * by 1000 or 100 is stale.
@@ -39,6 +41,11 @@ export function formatSum(value: number): string {
 /** What is paid in the end, VAT included, e.g. `190.4 TND TTC`. */
 export function formatTtc(value: number): string {
     return `${formatSum(value)} TTC`
+}
+
+/** The price with VAT of one that is kept without, where only one fits: `190.4 TND TTC`. */
+export function formatHtAsTtc(priceHt: number, vatRate: number): string {
+    return formatTtc(priceTtc(priceHt, vatRate))
 }
 
 /** VAT rate as a percentage, e.g. `19%`. */

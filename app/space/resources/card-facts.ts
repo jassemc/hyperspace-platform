@@ -3,7 +3,7 @@ import { isDesk } from "@/components/assignments/room-missing"
 import { lastDay, longDate, periodWords } from "@/components/record/account"
 import { buildBoard, type Board } from "@/app/today/board"
 import { addDays } from "@/components/booking/calendar/types"
-import { formatPriceHt } from "@/lib/format"
+import { formatHt, formatHtAsTtc } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
 import type { AssignmentDto, PlanDto, ResourceDto, ResourceHolderDto, ResourcePlanDto, ResourceRateDto, ResourceRelativeDto } from "@/lib/service/HsService"
 import type { Fact, PriceTile } from "@/components/cards/parts"
@@ -116,16 +116,17 @@ export function deskHolderFact({ own, around }: { own: Held[]; around: Held[] },
   return { value: office.value, note: now ? `Has the whole office. ${office.note}` : `The whole office: ${office.note}` }
 }
 
-type PricedPlan = Pick<PlanDto, "id" | "name" | "priceHt" | "cycleMonths" | "periodType" | "periodValue">
+type PricedPlan = Pick<PlanDto, "id" | "name" | "priceHt" | "vatRate" | "cycleMonths" | "periodType" | "periodValue">
 
-/** What the plans of a room cost, the cheapest first. HT: before VAT. */
+/** What the plans of a room cost, the cheapest first. */
 export function planTiles(plans: PricedPlan[]): PriceTile[] {
   return plans
     .toSorted((a, b) => a.priceHt - b.priceHt)
-    .map(({ id, name, priceHt, ...period }) => ({
+    .map(({ id, name, priceHt, vatRate, ...period }) => ({
       id,
       label: name,
-      price: `${formatPriceHt(priceHt)} HT`,
+      price: formatHtAsTtc(priceHt, vatRate),
+      ht: formatHt(priceHt),
       note: period.cycleMonths || period.periodValue ? periodWords(period) : "One-off",
     }))
 }

@@ -1,7 +1,7 @@
 import type { PriceTile } from "@/components/cards/parts"
 import type { Board, BoardBlock } from "@/app/today/board"
 import { RATE_INTERVAL_LABELS as INTERVAL_LABELS } from "@/app/billing/resource-rates/rate-meta"
-import { formatPriceHt, formatTimeOfDay } from "@/lib/format"
+import { formatHt, formatHtAsTtc, formatTimeOfDay } from "@/lib/format"
 import type { RateIntervalType, ResourceRateDto } from "@/lib/service/HsService"
 
 /** What the front desk asks first: is it free, and until when. Null outside the hours of the day. */
@@ -66,15 +66,15 @@ export const daysAhead = (days: number) => count(days, "day")
 
 const SHORTEST_FIRST: RateIntervalType[] = ["hour", "half_day", "day", "week", "month", "once"]
 
-/** The prices of a room by length, a weekend price with the normal one it replaces. HT: before VAT. */
+/** The prices of a room by length, a weekend price with the normal one it replaces. */
 export function priceTiles(rates: ResourceRateDto[]): PriceTile[] {
-  const text = ({ priceHt }: ResourceRateDto) => `${formatPriceHt(priceHt)} HT`
+  const text = ({ priceHt, vatRate }: ResourceRateDto) => formatHtAsTtc(priceHt, vatRate)
   return SHORTEST_FIRST.flatMap((id) => {
     const same = rates.filter(({ intervalType }) => intervalType === id)
     const normal = same.find(({ isWeekendRate }) => !isWeekendRate)
     const weekend = same.find(({ isWeekendRate }) => isWeekendRate)
     const label = INTERVAL_LABELS[id]
-    if (normal) return [{ id, label, price: text(normal), note: weekend ? `${text(weekend)} on weekends` : null }]
-    return weekend ? [{ id, label, price: text(weekend), note: "Weekends only" }] : []
+    if (normal) return [{ id, label, price: text(normal), ht: formatHt(normal.priceHt), note: weekend ? `${text(weekend)} on weekends` : null }]
+    return weekend ? [{ id, label, price: text(weekend), ht: formatHt(weekend.priceHt), note: "Weekends only" }] : []
   })
 }
