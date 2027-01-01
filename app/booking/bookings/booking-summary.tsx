@@ -25,7 +25,7 @@ export function BookingSummary({
   room: string | null
   customer: string | null
   when: ReactNode
-  /** Null on an edit, which cannot be priced before it is saved. */
+  /** Null on an edit that does not make the booking free or paid. */
   price: PriceCheck | null
   missing: string | null
   error: string | null

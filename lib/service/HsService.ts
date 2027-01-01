@@ -260,18 +260,6 @@ export interface BusinessSettingsDto {
    */
   paymentDays: number;
   /**
-   * No effect any more: each membership has its own `autoRenew` (DECISIONS #260). Goes away once no
-   * app sends it.
-   * @example false
-   */
-  autoRenewMemberships: boolean;
-  /**
-   * The day (Africa/Tunis) the old switch was last turned on; null while it is off. No effect any more.
-   * @format date
-   * @example "2026-12-30"
-   */
-  autoRenewFrom: string | null;
-  /**
    * The date of creation of the resource
    * @format date-time
    * @example "2025-05-25T10:03:33.169Z"
@@ -328,8 +316,6 @@ export interface UpdateBusinessSettingsDto {
    * @example 30
    */
   paymentDays?: number;
-  /** No effect any more: set `autoRenew` on the membership instead (DECISIONS #260). */
-  autoRenewMemberships?: boolean;
 }
 
 /**
@@ -3708,10 +3694,15 @@ export interface CheckoutTermsDto {
 
 export interface UpdateCheckinDto {
   /**
+   * When the visit really began, on the same day.
+   * @example "2026-07-13T09:00:00Z"
+   */
+  checkedInAt?: string;
+  /**
    * When a finished visit really ended.
    * @example "2026-07-13T12:30:00Z"
    */
-  checkedOutAt: string;
+  checkedOutAt?: string;
 }
 
 export interface OccupancyBucketDto {
@@ -4321,6 +4312,13 @@ export interface UpdateBookingDto {
   guests?: Array<string>;
   /** Extras offered by the booked resource's rates (§6.3). */
   extraIds?: Array<string>;
+  /**
+   * Staff/admin only: waive the room AND the extras, consume no
+   * credits. Requires `freeReason`.
+   * @example false
+   */
+  isFree?: boolean;
+  freeReason?: BookingFreeReason;
   /**
    * Whether the customer's credits may pay. Staff have to say so: omitted, they
    * are not used. A member's own booking uses them unless false (DECISIONS #175).
@@ -5987,7 +5985,7 @@ export interface RoomTypeFiguresDto {
   /** @example "Meeting Room" */
   name: string;
   /**
-   * Active rooms that are not hidden.
+   * Active rooms, those hidden from the website included.
    * @example 1
    */
   rooms: number;
@@ -6969,6 +6967,11 @@ export interface ListResourcesParams {
    * @example true
    */
   canBook?: boolean;
+  /**
+   * When true, keep only resources whose type can be given to a membership (`canAssign`).
+   * @example true
+   */
+  canAssign?: boolean;
   /** The search term to filter results. */
   q?: string;
 }
@@ -9084,7 +9087,7 @@ export namespace Api {
   }
 
   /**
- * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
+ * @description Staff and admins see all resources; members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
  * @tags Resources
  * @name ListResources
  * @summary List resources
@@ -9130,6 +9133,11 @@ export namespace Api {
        * @example true
        */
       canBook?: boolean;
+      /**
+       * When true, keep only resources whose type can be given to a membership (`canAssign`).
+       * @example true
+       */
+      canAssign?: boolean;
       /** The search term to filter results. */
       q?: string;
     };
@@ -11781,10 +11789,10 @@ export namespace Api {
   }
 
   /**
-   * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+   * @description Staff/admin only. The arrival stays on its day. The half-day credits of the day follow the new times: one is spent or given back.
    * @tags Attendance
    * @name UpdateCheckin
-   * @summary Correct when a finished visit ended
+   * @summary Correct when a visit began or ended
    * @request PATCH:/api/v1/checkins/{id}
    * @secure
    * @response `200` `(CheckinDto)` 200
@@ -11805,6 +11813,31 @@ export namespace Api {
     export type RequestBody = UpdateCheckinDto;
     export type RequestHeaders = {};
     export type ResponseBody = CheckinDto;
+  }
+
+  /**
+   * @description Staff/admin only. Its half-day credits are given back, except one that also paid for another visit of the same half-day.
+   * @tags Attendance
+   * @name DeleteCheckin
+   * @summary Delete a visit entered by mistake
+   * @request DELETE:/api/v1/checkins/{id}
+   * @secure
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `void`
+   */
+  export namespace DeleteCheckin {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = any;
   }
 
   /**
@@ -12093,7 +12126,7 @@ export namespace Api {
   }
 
   /**
-   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+   * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
    * @tags Bookings
    * @name UpdateBooking
    * @summary Update a booking (metadata, no_show, reschedule, extras)
@@ -15390,7 +15423,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
- * @description Admins see all resources; staff and members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
+ * @description Staff and admins see all resources; members see only non-hidden ones. Filter by locationId / resourceTypeId; `q` matches the name. `status` keeps only resources whose derived status matches (computed over the full result set, then paginated).
  *
  * @tags Resources
  * @name ListResources
@@ -17818,11 +17851,11 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Staff/admin only. The half-day credits of the day follow the new time: one is spent or given back.
+     * @description Staff/admin only. The arrival stays on its day. The half-day credits of the day follow the new times: one is spent or given back.
      *
      * @tags Attendance
      * @name UpdateCheckin
-     * @summary Correct when a finished visit ended
+     * @summary Correct when a visit began or ended
      * @request PATCH:/api/v1/checkins/{id}
      * @secure
      * @response `200` `(CheckinDto)` 200
@@ -17843,6 +17876,30 @@ export class HsService<SecurityDataType extends unknown> {
         secure: true,
         type: ContentType.Json,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Staff/admin only. Its half-day credits are given back, except one that also paid for another visit of the same half-day.
+     *
+     * @tags Attendance
+     * @name DeleteCheckin
+     * @summary Delete a visit entered by mistake
+     * @request DELETE:/api/v1/checkins/{id}
+     * @secure
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `void`
+     */
+    deleteCheckin: (id: string, params: RequestParams = {}) =>
+      this.http.request<any, ResponseErrorDto | void>({
+        path: `/api/v1/checkins/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 
@@ -18043,7 +18100,7 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
-     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
+     * @description Title, notes and guests anytime; staff may flag no_show after the start time, never on a cancelled booking. Passing startsAt AND endsAt reschedules: the slot is re-checked (ignoring this booking itself), the room is re-priced at the new duration and its credits and charges are reversed and re-applied. Passing extraIds replaces the extras ([] removes them all; omitted leaves them alone) and re-runs the money the same way. Extras that stay keep the prices they were booked at; only newly added ones are priced live. Passing discountId changes the booking's discount (docs/superpowers/plans/2026-08-29-booking-patch-discount.md): null removes it, an id resolves the same way as create's discountId and re-runs the money like an extraIds change for a CONFIRMED booking; a PENDING booking has no money yet, so only its stored snapshot is replaced. Passing isFree makes a CONFIRMED booking free (with freeReason: charges and credits are taken back) or paid (the room at its price of today). The resource cannot change — moving a booking between rooms is still cancel + rebook. Members may edit inside the cancellation window.
      *
      * @tags Bookings
      * @name UpdateBooking

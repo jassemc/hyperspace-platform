@@ -12,8 +12,7 @@ const LeavingForm = dynamic(() => import("./leaving-form").then((m) => m.Leaving
 
 /**
  * Checks out with one click, and asks first when that would use a second
- * half-day. For a visit that is over it always opens the form. Draw `form`
- * beside whatever calls `start`.
+ * half-day. Draw `form` beside whatever calls `start`.
  */
 export function useLeaving(visit: Visit | null) {
   const [pending, setPending] = useState(false)
@@ -28,7 +27,7 @@ export function useLeaving(visit: Visit | null) {
         toast.error("Could not check what this visit costs. Try again.")
         return
       }
-      if (visit.checkedOutAt || costsMore(answer, new Date())) {
+      if (costsMore(answer, new Date())) {
         setTerms(answer)
         return
       }
@@ -53,19 +52,18 @@ export function CheckoutButton({
   look,
 }: Readonly<{ visit: Visit; look?: Pick<ComponentProps<typeof Button>, "variant" | "size" | "className"> }>) {
   const { pending, start, form } = useLeaving(visit)
-  const over = Boolean(visit.checkedOutAt)
 
   return (
     <>
       <Button
-        variant={over ? "ghost" : "outline"}
+        variant="outline"
         size="touch"
         {...look}
         disabled={pending}
         onClick={start}
-        aria-label={over ? `Correct the time ${visit.memberName} left` : `Check out ${visit.memberName}`}
+        aria-label={`Check out ${visit.memberName}`}
       >
-        {over ? "Correct time" : "Check out"}
+        Check out
       </Button>
       {form}
     </>

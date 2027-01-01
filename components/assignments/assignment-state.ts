@@ -1,5 +1,5 @@
 import { addDays } from "@/components/booking/calendar/types"
-import type { AssignmentDto } from "@/lib/service/HsService"
+import type { AssignmentDto, ResourceAssignmentDto } from "@/lib/service/HsService"
 
 type Dates = Pick<AssignmentDto, "startsAt" | "endsAt">
 
@@ -18,6 +18,12 @@ export function assignmentState(
 ): AssignmentState {
   if (endsAt && endsAt.slice(0, 10) <= today) return "over"
   return startsAt.slice(0, 10) > today ? "later" : "now"
+}
+
+/** The first who has the room on one of those days. Every end is the first day without it; null is no end. */
+export function holderDuring(assignments: ResourceAssignmentDto[], startsAt: string, endsAt: string | null): ResourceAssignmentDto | null {
+  const reaches = (one: Dates) => (!endsAt || one.startsAt.slice(0, 10) < endsAt) && (!one.endsAt || one.endsAt.slice(0, 10) > startsAt)
+  return assignments.find(reaches) ?? null
 }
 
 /** The first and the last day that can be chosen. */

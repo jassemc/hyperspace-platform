@@ -16,25 +16,17 @@ import { toWallClock } from "@/lib/slots"
 import { DEFAULT_TIMEZONE } from "@/lib/timezone"
 import { checkInAction, type CheckInState } from "./actions"
 import { FreeVisits, FullNow, useSeats, useVisitHistory } from "./visit-hints"
+import { CHECKIN_PROBLEMS, type Basis } from "./visit-problems"
 import { VISIT_TIMES, visitInstant, visitProblem } from "./visit-window"
 
-const PROBLEMS: Record<string, string> = {
-  member_email_taken: EMAIL_TAKEN,
-  already_checked_in: "They are already checked in. Check them out first.",
-  outside_opening_hours:
-    "The space is closed at that time and their plan does not cover it. Choose Visitor or Trial day to let them in anyway.",
-  location_closed_today: "The space is closed that day. Choose Visitor or Trial day to let them in anyway.",
-  location_required: "Say at which location. If none is offered here, close the form and open it again.",
-  no_entitlement_or_credits:
-    "No plan and no half-day credit covers this visit. Sell them a membership first, or choose Visitor or Trial day.",
-}
+const PROBLEMS = { ...CHECKIN_PROBLEMS, member_email_taken: EMAIL_TAKEN }
 
 interface AddCheckinFormProps {
   /** Opened from a member's page: it starts on them. */
   defaultMemberId?: string
   defaultMemberName?: string
   /** What "Covered by" starts on; "Their plan" without it. */
-  defaultBasis?: "plan" | "visitor" | "trial"
+  defaultBasis?: Basis
   isOpen: boolean
   onClose: () => void
 }

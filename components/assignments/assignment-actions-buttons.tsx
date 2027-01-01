@@ -1,12 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeftRight, Trash2, Undo2 } from "lucide-react"
 import { Choices, DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
 import { ListPicker } from "@/components/form/list-picker"
 import { chooseFirst } from "@/components/form/missing"
+import { Notice } from "@/components/form/notice"
 import type { PickerOption } from "@/components/form/search-picker"
 import { SaveBlock } from "@/components/form/summary"
 import { useFormSave } from "@/components/form/use-form-save"
@@ -14,15 +15,19 @@ import { RecordMenu } from "@/components/record/record-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useList } from "@/components/form/use-list"
 import type { ActionState } from "@/lib/action-state"
-import { getListResources } from "@/lib/service"
-import type { AssignmentDto, ResourceDto } from "@/lib/service/HsService"
+import { getMembership } from "@/lib/service"
+import type { AssignmentDto, MembershipDto, ResourceDto } from "@/lib/service/HsService"
 import { endAssignmentAction, relocateAssignmentAction } from "./actions"
 import { ASSIGNMENT_PROBLEMS } from "./assignment-problems"
 import { assignmentChanges, assignmentState, type Days } from "./assignment-state"
 import { RemoveAssignmentAlert } from "./remove-assignment-alert"
+import { loadRoomsToGive } from "./load-rooms"
+import { planNote, roomChoice, stillFree } from "./room-choice"
 
 interface AssignmentActionButtonsProps {
   assignment: Pick<AssignmentDto, "id" | "startsAt" | "endsAt" | "resourceId">
+  /** Whose room it is. */
+  membershipId: string
   resourceName: string
   today: string
   /** Fired after a successful change so an inline list can refetch. */
@@ -68,12 +73,13 @@ export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsP
   )
 }
 
-const loadRooms = () => getListResources({ limit: 100, offset: 0, sort: "ASC" })
-
-function MoveForm({ assignment, resourceName, days, onChanged, onClose }: FormProps) {
+function MoveForm({ assignment, membershipId, resourceName, today, days, onChanged, onClose }: FormProps) {
   const router = useRouter()
-  const rooms = useList<ResourceDto>(loadRooms)
-  const [room, setRoom] = useState<PickerOption | null>(null)
+  const rooms = useList<ResourceDto>(loadRoomsToGive)
+  // Only for its plan, so the form works without it.
+  const loadMembership = useCallback(async () => ({ results: [await getMembership(membershipId)] }), [membershipId])
+  const membership = useList<MembershipDto>(loadMembership).items?.[0]
+  const [picked, setPicked] = useState<PickerOption | null>(null)
   const [day, setDay] = useState("")
   const { save, pending, error } = useFormSave<ActionState>({
     action: relocateAssignmentAction,
@@ -86,9 +92,12 @@ function MoveForm({ assignment, resourceName, days, onChanged, onClose }: FormPr
       router.refresh()
     },
   })
-  const options = rooms.items
-    ?.filter(({ id, active, resourceType }) => id !== assignment.resourceId && active && resourceType?.canAssign)
-    .map(({ id, name, resourceType }) => ({ id, title: name, detail: resourceType?.name ?? "" }))
+  const others = rooms.items?.filter(({ id, active }) => id !== assignment.resourceId && active) ?? null
+  const given = { startsAt: day, endsAt: assignment.endsAt ?? null }
+  const options = others?.map((one) => roomChoice(one, given, membershipId, today)) ?? null
+  const room = stillFree(options, picked)
+  const target = others?.find(({ id }) => id === room?.id)
+  const notIncluded = target && membership && planNote(target, membership)
 
   return (
     <FormDialog
@@ -104,12 +113,14 @@ function MoveForm({ assignment, resourceName, days, onChanged, onClose }: FormPr
         label="New room"
         placeholder="Name of a room or desk"
         name="resourceId"
-        options={options ?? null}
+        options={options}
         failed={rooms.failed}
         empty="There is no other room to give."
         value={room}
-        onChange={setRoom}
+        onChange={setPicked}
       />
+      {room?.note && <Notice>{room.note}</Notice>}
+      {notIncluded && <Notice>{notIncluded}</Notice>}
       <DayField label="First day in the new room" name="effectiveDate" value={day} onChange={setDay} {...days} className="sm:max-w-xs" />
     </FormDialog>
   )
