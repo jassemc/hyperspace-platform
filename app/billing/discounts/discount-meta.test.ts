@@ -48,6 +48,8 @@ describe("formatDiscountValue", () => {
     expect(formatDiscountValue({ freeCount: 1, freeUnit: "week" })).toBe("1 free week")
     expect(formatDiscountValue({ freeCount: 2, freeUnit: "month" })).toBe("2 free months")
     expect(formatDiscountValue({ freeCount: 10, freeUnit: "day" })).toBe("10 free days")
+    expect(formatDiscountValue({ freeCount: 2, freeUnit: "hour" })).toBe("2 free hours")
+    expect(formatDiscountValue({ freeCount: 1, freeUnit: "day" })).toBe("1 free day")
   })
   it("keeps the words for a percent", () => {
     expect(formatDiscountValue({ percentOff: 20, freeCount: null, freeUnit: null })).toBe("20%")

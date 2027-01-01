@@ -27,6 +27,7 @@ export function FormDialog({
   onSubmit,
   formRef,
   small = false,
+  stays = false,
   aside,
   tabs,
   children,
@@ -38,6 +39,8 @@ export function FormDialog({
   onSubmit: (data: FormData) => void
   formRef?: Ref<HTMLFormElement>
   small?: boolean
+  /** Only its buttons and Escape close it, not a click beside it. */
+  stays?: boolean
   aside: ReactNode
   tabs?: FormTab[]
   children?: ReactNode
@@ -67,6 +70,7 @@ export function FormDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         {...(description ? {} : { "aria-describedby": undefined })}
+        onInteractOutside={(event) => stays && event.preventDefault()}
         // Something open inside the form closes first, and does so itself.
         onEscapeKeyDown={(event) => {
           if ((event.target as Element | null)?.closest?.("[data-own-escape]")) event.preventDefault()

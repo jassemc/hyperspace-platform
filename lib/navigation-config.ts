@@ -67,7 +67,7 @@ export const navigation: NavGroup[] = [
       { title: "Plans", url: "/space/plan" },
       { title: "Room prices", url: "/billing/resource-rates" },
       { title: "Extras", url: "/settings/extras" },
-      { title: "Discounts", url: "/billing/discounts" },
+      { title: "Discounts & vouchers", url: "/billing/discounts" },
     ],
   },
   {

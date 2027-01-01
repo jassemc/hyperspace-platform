@@ -32,17 +32,29 @@ export const isLimited = (kind: DiscountKind, valueType: ValueType, lasts: Lasts
 
 const NO_TERMS: Terms = { percentOff: null, amountOffHt: null, freeCount: null, freeUnit: null, durationCycles: null }
 
+/** What the API counts free time in, for each kind. */
+export const FREE_UNITS: Record<DiscountKind, { value: FreeTimeUnit; label: string }[]> = {
+  plan: [
+    { value: "day", label: "Days" },
+    { value: "week", label: "Weeks" },
+    { value: "month", label: "Months" },
+  ],
+  resource_rate: [
+    { value: "hour", label: "Hours" },
+    { value: "day", label: "Days" },
+  ],
+}
+
 const isCount = (value: number | undefined, max: number): value is number =>
   value !== undefined && Number.isInteger(value) && value >= 1 && value <= max
 
 function readValue(formData: FormData, kind: DiscountKind): Refused | Partial<Terms> {
   const valueType = text(formData, "valueType") // "percent" | "amount" | "free"
   if (valueType === "free") {
-    if (kind !== "plan") return { error: "Free time is only for memberships." }
     const freeCount = num(formData, "freeCount")
-    const freeUnit = text(formData, "freeUnit") as FreeTimeUnit | undefined
+    const freeUnit = FREE_UNITS[kind].find(({ value }) => value === text(formData, "freeUnit"))?.value
     if (!isCount(freeCount, 366)) return { error: "Enter a whole number of free time, from 1 to 366." }
-    if (!freeUnit) return { error: "Choose days, weeks or months." }
+    if (!freeUnit) return { error: kind === "plan" ? "Choose days, weeks or months." : "Choose hours or days." }
     return { freeCount, freeUnit }
   }
   const percentOff = valueType === "percent" ? num(formData, "percentOff") : undefined

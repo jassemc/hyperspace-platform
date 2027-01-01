@@ -11,19 +11,24 @@ import { loadOrNull } from "@/lib/auth/load-or-null"
 import { addressLine } from "@/lib/address"
 import { businessToday } from "@/lib/format"
 import { primaryTimeZone } from "@/lib/locations"
+import { loadPage } from "@/lib/load-page"
 import { pageResult } from "@/lib/search-params"
-import { getListMemberships } from "@/lib/service"
-import type { MemberDetailsDto, MembershipDto } from "@/lib/service/HsService"
+import { getListMemberships, getListVouchers } from "@/lib/service"
+import type { MemberDetailsDto, MembershipDto, VoucherDto } from "@/lib/service/HsService"
 import { PassList } from "@/app/community/passes/pass-list"
 import { memberPath } from "./member-route"
+import { VouchersSection } from "./vouchers-section"
 
-/** Most of it comes with the member; an employer's plan and unanswered requests do not. */
+const VOUCHERS_SHOWN = 5
+
+/** Most of it comes with the member; an employer's plan, unanswered requests and vouchers do not. */
 export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDto }>) {
   const { memberships, dayPasses, credits, bookings, invoices, charges, checkins } = member
-  const [timeZone, current, waiting] = await Promise.all([
+  const [timeZone, current, waiting, vouchers] = await Promise.all([
     primaryTimeZone(),
     currentPlan({ memberId: member.id }, memberships),
     waitingBookings({ memberId: member.id }),
+    loadPage<VoucherDto>("vouchers", getListVouchers({ memberId: member.id, limit: VOUCHERS_SHOWN, offset: 0 })),
   ])
   const viaEmployer = current.loaded && !current.plan && member.company
   const employerPlans = viaEmployer ? await employerActivePlans(viaEmployer.id) : null
@@ -32,6 +37,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
   // The band says it when there is nothing to pay, and names a single plan.
   const owes = invoices.open > 0 || charges.uninvoiced > 0
   const onInvoices = Boolean(member.billingName || member.taxId || member.billingAddress)
+  const hasVouchers = vouchers.results?.length !== 0
   const holdsMore = memberships.items.filter(({ status }) => status !== "ended").length > 1
 
   return (
@@ -57,7 +63,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
           />
           <RecentActivity checkins={checkins.items} credits={credits} today={today} timeZone={timeZone} />
         </RecordCards>
-        {(member.notes || owes || holdsMore || dayPasses.total > 0 || onInvoices) && (
+        {(member.notes || owes || holdsMore || dayPasses.total > 0 || hasVouchers || onInvoices) && (
           <RecordCards className="min-w-0 flex-[2_1_19rem] max-md:basis-full">
             {member.notes && (
               <RecordSection title="Notes">
@@ -83,6 +89,7 @@ export async function OverviewTab({ member }: Readonly<{ member: MemberDetailsDt
               />
             )}
             {dayPasses.total > 0 && <PassList passes={dayPasses} allHref={memberPath(member.id, "passes")} />}
+            <VouchersSection vouchers={vouchers} name={member.fullName} />
             {onInvoices && (
               <RecordSection title="On invoices">
                 <Facts>

@@ -16,7 +16,7 @@ import { formatHt } from "@/lib/format"
 import { getListPlans, getListResourceRates, getListResourceTypes } from "@/lib/service"
 import type { DiscountDto, DiscountKind, FreeTimeUnit, PlanDto, ResourceRateDto, ResourceTypeDto } from "@/lib/service/HsService"
 import { createDiscountAction, updateDiscountAction } from "./actions"
-import { isLimited, startingLasts, startingValueType } from "./discount-body"
+import { FREE_UNITS, isLimited, startingLasts, startingValueType } from "./discount-body"
 import { formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
 interface AddDiscountFormProps {
@@ -35,12 +35,6 @@ const KINDS = [
   { value: "resource_rate" as const, label: "Rooms", detail: "For members of the plans you give it to, and for anyone who types the code." },
 ]
 
-const FREE_UNITS: { value: FreeTimeUnit; label: string }[] = [
-  { value: "day", label: "Days" },
-  { value: "week", label: "Weeks" },
-  { value: "month", label: "Months" },
-]
-
 export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
   return props.isOpen ? <DiscountForm {...props} /> : null
 }
@@ -48,10 +42,10 @@ export function AddDiscountForm(props: Readonly<AddDiscountFormProps>) {
 function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscountFormProps>) {
   const [code, setCode] = useState(discount?.code ?? "")
   const [kind, setKind] = useState<DiscountKind>(discount?.kind ?? "plan")
-  const [chosenType, setValueType] = useState(() => startingValueType(discount))
+  const [valueType, setValueType] = useState(() => startingValueType(discount))
   const [off, setOff] = useState(String(discount?.percentOff ?? discount?.amountOffHt ?? ""))
   const [freeCount, setFreeCount] = useState(String(discount?.freeCount ?? ""))
-  const [freeUnit, setFreeUnit] = useState<FreeTimeUnit>(discount?.freeUnit ?? "week")
+  const [chosenUnit, setFreeUnit] = useState<FreeTimeUnit | null>(discount?.freeUnit ?? null)
   const [lasts, setLasts] = useState(startingLasts(discount?.durationCycles))
   const [bills, setBills] = useState(lasts === "some" ? String(discount?.durationCycles) : "")
   const [combinable, setCombinable] = useState(discount?.combinable ?? true)
@@ -62,8 +56,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
   const [validFrom, setValidFrom] = useState(discount?.validFrom ?? "")
   const [validUntil, setValidUntil] = useState(discount?.validUntil ?? "")
   const forPlans = kind === "plan"
-  // Rooms have no free time, so the choice made for memberships does not follow.
-  const valueType = !forPlans && chosenType === "free" ? "percent" : chosenType
+  const units = FREE_UNITS[kind]
+  // A unit that rooms and memberships do not share does not follow the choice of kind.
+  const freeUnit = units.find(({ value }) => value === chosenUnit)?.value ?? (forPlans ? "week" : "hour")
   const free = valueType === "free"
   const limited = isLimited(kind, valueType, lasts)
   const plans = useList<PlanDto>(forPlans ? loadPlans : null)
@@ -174,9 +169,9 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               options={[
                 { value: "percent" as const, label: "A part of the price" },
                 { value: "amount" as const, label: "A fixed amount" },
-                ...(forPlans ? [{ value: "free" as const, label: "Free time" }] : []),
+                { value: "free" as const, label: "Free time" },
               ]}
-              className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
+              className="sm:grid-cols-3"
             />
             {free ? (
               <TextField
@@ -217,9 +212,14 @@ function DiscountForm({ onClose, editingDiscount: discount }: Readonly<AddDiscou
               name="freeUnit"
               value={freeUnit}
               onChange={setFreeUnit}
-              options={FREE_UNITS}
-              className="sm:grid-cols-3"
+              options={units}
+              className={forPlans ? "sm:grid-cols-3" : "sm:grid-cols-2"}
             />
+          )}
+          {free && !forPlans && (
+            <p className="text-sm text-muted-foreground">
+              For one booking, by voucher or chosen by staff. For free hours every month, use the credits of a plan.
+            </p>
           )}
           {forPlans && !free && (
             <div className="grid gap-3">
