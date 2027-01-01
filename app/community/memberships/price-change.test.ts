@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { changeMembershipPrice, previewMembershipPriceChange } from "@/lib/service"
 import { changePriceAction, previewPriceChangeAction } from "./actions"
 import type { MembershipDto } from "@/lib/service/HsService"
 import { keptAfterDrop, PLAN_CHANGE_PROBLEMS, priceChangeBlocker } from "./plan-change"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ changeMembershipPrice: vi.fn(), previewMembershipPriceChange: vi.fn() }))
 
 const terms = { priceHt: 250, startsFrom: "now" as const }
@@ -19,10 +19,7 @@ describe("changePriceAction", () => {
 
     expect(await changePriceAction("ms-1", terms)).toEqual({ success: true, change })
     expect(changeMembershipPrice).toHaveBeenCalledExactlyOnceWith("ms-1", terms)
-    for (const path of ["/today", "/community/memberships", "/billing/charges", "/billing/invoices"]) {
-      expect(revalidatePath).toHaveBeenCalledWith(path)
-    }
-    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships/[id]", "page")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 })
 
@@ -32,7 +29,7 @@ describe("previewPriceChangeAction", () => {
 
     expect(await previewPriceChangeAction("ms-1", terms)).toEqual({ success: true, change })
     expect(changeMembershipPrice).not.toHaveBeenCalled()
-    expect(revalidatePath).not.toHaveBeenCalled()
+    expect(revalidateTag).not.toHaveBeenCalled()
   })
 })
 

@@ -1,23 +1,9 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-import { MEMBER_ROUTE_PATTERN } from "@/app/community/members/[id]/member-route"
-import { COMPANY_ROUTE_PATTERN } from "@/app/community/companies/[id]/company-route"
 import { createAssignment, deleteAssignment, endAssignment, relocateAssignment } from "@/lib/service"
 import type { CreateAssignmentDto } from "@/lib/service/HsService"
 import { type ActionState, problem, text } from "@/lib/action-state"
-
-/**
- * Assignments surface inside the membership and resource dialogs, and a
- * resource's derived status moves with them, so every page that renders
- * either list refreshes.
- */
-function revalidate() {
-  revalidatePath("/community/memberships")
-  revalidatePath("/space/resources")
-  revalidatePath(MEMBER_ROUTE_PATTERN, "page")
-  revalidatePath(COMPANY_ROUTE_PATTERN, "page")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createAssignmentAction(
   prevState: ActionState,
@@ -42,7 +28,7 @@ export async function createAssignmentAction(
     }
 
     await createAssignment(data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The room could not be given.")
@@ -62,7 +48,7 @@ export async function endAssignmentAction(
     if (!endsAt) return { success: false, error: "Choose a day." }
 
     await endAssignment(id, { endsAt })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "This could not be saved.")
@@ -73,7 +59,7 @@ export async function endAssignmentAction(
 export async function removeAssignmentAction(id: string): Promise<ActionState> {
   try {
     await deleteAssignment(id)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "This could not be removed.")
@@ -95,7 +81,7 @@ export async function relocateAssignmentAction(
     if (!effectiveDate) return { success: false, error: "Choose a first day." }
 
     await relocateAssignment(id, { resourceId, effectiveDate })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The move could not be saved.")

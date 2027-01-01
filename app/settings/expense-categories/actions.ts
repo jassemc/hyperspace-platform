@@ -1,16 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, num, problem, text, textOrNull } from "@/lib/action-state"
 import { createExpenseCategory, updateExpenseCategory } from "@/lib/service"
+import { refreshPages } from "@/lib/refresh-pages"
 
 const FAILED = "The category could not be saved."
-
-function revalidate() {
-  revalidatePath("/settings/expense-categories")
-  revalidatePath("/billing/expenses")
-  revalidatePath("/reports")
-}
 
 /** The default is only ever given: making another one the default is what takes it away. */
 const isDefault = (formData: FormData) => formData.has("isDefault") || undefined
@@ -25,7 +19,7 @@ export async function createExpenseCategoryAction(_: ActionState, formData: Form
       sortOrder: num(formData, "sortOrder"),
       isDefault: isDefault(formData),
     })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, FAILED)
@@ -44,7 +38,7 @@ export async function updateExpenseCategoryAction(_: ActionState, formData: Form
       sortOrder: num(formData, "sortOrder"),
       isDefault: isDefault(formData),
     })
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, FAILED)

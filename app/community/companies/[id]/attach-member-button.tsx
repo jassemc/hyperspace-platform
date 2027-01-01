@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { UserPlus } from "lucide-react"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
@@ -28,7 +27,6 @@ export function AttachMemberButton({ companyId }: Readonly<{ companyId: string }
 }
 
 export function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: string; onClose: () => void }>) {
-  const router = useRouter()
   const [term, setTerm] = useState("")
   // Kept with the term it answers, so an old answer never shows for a new name.
   const [answer, setAnswer] = useState<{ term: string; members: MemberDto[] | null } | null>(null)
@@ -39,7 +37,6 @@ export function AttachMemberForm({ companyId, onClose }: Readonly<{ companyId: s
     done: "Person added to the company",
     fallback: "The person could not be added.",
     onClose: () => {
-      router.refresh()
       onClose()
     },
   })

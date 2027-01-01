@@ -17,7 +17,7 @@ const { dialog, plan, staff } = vi.hoisted(() => ({
   },
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }))
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({}))
 vi.mock("./invoices/actions", () => ({ createInvoiceAction: vi.fn() }))
 vi.mock("@/lib/locations", () => ({}))

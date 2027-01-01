@@ -1,11 +1,10 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { type ActionState, problem, text } from "@/lib/action-state"
 import { createExpense, deleteExpense, updateExpense } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
 import { EXPENSE_METHODS, parseAmount } from "./expense-values"
+import { refreshPages } from "@/lib/refresh-pages"
 
 const NOT_SAVED = "Could not save the expense. Try again."
 
@@ -13,13 +12,6 @@ const NOT_SAVED = "Could not save the expense. Try again."
 function failed(error: unknown, fallback: string): ActionState {
   const state = problem(error, fallback)
   return state.status && state.status < 500 ? state : { success: false, error: fallback }
-}
-
-function revalidate() {
-  revalidatePath("/billing/expenses")
-  revalidatePath("/today")
-  revalidatePath("/reports")
-  revalidateTag(STATS_CACHE_TAGS.expenses)
 }
 
 function fields(formData: FormData) {
@@ -38,7 +30,7 @@ export async function createExpenseAction(_: ActionState, formData: FormData): P
   if (typeof data === "string") return { success: false, error: data }
   try {
     await createExpense(data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return failed(error, NOT_SAVED)
@@ -52,7 +44,7 @@ export async function updateExpenseAction(_: ActionState, formData: FormData): P
   if (typeof data === "string") return { success: false, error: data }
   try {
     await updateExpense(id, data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return failed(error, NOT_SAVED)
@@ -66,6 +58,6 @@ export async function deleteExpenseAction(id: string): Promise<ActionState> {
     // Someone else deleted it first, which is what was asked for.
     if ((error as { status?: number })?.status !== 404) return failed(error, "Could not delete the expense. Try again.")
   }
-  revalidate()
+  refreshPages()
   return { success: true }
 }

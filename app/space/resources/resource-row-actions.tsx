@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,7 +30,6 @@ interface ResourceRowActionsProps {
 
 /** Archive stands in for delete: the API has no DELETE for resources, so `active` is flipped instead. */
 function useResourceArchive(resource: ResourceDto) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
 
   const apply = async (nextActive: boolean): Promise<boolean> => {
@@ -43,7 +41,6 @@ function useResourceArchive(resource: ResourceDto) {
       const result = await setResourceActiveAction({}, formData)
       if (result.success) {
         toast.success(nextActive ? `${resource.name} restored` : `${resource.name} archived`)
-        router.refresh()
         return true
       }
       toast.error(result.error ?? "The room could not be changed. Try again.")

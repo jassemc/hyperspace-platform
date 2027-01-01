@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { useRouter } from "next/navigation"
 import { ArrowLeftRight, Trash2, Undo2 } from "lucide-react"
 import { Choices, DayField } from "@/components/form/fields"
 import { FormDialog } from "@/components/form/form-dialog"
@@ -74,7 +73,6 @@ export function AssignmentActionButtons(props: Readonly<AssignmentActionButtonsP
 }
 
 function MoveForm({ assignment, membershipId, resourceName, today, days, onChanged, onClose }: FormProps) {
-  const router = useRouter()
   const rooms = useList<ResourceDto>(loadRoomsToGive)
   // Only for its plan, so the form works without it.
   const loadMembership = useCallback(async () => ({ results: [await getMembership(membershipId)] }), [membershipId])
@@ -89,7 +87,6 @@ function MoveForm({ assignment, membershipId, resourceName, today, days, onChang
     onClose: () => {
       onClose()
       onChanged?.()
-      router.refresh()
     },
   })
   const others = rooms.items?.filter(({ id, active }) => id !== assignment.resourceId && active) ?? null
@@ -129,7 +126,6 @@ function MoveForm({ assignment, membershipId, resourceName, today, days, onChang
 const NOW = { value: "now", label: "Now", detail: "The room is free from today." } as const
 
 function EndForm({ assignment, resourceName, today, days, onChanged, onClose }: FormProps) {
-  const router = useRouter()
   const theirs = assignmentState(assignment, today) === "now"
   const [when, setWhen] = useState<"now" | "day">(theirs ? "now" : "day")
   const [day, setDay] = useState("")
@@ -141,7 +137,6 @@ function EndForm({ assignment, resourceName, today, days, onChanged, onClose }: 
     onClose: () => {
       onClose()
       onChanged?.()
-      router.refresh()
     },
   })
 

@@ -1,6 +1,5 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
 import { createCompany, updateCompany } from "@/lib/service"
 import type {
   CreateCompanyDto,
@@ -8,13 +7,7 @@ import type {
 } from "@/lib/service/HsService"
 import { type ActionState, FormError, problem, text, clearableText, tags, textOrNull } from "@/lib/action-state"
 import { parseAddress } from "@/lib/address"
-
-
-function revalidate(id?: string) {
-  revalidatePath("/community/companies")
-  if (id) revalidatePath(`/community/companies/${id}`)
-  revalidateTag("stats:companies")
-}
+import { refreshPages } from "@/lib/refresh-pages"
 
 function parseCompanyPayload(formData: FormData): CreateCompanyDto {
   const name = text(formData, "name")
@@ -45,7 +38,7 @@ export async function createCompanyAction(
   try {
     const data = parseCompanyPayload(formData)
     await createCompany(data)
-    revalidate()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to create company")
@@ -73,7 +66,7 @@ export async function updateCompanyAction(
       startDate: clearableText(formData, "startDate") || null,
     } as UpdateCompanyDto
     await updateCompany(id, data)
-    revalidate(id)
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update company")

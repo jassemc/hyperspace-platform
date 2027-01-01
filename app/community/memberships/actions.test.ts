@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { addMembershipDiscount, changeMembershipPlan, changeMembershipPrice, createInvoice, createMember, createMembership, createTicket, getListCharges, previewMembershipDiscount, quoteMembership, recordPayment, removeMembershipDiscount, updateMembership } from "@/lib/service"
 import { addDiscountAction, changePlanAction, changePriceAction, createMembershipAction, previewDiscountAction, quoteMembershipAction, removeDiscountAction, updateMembershipAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({
   addMembershipDiscount: vi.fn(),
   changeMembershipPlan: vi.fn(),
@@ -98,7 +98,7 @@ describe("createMembershipAction", () => {
 
   it("shows the new document in the billing lists", async () => {
     await createMembershipAction({}, form({ ...PERSON, document: "ticket", method: "cash" }))
-    expect(revalidatePath).toHaveBeenCalledWith("/billing/invoices")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
     expect(revalidateTag).toHaveBeenCalledWith("stats:payments")
   })
 
@@ -142,7 +142,7 @@ describe("createMembershipAction", () => {
       success: false,
       made: { memberId: "m-1", unfinished: [{ step: "ticket", reason: "Not possible." }] },
     })
-    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it("names the company when it pays, as its page has what is left", async () => {
@@ -260,7 +260,7 @@ describe("discounts", () => {
   it("are added to a membership, which its page then shows", async () => {
     expect(await addDiscountAction("ms-1", { discountId: "d-1", note: "Card seen" })).toEqual({ success: true })
     expect(addMembershipDiscount).toHaveBeenCalledExactlyOnceWith("ms-1", { discountId: "d-1", note: "Card seen" })
-    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships/[id]", "page")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it("show the next bill before they are added, and save nothing", async () => {
@@ -268,7 +268,7 @@ describe("discounts", () => {
     vi.mocked(previewMembershipDiscount).mockResolvedValue(preview as never)
     expect(await previewDiscountAction("ms-1", { discountId: "d-1" })).toEqual({ success: true, preview })
     expect(addMembershipDiscount).not.toHaveBeenCalled()
-    expect(revalidatePath).not.toHaveBeenCalled()
+    expect(revalidateTag).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -299,7 +299,7 @@ describe("discounts", () => {
   it("are taken off by the membership’s own row", async () => {
     expect(await removeDiscountAction({}, form({ id: "ms-1", rowId: "row-1" }))).toEqual({ success: true })
     expect(removeMembershipDiscount).toHaveBeenCalledExactlyOnceWith("ms-1", "row-1")
-    expect(revalidatePath).toHaveBeenCalledWith("/community/memberships/[id]", "page")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it.each([

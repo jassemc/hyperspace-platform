@@ -1,9 +1,9 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, newSlug, num, problem, text, textOrNull } from "@/lib/action-state"
 import { createExtra, updateExtra } from "@/lib/service"
 import type { UpdateExtraDto } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 export async function createExtraAction(prevState: ActionState, formData: FormData): Promise<ActionState> {
   try {
@@ -21,7 +21,7 @@ export async function createExtraAction(prevState: ActionState, formData: FormDa
       deposit: num(formData, "deposit"),
       amenityId: text(formData, "amenityId"),
     })
-    revalidatePath("/settings/extras")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The extra could not be saved.")
@@ -42,7 +42,7 @@ export async function updateExtraAction(prevState: ActionState, formData: FormDa
       amenityId: textOrNull(formData, "amenityId"),
     }
     await updateExtra(id, data as UpdateExtraDto)
-    revalidatePath("/settings/extras")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The extra could not be saved.")

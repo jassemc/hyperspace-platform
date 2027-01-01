@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { ChangePlanDto, PlanChangeDto } from "@/lib/service/HsService"
 import type { ActionState } from "@/lib/action-state"
@@ -72,7 +71,6 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
   failed: string
   onClose: () => void
 }) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A try without a clear answer may have saved it.
@@ -90,7 +88,6 @@ export function useTermsChange<T extends Pick<ChangePlanDto, "startsFrom">>({
       setUnsure(Boolean(result.unsure))
       if (result.success && result.change) {
         toast.success(done(result.change))
-        router.refresh()
         onClose()
       } else {
         setError(words(result, failed))

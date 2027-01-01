@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -19,7 +18,6 @@ import { sellAgainWords, soldAgainWords, stopSellingWords } from "./plan-words"
 
 /** Asks before a plan is taken off sale, or put on sale again when it is no longer sold. */
 export function PlanSaleAlert({ plan, onClose }: Readonly<{ plan: PlanDto | null; onClose: () => void }>) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
   const again = plan?.status === "archived"
 
@@ -40,7 +38,6 @@ export function PlanSaleAlert({ plan, onClose }: Readonly<{ plan: PlanDto | null
       }
       toast.success(result.done)
       onClose()
-      router.refresh()
     } catch {
       toast.error("No answer came back. Check the list before you try again.")
     } finally {

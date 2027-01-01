@@ -1,10 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, problem, text } from "@/lib/action-state"
 import { businessToday, nextDay } from "@/lib/format"
 import { createResourceHold, deleteResourceHold, updateResourceHold } from "@/lib/service"
 import type { ResourceHeldDto } from "@/lib/service/HsService"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** Marks a room as taken, or changes the mark whose `id` is posted. */
 export async function saveHoldAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -20,7 +20,7 @@ export async function saveHoldAction(_previous: ActionState, formData: FormData)
 
     const hold = { startsAt, endsAt: last ? nextDay(last) : null, reason: reason.trim() }
     await (id ? updateResourceHold(id, hold) : createResourceHold({ resourceId, ...hold }))
-    revalidatePath("/space/resources")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "This could not be saved.")
@@ -35,12 +35,12 @@ export async function freeHoldAction({ id, startsAt }: Pick<ResourceHeldDto, "id
   try {
     const today = businessToday()
     await (startsAt < today ? updateResourceHold(id, { endsAt: today }) : deleteResourceHold(id))
-    revalidatePath("/space/resources")
+    refreshPages()
     return { success: true }
   } catch (error) {
     const refused = problem(error, "The room could not be freed.")
     if (!OUTDATED.has(refused.problemType ?? "")) return refused
-    revalidatePath("/space/resources")
+    refreshPages()
     return { ...refused, error: "Someone just changed these days. Look at them again before you free it." }
   }
 }

@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   deleteResourceImage: vi.fn(),
 }))
 vi.mock("@/lib/service", () => api)
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 
 import { createResourceAction, updateResourceAction } from "./actions"
 

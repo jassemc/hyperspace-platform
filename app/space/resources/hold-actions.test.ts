@@ -1,10 +1,10 @@
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createResourceHold, deleteResourceHold, updateResourceHold } from "@/lib/service"
 import { freeHoldAction, saveHoldAction } from "./hold-actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/format", async (original) => ({ ...(await original<typeof import("@/lib/format")>()), businessToday: () => "2027-01-11" }))
 vi.mock("@/lib/service", () => ({ createResourceHold: vi.fn(), updateResourceHold: vi.fn(), deleteResourceHold: vi.fn() }))
 
@@ -55,12 +55,12 @@ describe("freeHoldAction on an outdated page", () => {
   it("shows the room as it is now when someone freed it first", async () => {
     vi.mocked(deleteResourceHold).mockRejectedValue(refused("resource_hold_not_found"))
     expect((await freeHoldAction({ id: "h", startsAt: "2027-01-11" })).problemType).toBe("resource_hold_not_found")
-    expect(revalidatePath).toHaveBeenCalledWith("/space/resources")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 
   it("says in plain words that its days were changed", async () => {
     vi.mocked(updateResourceHold).mockRejectedValue(refused("date_range_invalid"))
     expect((await freeHoldAction({ id: "h", startsAt: "2027-01-10" })).error).toBe("Someone just changed these days. Look at them again before you free it.")
-    expect(revalidatePath).toHaveBeenCalledWith("/space/resources")
+    expect(revalidateTag).toHaveBeenCalledWith("open-page")
   })
 })

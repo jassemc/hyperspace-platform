@@ -11,7 +11,7 @@ import {
 } from "@/lib/search-params"
 import { MEMBERSHIP_STATUS_VALUES } from "@/app/community/memberships/membership-status"
 import { membershipStats } from "@/app/community/memberships/stats"
-import { CompanyPlansTable } from "./company-plans-table"
+import { MembershipTable } from "@/app/community/memberships/membership-table"
 import { AddMembershipButton } from "@/app/community/memberships/add-membership-button"
 
 export async function MembershipsTab({
@@ -54,10 +54,10 @@ export async function MembershipsTab({
       <TabHeader title="Memberships" search="Find a membership">
         <AddMembershipButton defaultCompanyId={company.id} defaultCustomerName={company.name} />
       </TabHeader>
-      <CompanyPlansTable
+      <MembershipTable
         data={results}
         totalCount={total}
-        companyId={company.id}
+        showPlanFilter={false}
         stats={stats}
       />
     </div>

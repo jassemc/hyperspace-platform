@@ -2,7 +2,7 @@
 
 import { billSale } from "@/app/billing/bill-sale"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
-import { refreshSale } from "@/app/billing/refresh"
+import { refreshPages } from "@/lib/refresh-pages"
 import { unfinishedBy, type Unfinished } from "@/app/billing/sale-steps"
 import { addPerson, type AddedPerson } from "@/components/form/add-person"
 import { postedDiscounts } from "@/components/form/chosen-discounts"
@@ -71,6 +71,6 @@ export async function sellPassAction(previous: SaleState, formData: FormData): P
     )
   }
 
-  refreshSale()
+  refreshPages("opportunities")
   return unfinished.length === 0 ? { success: true } : { success: false, sold: { memberId, unfinished } }
 }

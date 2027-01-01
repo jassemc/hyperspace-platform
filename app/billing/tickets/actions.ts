@@ -1,7 +1,8 @@
 "use server"
 
 import type { PaymentState } from "@/app/billing/invoices/actions"
-import { refreshSale, unsureAfter } from "@/app/billing/refresh"
+import { unsureAfter } from "@/app/billing/refresh"
+import { refreshPages } from "@/lib/refresh-pages"
 import { DESK_METHODS } from "@/components/form/document"
 import { problem, text } from "@/lib/action-state"
 import { asEnum } from "@/lib/search-params"
@@ -18,7 +19,7 @@ const deskMethod = (formData: FormData) => asEnum(text(formData, "method"), DESK
 async function answer(save: Promise<InvoiceDto>, fallback: string): Promise<DocumentState> {
   try {
     const { id, number } = await save
-    refreshSale()
+    refreshPages("opportunities")
     return { success: true, document: { id, number } }
   } catch (error) {
     return { ...problem(error, fallback), unsure: unsureAfter(error) }

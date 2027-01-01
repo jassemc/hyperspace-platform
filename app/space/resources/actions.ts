@@ -1,10 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
 import { type ActionState, newSlug, num, problem, text, textList, textOrNull } from "@/lib/action-state"
 import { createResource, updateResource, uploadResourceImage, deleteResourceImage } from "@/lib/service"
 import type { AvailabilityPeriodDto, UpdateResourceDto } from "@/lib/service/HsService"
 import { ownHoursProblem, readOwnHours } from "./own-hours"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** Posted as instants, worked out in the zone of the location. */
 function availability(formData: FormData): AvailabilityPeriodDto[] | undefined {
@@ -85,7 +85,7 @@ export async function createResourceAction(prevState: RoomState, formData: FormD
       ...ticked(formData),
     })
     const photoProblem = await savePhoto(room.id, formData)
-    revalidatePath("/space/resources")
+    refreshPages()
     return photoProblem ? { success: true, photoProblem } : { success: true }
   } catch (error) {
     return problem(error, "The room could not be saved.")
@@ -116,7 +116,7 @@ export async function updateResourceAction(prevState: ActionState, formData: For
     }
     await updateResource(id, data as UpdateResourceDto)
     const photoProblem = await savePhoto(id, formData)
-    revalidatePath("/space/resources")
+    refreshPages()
     if (photoProblem) return { success: false, error: `The rest is saved, but not the photo: ${photoProblem}` }
     return { success: true }
   } catch (error) {
@@ -142,7 +142,7 @@ export async function setResourceActiveAction(
     const active = formData.get("active") === "true"
 
     await updateResource(id, { active })
-    revalidatePath("/space/resources")
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to update the resource")

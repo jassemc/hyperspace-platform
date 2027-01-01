@@ -4,7 +4,7 @@ import { primaryLocation } from "@/lib/locations"
 import { checkIn, createInvoice, createMembership, createTicket, getListCharges, recordPayment } from "@/lib/service"
 import { sellPassAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({
   checkIn: vi.fn(),
   createInvoice: vi.fn(),

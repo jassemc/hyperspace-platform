@@ -1,11 +1,10 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { STATS_CACHE_TAGS } from "@/lib/cache-tags"
 import { createLocation, updateLocation } from "@/lib/service"
 import type { AddressDto, UpdateLocationDto } from "@/lib/service/HsService"
 import { hoursProblem, readClosedDays, readHours } from "./opening-hours"
+import { refreshPages } from "@/lib/refresh-pages"
 
 /** Undefined when every part is empty. */
 function address(formData: FormData): AddressDto | undefined {
@@ -41,8 +40,7 @@ export async function createLocationAction(prevState: ActionState, formData: For
     if (wrongHours) return { success: false, error: wrongHours }
 
     await createLocation({ name, ...fields })
-    revalidateTag(STATS_CACHE_TAGS.locations)
-    revalidatePath("/settings/locations")
+    refreshPages("locations")
     return { success: true }
   } catch (error) {
     return problem(error, "The location could not be saved.")
@@ -60,8 +58,7 @@ export async function updateLocationAction(prevState: ActionState, formData: For
     // An emptied address goes as null: the API leaves a missing one as it was.
     const data = { ...fields, address: fields.address ?? null }
     await updateLocation(id, data as UpdateLocationDto)
-    revalidateTag(STATS_CACHE_TAGS.locations)
-    revalidatePath("/settings/locations")
+    refreshPages("locations")
     return { success: true }
   } catch (error) {
     return problem(error, "The location could not be saved.")

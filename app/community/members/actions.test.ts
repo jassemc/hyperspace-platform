@@ -1,9 +1,9 @@
-import { revalidatePath } from "next/cache"
+import { revalidateTag } from "next/cache"
 import { beforeEach, expect, it, vi } from "vitest"
 import { createMember, updateMember, updateMemberCompany } from "@/lib/service"
 import { createMemberAction, updateMemberAction } from "./actions"
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 vi.mock("@/lib/service", () => ({ createMember: vi.fn(), updateMember: vi.fn(), updateMemberCompany: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
@@ -65,11 +65,11 @@ it("leaves the person where they are when their details are refused", async () =
   vi.mocked(updateMember).mockRejectedValueOnce(new Error("refused"))
   expect(await updateMemberAction({}, form(move))).toMatchObject({ success: false })
   expect(updateMemberCompany).not.toHaveBeenCalled()
-  expect(revalidatePath).not.toHaveBeenCalled()
+  expect(revalidateTag).not.toHaveBeenCalled()
 })
 
 it("shows what was saved when a later step is refused", async () => {
   vi.mocked(updateMemberCompany).mockRejectedValueOnce(new Error("refused"))
   expect(await updateMemberAction({}, form(move))).toMatchObject({ success: false })
-  expect(revalidatePath).toHaveBeenCalled()
+  expect(revalidateTag).toHaveBeenCalledWith("open-page")
 })

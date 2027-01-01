@@ -1,7 +1,6 @@
 "use client"
 
 import { useTransition } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { longDate } from "@/components/record/account"
 import {
@@ -34,7 +33,6 @@ export function RemoveAssignmentAlert({
   onChanged?: () => void
   onClose: () => void
 }>) {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
 
   const onRemove = () =>
@@ -49,7 +47,6 @@ export function RemoveAssignmentAlert({
         toast.success(`${resourceName} removed`)
         onClose()
         onChanged?.()
-        router.refresh()
       } catch (error) {
         console.error("The room could not be removed", error)
         toast.error("No answer came back, so this may or may not be removed. Reload the page to see.")

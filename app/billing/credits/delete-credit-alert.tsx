@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { useRouter } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -27,7 +26,6 @@ export function DeleteCreditAlert({
   open,
   onOpenChange,
 }: Readonly<DeleteCreditAlertProps & { open: boolean; onOpenChange: (open: boolean) => void }>) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
 
   const onDelete = async () => {
@@ -39,7 +37,6 @@ export function DeleteCreditAlert({
       if (result.success) {
         toast.success("Credit deleted")
         onOpenChange(false)
-        router.refresh()
       } else {
         toast.error(result.error ?? "Failed to delete credit")
       }

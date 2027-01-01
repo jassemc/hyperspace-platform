@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { CustomerPicker, type Customer } from "@/components/form/customer-picker"
 import { FormDialog } from "@/components/form/form-dialog"
 import { chooseFirst } from "@/components/form/missing"
@@ -26,14 +25,12 @@ export function ReassignMemberDialog(props: Readonly<ReassignMemberDialogProps>)
 }
 
 function ReassignForm({ onOpenChange, member, currentCompanyId, detach, onDone }: Readonly<ReassignMemberDialogProps>) {
-  const router = useRouter()
   const [company, setCompany] = useState<Customer | null>(null)
   const { save, pending, error } = useFormSave<ActionState>({
     action: reassignMemberAction,
     done: detach ? "Person taken out of the company" : "Person moved",
     fallback: "The person could not be moved.",
     onClose: () => {
-      router.refresh()
       onDone()
     },
   })

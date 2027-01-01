@@ -1,6 +1,7 @@
 "use server"
 
-import { refreshBilling, unsureAfter } from "@/app/billing/refresh"
+import { unsureAfter } from "@/app/billing/refresh"
+import { refreshPages } from "@/lib/refresh-pages"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
 import { createInvoice, createTicket, deleteDraftInvoice, issueInvoice, quoteDocument, recordPayment, recordRefund, voidInvoice } from "@/lib/service"
 import { asEnum } from "@/lib/search-params"
@@ -22,7 +23,7 @@ async function createPaidTicket(payer: Pick<CreateTicketDto, "memberId" | "compa
 
   try {
     await createTicket({ ...payer, chargeIds, method, reference: text(formData, "reference"), expectedTotalTtc: num(formData, "expectedTotalTtc") })
-    refreshBilling()
+    refreshPages()
     return { success: true, ticket: true }
   } catch (error) {
     const unsure = unsureAfter(error)
@@ -71,7 +72,7 @@ export async function createInvoiceAction(
     }
 
     const { dueAt } = await createInvoice(data)
-    refreshBilling()
+    refreshPages()
     return { success: true, dueAt }
   } catch (error) {
     return problem(error, "Failed to create invoice")
@@ -101,7 +102,7 @@ export async function recordPaymentAction(
     }
 
     await recordPayment(id, data)
-    refreshBilling()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return { ...problem(error, "Failed to record payment"), unsure: unsureAfter(error) }
@@ -129,7 +130,7 @@ export async function recordRefundAction(prevState: RefundState, formData: FormD
     }
 
     const { settled } = await recordRefund(id, data)
-    refreshBilling()
+    refreshPages()
     return { success: true, settled }
   } catch (error) {
     return { ...problem(error, "The refund could not be recorded."), unsure: unsureAfter(error) }
@@ -145,7 +146,7 @@ export async function issueInvoiceAction(prevState: IssuedState, formData: FormD
     if (!id) return { success: false, error: "The draft could not be issued. Reload and try again." }
 
     const { number } = await issueInvoice(id)
-    refreshBilling()
+    refreshPages()
     return { success: true, number }
   } catch (error) {
     return problem(error, "The draft could not be issued.")
@@ -158,7 +159,7 @@ export async function discardDraftAction(prevState: ActionState, formData: FormD
     if (!id) return { success: false, error: "The draft could not be discarded. Reload and try again." }
 
     await deleteDraftInvoice(id)
-    refreshBilling()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "The draft could not be discarded.")
@@ -174,7 +175,7 @@ export async function voidInvoiceAction(
     if (!id) return { success: false, error: "Invoice ID is required" }
 
     await voidInvoice(id)
-    refreshBilling()
+    refreshPages()
     return { success: true }
   } catch (error) {
     return problem(error, "Failed to void invoice")

@@ -64,7 +64,6 @@ export function useBookingMutations(booking: BookingDto) {
       if (result.success) {
         const words = doneText(booking.title, done)
         toast.success(result.note ? `${words}. ${result.note}` : words)
-        router.refresh()
         return true
       }
       toast.error(bookingMessage(kind, result, failed))
@@ -88,7 +87,6 @@ export function useBookingMutations(booking: BookingDto) {
         return false
       }
       toast.success(useCredits ? "Paid with credits" : "Credits given back")
-      router.refresh()
       return true
     } finally {
       setPending(null)

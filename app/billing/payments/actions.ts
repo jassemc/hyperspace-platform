@@ -1,6 +1,7 @@
 "use server"
 
-import { refreshBilling, unsureAfter } from "@/app/billing/refresh"
+import { unsureAfter } from "@/app/billing/refresh"
+import { refreshPages } from "@/lib/refresh-pages"
 import { type ActionState, problem } from "@/lib/action-state"
 import { deletePayment, updatePayment } from "@/lib/service"
 import type { UpdatePaymentDto } from "@/lib/service/HsService"
@@ -8,7 +9,7 @@ import type { UpdatePaymentDto } from "@/lib/service/HsService"
 export async function updatePaymentAction(id: string, changes: UpdatePaymentDto): Promise<ActionState> {
   try {
     await updatePayment(id, changes)
-    refreshBilling()
+    refreshPages()
     return { success: true }
   } catch (error) {
     unsureAfter(error)
@@ -19,7 +20,7 @@ export async function updatePaymentAction(id: string, changes: UpdatePaymentDto)
 export async function deletePaymentAction(id: string): Promise<ActionState> {
   try {
     await deletePayment(id)
-    refreshBilling()
+    refreshPages()
     return { success: true }
   } catch (error) {
     unsureAfter(error)
