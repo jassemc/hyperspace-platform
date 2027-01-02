@@ -5,7 +5,7 @@ import { DataTable, type TableFilter } from "@/components/data-table"
 import type {
   BookingDto,
   BookingSource,
-  BookingStatsDto,
+  ListCountsDto,
 } from "@/lib/service/HsService"
 import type { RoomName } from "@/lib/room-names"
 import type { BookingTab } from "./list-view"
@@ -16,7 +16,7 @@ import { createColumns } from "./columns"
 import { ViewToggle } from "./view-toggle"
 import { BookingFormDialog } from "./booking-form-dialog"
 import { BOOKING_PAGE_TABS, BOOKING_SOURCE_LABELS, BOOKING_SOURCE_VALUES, BOOKING_STATUS_TABS } from "./booking-status"
-import { bookingTotals } from "./totals"
+import { countOf } from "@/lib/list-counts"
 
 interface BookingTableProps {
   /** Null when they could not be loaded, which must not read as none. */
@@ -25,14 +25,13 @@ interface BookingTableProps {
   /** To filter by. The form loads its own. */
   rooms?: RoomName[]
   timeZone: string
-  stats?: BookingStatsDto | null
+  /** What each tab holds; null when it could not be counted. */
+  counts?: ListCountsDto | null
   /**
    * The tab the Bookings page chose. Set there only: its rows then open
    * beside the list instead of over it.
    */
   tab?: BookingTab
-  /** How many are confirmed and not over yet; the stats do not say. */
-  upcoming?: number | null
   activeSource?: BookingSource
   activeResourceId?: string
   activeFrom?: string
@@ -57,9 +56,8 @@ export function BookingTable({
   totalCount,
   rooms = [],
   timeZone,
-  stats,
+  counts,
   tab,
-  upcoming,
   activeSource,
   activeResourceId,
   activeFrom,
@@ -99,11 +97,6 @@ export function BookingTable({
     hideCustomer,
   })
 
-  const totals = bookingTotals(stats ?? null)
-  const countFor = (status: string) => {
-    if (status === "upcoming") return upcoming ?? undefined
-    return totals.countFor(status)
-  }
   const statusTabs = tab ? BOOKING_PAGE_TABS : BOOKING_STATUS_TABS
 
   const filters: TableFilter[] = [
@@ -163,9 +156,9 @@ export function BookingTable({
         recordParam="booking"
         statusTabOptions={statusTabs.map((option) => ({
           ...option,
-          count: countFor(option.value),
+          count: countOf(counts, option.value),
         }))}
-        statusAllCount={totals.total}
+        statusAllCount={counts?.total}
         emptyText={
           tab === "pending"
             ? "No request is waiting for an answer."

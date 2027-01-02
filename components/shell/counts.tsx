@@ -8,12 +8,10 @@ const ONE = { limit: 1, offset: 0, sort: "ASC" as const }
 
 const totalOf = (page: unknown) => (page === null ? null : pageResult(page).total)
 
-/** Bookings that match, counted now; null when they could not be counted. */
-export const countBookings = async (query: Omit<Parameters<typeof getListBookings>[0], keyof typeof ONE>) =>
-  totalOf(await loadOrNull("booking count", getListBookings({ ...query, ...ONE })))
-
-/** Requests nobody has answered. */
-export const pendingBookings = cache(() => countBookings({ status: "pending" }))
+/** Requests nobody has answered, counted now; null when they could not be counted. */
+export const pendingBookings = cache(async () =>
+  totalOf(await loadOrNull("booking count", getListBookings({ ...ONE, status: "pending" }))),
+)
 
 /**
  * The menu is on every page, so its numbers are kept for a minute and shared by

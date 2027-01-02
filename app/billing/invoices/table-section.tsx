@@ -1,9 +1,11 @@
 import { currentRole } from "@/lib/auth/role"
-import { loadCount, loadPage } from "@/lib/load-page"
+import { loadOrNull } from "@/lib/auth/load-or-null"
+import { countOf } from "@/lib/list-counts"
+import { loadPage } from "@/lib/load-page"
 import { firstParam, pageQuery, resolveSearchParams, type SearchParamsInput } from "@/lib/search-params"
-import { getListInvoices } from "@/lib/service"
-import type { InvoiceDto } from "@/lib/service/HsService"
-import { INVOICE_STATUS_TABS, invoiceTab, type InvoiceTab } from "./invoice-status"
+import { getInvoiceCounts, getListInvoices } from "@/lib/service"
+import type { InvoiceDto, ListCountsDto } from "@/lib/service/HsService"
+import { INVOICE_STATUS_TABS, invoiceTab } from "./invoice-status"
 import { InvoiceTable } from "./invoice-table"
 
 export async function InvoiceTableSection({
@@ -11,28 +13,20 @@ export async function InvoiceTableSection({
 }: Readonly<{ searchParams?: SearchParamsInput }>) {
   const params = await resolveSearchParams(searchParams)
   const { limit, offset, q } = pageQuery(params)
-  const { tab, filter } = invoiceTab(firstParam(params.status))
+  const { filter } = invoiceTab(firstParam(params.status))
 
-  // The API's own totals are for admins only, so each tab is counted by its list.
-  const count = (value?: InvoiceTab) =>
-    value === tab
-      ? undefined
-      : loadCount("invoice count", getListInvoices({ kind: "invoice", limit: 1, offset: 0, sort: "DESC", q, ...invoiceTab(value).filter }))
-
-  const [role, { results, total }, allCount, ...counted] = await Promise.all([
+  const [role, { results, total }, counts] = await Promise.all([
     currentRole(),
     loadPage<InvoiceDto>("invoices", getListInvoices({ kind: "invoice", limit, offset, sort: "DESC", q, ...filter })),
-    count(),
-    ...INVOICE_STATUS_TABS.map(({ value }) => count(value)),
+    loadOrNull("invoice counts", getInvoiceCounts({ kind: "invoice", q }) as Promise<ListCountsDto>),
   ])
-  const shown = results ? total : undefined
 
   return (
     <InvoiceTable
       data={results}
       totalCount={total}
-      counts={Object.fromEntries(INVOICE_STATUS_TABS.map(({ value }, index) => [value, value === tab ? shown : counted[index]]))}
-      allCount={tab ? allCount : shown}
+      counts={Object.fromEntries(INVOICE_STATUS_TABS.map(({ value }) => [value, countOf(counts, value)]))}
+      allCount={counts?.total}
       role={role}
     />
   )

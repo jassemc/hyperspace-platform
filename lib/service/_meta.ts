@@ -337,7 +337,7 @@ const meta = {
       requestParams: [{ name: "query", type: "ListPlanCategoriesParams" }],
       combinedPathAndRequestParams: [],
       payload: null,
-      responseType: "{    results: Array<PlanCategoryDto>,    meta: PageMetaDto,}",
+      responseType: "{    results: Array<PlanCategoryListItemDto>,    meta: PageMetaDto,}",
     },
 
     {
@@ -455,6 +455,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "CreateResourceDto" },
       responseType: "(ResourceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "resourceCounts",
+      path: "/api/v1/resources/counts",
+      functionName: "getResourceCounts",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "ResourceCountsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ResourceCountsDto)",
     },
 
     {
@@ -824,6 +837,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "chargeCounts",
+      path: "/api/v1/charges/counts",
+      functionName: "getChargeCounts",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "ChargeCountsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ListCountsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "chargeStats",
       path: "/api/v1/charges/stats",
       functionName: "getChargeStats",
@@ -884,6 +910,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "CreateInvoiceDto" },
       responseType: "(InvoiceDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "invoiceCounts",
+      path: "/api/v1/invoices/counts",
+      functionName: "getInvoiceCounts",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "InvoiceCountsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ListCountsDto)",
     },
 
     {
@@ -1745,6 +1784,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: { name: "data", optional: false, type: "CreateBookingDto" },
       responseType: "(BookingDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "bookingCounts",
+      path: "/api/v1/bookings/counts",
+      functionName: "getBookingCounts",
+      pathParams: [],
+      requestParams: [{ name: "query", type: "BookingCountsParams" }],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(ListCountsDto)",
     },
 
     {

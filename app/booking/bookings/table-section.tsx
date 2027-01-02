@@ -1,11 +1,11 @@
-import { countBookings, pendingBookings } from "@/components/shell/counts"
+import { pendingBookings } from "@/components/shell/counts"
 import { loadPage } from "@/lib/load-page"
 import { loadOrNull } from "@/lib/auth/load-or-null"
-import { getBookingStats, getListBookings } from "@/lib/service"
+import { getBookingCounts, getListBookings } from "@/lib/service"
 import type {
   BookingDto,
   BookingSource,
-  BookingStatsDto,
+  ListCountsDto,
 } from "@/lib/service/HsService"
 import {
   asEnum,
@@ -34,21 +34,17 @@ export async function BookingTableSection({
   const createdTo = firstParam(params.createdTo)
 
   const waiting = await pendingBookings()
-  const now = new Date()
-  const { tab, status, sort, from } = bookingListView(params, waiting, now)
-  const ahead = bookingListView({ ...params, status: "upcoming" }, waiting, now)
+  const { tab, status, sort, from } = bookingListView(params, waiting, new Date())
   const filters = { q, source, resourceId, to, createdFrom, createdTo }
 
-  const [{ results, total }, stats, upcomingElsewhere, rooms, timeZone] = await Promise.all([
+  const [{ results, total }, counts, rooms, timeZone] = await Promise.all([
     loadPage<BookingDto>(
       "bookings",
       getListBookings({ ...filters, limit, offset, sort, status, from }),
     ),
     // The dates in the URL, not the ones a tab adds: the counts describe every tab.
     // Asked anew each time, unlike in Reports: a booking from the website must count at once.
-    loadOrNull("booking counts", getBookingStats({ ...filters, from: firstParam(params.from) }) as Promise<BookingStatsDto>),
-    // The stats count by status only. On its own tab the list already has the number.
-    tab === "upcoming" ? null : countBookings({ ...filters, status: ahead.status, from: ahead.from }),
+    loadOrNull("booking counts", getBookingCounts({ ...filters, from: firstParam(params.from) }) as Promise<ListCountsDto>),
     // Only bookable rooms: a booking of a retired one stays in the list, it is
     // just no longer a filter.
     roomNames(),
@@ -62,9 +58,8 @@ export async function BookingTableSection({
       totalCount={total}
       rooms={rooms ?? []}
       timeZone={timeZone}
-      stats={stats}
+      counts={counts}
       tab={tab}
-      upcoming={tab === "upcoming" ? (results && total) : upcomingElsewhere}
       activeSource={source}
       activeResourceId={resourceId}
       activeFrom={firstParam(params.from)}

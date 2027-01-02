@@ -1,6 +1,6 @@
 import { escalateAuthError } from "@/lib/auth/api-auth"
-import { getBookingStats, getListBookings } from "@/lib/service"
-import type { BookingDto, BookingSource, BookingStatsDto, BookingStatus, MemberDetailsDto } from "@/lib/service/HsService"
+import { getBookingCounts, getListBookings } from "@/lib/service"
+import type { BookingDto, BookingSource, BookingStatus, ListCountsDto, MemberDetailsDto } from "@/lib/service/HsService"
 import {
   asEnum,
   firstParam,
@@ -33,7 +33,7 @@ export async function BookingsTab({
   // The counts follow every filter but the status, which they are for.
   const filters = { q, source, resourceId, from, to, createdFrom, createdTo, memberId: member.id }
 
-  const [response, stats, rooms, timeZone] = await Promise.all([
+  const [response, counts, rooms, timeZone] = await Promise.all([
     getListBookings({ limit, offset, sort: "DESC", status, ...filters }).catch(
       (error) => {
         escalateAuthError(error)
@@ -41,7 +41,7 @@ export async function BookingsTab({
         return null
       }
     ),
-    getBookingStats(filters).catch(() => null) as Promise<BookingStatsDto | null>,
+    getBookingCounts(filters).catch(() => null) as Promise<ListCountsDto | null>,
     roomNames(),
     primaryTimeZone().catch(() => "UTC"),
   ])
@@ -59,7 +59,7 @@ export async function BookingsTab({
         timeZone={timeZone}
         hideCustomer
         searchElsewhere
-        stats={stats}
+        counts={counts}
         activeSource={source}
         activeResourceId={resourceId}
         activeFrom={from}
