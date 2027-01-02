@@ -13,11 +13,16 @@ import {
   getAnalyticsQuietMembers,
   getAnalyticsReceived,
   getAnalyticsRevenue,
-  getAnalyticsRunningCosts,
   getAnalyticsTrialDays,
+  getComparedDayPasses,
+  getComparedIncome,
+  getComparedMembershipMovement,
+  getComparedOpportunities,
+  getComparedRunningCosts,
 } from "@/lib/service"
 import type { CollectionDto, DayPassFiguresDto, MembershipAnalyticsDto, QuietMembersDto, TrialDaysDto } from "@/lib/service/HsService"
 import { QUIET_DAYS } from "./people"
+import type { DateRange } from "./report-range"
 import { firstToLastInstant } from "./space"
 
 const isOneMonth = (from: string, to: string) => from.slice(0, 7) === to.slice(0, 7)
@@ -53,10 +58,6 @@ export const collectionFigures = cache((from: string, to: string) =>
   loadOrNull("getting paid", getAnalyticsCollection({ from, to }) as Promise<CollectionDto>),
 )
 
-export const runningCostFigures = cache((from: string, to: string) =>
-  loadOrNull("running costs", getAnalyticsRunningCosts(byStep(from, to))),
-)
-
 export const expenseFigures = cache((from: string, to: string) =>
   loadOrNull("expenses by category", getAnalyticsExpenses({ from, to })),
 )
@@ -90,3 +91,22 @@ export const occupancyFigures = cache((from: string, to: string) =>
 export const openSpaceFigures = cache((from: string, to: string) =>
   loadOrNull("the open space by hour", getAnalyticsOpenSpace({ from, to })),
 )
+
+// A period and the one it is held against come in one answer, `current` and `before`, both in the shape of one period.
+
+const bothPeriods = ({ from, to }: DateRange, before: DateRange) => ({ ...byStep(from, to), compareFrom: before.from, compareTo: before.to })
+
+export const comparedRunningCosts = (range: DateRange, before: DateRange) =>
+  loadOrNull("running costs", getComparedRunningCosts(bothPeriods(range, before)))
+
+export const comparedIncome = (range: DateRange, before: DateRange) =>
+  loadOrNull("income of two periods", getComparedIncome(bothPeriods(range, before)))
+
+export const comparedMovement = (range: DateRange, before: DateRange) =>
+  loadOrNull("memberships of two periods", getComparedMembershipMovement(bothPeriods(range, before)))
+
+export const comparedOpportunities = (range: DateRange, before: DateRange) =>
+  loadOrNull("opportunities of two periods", getComparedOpportunities(bothPeriods(range, before)))
+
+export const comparedDayPasses = (range: DateRange, before: DateRange) =>
+  loadOrNull("day passes of two periods", getComparedDayPasses(bothPeriods(range, before)))

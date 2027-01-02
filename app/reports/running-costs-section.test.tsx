@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { getAnalyticsExpenses, getAnalyticsRunningCosts } from "@/lib/service"
+import { getAnalyticsExpenses, getComparedRunningCosts } from "@/lib/service"
 import { FIGURES_FAILED } from "./figures-text"
 import { readPeriod } from "./report-period"
 import { RunningCostsTab } from "./running-costs-tab"
 import { cardsOf, cells, shareRows } from "./tab-markup"
 
-vi.mock("@/lib/service", () => ({ getAnalyticsExpenses: vi.fn(), getAnalyticsRunningCosts: vi.fn() }))
+vi.mock("@/lib/service", () => ({ getAnalyticsExpenses: vi.fn(), getComparedRunningCosts: vi.fn() }))
 
 const BY_MONTH = "Income and costs"
 const BY_CATEGORY = "Where the money goes"
@@ -21,7 +21,7 @@ const open = async (shown = period) => {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, "warn").mockImplementation(() => {})
-  answer(getAnalyticsRunningCosts, [{ month: "2026-10", receivedTtc: 1000, spent: 1086.4 }])
+  answer(getComparedRunningCosts, { current: [{ month: "2026-10", receivedTtc: 1000, spent: 1086.4 }], before: [] })
   answer(getAnalyticsExpenses, [
     { categoryId: "s", name: "Supplies", month: "2026-10", amount: 86.4 },
     { categoryId: "r", name: "Rent", month: "2026-10", amount: 1000 },
@@ -46,7 +46,7 @@ describe("the Running costs tab", () => {
     expect(byMonth.replace(/<[^>]+>/g, "|")).toMatch(/Received\|+1,000 TND\|+Costs\|+1,086.4 TND\|+Left over\|+-86.4 TND\|+before salaries and taxes/)
     for (const markup of [byMonth, byCategory]) expect(markup).toContain("October 2026, so far")
     const range = { from: "2026-09-01", to: "2026-10-15" }
-    expect(getAnalyticsRunningCosts).toHaveBeenCalledWith(range)
+    expect(getComparedRunningCosts).toHaveBeenCalledExactlyOnceWith({ ...range, compareFrom: "2025-09-01", compareTo: "2025-10-15" })
     expect(getAnalyticsExpenses).toHaveBeenCalledWith(range)
   })
 
@@ -67,17 +67,17 @@ describe("the Running costs tab", () => {
     for (const name of ["Received", "Costs", "Left over"]) expect(byMonth).toMatch(new RegExp(`aria-pressed="true"[^]*?>${name}</span></button>`))
   })
 
-  const byStart = (before: { receivedTtc: number; spent: number }) =>
-    vi.mocked(getAnalyticsRunningCosts as unknown as (query: { from: string }) => Promise<unknown>).mockImplementation(async ({ from }) =>
-      from === "2026-09-01" ? [{ month: "2026-09-03", receivedTtc: 1200, spent: 300 }] : [{ month: "2026-08-20", ...before }],
-    )
+  const withBefore = (before: { receivedTtc: number; spent: number }) =>
+    answer(getComparedRunningCosts, {
+      current: [{ month: "2026-09-03", receivedTtc: 1200, spent: 300 }],
+      before: [{ month: "2026-08-20", ...before }],
+    })
 
   it("holds a single month against the month before, day by day", async () => {
-    byStart({ receivedTtc: 1000, spent: 600 })
+    withBefore({ receivedTtc: 1000, spent: 600 })
     const { byMonth, byCategory } = await open(readPeriod("2026-09", "2026-09", "2026-10-15"))
-    expect(vi.mocked(getAnalyticsRunningCosts).mock.calls.map(([query]) => query)).toEqual([
-      { from: "2026-09-01", to: "2026-09-30", groupBy: "day" },
-      { from: "2026-08-01", to: "2026-08-31", groupBy: "day" },
+    expect(vi.mocked(getComparedRunningCosts).mock.calls.map(([query]) => query)).toEqual([
+      { from: "2026-09-01", to: "2026-09-30", groupBy: "day", compareFrom: "2026-08-01", compareTo: "2026-08-31" },
     ])
     expect(byMonth).toContain("Compared with August 2026.")
     const words = byMonth.replace(/<[^>]+>/g, "")
@@ -90,13 +90,13 @@ describe("the Running costs tab", () => {
   })
 
   it("speaks of no comparison when there is nothing to hold it against", async () => {
-    byStart({ receivedTtc: 0, spent: 0 })
+    withBefore({ receivedTtc: 0, spent: 0 })
     const { byMonth } = await open(readPeriod("2026-09", "2026-09", "2026-10-15"))
     expect(byMonth.replace(/<[^>]+>/g, "")).not.toMatch(/Compared with|than before/)
   })
 
   it("says so when there is nothing in the period, without bars or a table", async () => {
-    answer(getAnalyticsRunningCosts, [{ month: "2025-01", receivedTtc: 0, spent: 0 }])
+    answer(getComparedRunningCosts, { current: [{ month: "2025-01", receivedTtc: 0, spent: 0 }], before: [] })
     answer(getAnalyticsExpenses, [])
     const { byMonth, byCategory } = await open(readPeriod("2025-01", "2025-12", "2026-10-15"))
     expect(byMonth).toContain("Nothing received or spent in this period.")
@@ -105,7 +105,7 @@ describe("the Running costs tab", () => {
   })
 
   it.each([
-    ["byMonth", "byCategory", getAnalyticsRunningCosts, ">Rent</span>"],
+    ["byMonth", "byCategory", getComparedRunningCosts, ">Rent</span>"],
     ["byCategory", "byMonth", getAnalyticsExpenses, ">1,086.4 TND"],
   ] as const)("says that %s could not be loaded and keeps %s", async (failed, kept, load, headline) => {
     vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))

@@ -5,11 +5,13 @@ import { opportunityTotals } from "@/app/community/opportunities/opportunity-met
 import { opportunityStats } from "@/app/community/opportunities/stats"
 import {
   collectionFigures,
-  dayPassFigures,
+  comparedDayPasses,
+  comparedIncome,
+  comparedMovement,
+  comparedOpportunities,
   incomeFigures,
   movementFigures,
   openSpaceFigures,
-  opportunityFigures,
   quietMemberFigures,
 } from "./figures"
 import { IncomeSourcesSection } from "./income-sources-section"
@@ -24,7 +26,7 @@ import {
 import { periodTotals, periodTrends, thisPeriod } from "./overview"
 import { CardSkeleton, NowCard, ReportCards, StatCards, StatSection } from "./report-card"
 import { comparedWith, periodBefore, tabLink, type ReportPeriod } from "./report-period"
-import { wholeMonths, type DateRange } from "./report-range"
+import { wholeMonths } from "./report-range"
 import { reportToday } from "./report-today"
 import { CostsByCategorySection, IncomeAndCostsSection } from "./running-costs-section"
 import { yesterdayAlone } from "./space"
@@ -73,25 +75,23 @@ async function OverviewNow({ period }: Readonly<{ period: ReportPeriod }>) {
 
 async function ThisPeriod({ period }: Readonly<{ period: ReportPeriod }>) {
   const earlier = periodBefore(period)
-  const [now, before] = await Promise.all([figuresOf(period.range), figuresOf(earlier.range)])
-  const nothingBefore = Object.values(before).every((figure) => figure === null)
+  const [income, movement, opportunities, dayPasses] = await Promise.all([
+    comparedIncome(period.range, earlier.range),
+    comparedMovement(period.range, earlier.range),
+    comparedOpportunities(period.range, earlier.range),
+    comparedDayPasses(period.range, earlier.range),
+  ])
+  const figuresOf = (which: "current" | "before") => ({
+    income: income && income[which],
+    movement: movement && movement[which],
+    opportunities: opportunities && opportunities[which],
+    dayPasses: dayPasses && dayPasses[which],
+  })
+  const now = figuresOf("current")
 
   return (
-    <StatSection
-      title="In figures"
-      subtitle={nothingBefore ? "The period before could not be loaded." : `Compared with ${comparedWith(earlier)}.`}
-    >
-      <StatCards figures={thisPeriod(periodTotals(now), periodTotals(before), periodTrends(now), period)} />
+    <StatSection title="In figures" subtitle={`Compared with ${comparedWith(earlier)}.`}>
+      <StatCards figures={thisPeriod(periodTotals(now), periodTotals(figuresOf("before")), periodTrends(now), period)} />
     </StatSection>
   )
-}
-
-async function figuresOf({ from, to }: DateRange) {
-  const [income, movement, opportunities, dayPasses] = await Promise.all([
-    incomeFigures(from, to),
-    movementFigures(from, to),
-    opportunityFigures(from, to),
-    dayPassFigures(from, to),
-  ])
-  return { income, movement, opportunities, dayPasses }
 }

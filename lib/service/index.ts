@@ -28,6 +28,11 @@ import type {
   ChargeCountsParams,
   CheckOutDto,
   CompanyStatsParams,
+  ComparedDayPassesParams,
+  ComparedIncomeParams,
+  ComparedMembershipMovementParams,
+  ComparedOpportunitiesParams,
+  ComparedRunningCostsParams,
   ConfirmBookingDto,
   CoverableBookingsQueryDto,
   CreateAmenityDto,
@@ -923,6 +928,26 @@ export async function getAnalyticsTrialDays(query: AnalyticsTrialDaysParams, par
 
 export async function getAnalyticsDayPasses(query: AnalyticsDayPassesParams, params?: RequestParams) {
   return hsService.api.analyticsDayPasses(query, params);
+}
+
+export async function getComparedRunningCosts(query: ComparedRunningCostsParams, params?: RequestParams) {
+  return hsService.api.comparedRunningCosts(query, params);
+}
+
+export async function getComparedIncome(query: ComparedIncomeParams, params?: RequestParams) {
+  return hsService.api.comparedIncome(query, params);
+}
+
+export async function getComparedMembershipMovement(query: ComparedMembershipMovementParams, params?: RequestParams) {
+  return hsService.api.comparedMembershipMovement(query, params);
+}
+
+export async function getComparedOpportunities(query: ComparedOpportunitiesParams, params?: RequestParams) {
+  return hsService.api.comparedOpportunities(query, params);
+}
+
+export async function getComparedDayPasses(query: ComparedDayPassesParams, params?: RequestParams) {
+  return hsService.api.comparedDayPasses(query, params);
 }
 
 export async function getExpectedToday(query: GetExpectedTodayParams, params?: RequestParams) {

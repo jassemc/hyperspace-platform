@@ -6825,6 +6825,31 @@ export interface DayPassFiguresDto {
   regulars: Array<DayPassRegularDto>;
 }
 
+export interface ComparedRunningCostsDto {
+  current: Array<RunningCostsMonthDto>;
+  before: Array<RunningCostsMonthDto>;
+}
+
+export interface ComparedIncomeDto {
+  current: IncomeDto;
+  before: IncomeDto;
+}
+
+export interface ComparedMembershipMovementDto {
+  current: Array<MembershipMovementDto>;
+  before: Array<MembershipMovementDto>;
+}
+
+export interface ComparedOpportunitiesDto {
+  current: OpportunityFiguresDto;
+  before: OpportunityFiguresDto;
+}
+
+export interface ComparedDayPassesDto {
+  current: DayPassFiguresDto;
+  before: DayPassFiguresDto;
+}
+
 export type ExpectedReasonKind = "booking" | "trial_request" | "membership_start" | "day_pass";
 
 export interface ExpectedReasonDto {
@@ -8922,6 +8947,166 @@ export interface AnalyticsDayPassesParams {
    * @default "month"
    */
   groupBy?: "month" | "day";
+}
+
+export interface ComparedRunningCostsParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
+  /**
+   * First day of the period to compare with.
+   * @format date
+   * @example "2025-12-01"
+   */
+  compareFrom: string;
+  /**
+   * Last day of the period to compare with, included whole.
+   * @format date
+   * @example "2025-12-25"
+   */
+  compareTo: string;
+}
+
+export interface ComparedIncomeParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
+  /**
+   * First day of the period to compare with.
+   * @format date
+   * @example "2025-12-01"
+   */
+  compareFrom: string;
+  /**
+   * Last day of the period to compare with, included whole.
+   * @format date
+   * @example "2025-12-25"
+   */
+  compareTo: string;
+}
+
+export interface ComparedMembershipMovementParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
+  /**
+   * First day of the period to compare with.
+   * @format date
+   * @example "2025-12-01"
+   */
+  compareFrom: string;
+  /**
+   * Last day of the period to compare with, included whole.
+   * @format date
+   * @example "2025-12-25"
+   */
+  compareTo: string;
+}
+
+export interface ComparedOpportunitiesParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
+  /**
+   * First day of the period to compare with.
+   * @format date
+   * @example "2025-12-01"
+   */
+  compareFrom: string;
+  /**
+   * Last day of the period to compare with, included whole.
+   * @format date
+   * @example "2025-12-25"
+   */
+  compareTo: string;
+}
+
+export interface ComparedDayPassesParams {
+  /**
+   * First day counted, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-01"
+   */
+  from: string;
+  /**
+   * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+   * @format date
+   * @example "2026-12-25"
+   */
+  to: string;
+  /**
+   * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+   * @default "month"
+   */
+  groupBy?: "month" | "day";
+  /**
+   * First day of the period to compare with.
+   * @format date
+   * @example "2025-12-01"
+   */
+  compareFrom: string;
+  /**
+   * Last day of the period to compare with, included whole.
+   * @format date
+   * @example "2025-12-25"
+   */
+  compareTo: string;
 }
 
 export interface GetExpectedTodayParams {
@@ -15245,6 +15430,271 @@ export namespace Api {
   }
 
   /**
+   * @description `current` is what GET /analytics/running-costs gives for from/to, `before` what it gives for compareFrom/compareTo.
+   * @tags Analytics
+   * @name ComparedRunningCosts
+   * @summary GET /analytics/running-costs for a period and an earlier one (admin)
+   * @request GET:/api/v1/analytics/compared/running-costs
+   * @secure
+   * @response `200` `(ComparedRunningCostsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ComparedRunningCostsDto`
+   */
+  export namespace ComparedRunningCosts {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
+      /**
+       * First day of the period to compare with.
+       * @format date
+       * @example "2025-12-01"
+       */
+      compareFrom: string;
+      /**
+       * Last day of the period to compare with, included whole.
+       * @format date
+       * @example "2025-12-25"
+       */
+      compareTo: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ComparedRunningCostsDto;
+  }
+
+  /**
+   * @description `current` is what GET /analytics/income gives for from/to, `before` what it gives for compareFrom/compareTo.
+   * @tags Analytics
+   * @name ComparedIncome
+   * @summary GET /analytics/income for a period and an earlier one (admin)
+   * @request GET:/api/v1/analytics/compared/income
+   * @secure
+   * @response `200` `(ComparedIncomeDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ComparedIncomeDto`
+   */
+  export namespace ComparedIncome {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
+      /**
+       * First day of the period to compare with.
+       * @format date
+       * @example "2025-12-01"
+       */
+      compareFrom: string;
+      /**
+       * Last day of the period to compare with, included whole.
+       * @format date
+       * @example "2025-12-25"
+       */
+      compareTo: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ComparedIncomeDto;
+  }
+
+  /**
+   * @description `current` is what GET /analytics/membership-movement gives for from/to, `before` what it gives for compareFrom/compareTo.
+   * @tags Analytics
+   * @name ComparedMembershipMovement
+   * @summary GET /analytics/membership-movement for a period and an earlier one (admin)
+   * @request GET:/api/v1/analytics/compared/membership-movement
+   * @secure
+   * @response `200` `(ComparedMembershipMovementDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ComparedMembershipMovementDto`
+   */
+  export namespace ComparedMembershipMovement {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
+      /**
+       * First day of the period to compare with.
+       * @format date
+       * @example "2025-12-01"
+       */
+      compareFrom: string;
+      /**
+       * Last day of the period to compare with, included whole.
+       * @format date
+       * @example "2025-12-25"
+       */
+      compareTo: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ComparedMembershipMovementDto;
+  }
+
+  /**
+   * @description `current` is what GET /analytics/opportunities gives for from/to, `before` what it gives for compareFrom/compareTo.
+   * @tags Analytics
+   * @name ComparedOpportunities
+   * @summary GET /analytics/opportunities for a period and an earlier one (admin)
+   * @request GET:/api/v1/analytics/compared/opportunities
+   * @secure
+   * @response `200` `(ComparedOpportunitiesDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ComparedOpportunitiesDto`
+   */
+  export namespace ComparedOpportunities {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
+      /**
+       * First day of the period to compare with.
+       * @format date
+       * @example "2025-12-01"
+       */
+      compareFrom: string;
+      /**
+       * Last day of the period to compare with, included whole.
+       * @format date
+       * @example "2025-12-25"
+       */
+      compareTo: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ComparedOpportunitiesDto;
+  }
+
+  /**
+   * @description `current` is what GET /analytics/day-passes gives for from/to, `before` what it gives for compareFrom/compareTo.
+   * @tags Analytics
+   * @name ComparedDayPasses
+   * @summary GET /analytics/day-passes for a period and an earlier one (admin)
+   * @request GET:/api/v1/analytics/compared/day-passes
+   * @secure
+   * @response `200` `(ComparedDayPassesDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `ComparedDayPassesDto`
+   */
+  export namespace ComparedDayPasses {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * First day counted, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-01"
+       */
+      from: string;
+      /**
+       * Last day counted, included whole, `YYYY-MM-DD` in Tunis time.
+       * @format date
+       * @example "2026-12-25"
+       */
+      to: string;
+      /**
+       * With `day`, there is a row per day and `month` holds that day, `2026-12-05`.
+       * @default "month"
+       */
+      groupBy?: "month" | "day";
+      /**
+       * First day of the period to compare with.
+       * @format date
+       * @example "2025-12-01"
+       */
+      compareFrom: string;
+      /**
+       * Last day of the period to compare with, included whole.
+       * @format date
+       * @example "2025-12-25"
+       */
+      compareTo: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ComparedDayPassesDto;
+  }
+
+  /**
    * @description Staff/admin only. Room bookings not marked arrived, trial-day requests, memberships starting and day passes; all but bookings leave once the person has checked in that day.
    * @tags Today
    * @name GetExpectedToday
@@ -21486,6 +21936,136 @@ export class HsService<SecurityDataType extends unknown> {
     analyticsDayPasses: (query: AnalyticsDayPassesParams, params: RequestParams = {}) =>
       this.http.request<DayPassFiguresDto, ResponseErrorDto | DayPassFiguresDto>({
         path: `/api/v1/analytics/day-passes`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `current` is what GET /analytics/running-costs gives for from/to, `before` what it gives for compareFrom/compareTo.
+     *
+     * @tags Analytics
+     * @name ComparedRunningCosts
+     * @summary GET /analytics/running-costs for a period and an earlier one (admin)
+     * @request GET:/api/v1/analytics/compared/running-costs
+     * @secure
+     * @response `200` `(ComparedRunningCostsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ComparedRunningCostsDto`
+     */
+    comparedRunningCosts: (query: ComparedRunningCostsParams, params: RequestParams = {}) =>
+      this.http.request<ComparedRunningCostsDto, ResponseErrorDto | ComparedRunningCostsDto>({
+        path: `/api/v1/analytics/compared/running-costs`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `current` is what GET /analytics/income gives for from/to, `before` what it gives for compareFrom/compareTo.
+     *
+     * @tags Analytics
+     * @name ComparedIncome
+     * @summary GET /analytics/income for a period and an earlier one (admin)
+     * @request GET:/api/v1/analytics/compared/income
+     * @secure
+     * @response `200` `(ComparedIncomeDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ComparedIncomeDto`
+     */
+    comparedIncome: (query: ComparedIncomeParams, params: RequestParams = {}) =>
+      this.http.request<ComparedIncomeDto, ResponseErrorDto | ComparedIncomeDto>({
+        path: `/api/v1/analytics/compared/income`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `current` is what GET /analytics/membership-movement gives for from/to, `before` what it gives for compareFrom/compareTo.
+     *
+     * @tags Analytics
+     * @name ComparedMembershipMovement
+     * @summary GET /analytics/membership-movement for a period and an earlier one (admin)
+     * @request GET:/api/v1/analytics/compared/membership-movement
+     * @secure
+     * @response `200` `(ComparedMembershipMovementDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ComparedMembershipMovementDto`
+     */
+    comparedMembershipMovement: (query: ComparedMembershipMovementParams, params: RequestParams = {}) =>
+      this.http.request<ComparedMembershipMovementDto, ResponseErrorDto | ComparedMembershipMovementDto>({
+        path: `/api/v1/analytics/compared/membership-movement`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `current` is what GET /analytics/opportunities gives for from/to, `before` what it gives for compareFrom/compareTo.
+     *
+     * @tags Analytics
+     * @name ComparedOpportunities
+     * @summary GET /analytics/opportunities for a period and an earlier one (admin)
+     * @request GET:/api/v1/analytics/compared/opportunities
+     * @secure
+     * @response `200` `(ComparedOpportunitiesDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ComparedOpportunitiesDto`
+     */
+    comparedOpportunities: (query: ComparedOpportunitiesParams, params: RequestParams = {}) =>
+      this.http.request<ComparedOpportunitiesDto, ResponseErrorDto | ComparedOpportunitiesDto>({
+        path: `/api/v1/analytics/compared/opportunities`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description `current` is what GET /analytics/day-passes gives for from/to, `before` what it gives for compareFrom/compareTo.
+     *
+     * @tags Analytics
+     * @name ComparedDayPasses
+     * @summary GET /analytics/day-passes for a period and an earlier one (admin)
+     * @request GET:/api/v1/analytics/compared/day-passes
+     * @secure
+     * @response `200` `(ComparedDayPassesDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `((ResponseErrorDto))` Unprocessable Entity 422
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `ComparedDayPassesDto`
+     */
+    comparedDayPasses: (query: ComparedDayPassesParams, params: RequestParams = {}) =>
+      this.http.request<ComparedDayPassesDto, ResponseErrorDto | ComparedDayPassesDto>({
+        path: `/api/v1/analytics/compared/day-passes`,
         method: "GET",
         query: query,
         secure: true,
