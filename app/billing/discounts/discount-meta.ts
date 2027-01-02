@@ -80,3 +80,10 @@ export function discountState(
   if (d.validUntil && d.validUntil < today) return "Ended"
   return d.validFrom && d.validFrom > today ? "Not started" : "Can be used"
 }
+
+/** "Full time, Part time": what the code takes something off. */
+export function appliesTo({ kind, appliesToAll, plans, resourceRates }: Pick<DiscountDto, "kind" | "appliesToAll" | "plans" | "resourceRates">): string {
+  const forPlans = kind === "plan"
+  if (appliesToAll) return forPlans ? "Every plan" : "Every room price"
+  return [...new Set((forPlans ? plans : resourceRates).map(({ name }) => name))].join(", ")
+}

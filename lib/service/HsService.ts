@@ -877,6 +877,20 @@ export type FreeTimeUnit = "hour" | "day" | "week" | "month";
 
 export type DiscountStatus = "active" | "archived";
 
+export interface PlanRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Full time" */
+  name: string;
+}
+
+export interface ResourceRateRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Meeting room, 1 hour" */
+  name: string;
+}
+
 export interface DiscountDto {
   /**
    * Unique identifier
@@ -912,7 +926,11 @@ export interface DiscountDto {
   validUntil?: string | null;
   status: DiscountStatus;
   planIds: Array<string>;
+  /** The plans of `planIds`, in the same order. */
+  plans: Array<PlanRefDto>;
   resourceRateIds: Array<string>;
+  /** The room prices of `resourceRateIds`, in the same order. */
+  resourceRates: Array<ResourceRateRefDto>;
   /**
    * Targets every plan (kind=plan) or every rate (kind=resource_rate).
    * @example false
@@ -3232,6 +3250,11 @@ export interface CreditBalancesDto {
   memberships: Array<MembershipCreditBalancesDto>;
 }
 
+export interface CreditTypeDto {
+  /** @example "room_hour" */
+  creditType: string;
+}
+
 export interface GrantCreditDto {
   /** @format uuid */
   membershipId: string;
@@ -3900,6 +3923,13 @@ export interface ReturnDepositDto {
   amountHt?: number;
 }
 
+export interface ResourceRefDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Alpha Room" */
+  name: string;
+}
+
 export interface AssignmentDto {
   /**
    * Unique identifier
@@ -3909,6 +3939,7 @@ export interface AssignmentDto {
   id: string;
   /** @format uuid */
   resourceId: string;
+  resource: ResourceRefDto;
   /** @format uuid */
   membershipId: string;
   /** @example "2026-08-01" */
@@ -4233,13 +4264,6 @@ export interface SeatsDto {
   dailyPlanIds: Array<string>;
   /** Those of `dailyPlanIds` with no desk left that day, whatever other plans still have. */
   soldOutPlanIds: Array<string>;
-}
-
-export interface ResourceRefDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Alpha Room" */
-  name: string;
 }
 
 export type BookingSource = "portal" | "staff" | "public";
@@ -7600,6 +7624,8 @@ export interface ListMembersParams {
   sort?: Sort;
   /** @format uuid */
   companyId?: string;
+  /** true → only people who belong to no company. */
+  withoutCompany?: boolean;
   /**
    * Exact-match email filter (OfficeRnD-style), trimmed and case-insensitive; use
    * `q` for fuzzy search.
@@ -7628,6 +7654,8 @@ export interface ListMembersParams {
 export interface MemberStatsParams {
   /** @format uuid */
   companyId?: string;
+  /** true → only people who belong to no company. */
+  withoutCompany?: boolean;
   /** Exact-match email filter, trimmed and case-insensitive, as on the list. */
   email?: string;
   /**
@@ -7729,6 +7757,11 @@ export interface ListResourcesParams {
   locationId?: string;
   /** @format uuid */
   resourceTypeId?: string;
+  /**
+   * Keep only resources sold with this plan; each still gives all its plans.
+   * @format uuid
+   */
+  planId?: string;
   /** Keep only resources whose derived status matches. */
   status?: ResourceStatus;
   /**
@@ -7750,6 +7783,11 @@ export interface ResourceCountsParams {
   locationId?: string;
   /** @format uuid */
   resourceTypeId?: string;
+  /**
+   * Keep only resources sold with this plan; each still gives all its plans.
+   * @format uuid
+   */
+  planId?: string;
   /**
    * When true, keep only resources whose type allows booking (`canBook`).
    * @example true
@@ -9352,6 +9390,8 @@ export namespace Api {
       sort?: Sort;
       /** @format uuid */
       companyId?: string;
+      /** true → only people who belong to no company. */
+      withoutCompany?: boolean;
       /**
        * Exact-match email filter (OfficeRnD-style), trimmed and case-insensitive; use
        * `q` for fuzzy search.
@@ -9429,6 +9469,8 @@ export namespace Api {
     export type RequestQuery = {
       /** @format uuid */
       companyId?: string;
+      /** true → only people who belong to no company. */
+      withoutCompany?: boolean;
       /** Exact-match email filter, trimmed and case-insensitive, as on the list. */
       email?: string;
       /**
@@ -10029,6 +10071,11 @@ export namespace Api {
       locationId?: string;
       /** @format uuid */
       resourceTypeId?: string;
+      /**
+       * Keep only resources sold with this plan; each still gives all its plans.
+       * @format uuid
+       */
+      planId?: string;
       /** Keep only resources whose derived status matches. */
       status?: ResourceStatus;
       /**
@@ -10098,6 +10145,11 @@ export namespace Api {
       locationId?: string;
       /** @format uuid */
       resourceTypeId?: string;
+      /**
+       * Keep only resources sold with this plan; each still gives all its plans.
+       * @format uuid
+       */
+      planId?: string;
       /**
        * When true, keep only resources whose type allows booking (`canBook`).
        * @example true
@@ -11946,6 +11998,29 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = CreditBalancesDto;
+  }
+
+  /**
+   * @description What bookings and check-ins spend, then any other kind a plan gives. A kind is matched letter by letter when it is spent.
+   * @tags Credits
+   * @name ListCreditTypes
+   * @summary Kinds of credit that staff can give
+   * @request GET:/api/v1/credits/types
+   * @secure
+   * @response `200` `Array<CreditTypeDto>`
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `Array<CreditTypeDto>`
+   */
+  export namespace ListCreditTypes {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = Array<CreditTypeDto>;
   }
 
   /**
@@ -18614,6 +18689,31 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/credits/balances`,
         method: "GET",
         query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description What bookings and check-ins spend, then any other kind a plan gives. A kind is matched letter by letter when it is spent.
+     *
+     * @tags Credits
+     * @name ListCreditTypes
+     * @summary Kinds of credit that staff can give
+     * @request GET:/api/v1/credits/types
+     * @secure
+     * @response `200` `Array<CreditTypeDto>`
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `Array<CreditTypeDto>`
+     */
+    listCreditTypes: (params: RequestParams = {}) =>
+      this.http.request<Array<CreditTypeDto>, ResponseErrorDto | Array<CreditTypeDto>>({
+        path: `/api/v1/credits/types`,
+        method: "GET",
         secure: true,
         format: "json",
         ...params,

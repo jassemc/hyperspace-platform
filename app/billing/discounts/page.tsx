@@ -3,8 +3,8 @@ import { isAdmin } from "@/lib/auth/role"
 import { loadAll } from "@/lib/load-all"
 import { loadPage } from "@/lib/load-page"
 import { asEnum, firstParam, pageQuery, resolveSearchParams, type ListPageProps } from "@/lib/search-params"
-import { getListDiscounts, getListPlans, getListResourceRates, getListVouchers } from "@/lib/service"
-import type { DiscountDto, PlanDto, ResourceRateDto, VoucherDto } from "@/lib/service/HsService"
+import { getListDiscounts, getListVouchers } from "@/lib/service"
+import type { DiscountDto, VoucherDto } from "@/lib/service/HsService"
 import { DiscountList } from "./discount-list"
 import { VoucherList } from "./voucher-list"
 import { VOUCHER_STATE_TABS } from "./voucher-meta"
@@ -13,8 +13,6 @@ const TABS = [
   { value: "discounts" as const, label: "Discounts" },
   { value: "vouchers" as const, label: "Vouchers" },
 ]
-
-const names = (rows: { id: string; name: string }[] | null) => Object.fromEntries((rows ?? []).map(({ id, name }) => [id, name]))
 
 export default async function DiscountsPage({ searchParams }: Readonly<ListPageProps>) {
   const params = await resolveSearchParams(searchParams)
@@ -30,14 +28,8 @@ export default async function DiscountsPage({ searchParams }: Readonly<ListPageP
 }
 
 async function DiscountsTab() {
-  const [discounts, plans, rates, canManage] = await Promise.all([
-    loadAll<DiscountDto>("discounts", getListDiscounts),
-    // Discounts carry only the ids of what they apply to.
-    loadAll<PlanDto>("plans", getListPlans),
-    loadAll<ResourceRateDto>("room prices", getListResourceRates),
-    isAdmin(),
-  ])
-  return <DiscountList discounts={discounts} planNames={names(plans)} rateNames={names(rates)} canManage={canManage} />
+  const [discounts, canManage] = await Promise.all([loadAll<DiscountDto>("discounts", getListDiscounts), isAdmin()])
+  return <DiscountList discounts={discounts} canManage={canManage} />
 }
 
 /** All staff hand out vouchers at the desk. */
