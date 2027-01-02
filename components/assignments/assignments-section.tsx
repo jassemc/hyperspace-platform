@@ -12,7 +12,7 @@ import { AssignmentActionButtons } from "./assignment-actions-buttons"
 import { AssignmentFormDialog } from "./assignment-form-dialog"
 import { AssignmentDates, AssignmentStateBadge } from "./assignment-parts"
 import { assignmentState } from "./assignment-state"
-import { roomMissing } from "./room-missing"
+import { needsRooms, roomMissing } from "./room-missing"
 
 /** The rooms and desks one membership has, with moving and giving back on each. */
 export function AssignmentsSection({
@@ -28,18 +28,18 @@ export function AssignmentsSection({
   const [version, setVersion] = useState(0)
   const refetch = useCallback(() => setVersion((v) => v + 1), [])
   const membershipId = membership.id
+  const planId = needsRooms(membership) ? membership.planId : null
 
   useEffect(() => {
     let stale = false
-    // All rooms, as they name each row.
-    Promise.all([readList("assignmentsOf", membershipId), readList("rooms")]).then(
-      ([assignments, rooms]) => !stale && setLoaded({ assignments: assignments.results, rooms: rooms.results }),
+    Promise.all([readList("assignmentsOf", membershipId), planId ? readList("roomsOfPlan", planId) : null]).then(
+      ([assignments, rooms]) => !stale && setLoaded({ assignments: assignments.results, rooms: rooms?.results ?? [] }),
       () => !stale && setLoaded("failed"),
     )
     return () => {
       stale = true
     }
-  }, [membershipId, version])
+  }, [membershipId, planId, version])
 
   const today = businessToday()
   const missing = loaded && loaded !== "failed" ? roomMissing(membership, loaded.rooms, loaded.assignments, today) : null
@@ -71,12 +71,11 @@ export function AssignmentsSection({
           <RecordRows>
           {loaded.assignments.map((assignment) => {
             const state = assignmentState(assignment, today)
-            const room = loaded.rooms.find(({ id }) => id === assignment.resourceId)
             return (
               <li key={assignment.id} className="flex items-start justify-between gap-2 border-b py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">{room?.name ?? "Unknown room"}</span>
+                    <span className="font-bold">{assignment.resource.name}</span>
                     <AssignmentStateBadge state={state} />
                   </div>
                   <AssignmentDates assignment={assignment} today={today} />
@@ -85,7 +84,7 @@ export function AssignmentsSection({
                 <AssignmentActionButtons
                   assignment={assignment}
                   membershipId={membershipId}
-                  resourceName={room?.name ?? "this room"}
+                  resourceName={assignment.resource.name}
                   today={today}
                   onChanged={refetch}
                 />

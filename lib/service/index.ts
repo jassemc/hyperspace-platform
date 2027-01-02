@@ -521,6 +521,10 @@ export async function getCreditBalances(query: GetCreditBalancesParams, params?:
   return hsService.api.getCreditBalances(query, params);
 }
 
+export async function getListCreditTypes(params?: RequestParams) {
+  return hsService.api.listCreditTypes(params);
+}
+
 export async function getCredit(id: string, params?: RequestParams) {
   return hsService.api.getCredit(id, params);
 }

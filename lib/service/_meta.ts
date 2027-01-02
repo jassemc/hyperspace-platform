@@ -1214,6 +1214,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "listCreditTypes",
+      path: "/api/v1/credits/types",
+      functionName: "getListCreditTypes",
+      pathParams: [],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "Array<CreditTypeDto>",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "getCredit",
       path: "/api/v1/credits/${id}",
       functionName: "getCredit",

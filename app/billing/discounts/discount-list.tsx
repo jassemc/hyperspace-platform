@@ -19,29 +19,11 @@ import { Button } from "@/components/ui/button"
 import type { DiscountDto } from "@/lib/service/HsService"
 import { archiveDiscountAction } from "./actions"
 import { AddDiscountForm } from "./add-discount-form"
-import { DISCOUNT_STATE_TONES, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
+import { appliesTo, DISCOUNT_STATE_TONES, discountState, formatDiscountValue, lastsWords, validity } from "./discount-meta"
 
-type Names = Record<string, string>
-
-/** "Full time, Part time": what the code takes something off. */
-function appliesTo(discount: DiscountDto, planNames: Names, rateNames: Names): string {
-  const forPlans = discount.kind === "plan"
-  if (discount.appliesToAll) return forPlans ? "Every plan" : "Every room price"
-  const [ids, names, missing] = forPlans
-    ? [discount.planIds, planNames, "a plan not shown here"]
-    : [discount.resourceRateIds, rateNames, "a price not shown here"]
-  return [...new Set(ids.map((id) => names[id] ?? missing))].join(", ")
-}
-
-export function DiscountList({
-  discounts,
-  planNames,
-  rateNames,
-  canManage,
-}: Readonly<{ discounts: DiscountDto[] | null; planNames: Names; rateNames: Names; canManage: boolean }>) {
+export function DiscountList({ discounts, canManage }: Readonly<{ discounts: DiscountDto[] | null; canManage: boolean }>) {
   const { add, edit, editing, form } = useEditing<DiscountDto>()
   const [archiving, setArchiving] = useState<DiscountDto | null>(null)
-  const target = (discount: DiscountDto) => appliesTo(discount, planNames, rateNames)
   return (
     <>
       <SetupList
@@ -52,7 +34,7 @@ export function DiscountList({
         rows={discounts}
         emptyText="There are no discounts yet."
         searchLabel="Find a code or a name"
-        searchText={(discount) => [discount.code, discount.name, target(discount)].join(" ")}
+        searchText={(discount) => [discount.code, discount.name, appliesTo(discount)].join(" ")}
         // The API refuses changes to an archived discount.
         onRowClick={(discount) => (canManage && discount.status === "active" ? () => edit(discount) : undefined)}
         startTab="Active"
@@ -93,7 +75,7 @@ export function DiscountList({
             cell: (discount) => (
               <>
                 {discount.kind === "plan" ? "Memberships" : "Rooms"}
-                <span className="block text-muted-foreground @max-2xl:inline @max-2xl:before:content-[':_']">{target(discount)}</span>
+                <span className="block text-muted-foreground @max-2xl:inline @max-2xl:before:content-[':_']">{appliesTo(discount)}</span>
               </>
             ),
           },

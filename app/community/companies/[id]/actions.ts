@@ -11,14 +11,11 @@ import type {
 import { type ActionState, problem, text } from "@/lib/action-state"
 import { refreshPages } from "@/lib/refresh-pages"
 
-/**
- * Members without a company, or null when they could not be read. The API has
- * no filter for them, so the others are dropped from one page of results.
- */
+/** Members without a company, or null when they could not be read. */
 export async function searchAttachableMembers(query: string): Promise<MemberDto[] | null> {
   try {
-    const response = await getListMembers({ limit: 100, offset: 0, sort: "ASC", q: query.trim() || undefined })
-    return ((response.results ?? []) as MemberDto[]).filter((member) => !member.companyId)
+    const response = await getListMembers({ limit: 100, offset: 0, sort: "ASC", q: query.trim() || undefined, withoutCompany: true })
+    return (response.results ?? []) as MemberDto[]
   } catch (error) {
     escalateAuthError(error)
     console.warn("Failed to search members without a company", error)

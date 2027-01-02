@@ -13,9 +13,8 @@ import { useList } from "@/components/form/use-list"
 import { sentence } from "@/components/record/account"
 import type { ActionState } from "@/lib/action-state"
 import { businessToday } from "@/lib/format"
-import type { MembershipDto, PlanDto } from "@/lib/service/HsService"
+import type { CreditTypeDto, MembershipDto } from "@/lib/service/HsService"
 import { grantCreditAction } from "./actions"
-import { creditTypes } from "./credit-types"
 import { useResourceTypes } from "./use-resource-types"
 
 interface AddCreditFormProps {
@@ -32,7 +31,10 @@ export function AddCreditForm(props: Readonly<AddCreditFormProps>) {
   return props.isOpen ? <CreditForm {...props} /> : null
 }
 
-const loadPlans = () => readList("plans")
+/** What bookings and check-ins spend. */
+const SPENT_BY_THE_APP = [{ creditType: "room_hour" }, { creditType: "half_day" }]
+
+const loadTypes = () => readList("creditTypes")
 
 /** The customer's memberships that can still use credit; `null` when they could not be read. */
 function useMemberships(customer: Customer | null) {
@@ -49,8 +51,8 @@ function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
     openingCustomer({ memberId: defaultMemberId, companyId: defaultCompanyId, name: defaultCustomerName })
   )
   const [chosenId, setChosenId] = useState("")
-  // The two kinds the app itself spends stay on offer without the plans.
-  const kinds = creditTypes(useList<PlanDto>(loadPlans).items ?? [])
+  // The two kinds the app itself spends are on offer while the rest loads, and without it.
+  const kinds = useList<CreditTypeDto>(loadTypes).items ?? SPENT_BY_THE_APP
   const [expiresAt, setExpiresAt] = useState("")
   const { types, failed: typesFailed } = useResourceTypes()
   const answer = useMemberships(customer)
@@ -103,8 +105,8 @@ function CreditForm({ onClose, defaultMemberId, defaultCompanyId, defaultCustome
       {message() && <p role="status" className="text-sm text-muted-foreground">{message()}</p>}
       <div className="grid gap-5 sm:grid-cols-2">
         <SelectField name="creditType" label="Kind of credit">
-          {kinds.map((kind) => (
-            <option key={kind} value={kind}>{sentence(kind)}</option>
+          {kinds.map(({ creditType }) => (
+            <option key={creditType} value={creditType}>{sentence(creditType)}</option>
           ))}
         </SelectField>
         <TextField name="amount" label="How many" type="number" inputMode="numeric" min="1" step="1" defaultValue={1} required />

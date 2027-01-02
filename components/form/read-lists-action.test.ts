@@ -19,7 +19,14 @@ it("answers null for a list that failed, and still gives the others", async () =
   vi.mocked(getListExtras).mockRejectedValue(new Error("down"))
   vi.mocked(getListResources).mockResolvedValue({ results: [{ id: "room" }], total: 1 } as never)
 
-  expect(await readListsAction([{ name: "extras", args: [] }, { name: "rooms", args: [] }])).toEqual([null, [{ id: "room" }]])
+  expect(await readListsAction([{ name: "extras", args: [] }, { name: "roomsToBook", args: [] }])).toEqual([null, [{ id: "room" }]])
+})
+
+it("asks only for the rooms sold with a plan", async () => {
+  vi.mocked(getListResources).mockResolvedValue({ results: [{ id: "office" }], total: 1 } as never)
+
+  expect(await readListsAction([{ name: "roomsOfPlan", args: ["plan-1"] }])).toEqual([[{ id: "office" }]])
+  expect(getListResources).toHaveBeenLastCalledWith(expect.objectContaining({ planId: "plan-1" }))
 })
 
 it("reads nothing for a name that is not in the list of reads", async () => {

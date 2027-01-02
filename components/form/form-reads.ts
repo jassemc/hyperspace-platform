@@ -5,6 +5,7 @@ import { allLocations } from "@/lib/locations"
 import {
   getListAmenities,
   getListAssignments,
+  getListCreditTypes,
   getListDiscounts,
   getListExtras,
   getListMembers,
@@ -23,6 +24,7 @@ import {
 import type {
   AmenityDto,
   AssignmentDto,
+  CreditTypeDto,
   DiscountCodeDto,
   DiscountDto,
   DiscountKind,
@@ -52,6 +54,9 @@ export const FORM_READS = {
   resourceTypes: () => allPages<ResourceTypeDto>((page) => getListResourceTypes({ ...page, ...ASC })),
   resourceRates: () => allPages<ResourceRateDto>((page) => getListResourceRates({ ...page, ...ASC })),
 
+  /** Every kind of credit staff can give. */
+  creditTypes: async () => (await getListCreditTypes()) as CreditTypeDto[],
+
   plans: () => allPages<PlanDto>((page) => getListPlans({ ...page, ...ASC })),
   plansOnSale: () => allPages<PlanDto>((page) => getListPlans({ ...page, ...ASC, status: "active" })),
   plan: async (id: string) => [(await getPlan(id)) as PlanDto],
@@ -61,12 +66,13 @@ export const FORM_READS = {
   /** What a typed code is: a discount, a voucher, or neither. */
   discountCode: async (typed: string) => [(await getLookUpDiscountCode(encodeURIComponent(typed.trim()))) as DiscountCodeDto],
 
-  rooms: () => allPages<ResourceDto>((page) => getListResources({ ...page, ...ASC })),
   room: async (id: string) => [(await getResource(id)) as ResourceDto],
   /** The rooms booked by time. */
   roomsToBook: () => allPages<ResourceDto>((page) => getListResources({ ...page, ...ASC, canBook: true })),
   /** Only rooms people keep; the rest is booked by time. */
   roomsToGive: async () => (await allPages<ResourceDto>((page) => getListResources({ ...page, ...ASC, canAssign: true }))).toSorted(byName),
+  /** The rooms a plan is sold with. */
+  roomsOfPlan: (planId: string) => allPages<ResourceDto>((page) => getListResources({ ...page, ...ASC, planId })),
   /** Every room another one can be put in, or inside it. Only what the form shows. */
   roomChoices,
   assignmentsOf: (membershipId: string) => allPages<AssignmentDto>((page) => getListAssignments({ ...page, ...DESC, membershipId })),

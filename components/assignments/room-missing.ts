@@ -15,6 +15,10 @@ export function ownRoomOf(plan: { id: string; benefits: { benefitType: string }[
   return linked.length > 0 && !linked.some(isDesk) ? "room" : null
 }
 
+/** Whether only the rooms of its plan can tell what a membership was promised. */
+export const needsRooms = (membership: MembershipDto): boolean =>
+  membership.status !== "ended" && ownRoomOf({ id: membership.planId, benefits: membershipSnapshot(membership).benefits }, []) === null
+
 /** What a membership was promised and has not been given, now or from a later day. */
 export function roomMissing(
   membership: MembershipDto,

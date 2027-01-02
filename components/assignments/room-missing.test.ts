@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MembershipDto, ResourceDto } from "@/lib/service/HsService"
-import { roomMissing } from "./room-missing"
+import { needsRooms, roomMissing } from "./room-missing"
 
 const today = "2027-01-01"
 const room = (id: string, capacity: number, targetPlanIds: string[], more = {}) =>
@@ -40,5 +40,13 @@ describe("roomMissing", () => {
   it("leaves out an archived office and a room booked by time", () => {
     expect(roomMissing(membership("office"), [room("office", 4, ["office"], { active: false })], [], today)).toBeNull()
     expect(roomMissing(membership("office"), [room("hall", 4, ["office"], { resourceType: { canAssign: false } })], [], today)).toBeNull()
+  })
+})
+
+describe("needsRooms", () => {
+  it("is true only when the rooms of the plan decide", () => {
+    expect(needsRooms(membership("office"))).toBe(true)
+    expect(needsRooms(station)).toBe(false)
+    expect(needsRooms(membership("office", [], { status: "ended" }))).toBe(false)
   })
 })
