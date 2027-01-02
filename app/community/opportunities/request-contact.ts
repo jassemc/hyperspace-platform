@@ -22,7 +22,11 @@ const comparablePhone = (phone: string) =>
  * member can hold several leads, one per website request. The company is always
  * given, since a lead's member carries none to compare it with.
  */
-export function differentContact(opportunity: OpportunityDto): {
+export function differentContact(
+  opportunity: Pick<OpportunityDto, "contactName" | "contactPhone" | "contactCompany"> & {
+    member?: Pick<OpportunityDto["member"], "fullName" | "phone"> | null
+  },
+): {
   name: string | null
   phone: string | null
   company: string | null

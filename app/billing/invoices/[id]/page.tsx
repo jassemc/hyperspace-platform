@@ -3,8 +3,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 
-import { getInvoice, getMember, getCompany } from "@/lib/service"
-import type { ChargeDto, CompanyDto, InvoiceDto, InvoiceRefDto, MemberDto } from "@/lib/service/HsService"
+import { getInvoice } from "@/lib/service"
+import type { ChargeDto, InvoiceDto, InvoiceRefDto } from "@/lib/service/HsService"
 import { documentPaymentsPath } from "@/app/billing/payments/payment-values"
 import { apiString } from "@/lib/api-value"
 import { currentRole } from "@/lib/auth/role"
@@ -54,14 +54,10 @@ export default async function InvoicePage({
         notFound()
     }
 
-    // An invoice is billed to a member XOR a company, carried as an id only.
+    // An invoice is billed to a member XOR a company.
+    const { member, company } = invoice
     const memberId = apiString(invoice.memberId)
     const companyId = apiString(invoice.companyId)
-
-    const [member, company] = await Promise.all([
-        memberId ? (getMember(memberId).catch(() => null) as Promise<MemberDto | null>) : null,
-        companyId ? (getCompany(companyId).catch(() => null) as Promise<CompanyDto | null>) : null,
-    ])
 
     const ticket = invoice.kind === "ticket"
     // A receipt prints no billing details, so it names the person.

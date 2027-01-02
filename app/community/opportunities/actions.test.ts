@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest"
 import { HttpError } from "@hscowork/service-generator/runtime"
-import { createOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
-import { createOpportunityAction, onboardLeadAction, quoteOnboardingAction, updateOpportunityAction } from "./actions"
+import { createOpportunity, getOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { createOpportunityAction, onboardLeadAction, openOpportunityAction, quoteOnboardingAction, updateOpportunityAction } from "./actions"
 
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
-vi.mock("@/lib/service", () => ({ createOpportunity: vi.fn(), onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
+vi.mock("@/lib/service", () => ({ createOpportunity: vi.fn(), getOpportunity: vi.fn(), onboardLead: vi.fn(), quoteOnboarding: vi.fn(), updateOpportunity: vi.fn() }))
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData()
@@ -91,4 +91,10 @@ it("leaves a room that cannot be given on the opportunity, unless another is cho
   expect(updateOpportunity).not.toHaveBeenCalled()
   await onboardLeadAction({}, form({ requestedResourceId: "seat-3", keepRequestedRoom: "true" }))
   expect(updateOpportunity).toHaveBeenCalledWith("o-1", { requestedResourceId: "seat-3" })
+})
+
+it("opens one opportunity with one call, by its id", async () => {
+  vi.mocked(getOpportunity).mockResolvedValue({ id: "o-1" } as never)
+  expect(await openOpportunityAction("o-1")).toEqual({ id: "o-1" })
+  expect(getOpportunity).toHaveBeenCalledExactlyOnceWith("o-1")
 })

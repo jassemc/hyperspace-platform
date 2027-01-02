@@ -14,39 +14,28 @@ import {
   getCreateBookingCreditChoice,
   getUpdateBookingCreditChoice,
   validateBooking,
-  getResource,
-  getBookingCalendar,
+  getBookingDetails,
   getBookingCreditOptions,
-  getCompany,
-  getListCredits,
-  getListOpportunities,
-  getMember,
 } from "@/lib/service"
 import type {
-  BookingCalendarDto,
   BookingCreditChoiceDto,
   BookingCreditOptionsDto,
-  BookingDto,
+  BookingDetailsDto,
   BookingPriceOptionDto,
   BringBackPreviewDto,
   ConfirmBookingDto,
   CreateBookingDto,
-  CreditTransactionDto,
-  OpportunityDto,
-  ResourceDto,
   UpdateBookingDto,
 } from "@/lib/service/HsService"
 import { postedPerson } from "@/components/form/new-person"
 import { lostReasonGap } from "@/app/community/opportunities/lost-reason"
 import { differentContact } from "@/app/community/opportunities/request-contact"
 import { buildBoard, type Board } from "@/app/today/board"
-import { rangeFor } from "@/components/booking/calendar/types"
 import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { type ActionState as SaveState, clearableText, problem, text, withDoubt } from "@/lib/action-state"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import { dayKey } from "@/lib/format"
 import { wallClockToUtcMs } from "@/lib/slots"
-import { pageResult } from "@/lib/search-params"
 import { BOOKING_DOUBTS, withVoucherSentence } from "./booking-problems"
 import { bringBackRefusal } from "./bring-back"
 import { unusedVoucher } from "./booking-quote"
@@ -465,93 +454,22 @@ export async function cancelBookingAction(
   }
 }
 
-export type BookingDetails = {
-  /** Null when the room could not be loaded (deleted, or the request failed). */
-  resource: ResourceDto | null
-  /** Consumption rows linked to the booking; empty when it was paid in money. */
-  credits: CreditTransactionDto[]
-  /** Set when either read failed, so the dialog can say so instead of showing blanks. */
-  error?: string
-}
-
-/**
- * The booking row only carries `resource: { id, name }` and nothing
- * about credits, so the panel fetches both on open. The two
- * reads are independent and fail independently — a missing photo must
- * not hide the credit ledger and vice versa.
- */
-export async function getBookingDetailsAction(
-  bookingId: string,
-  resourceId: string
-): Promise<BookingDetails> {
-  const [resource, credits] = await Promise.allSettled([
-    getResource(resourceId),
-    getListCredits({ bookingId, kind: "consumption", offset: 0, limit: 100, sort: "ASC" }),
-  ])
-  const failed = [resource, credits].filter((r) => r.status === "rejected")
-  return {
-    resource: resource.status === "fulfilled" ? resource.value : null,
-    credits: credits.status === "fulfilled" ? pageResult<CreditTransactionDto>(credits.value).results : [],
-    error: failed.length ? "Some details could not be loaded" : undefined,
-  }
-}
-
 export type BookingPanelData = {
-  details: BookingDetails
-  /** Undefined when it could not be loaded, null when the customer gave none. */
-  phone: string | null | undefined
-  /** The booked room on the day the booking starts; null when it could not be loaded. */
-  day: Board | null
-  /**
-   * What the website request typed where it differs from the member's record.
-   * It is kept on the lead, which is not listed while the booking waits.
-   */
+  details: BookingDetailsDto
+  /** The booked room on the day the booking starts. */
+  day: Board
+  /** What the website request typed where it differs from the customer's record. */
   typed: ReturnType<typeof differentContact> | null
-  /** What can change about its credits; null when nothing can, or it could not be loaded. */
-  creditOptions: BookingCreditOptionsDto | null
 }
 
-/** Everything the panel shows beyond the row itself. Each part fails on its own. */
-export async function getBookingPanelAction(
-  booking: Pick<BookingDto, "id" | "resourceId" | "memberId" | "companyId" | "startsAt" | "source" | "status" | "isFree">,
-  timeZone: string
-): Promise<BookingPanelData> {
-  const date = dayKey(booking.startsAt, timeZone)
-  const customer = booking.memberId
-    ? getMember(booking.memberId)
-    : booking.companyId
-      ? getCompany(booking.companyId)
-      : Promise.resolve({ phone: null })
-
-  const [details, reached, calendar, leads, creditOptions] = await Promise.all([
-    getBookingDetailsAction(booking.id, booking.resourceId),
-    loadOrNull("the customer's phone number", customer as Promise<{ phone?: string | null }>),
-    loadOrNull(
-      "the room's day",
-      getBookingCalendar({
-        ...rangeFor({ view: "day", date }, timeZone),
-        resourceIds: booking.resourceId,
-      }) as Promise<BookingCalendarDto>
-    ),
-    booking.source === "public" && booking.memberId
-      ? loadOrNull(
-          "the website request",
-          getListOpportunities({ memberId: booking.memberId, limit: 100, offset: 0, sort: "DESC" })
-        )
-      : null,
-    // The API offers nothing on any other booking, so there is no need to ask.
-    booking.status === "confirmed" && !booking.isFree && new Date(booking.startsAt) > new Date()
-      ? getCreditOptionsAction(booking.id)
-      : null,
-  ])
-  const lead =
-    leads && pageResult<OpportunityDto>(leads).results.find((one) => one.booking?.id === booking.id)
-
+/** Everything the panel shows beyond the row itself, in one call; null when it could not be loaded. */
+export async function getBookingPanelAction(id: string): Promise<BookingPanelData | null> {
+  const details = await loadOrNull("the booking", getBookingDetails(id) as Promise<BookingDetailsDto>)
+  if (!details) return null
+  const { day, member, request, startsAt } = details
   return {
     details,
-    phone: reached === null ? undefined : reached.phone || null,
-    day: calendar && buildBoard(calendar, date),
-    typed: lead ? differentContact(lead) : null,
-    creditOptions,
+    day: buildBoard(day, dayKey(startsAt, day.timezone)),
+    typed: request && differentContact({ ...request, member }),
   }
 }

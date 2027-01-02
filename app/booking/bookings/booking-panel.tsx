@@ -61,29 +61,30 @@ export function BookingPanel({
 >) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [data, setData] = useState<BookingPanelData | "failed" | null>(null)
-  const { id, resourceId, memberId, companyId, startsAt, source, status, isFree, updatedAt } = booking
+  const { id, updatedAt } = booking
 
   // Again after every change, which can move the time or use credits.
   useEffect(() => {
     let stale = false
-    getBookingPanelAction({ id, resourceId, memberId, companyId, startsAt, source, status, isFree }, timeZone).then(
-      (loaded) => !stale && setData(loaded),
+    getBookingPanelAction(id).then(
+      (loaded) => !stale && setData(loaded ?? "failed"),
       () => !stale && setData("failed"),
     )
     return () => {
       stale = true
     }
-  }, [id, resourceId, memberId, companyId, startsAt, source, status, isFree, updatedAt, timeZone])
+  }, [id, updatedAt])
 
   const loaded = data === "failed" ? null : data
   const room = loaded?.details.resource
+  const phone = booking.member?.phone || booking.company?.phone
   const typed = loaded?.typed
   const { day, time } = bookingWhen(booking, timeZone)
   const { price, ht, estimate, lines } = bookingPrice(booking)
-  const extras = bookedExtras(booking, room)
+  const extras = bookedExtras(booking, loaded?.details.extras)
   const asked = askedCode(booking)
   const credits = loaded?.details.credits ?? []
-  const unused = loaded?.creditOptions?.use
+  const unused = loaded?.details.creditOptions?.use
 
   return (
     <PanelHead
@@ -98,7 +99,7 @@ export function BookingPanel({
         <BookingActions
           booking={booking}
           customer={customerOf(booking)}
-          creditOptions={loaded?.creditOptions}
+          creditOptions={loaded?.details.creditOptions}
           disabled={checking}
           onEdit={onEdit && (() => onEdit(booking))}
           onDone={() => heading.current?.focus()}
@@ -107,7 +108,7 @@ export function BookingPanel({
     >
       {data === null ? (
         <Skeleton className="mt-4 h-20 bg-white/15" />
-      ) : loaded?.day ? (
+      ) : loaded ? (
         <RoomDay booking={booking} day={loaded.day} />
       ) : (
         <p className="pt-4">Could not load the room&apos;s day.</p>
@@ -119,12 +120,12 @@ export function BookingPanel({
         </PanelRow>
         {booking.arrivedAt && <PanelRow label="Arrived">{formatDateTime(booking.arrivedAt, timeZone)}</PanelRow>}
         <PanelRow label="Room">
-          <Link href={roomUrl(booking.resource.id, room?.resourceType?.slug)} prefetch={false} className={panelLink}>
+          <Link href={roomUrl(booking.resource.id, room?.typeSlug)} prefetch={false} className={panelLink}>
             {booking.resource.name}
           </Link>
           {room && (
             <PanelNote>
-              {room.resourceType?.name ?? "Room"}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}
+              {room.typeName}, {room.capacity} {room.capacity === 1 ? "seat" : "seats"}
             </PanelNote>
           )}
           {room && room.amenities.length > 0 && (
@@ -151,7 +152,7 @@ export function BookingPanel({
                     key={extraId}
                     className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-sm text-foreground"
                   >
-                    {/* The icon comes with the room: its place stays free until then. */}
+                    {/* The icon comes with the details: its place stays free until then. */}
                     {data === null ? (
                       <span className="size-4 shrink-0" />
                     ) : (
@@ -188,15 +189,7 @@ export function BookingPanel({
           </PanelRow>
         )}
         <PanelRow label="Phone">
-          {data === null ? (
-            "Loading..."
-          ) : loaded?.phone === undefined ? (
-            "Could not load"
-          ) : loaded.phone ? (
-            <PhoneLink phone={loaded.phone} />
-          ) : (
-            "None given"
-          )}
+          {phone ? <PhoneLink phone={phone} /> : "None given"}
           {typed?.phone && (
             <PanelNote>
               With this request:{" "}
@@ -222,7 +215,7 @@ export function BookingPanel({
         {booking.cancelReason && <PanelText label="Reason">{booking.cancelReason}</PanelText>}
         {booking.notes && <PanelText label="Notes">{booking.notes}</PanelText>}
       </dl>
-      {(data === "failed" || loaded?.details.error) && (
+      {data === "failed" && (
         <p role="alert" className="border-t border-white/30 py-2.5 font-bold">
           Some details could not be loaded. Reload to try again.
         </p>

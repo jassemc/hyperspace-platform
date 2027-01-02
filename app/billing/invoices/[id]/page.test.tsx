@@ -2,13 +2,13 @@ import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { currentRole } from "@/lib/auth/role"
-import { getInvoice, getMember } from "@/lib/service"
+import { getInvoice } from "@/lib/service"
 import type { InvoiceDto } from "@/lib/service/HsService"
 import InvoicePage from "./page"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), notFound: vi.fn() }))
 vi.mock("@/lib/auth/role", () => ({ currentRole: vi.fn() }))
-vi.mock("@/lib/service", () => ({ getInvoice: vi.fn(), getCompany: vi.fn(), getMember: vi.fn(async () => ({ fullName: "Test Person" })) }))
+vi.mock("@/lib/service", () => ({ getInvoice: vi.fn() }))
 vi.mock("../actions", () => ({}))
 // A closed menu draws none of its items, so these draw them in place.
 vi.mock("@/components/record/record-menu", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/components/form/customer-search", () => ({}))
 
 const line = { id: "c-1", kind: "plan_fee", description: "Day pass", amountHt: 100, vatRate: 19, vat: 19 }
 const invoice = {
-  id: "i-1", kind: "invoice", number: "HS-2027-0042", memberId: "m-1", companyId: null, status: "sent",
+  id: "i-1", kind: "invoice", number: "HS-2027-0042", memberId: "m-1", companyId: null, member: { id: "m-1", fullName: "Test Person", billingName: null }, company: null, status: "sent",
   issuedAt: "2027-01-05", dueAt: "2027-02-04", createdAt: "2027-01-05T09:00:00Z",
   totalHt: 100, totalVat: 19, stampDuty: 1, totalTtc: 120, paid: 0, refunded: 0,
   autoRenewal: false, takenBack: { total: 0, waiting: 0 }, replacedBy: null, replaces: null, charges: [line],
@@ -46,10 +46,9 @@ describe("the page of a ticket", () => {
   })
 
   it("names the person, not who their invoices are made out to", async () => {
-    vi.mocked(getMember).mockResolvedValue({ fullName: "Test Person", billingName: "Person Consulting" } as never)
-    expect(await page(ticket)).toContain("Receipt for Test Person")
-    expect(await page(invoice)).toContain("Billed to Person Consulting")
-    vi.mocked(getMember).mockResolvedValue({ fullName: "Test Person" } as never)
+    const member = { id: "m-1", fullName: "Test Person", billingName: "Person Consulting", email: null, phone: null }
+    expect(await page({ ...ticket, member })).toContain("Receipt for Test Person")
+    expect(await page({ ...invoice, member })).toContain("Billed to Person Consulting")
   })
 
   it("offers only the PDF on a refund ticket", async () => {

@@ -1,4 +1,4 @@
-import type { BookingDto, ResourceDto } from "@/lib/service/HsService"
+import type { BookedExtraDto, BookingDto } from "@/lib/service/HsService"
 import { formatHt, formatTtc } from "@/lib/format"
 import { bookingValue } from "./booking-value"
 import { FREE_REASON_LABELS } from "./free-reason"
@@ -32,16 +32,12 @@ export function bookingPrice(booking: BookingDto): {
   return { price: formatTtc(value.totalTtc), ht: formatHt(value.totalHt), estimate: value.discountPending, lines }
 }
 
-/** The extras as they were booked. The booking keeps no icon, so it comes from the room's prices. */
-export function bookedExtras(
-  { extras, isFree }: Pick<BookingDto, "extras" | "isFree">,
-  room: Pick<ResourceDto, "rates"> | null | undefined,
-) {
-  const offered = (room?.rates ?? []).flatMap((rate) => rate.extras)
+/** The extras as they were booked. The icon is not on the row: it comes with the details. */
+export function bookedExtras({ extras, isFree }: Pick<BookingDto, "extras" | "isFree">, loaded: BookedExtraDto[] | undefined) {
   return (extras ?? []).map(({ extraId, name, totalTtc }) => ({
     id: extraId,
     name,
-    icon: offered.find(({ id }) => id === extraId)?.amenityIcon ?? null,
+    icon: loaded?.find((extra) => extra.extraId === extraId)?.icon ?? null,
     /** Nothing in a free booking, which charges none of them. */
     price: isFree ? null : formatTtc(totalTtc),
   }))

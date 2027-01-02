@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import { PanelPending, PanelSheet } from "@/components/beside/panel-sheet"
 import { useRecord } from "@/components/beside/use-record"
 import { Skeleton } from "@/components/ui/skeleton"
-import { loadBooking } from "@/app/booking/bookings/use-selected-booking"
+import { openBookingAction } from "./actions"
 import type { BookingDto } from "@/lib/service/HsService"
 
 /** Waits inside the sheet: a wait that hides the sheet breaks its focus, and the "⋯" menu then closes at once. */
@@ -29,7 +29,7 @@ export function useOpenBooking({
 }>) {
   const [id, setId] = useState<string | null>(null)
   const opener = useRef<Element | null>(null)
-  const { record, checking } = useRecord<BookingDto>({ id, rows, version, load: loadBooking })
+  const { record, checking } = useRecord<BookingDto>({ id, rows, version, load: openBookingAction })
 
   const openBooking = (next: string) => {
     opener.current = document.activeElement

@@ -509,11 +509,18 @@ export interface UpdateCompanyDto {
   startDate?: string | null;
 }
 
-export interface MemberCompanyDto {
+export interface CompanyRefDto {
   /** @format uuid */
   id: string;
   /** @example "Hyperspace SARL" */
   name: string;
+  /**
+   * The name on invoices when it is another one.
+   * @example null
+   */
+  billingName: string | null;
+  /** @example "+21671123456" */
+  phone: string | null;
 }
 
 export type MemberSegment =
@@ -547,7 +554,7 @@ export interface MemberDto {
   phone?: string | null;
   /** @format uuid */
   companyId?: string | null;
-  company?: MemberCompanyDto | null;
+  company?: CompanyRefDto | null;
   /** True if this member receives their company's invoices. */
   isBillingPerson: boolean;
   /** True if this member is their company's contact person. */
@@ -1360,14 +1367,14 @@ export type ResourceAssignmentState = "current" | "upcoming" | "ended";
 export interface ResourceHolderCompanyDto {
   /** @format uuid */
   id: string;
-  /** @example "Acme" */
+  /** @example "Hyperspace SARL" */
   name: string;
 }
 
 export interface ResourceHolderMemberDto {
   /** @format uuid */
   id: string;
-  /** @example "Amira Ben Salah" */
+  /** @example "Dali May" */
   fullName: string;
 }
 
@@ -2323,18 +2330,20 @@ export interface DiscountCodeDto {
   voucher: VoucherDto | null;
 }
 
-export interface ChargeMemberDto {
+export interface PersonRefDto {
   /** @format uuid */
   id: string;
   /** @example "Dali May" */
   fullName: string;
-}
-
-export interface ChargeCompanyDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Lumina Dev Studio SARL" */
-  name: string;
+  /**
+   * The name on invoices when it is another one.
+   * @example null
+   */
+  billingName: string | null;
+  /** @example "dali@example.tn" */
+  email: string | null;
+  /** @example "+21622123456" */
+  phone: string | null;
 }
 
 export type ChargeKind = "plan_fee" | "booking" | "store" | "one_off" | "deposit" | "setup_fee" | "discount";
@@ -2360,8 +2369,8 @@ export interface ChargeDto {
    * The member, name resolved server-side (#85); null on a company's charge.
    * `fullName` is blank rather than absent when the relation was not joined.
    */
-  member?: ChargeMemberDto | null;
-  company?: ChargeCompanyDto | null;
+  member?: PersonRefDto | null;
+  company?: CompanyRefDto | null;
   /** @format uuid */
   membershipId?: string | null;
   /** @format uuid */
@@ -2593,6 +2602,10 @@ export interface InvoiceDto {
   memberId?: string | null;
   /** @format uuid */
   companyId?: string | null;
+  /** The invoiced member as it is today; null on a company's invoice, blank on write responses. */
+  member?: PersonRefDto | null;
+  /** The invoiced company as it is today; null on a member's invoice, blank on write responses. */
+  company?: CompanyRefDto | null;
   /**
    * The invoiced member's name on reads; null on a company's invoice, blank on write responses.
    * @example "Dali May"
@@ -3255,28 +3268,13 @@ export interface UpdateCreditDto {
   reason?: string;
 }
 
-export interface MembershipMemberDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Mohamed Ali May" */
-  fullName: string;
-  email?: string | null;
-}
-
-export interface MembershipCompanyDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Hyperspace SARL" */
-  name: string;
-}
-
 /** Who receives this membership's charges. */
 export type MembershipBillTo = "member" | "company";
 
 export interface MembershipPlanDto {
   /** @format uuid */
   id: string;
-  /** @example "Flex Desk" */
+  /** @example "Full time" */
   name: string;
   /** @example "FLEX" */
   code?: string | null;
@@ -3432,7 +3430,7 @@ export interface MembershipNextBillDto {
 export interface MembershipResourceDto {
   /** @format uuid */
   id: string;
-  /** @example "Office 3" */
+  /** @example "Alpha Room" */
   name: string;
   /** @example "private_office" */
   typeSlug: string;
@@ -3497,10 +3495,10 @@ export interface MembershipDto {
   id: string;
   /** @format uuid */
   memberId?: string | null;
-  member?: MembershipMemberDto | null;
+  member?: PersonRefDto | null;
   /** @format uuid */
   companyId?: string | null;
-  company?: MembershipCompanyDto | null;
+  company?: CompanyRefDto | null;
   /** Who receives this membership's charges. */
   billTo: MembershipBillTo;
   /**
@@ -4051,15 +4049,6 @@ export type CheckinMethod = "qr" | "manual";
 
 export type EntitlementUsed = "access_24_7" | "access_business_hours" | "half_day_credit" | "visitor" | "trial";
 
-export interface CheckinMemberDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Dali May" */
-  fullName: string;
-  /** @example "dali@example.tn" */
-  email?: string | null;
-}
-
 export interface CheckinDto {
   /**
    * Unique identifier
@@ -4086,7 +4075,7 @@ export interface CheckinDto {
    * Who is on site, resolved server-side so no separate member lookup is
    * needed (#85). Mirrors BookingDto.member.
    */
-  member?: CheckinMemberDto | null;
+  member?: PersonRefDto | null;
   /**
    * A late invoice of this person or their employer; filled on lists, null elsewhere.
    * @format uuid
@@ -4246,26 +4235,10 @@ export interface SeatsDto {
   soldOutPlanIds: Array<string>;
 }
 
-export interface BookingResourceDto {
+export interface ResourceRefDto {
   /** @format uuid */
   id: string;
   /** @example "Alpha Room" */
-  name: string;
-}
-
-export interface BookingMemberDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Dali May" */
-  fullName: string;
-  /** @example "dali@example.tn" */
-  email?: string | null;
-}
-
-export interface BookingCompanyDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Hyperspace SARL" */
   name: string;
 }
 
@@ -4380,13 +4353,13 @@ export interface BookingDto {
   id: string;
   /** @format uuid */
   resourceId: string;
-  resource: BookingResourceDto;
+  resource: ResourceRefDto;
   /** @format uuid */
   memberId?: string | null;
-  member?: BookingMemberDto | null;
+  member?: PersonRefDto | null;
   /** @format uuid */
   companyId?: string | null;
-  company?: BookingCompanyDto | null;
+  company?: CompanyRefDto | null;
   /**
    * Who paid, when not who it was for (#86): an employee's booking drawn on the
    * company's pooled credits. `companyId` stays null; `?companyId` matches either.
@@ -5007,6 +4980,174 @@ export interface BringBackBookingDto {
   useCredits?: boolean;
 }
 
+export interface BookedRoomDto {
+  /** @format uuid */
+  id: string;
+  /** @example "Alpha Room" */
+  name: string;
+  /** @example "Meeting room" */
+  typeName: string;
+  /** @example "meeting_room" */
+  typeSlug: string;
+  /** @example 8 */
+  capacity: number;
+  amenities: Array<AmenitySummaryDto>;
+}
+
+export interface BookedExtraDto {
+  /** @format uuid */
+  extraId: string;
+  /** @example "Catering" */
+  name: string;
+  /** @example 50 */
+  priceHt: number;
+  /** @example 7 */
+  vatRate: number;
+  /** @example 53.5 */
+  totalTtc: number;
+  /**
+   * Name of its drawing in the catalog of today; null when it has none.
+   * @example "utensils"
+   */
+  icon: string | null;
+}
+
+export interface BookingRequestDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /**
+   * The name typed with a website request, which may differ from the member's.
+   * @example "Sami Ben Salah"
+   */
+  contactName: string | null;
+  /**
+   * The phone typed with a website request. Null when none was typed.
+   * @example "+21622123456"
+   */
+  contactPhone: string | null;
+  /**
+   * The company typed with a website request. Null when none was typed.
+   * @example "Acme SARL"
+   */
+  contactCompany: string | null;
+}
+
+export interface BookingDetailsDto {
+  /**
+   * Unique identifier
+   * @format uuid
+   * @example "9df3cd63-ad9a-48fb-8d48-2744da103c39"
+   */
+  id: string;
+  /** @format uuid */
+  resourceId: string;
+  resource: BookedRoomDto;
+  /** @format uuid */
+  memberId?: string | null;
+  member?: PersonRefDto | null;
+  /** @format uuid */
+  companyId?: string | null;
+  company?: CompanyRefDto | null;
+  /**
+   * Who paid, when not who it was for (#86): an employee's booking drawn on the
+   * company's pooled credits. `companyId` stays null; `?companyId` matches either.
+   * @format uuid
+   */
+  billedCompanyId?: string | null;
+  /** @format date-time */
+  startsAt: string;
+  /** @format date-time */
+  endsAt: string;
+  status: BookingStatus;
+  /**
+   * NULL = fully credit-covered (§4.11).
+   * @example null
+   */
+  priceHt?: number | null;
+  /**
+   * The room at list price, before the discount. Equals `priceHt` with no
+   * discount or while PENDING; null when free or fully credit-covered.
+   * @example 40
+   */
+  roomListHt?: number | null;
+  /**
+   * The list only, and only for staff: what is still to be paid, TTC in dinars, invoiced
+   * or not. 0 when paid or when nothing was charged (DECISIONS #181).
+   * @example 47.6
+   */
+  unpaidTtc?: number;
+  source: BookingSource;
+  title?: string | null;
+  notes?: string | null;
+  /**
+   * When staff marked the people as arrived (DECISIONS #207).
+   * @format date-time
+   */
+  arrivedAt: string | null;
+  /**
+   * Names of the people who come (DECISIONS #206).
+   * @example ["Amira Trabelsi"]
+   */
+  guests: Array<string>;
+  /**
+   * Why it was declined or cancelled, when somebody said so (DECISIONS #203).
+   * @example "Closed that day"
+   */
+  cancelReason: string | null;
+  /** What a cancelled booking was. Null on others, and when it was cancelled before this was kept (DECISIONS #277). */
+  statusBeforeCancel: BookingStatus | null;
+  /** Snapshot of the extras priced at booking time (§6.3). */
+  extras?: Array<BookedExtraDto>;
+  /**
+   * Discount code typed on the website, verbatim (a hint for staff — spec §5.4).
+   * @example "ROOM10"
+   */
+  requestedDiscountCode?: string | null;
+  /** The resource-rate discount staff chose, or null; `appliedDiscount` is the one really used. */
+  discount?: BookingDiscountDto | null;
+  /**
+   * The one discount taken off the room. Null when nothing was, while PENDING, and on bookings
+   * priced before it was kept: show `discount` for those.
+   */
+  appliedDiscount?: QuoteDiscountDto | null;
+  /**
+   * The voucher used on it. Null when none is, also once the booking is cancelled or made free: it can be used again.
+   * @example "K7PM-4XQ2"
+   */
+  voucherCode?: string | null;
+  /** Room, discount and extras added up: lists and pages show it and never work it out (DECISIONS #243). */
+  value: BookingValueDto;
+  /**
+   * Complimentary: no credits, no charges (spec 2026-08-28).
+   * @example false
+   */
+  isFree: boolean;
+  freeReason?: BookingFreeReason | null;
+  /** The credits that it used. */
+  credits: Array<CreditTransactionDto>;
+  creditOptions: BookingCreditOptionsDto;
+  /** The opportunity of a website booking; null for any other. */
+  request: BookingRequestDto | null;
+  /** The room on the day on which the booking starts. No `resources` when it can no longer be booked. */
+  day: BookingCalendarDto;
+  /**
+   * The date of creation of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  createdAt: string;
+  /**
+   * The date of the last update of the resource
+   * @format date-time
+   * @example "2025-05-25T10:03:33.169Z"
+   */
+  updatedAt: string;
+}
+
 export interface BookedSlotDto {
   /** @format date-time */
   startsAt: string;
@@ -5125,20 +5266,6 @@ export interface UpdateRoomBlockDto {
   reason?: string;
 }
 
-export interface OpportunityMemberDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Dali May" */
-  fullName: string;
-  /** @example "dali@example.tn" */
-  email?: string | null;
-  /**
-   * The member's own phone, which the one typed with a request may differ from.
-   * @example "+21622123456"
-   */
-  phone: string | null;
-}
-
 export type OpportunityInterest =
   | "coworking"
   | "domiciliation"
@@ -5152,7 +5279,7 @@ export type OpportunityStage = "new" | "contacted" | "tour" | "quote" | "won" | 
 export interface OpportunityPlanDto {
   /** @format uuid */
   id: string;
-  /** @example "Part time" */
+  /** @example "Full time" */
   name: string;
   /**
    * Price excluding VAT, in dinars (200 = 200 TND).
@@ -5164,13 +5291,6 @@ export interface OpportunityPlanDto {
    * @example 19
    */
   vatRate: number;
-}
-
-export interface OpportunityResourceDto {
-  /** @format uuid */
-  id: string;
-  /** @example "Private Office 2" */
-  name: string;
 }
 
 export interface OpportunityResourceTypeDto {
@@ -5223,7 +5343,7 @@ export interface OpportunityDto {
   id: string;
   /** @format uuid */
   memberId: string;
-  member: OpportunityMemberDto;
+  member: PersonRefDto;
   interest: OpportunityInterest;
   stage: OpportunityStage;
   /** @example 240 */
@@ -5249,7 +5369,7 @@ export interface OpportunityDto {
    * @format uuid
    */
   requestedResourceId?: string | null;
-  requestedResource?: OpportunityResourceDto | null;
+  requestedResource?: ResourceRefDto | null;
   /** The type of space a website visitor asked for, when any desk of it will do. */
   requestedResourceType: OpportunityResourceTypeDto | null;
   /**
@@ -5609,7 +5729,7 @@ export interface MemberDetailsDto {
   phone?: string | null;
   /** @format uuid */
   companyId?: string | null;
-  company?: MemberCompanyDto | null;
+  company?: CompanyRefDto | null;
   /** True if this member receives their company's invoices. */
   isBillingPerson: boolean;
   /** True if this member is their company's contact person. */
@@ -13720,6 +13840,32 @@ export namespace Api {
   }
 
   /**
+   * @description Staff-only. The booking with its room, the icons of its extras, the credits it used and what can change about them, what was typed with a website request, and the day of the room.
+   * @tags Bookings
+   * @name GetBookingDetails
+   * @summary One answer for the panel of a booking, instead of a call for each part of it.
+   * @request GET:/api/v1/bookings/{id}/details
+   * @secure
+   * @response `200` `(BookingDetailsDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `BookingDetailsDto`
+   */
+  export namespace GetBookingDetails {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = BookingDetailsDto;
+  }
+
+  /**
    * @description Bookable windows per day (booking_times, falling back to the location opening hours, minus closed days) plus booked slots, pending or confirmed, clipped to the range (≤ 31 days). `from` is inclusive and `to` is exclusive, so a week is midnight to midnight — the day `to` lands on is not part of the range. Clients render free slots; the server re-validates at create time. The response carries the resource location's IANA `timezone`; the `days[]` windows ("08:00") are wall-clock in that zone, not UTC. `excludeBookingId` drops one booking from the booked slots — pass the booking being rescheduled so its own current slot reads as free.
    * @tags Resources
    * @name GetResourceAvailability
@@ -14016,6 +14162,32 @@ export namespace Api {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = OpportunityStatsDto;
+  }
+
+  /**
+   * @description The same object as a row of the list.
+   * @tags CRM
+   * @name GetOpportunity
+   * @summary Get an opportunity
+   * @request GET:/api/v1/opportunities/{id}
+   * @secure
+   * @response `200` `(OpportunityDto)` 200
+   * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+   * @response `403` `((ResponseErrorDto))` 403 403
+   * @response `404` `(ResponseErrorDto)` Not Found
+   * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+   * @response `429` `(ResponseErrorDto)` Too Many Requests
+   * @response `500` `(ResponseErrorDto)` Internal Server Error
+   * @response `default` `OpportunityDto`
+   */
+  export namespace GetOpportunity {
+    export type RequestParams = {
+      id: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = OpportunityDto;
   }
 
   /**
@@ -20162,6 +20334,32 @@ export class HsService<SecurityDataType extends unknown> {
       }),
 
     /**
+     * @description Staff-only. The booking with its room, the icons of its extras, the credits it used and what can change about them, what was typed with a website request, and the day of the room.
+     *
+     * @tags Bookings
+     * @name GetBookingDetails
+     * @summary One answer for the panel of a booking, instead of a call for each part of it.
+     * @request GET:/api/v1/bookings/{id}/details
+     * @secure
+     * @response `200` `(BookingDetailsDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `BookingDetailsDto`
+     */
+    getBookingDetails: (id: string, params: RequestParams = {}) =>
+      this.http.request<BookingDetailsDto, ResponseErrorDto | BookingDetailsDto>({
+        path: `/api/v1/bookings/${id}/details`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description Bookable windows per day (booking_times, falling back to the location opening hours, minus closed days) plus booked slots, pending or confirmed, clipped to the range (≤ 31 days). `from` is inclusive and `to` is exclusive, so a week is midnight to midnight — the day `to` lands on is not part of the range. Clients render free slots; the server re-validates at create time. The response carries the resource location's IANA `timezone`; the `days[]` windows ("08:00") are wall-clock in that zone, not UTC. `excludeBookingId` drops one booking from the booked slots — pass the booking being rescheduled so its own current slot reads as free.
      *
      * @tags Resources
@@ -20380,6 +20578,32 @@ export class HsService<SecurityDataType extends unknown> {
         path: `/api/v1/opportunities/stats`,
         method: "GET",
         query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The same object as a row of the list.
+     *
+     * @tags CRM
+     * @name GetOpportunity
+     * @summary Get an opportunity
+     * @request GET:/api/v1/opportunities/{id}
+     * @secure
+     * @response `200` `(OpportunityDto)` 200
+     * @response `401` `(ResponseErrorDto)` 401 Unauthorized
+     * @response `403` `((ResponseErrorDto))` 403 403
+     * @response `404` `(ResponseErrorDto)` Not Found
+     * @response `422` `(ResponseErrorDto)` Unprocessable Entity
+     * @response `429` `(ResponseErrorDto)` Too Many Requests
+     * @response `500` `(ResponseErrorDto)` Internal Server Error
+     * @response `default` `OpportunityDto`
+     */
+    getOpportunity: (id: string, params: RequestParams = {}) =>
+      this.http.request<OpportunityDto, ResponseErrorDto | OpportunityDto>({
+        path: `/api/v1/opportunities/${id}`,
+        method: "GET",
         secure: true,
         format: "json",
         ...params,
