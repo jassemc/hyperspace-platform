@@ -12,6 +12,7 @@ const render = (part: "member" | "requested", opportunity: Partial<OpportunityDt
 const member = {
   id: "m1",
   fullName: "Sami Ben Ali",
+  billingName: null,
   email: "sami@example.tn",
   phone: null,
 }

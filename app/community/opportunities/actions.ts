@@ -4,10 +4,9 @@ import { mayBeSaved } from "@/app/billing/invoices/payment-problem"
 import { postedDiscounts } from "@/components/form/chosen-discounts"
 import { postedPerson } from "@/components/form/new-person"
 import { type ActionState, num, problem, text } from "@/lib/action-state"
-import { createOpportunity, getListOpportunities, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
+import { createOpportunity, getOpportunity, onboardLead, quoteOnboarding, updateOpportunity } from "@/lib/service"
 import { postedBookings } from "../memberships/credit-booking-options"
 import { keepDoubt, withDiscountWords } from "../memberships/membership-problems"
-import { allPages } from "@/lib/all-pages"
 import { loadOrNull } from "@/lib/auth/load-or-null"
 import type {
   CreateOpportunityDto,
@@ -94,12 +93,8 @@ function opportunityFields(formData: FormData) {
  * One opportunity for the panel. The API reads them only as a list, so it is
  * looked for among those of the member, or among all of them from a bare link.
  */
-export async function openOpportunityAction(id: string, memberId?: string): Promise<OpportunityDto | null> {
-  const all = await loadOrNull(
-    "the opportunity",
-    allPages<OpportunityDto>((page) => getListOpportunities({ ...page, sort: "DESC", memberId })),
-  )
-  return all?.find((opportunity) => opportunity.id === id) ?? null
+export async function openOpportunityAction(id: string): Promise<OpportunityDto | null> {
+  return loadOrNull("the opportunity", getOpportunity(id) as Promise<OpportunityDto>)
 }
 
 export async function createOpportunityAction(

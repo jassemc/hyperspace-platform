@@ -161,12 +161,6 @@ export async function bookingFormAction(): Promise<{ timeZone: string }> {
   return { timeZone: await primaryTimeZone() }
 }
 
-export async function openBookingAction(
-  id: string,
-): Promise<{ booking: BookingDto; timeZone: string } | null> {
-  const [booking, timeZone] = await Promise.all([
-    loadOrNull("booking", getBooking(id) as Promise<BookingDto>),
-    primaryTimeZone(),
-  ])
-  return booking && { booking, timeZone }
+export async function openBookingAction(id: string): Promise<BookingDto | null> {
+  return loadOrNull("booking", getBooking(id) as Promise<BookingDto>)
 }

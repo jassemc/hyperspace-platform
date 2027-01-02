@@ -2010,6 +2010,19 @@ const meta = {
     {
       namespace: "api",
       method: "GET",
+      usage: "getBookingDetails",
+      path: "/api/v1/bookings/${id}/details",
+      functionName: "getBookingDetails",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(BookingDetailsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
       usage: "getResourceAvailability",
       path: "/api/v1/resources/${id}/availability",
       functionName: "getResourceAvailability",
@@ -2111,6 +2124,19 @@ const meta = {
       combinedPathAndRequestParams: [],
       payload: null,
       responseType: "(OpportunityStatsDto)",
+    },
+
+    {
+      namespace: "api",
+      method: "GET",
+      usage: "getOpportunity",
+      path: "/api/v1/opportunities/${id}",
+      functionName: "getOpportunity",
+      pathParams: [{ name: "id", type: "string", optional: false }],
+      requestParams: [],
+      combinedPathAndRequestParams: [],
+      payload: null,
+      responseType: "(OpportunityDto)",
     },
 
     {

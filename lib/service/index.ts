@@ -765,6 +765,10 @@ export async function confirmBooking(id: string, data?: ConfirmBookingDto, param
   return hsService.api.confirmBooking(id, data, params);
 }
 
+export async function getBookingDetails(id: string, params?: RequestParams) {
+  return hsService.api.getBookingDetails(id, params);
+}
+
 export async function getResourceAvailability({ id, ...query }: GetResourceAvailabilityParams, params?: RequestParams) {
   return hsService.api.getResourceAvailability({ id, ...query }, params);
 }
@@ -795,6 +799,10 @@ export async function createOpportunity(data: CreateOpportunityDto, params?: Req
 
 export async function getOpportunityStats(query: OpportunityStatsParams, params?: RequestParams) {
   return hsService.api.opportunityStats(query, params);
+}
+
+export async function getOpportunity(id: string, params?: RequestParams) {
+  return hsService.api.getOpportunity(id, params);
 }
 
 export async function updateOpportunity(id: string, data: UpdateOpportunityDto, params?: RequestParams) {

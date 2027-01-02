@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { BookingDto, ResourceDto } from "@/lib/service/HsService"
+import type { BookingDto } from "@/lib/service/HsService"
 import { bookedExtras, bookingPrice } from "./booking-price"
 
 /** The figures the API sends with a booking; the page shows them as they are. */
@@ -71,23 +71,17 @@ describe("bookingPrice", () => {
 
 describe("bookedExtras", () => {
   const catering = { extraId: "1", name: "Catering", priceHt: 15, vatRate: 19, totalTtc: 17.85 }
-  const room = {
-    rates: [{ extras: [] }, { extras: [{ id: "1", name: "New name", priceHt: 20, amenityIcon: "coffee" }] }],
-  } as unknown as ResourceDto
+  const loaded = [{ ...catering, icon: "coffee" }]
 
-  it("keeps the booked name and price, with the icon the room has for it", () => {
-    expect(bookedExtras(booking({ extras: [catering] }), room)).toEqual([
+  it("has the booked name and price, with the icon once it is loaded", () => {
+    expect(bookedExtras(booking({ extras: [catering] }), loaded)).toEqual([
       { id: "1", name: "Catering", icon: "coffee", price: "17.85 TND TTC" },
     ])
-  })
-
-  it("has no icon when the room does not offer it any more or is not loaded", () => {
-    expect(bookedExtras(booking({ extras: [catering] }), { rates: [] } as unknown as ResourceDto)[0].icon).toBeNull()
-    expect(bookedExtras(booking({ extras: [catering] }), null)[0].icon).toBeNull()
+    expect(bookedExtras(booking({ extras: [catering] }), undefined)[0].icon).toBeNull()
   })
 
   it("has no price in a free booking, and is empty without extras", () => {
-    expect(bookedExtras(booking({ isFree: true, extras: [catering] }), room)[0].price).toBeNull()
-    expect(bookedExtras(booking({ extras: undefined }), room)).toEqual([])
+    expect(bookedExtras(booking({ isFree: true, extras: [catering] }), loaded)[0].price).toBeNull()
+    expect(bookedExtras(booking({ extras: undefined }), [])).toEqual([])
   })
 })

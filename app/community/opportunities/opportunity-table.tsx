@@ -22,8 +22,6 @@ import {
   opportunityTotals,
 } from "./opportunity-meta"
 
-const loadOpportunity = (id: string, known: OpportunityDto | null) => openOpportunityAction(id, known?.memberId)
-
 interface OpportunityTableProps {
   /** Null when they could not be loaded, which must not read as none. */
   data: OpportunityDto[] | null
@@ -86,7 +84,7 @@ export function OpportunityTable({
   const [convertingOpportunity, setConvertingOpportunity] = useState<OpportunityDto | null>(null)
   const [losing, setLosing] = useState<{ opportunity: OpportunityDto; focusBack: () => void } | null>(null)
   const askWhyLost = (opportunity: OpportunityDto, focusBack: () => void) => setLosing({ opportunity, focusBack })
-  const selected = useAddressRecord({ param: "opportunity", rows: data, load: loadOpportunity })
+  const selected = useAddressRecord({ param: "opportunity", rows: data, load: openOpportunityAction })
   const beside = useBeside({
     selected,
     noun: "opportunity",
