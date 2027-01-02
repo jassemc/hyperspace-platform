@@ -3,7 +3,7 @@ import type { RunningCostsMonthDto } from "@/lib/service/HsService"
 import { addUp } from "./add-up"
 import { hasBars } from "./bar-math"
 import { SplitList, TrendChart } from "./bars"
-import { expenseFigures, runningCostFigures } from "./figures"
+import { comparedRunningCosts, expenseFigures } from "./figures"
 import { changeFrom } from "./overview"
 import { ChartAndTable, ReportCard, StatCards, StatSection } from "./report-card"
 import { comparedWith, monthLabel, periodBefore, type ReportPeriod } from "./report-period"
@@ -21,10 +21,9 @@ const sumReceivedTtc = (rows: RunningCostsMonthDto[]) => addUp(rows.map(({ recei
 export async function IncomeAndCostsSection({ period }: Readonly<{ period: ReportPeriod }>) {
   const { range, steps } = period
   const earlier = periodBefore(period)
-  const [costs, costsBefore] = await Promise.all([
-    runningCostFigures(range.from, range.to),
-    runningCostFigures(earlier.range.from, earlier.range.to),
-  ])
+  const both = await comparedRunningCosts(range, earlier.range)
+  const costs = both && both.current
+  const costsBefore = both && both.before
   const moved = costs?.some(({ receivedTtc, spent }) => receivedTtc || spent)
   // The answer leaves out the steps with neither.
   const rows =

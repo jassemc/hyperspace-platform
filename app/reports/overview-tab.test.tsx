@@ -3,15 +3,17 @@ import { memberStats } from "@/app/community/members/stats"
 import { opportunityStats } from "@/app/community/opportunities/stats"
 import {
   getAnalyticsCollection,
-  getAnalyticsDayPasses,
   getAnalyticsExpenses,
   getAnalyticsIncome,
   getAnalyticsMembershipMovement,
   getAnalyticsOpenSpace,
-  getAnalyticsOpportunities,
   getAnalyticsQuietMembers,
   getAnalyticsRevenue,
-  getAnalyticsRunningCosts,
+  getComparedDayPasses,
+  getComparedIncome,
+  getComparedMembershipMovement,
+  getComparedOpportunities,
+  getComparedRunningCosts,
 } from "@/lib/service"
 import { noLocationYet } from "@/lib/locations"
 import { FIGURES_FAILED } from "./figures-text"
@@ -37,15 +39,17 @@ vi.mock("react", async (original) => ({
 }))
 vi.mock("@/lib/service", () => ({
   getAnalyticsCollection: vi.fn(),
-  getAnalyticsDayPasses: vi.fn(),
   getAnalyticsExpenses: vi.fn(),
   getAnalyticsIncome: vi.fn(),
   getAnalyticsMembershipMovement: vi.fn(),
   getAnalyticsOpenSpace: vi.fn(),
-  getAnalyticsOpportunities: vi.fn(),
   getAnalyticsQuietMembers: vi.fn(),
   getAnalyticsRevenue: vi.fn(),
-  getAnalyticsRunningCosts: vi.fn(),
+  getComparedDayPasses: vi.fn(),
+  getComparedIncome: vi.fn(),
+  getComparedMembershipMovement: vi.fn(),
+  getComparedOpportunities: vi.fn(),
+  getComparedRunningCosts: vi.fn(),
 }))
 vi.mock("@/app/community/members/stats", async () => ({
   ...(await import("@/app/community/members/totals")),
@@ -61,16 +65,17 @@ const over = readPeriod("2025-01", "2025-06", TODAY)
 const lastYear = { from: "2025-11-01", to: TODAY }
 
 type Query = { from: string; to: string }
+type ComparedQuery = Query & { compareFrom: string; compareTo: string }
 const byDays = (load: unknown, value: (query: Query) => unknown) =>
   vi.mocked(load as (query: Query) => Promise<unknown>).mockImplementation(async (query) => value(query))
+/** Both periods of an answer, each worked out from its own days. */
+const byPeriods = (load: unknown, value: (query: Query) => unknown) =>
+  vi.mocked(load as (query: ComparedQuery) => Promise<unknown>).mockImplementation(async ({ from, to, compareFrom, compareTo }) => ({
+    current: value({ from, to }),
+    before: value({ from: compareFrom, to: compareTo }),
+  }))
 const answer = (load: unknown, value: unknown) => byDays(load, () => value)
-const fail = (load: unknown, when: (query: Query) => boolean = () => true) => {
-  const loaded = vi.mocked(load as (query: Query) => Promise<unknown>).getMockImplementation()
-  byDays(load, (query) => {
-    if (when(query)) throw new Error("down")
-    return loaded?.(query)
-  })
-}
+const fail = (load: unknown) => vi.mocked(load as () => Promise<unknown>).mockRejectedValue(new Error("down"))
 const queries = (load: unknown) => vi.mocked(load as (query: Query) => unknown).mock.calls.map(([query]) => query)
 
 const open = async (period = running) => {
@@ -90,7 +95,7 @@ const figures = (markup: string) =>
   )
 const links = (markup: string) => [...markup.matchAll(/<a [^>]*?href="([^"]*)"/g)].map(([, href]) => href.replaceAll("&amp;", "&"))
 
-const PER_MONTH = [getAnalyticsRunningCosts, getAnalyticsIncome, getAnalyticsMembershipMovement, getAnalyticsOpportunities, getAnalyticsDayPasses]
+const COMPARED = [getComparedRunningCosts, getComparedIncome, getComparedMembershipMovement, getComparedOpportunities, getComparedDayPasses]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -100,15 +105,19 @@ beforeEach(() => {
   answer(getAnalyticsRevenue, [{ bucket: "Full time", totalHt: 80, totalVat: 0, totalTtc: 80, chargeCount: 1 }])
   answer(getAnalyticsExpenses, [{ categoryId: "r", name: "Rent", month: "2026-10", amount: 40 }])
   answer(memberStats, { total: 120, withCompany: 80, byStatus: [{ status: "active", count: 100 }], byWeek: [] })
-  byDays(getAnalyticsRunningCosts, (query) => [{ month: month(query), receivedTtc: 100, spent: 40 }])
-  byDays(getAnalyticsIncome, (query) => ({
+  byPeriods(getComparedRunningCosts, (query) => [{ month: month(query), receivedTtc: 100, spent: 40 }])
+  const income = (query: Query) => ({
     recurringNowHt: 6150, activeRecurring: 27, months: [{ month: month(query), recurringHt: 60, oneOffHt: 20 }],
-  }))
-  byDays(getAnalyticsMembershipMovement, (query) => [
+  })
+  byDays(getAnalyticsIncome, income)
+  byPeriods(getComparedIncome, income)
+  const movement = (query: Query) => [
     { month: month(query), started: 5, ended: 2, activeAtEnd: query.from === lastYear.from ? 11 : 99 },
-  ])
-  byDays(getAnalyticsOpportunities, (query) => ({ months: [{ month: month(query), arrived: 4, won: 1, lost: 0, open: 3 }] }))
-  byDays(getAnalyticsDayPasses, (query) => ({ months: [{ month: month(query), sold: 7, paid: 6, incomeHt: 10 }], regulars: [] }))
+  ]
+  byDays(getAnalyticsMembershipMovement, movement)
+  byPeriods(getComparedMembershipMovement, movement)
+  byPeriods(getComparedOpportunities, (query) => ({ months: [{ month: month(query), arrived: 4, won: 1, lost: 0, open: 3 }] }))
+  byPeriods(getComparedDayPasses, (query) => ({ months: [{ month: month(query), sold: 7, paid: 6, incomeHt: 10 }], regulars: [] }))
   answer(getAnalyticsCollection, {
     averageDaysToPay: 12, invoicesCounted: 3,
     late: [{ age: "1-30", count: 3, owedTtc: 386.75 }, { age: "61+", count: 1, owedTtc: 90 }],
@@ -154,7 +163,7 @@ describe("the Overview tab", () => {
   })
 
   it("holds the running month against the same days a year before", async () => {
-    byDays(getAnalyticsIncome, ({ from }) => ({
+    byPeriods(getComparedIncome, ({ from }) => ({
       recurringNowHt: 6150, activeRecurring: 27, months: [{ month: from.slice(0, 7), recurringHt: from < "2026" ? 40 : 60, oneOffHt: 0 }],
     }))
     const period = (await open())("In figures")
@@ -172,13 +181,10 @@ describe("the Overview tab", () => {
 
   it("asks for the days of a single month and of the month before", async () => {
     await open(readPeriod("2026-09", "2026-09", TODAY))
-    for (const load of PER_MONTH) {
-      expect(queries(load)).toEqual(
-        expect.arrayContaining([
-          { from: "2026-09-01", to: "2026-09-30", groupBy: "day" },
-          { from: "2026-08-01", to: "2026-08-31", groupBy: "day" },
-        ]),
-      )
+    for (const load of COMPARED) {
+      expect(queries(load)).toEqual([
+        { from: "2026-09-01", to: "2026-09-30", groupBy: "day", compareFrom: "2026-08-01", compareTo: "2026-08-31" },
+      ])
     }
   })
 
@@ -189,16 +195,14 @@ describe("the Overview tab", () => {
     expect(figures(card).map(([label, value]) => [label, value])).toEqual([["Received", "100 TND"], ["Costs", "40 TND"], ["Left over", "60 TND"]])
   })
 
-  it("asks once for the period, once for the year before, though figures and charts share the answers", async () => {
+  it("asks once for the period and the year before together", async () => {
     await open(over)
     const period = { from: "2025-01-01", to: "2025-06-30" }
-    const earlier = { from: "2024-01-01", to: "2024-06-30" }
-    for (const load of PER_MONTH) {
-      const asked = queries(load)
-      expect(asked).toHaveLength(load === getAnalyticsMembershipMovement || load === getAnalyticsIncome ? 3 : 2)
-      expect(asked).toEqual(expect.arrayContaining([period, earlier]))
+    for (const load of COMPARED) {
+      expect(queries(load)).toEqual([{ ...period, compareFrom: "2024-01-01", compareTo: "2024-06-30" }])
     }
-    expect(queries(getAnalyticsMembershipMovement)).toContainEqual(lastYear)
+    expect(queries(getAnalyticsIncome)).toEqual([lastYear])
+    expect(queries(getAnalyticsMembershipMovement)).toEqual([lastYear])
     expect(queries(getAnalyticsCollection)).toEqual([period])
     expect(getAnalyticsQuietMembers).toHaveBeenCalledExactlyOnceWith({ days: 14 })
     expect(opportunityStats).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined, undefined, undefined)
@@ -209,17 +213,9 @@ describe("the Overview tab", () => {
     expect(queries(getAnalyticsOpenSpace)).toEqual([{ from: "2026-10-14", to: "2026-10-14" }])
   })
 
-  it("keeps the figures when the period before could not be loaded", async () => {
-    const values = figures((await open())("In figures")).map(([, value]) => value)
-    for (const load of PER_MONTH) fail(load, ({ from, to }) => to < "2026" && from < "2026")
-    const card = (await open())("In figures")
-    expect(figures(card).map(([, value]) => value)).toEqual(values)
-    expect(card).toContain("The period before could not be loaded.")
-  })
-
   it("puts a dash for a figure that could not be loaded, and keeps the others", async () => {
-    fail(getAnalyticsDayPasses)
-    fail(getAnalyticsRunningCosts)
+    fail(getComparedDayPasses)
+    fail(getComparedRunningCosts)
     const card = await open()
     const all = figures(card("In figures"))
     expect(all.at(-1)).toEqual(["Day passes sold", "–", "could not be loaded"])
